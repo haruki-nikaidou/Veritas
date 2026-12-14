@@ -1,0 +1,103 @@
+name: Backend
+
+# After a merge to main that changes the backend, and on every tag of a commit
+# on main: the Rust checks, then the app-server image, pushed to GHCR. The
+# paths are what docker/app-server.Dockerfile.dockerignore lets in, plus what
+# the checks read. Tag pushes ignore them.
+on:
+  push:
+    branches: [main]
+    tags: ["**"]
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .sqlx/**
+      - bin/**
+      - lib/**
+      - modules/**
+      - proto/**
+      - migrations/**
+      - scripts/**
+      - compose.test.yaml
+      - docker/app-server.Dockerfile*
+      - .github/workflows/backend.yml
+      - .github/workflows/image.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  SQLX_OFFLINE: "true"
+  DATABASE_URL: postgres://airi:airi@127.0.0.1:15432/airi
+  REDIS_URL: redis://127.0.0.1:16379
+  IGGY_URL: iggy://iggy:iggy@127.0.0.1:18090
+
+jobs:
+  on-main:
+    name: The commit is on main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        if: github.ref_type == 'tag'
+        with:
+          fetch-depth: 0
+      - name: The tag points at a commit of main
+        if: github.ref_type == 'tag'
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+
+  rust:
+    needs: on-main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install protoc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Install sqlx-cli
+        run: command -v cargo-sqlx || cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features postgres,rustls
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Start PostgreSQL, Redis and Iggy
+        run: docker compose -f compose.test.yaml up -d --wait
+      - name: Migrations apply from empty, and every down restores the schema
+        run: scripts/check-migrations.sh
+      - name: Build manage-tool
+        run: cargo build --locked -p manage-tool
+      - name: The sqlx offline data is current
+        env:
+          SQLX_OFFLINE: "false"
+        run: |
+          ./target/debug/manage-tool migrate up
+          cargo sqlx prepare --workspace --check -- --all-targets
+      - name: Test
+        run: |
+          ./target/debug/manage-tool iggy provision
+          cargo test --workspace --locked
+      - name: Service logs
+        if: failure()
+        run: docker compose -f compose.test.yaml logs --no-color
+
+  image:
+    needs: rust
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      image: app-server

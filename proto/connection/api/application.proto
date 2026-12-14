@@ -1,0 +1,290 @@
+syntax = "proto3";
+
+package app.connection.api;
+
+import "google/protobuf/timestamp.proto";
+
+// The applications members sign in to: OIDC clients, applications a
+// reverse proxy protects with forward-auth, and SAML 2.0 service providers.
+// Reads need `connection.applications.read`; changes need
+// `connection.applications.write`. IDs are UUID strings; an application's
+// ID is also its OIDC `client_id`.
+//
+// A new application admits only the caller who created it; change who may
+// use it with `app.membership.api.AccessRuleService` (resource kind
+// `connection.application`, resource ID the application's ID).
+service ApplicationService {
+  rpc CreateApplication(CreateApplicationRequest) returns (CreateApplicationResponse);
+  rpc GetApplication(GetApplicationRequest) returns (Application);
+  rpc ListApplications(ListApplicationsRequest) returns (ListApplicationsResponse);
+  // Replace every setting. The protocol and the client type never change:
+  // the settings must be of the application's protocol.
+  rpc UpdateApplication(UpdateApplicationRequest) returns (Application);
+  rpc DeleteApplication(DeleteApplicationRequest) returns (DeleteApplicationResponse);
+  // Issue a new secret to a confidential client. Its newest unexpired
+  // secret expires `overlap_secs` from now (0: at once, at most 7 days),
+  // never later than it already would; older secrets are deleted.
+  rpc RotateClientSecret(RotateClientSecretRequest) returns (RotateClientSecretResponse);
+  // Where clients find this provider: its issuer and endpoints.
+  rpc GetProviderInfo(GetProviderInfoRequest) returns (ProviderInfo);
+  // Read an SP metadata document (at most 256 KiB, one entity) into
+  // settings to review; nothing is stored. Needs
+  // `connection.applications.write`. Only the default HTTP-POST assertion
+  // consumer service is taken; `attributes` is empty.
+  rpc ImportSamlMetadata(ImportSamlMetadataRequest) returns (SamlSettings);
+}
+
+enum ClientType {
+  CLIENT_TYPE_UNSPECIFIED = 0;
+  // Authenticates with a client secret.
+  CLIENT_TYPE_CONFIDENTIAL = 1;
+  // A native or browser app, which cannot keep a secret.
+  CLIENT_TYPE_PUBLIC = 2;
+}
+
+enum ConsentPolicy {
+  // Read as CONSENT_POLICY_EXPLICIT.
+  CONSENT_POLICY_UNSPECIFIED = 0;
+  // Members consent to the scopes the client requests.
+  CONSENT_POLICY_EXPLICIT = 1;
+  // An application of the organization itself: consent is skipped.
+  CONSENT_POLICY_FIRST_PARTY = 2;
+}
+
+// The settings of an OIDC client an administrator gives.
+message OidcClientSettings {
+  // 1–20 distinct absolute URIs without a fragment: `https`, `http` on a
+  // loopback host, or (public clients only) a private-use scheme with a `.`.
+  // Matched byte for byte.
+  repeated string redirect_uris = 1;
+  // At most 20, with the same rules.
+  repeated string post_logout_redirect_uris = 2;
+  // Must include `openid`; out of `openid`, `profile`, `email`, `groups`,
+  // `roles`, `offline_access`.
+  repeated string allowed_scopes = 3;
+  // Unset: 3600. 60 to the configured maximum.
+  optional uint32 access_token_lifetime_secs = 4;
+  // Unset: 3600. 60 to the configured maximum.
+  optional uint32 id_token_lifetime_secs = 5;
+  // Unset: 2592000 (30 days). 60 to 31536000 (365 days).
+  optional uint32 refresh_token_lifetime_secs = 6;
+  ConsentPolicy consent_policy = 7;
+  // The claim the member's group slugs are released under (scope `groups`).
+  // Unset: `groups`. 1–255 printable ASCII characters without `"` or `\`,
+  // not a registered or standard claim name, and not `roles_claim`.
+  optional string groups_claim = 8;
+  // The claim the member's role names are released under (scope `roles`).
+  // Unset: `roles`. Same rules as `groups_claim`.
+  optional string roles_claim = 9;
+  // Group IDs; only these groups are released. At most 100; empty: every
+  // group.
+  repeated string group_filter = 10;
+  // Whether the `profile` claims also go in the ID token (with the
+  // `profile` scope); otherwise only the userinfo endpoint returns them.
+  bool profile_in_id_token = 11;
+  // Where a logout token is posted when a member's session that signed in to
+  // the application ends: `https`, or `http` on a loopback host; no
+  // fragment; at most 2048 bytes. Unset: no back-channel logout.
+  optional string backchannel_logout_uri = 12;
+  // Whether an authorization request must carry a PKCE challenge. Unset:
+  // true. Only a confidential client may turn it off, for a relying party
+  // that cannot send PKCE.
+  optional bool require_pkce = 13;
+}
+
+// A client secret, without its value.
+message ClientSecret {
+  string id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  // Unset: valid until a rotation sets an end.
+  optional google.protobuf.Timestamp expires_at = 3;
+}
+
+message OidcClient {
+  string client_id = 1;
+  ClientType client_type = 2;
+  repeated string redirect_uris = 3;
+  repeated string post_logout_redirect_uris = 4;
+  repeated string allowed_scopes = 5;
+  uint32 access_token_lifetime_secs = 6;
+  uint32 id_token_lifetime_secs = 7;
+  uint32 refresh_token_lifetime_secs = 8;
+  ConsentPolicy consent_policy = 9;
+  // The unexpired secrets, newest first; empty in lists and for public
+  // clients.
+  repeated ClientSecret secrets = 10;
+  string groups_claim = 11;
+  string roles_claim = 12;
+  // Group IDs, sorted; empty: every group.
+  repeated string group_filter = 13;
+  bool profile_in_id_token = 14;
+  optional string backchannel_logout_uri = 15;
+  // Whether an authorization request must carry a PKCE challenge.
+  bool require_pkce = 16;
+}
+
+// The settings of an application a reverse proxy protects (forward-auth).
+message ProxySettings {
+  // The hosts the reverse proxy protects for this application, as browsers
+  // send them in `Host`: 1–20 distinct lowercase DNS names or IP addresses,
+  // each with an optional port other than 80 and 443 (`app.example.com`,
+  // `app.example.com:8443`). No other application may list the same host.
+  // Sorted when read back.
+  repeated string hosts = 1;
+}
+
+enum SamlNameIdFormat {
+  // Read as SAML_NAME_ID_FORMAT_PERSISTENT.
+  SAML_NAME_ID_FORMAT_UNSPECIFIED = 0;
+  // A stable opaque ID of the member.
+  SAML_NAME_ID_FORMAT_PERSISTENT = 1;
+  // The member's primary email address.
+  SAML_NAME_ID_FORMAT_EMAIL_ADDRESS = 2;
+  // A new ID at every sign-on.
+  SAML_NAME_ID_FORMAT_TRANSIENT = 3;
+}
+
+enum SamlAttributeNameFormat {
+  // urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified
+  SAML_ATTRIBUTE_NAME_FORMAT_UNSPECIFIED = 0;
+  // urn:oasis:names:tc:SAML:2.0:attrname-format:uri
+  SAML_ATTRIBUTE_NAME_FORMAT_URI = 1;
+  // urn:oasis:names:tc:SAML:2.0:attrname-format:basic
+  SAML_ATTRIBUTE_NAME_FORMAT_BASIC = 2;
+}
+
+// The binding a service provider's single logout URL takes.
+enum SamlSloBinding {
+  // Read as REDIRECT.
+  SAML_SLO_BINDING_UNSPECIFIED = 0;
+  // urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect
+  SAML_SLO_BINDING_REDIRECT = 1;
+  // urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST
+  SAML_SLO_BINDING_POST = 2;
+}
+
+message SamlAttribute {
+  // 1–255 printable ASCII characters; distinct within the application.
+  string name = 1;
+  SamlAttributeNameFormat name_format = 2;
+  // The claim it carries: sub, name, preferred_username, email,
+  // email_verified, locale, groups or roles.
+  string source = 3;
+}
+
+// A SAML 2.0 service provider, as an administrator gives it and as it is
+// read back.
+message SamlSettings {
+  // The SP's entityID: an absolute URI of at most 1024 characters. No other
+  // application may have it.
+  string entity_id = 1;
+  // 1–20 distinct HTTP-POST assertion consumer service URLs: https, or http
+  // on a loopback host; no fragment. The first is the default.
+  repeated string acs_urls = 2;
+  SamlNameIdFormat name_id_format = 3;
+  // At most 32; sorted by name when read back.
+  repeated SamlAttribute attributes = 4;
+  // The SP's signing certificate: PEM or bare base64 DER. Read back as PEM.
+  optional string sp_certificate = 5;
+  // The SP's SingleLogoutService URL, where logout responses go: https, or
+  // http on a loopback host; no fragment. Unset: the service provider can't
+  // sign members out here.
+  optional string slo_url = 6;
+  // The binding slo_url takes.
+  SamlSloBinding slo_binding = 7;
+}
+
+message Application {
+  string id = 1;
+  // 1–100 characters.
+  string name = 2;
+  optional string icon_url = 3;
+  // Where a portal sends a member to open the application.
+  optional string launch_url = 4;
+  // The application's protocol and its settings.
+  oneof protocol {
+    OidcClient oidc = 5;
+    ProxySettings proxy = 8;
+    SamlSettings saml = 9;
+  }
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message CreateApplicationRequest {
+  string name = 1;
+  optional string icon_url = 2;
+  optional string launch_url = 3;
+  // OIDC clients only; ignored otherwise.
+  ClientType client_type = 4;
+  // The protocol of the new application, and its settings.
+  oneof settings {
+    OidcClientSettings oidc = 5;
+    ProxySettings proxy = 6;
+    SamlSettings saml = 7;
+  }
+}
+
+message CreateApplicationResponse {
+  Application application = 1;
+  // The first client secret, for confidential clients only. Shown only here.
+  optional string client_secret = 2;
+}
+
+message GetApplicationRequest { string id = 1; }
+message ListApplicationsRequest {}
+message ListApplicationsResponse { repeated Application applications = 1; }
+
+message UpdateApplicationRequest {
+  string id = 1;
+  string name = 2;
+  optional string icon_url = 3;
+  optional string launch_url = 4;
+  // Of the application's protocol.
+  oneof settings {
+    OidcClientSettings oidc = 5;
+    ProxySettings proxy = 6;
+    SamlSettings saml = 7;
+  }
+}
+
+message ImportSamlMetadataRequest { string xml = 1; }
+
+message DeleteApplicationRequest { string id = 1; }
+message DeleteApplicationResponse {}
+
+message RotateClientSecretRequest { string application_id = 1; uint32 overlap_secs = 2; }
+
+message RotateClientSecretResponse {
+  ClientSecret secret = 1;
+  // The new secret itself. Shown only here.
+  string client_secret = 2;
+}
+
+message GetProviderInfoRequest {}
+
+message ProviderInfo {
+  string issuer = 1;
+  string discovery_url = 2;
+  string jwks_uri = 3;
+  string authorization_endpoint = 4;
+  repeated string scopes_supported = 5;
+  string userinfo_endpoint = 6;
+  string end_session_endpoint = 7;
+  // The forward-auth endpoint for Caddy (`forward_auth`) and Traefik
+  // (`forwardAuth`).
+  string forward_auth_endpoint = 8;
+  // The forward-auth endpoint for nginx (`auth_request`).
+  string forward_auth_nginx_endpoint = 9;
+  // The SAML IdP's entity ID.
+  string saml_entity_id = 10;
+  // Where service providers read the IdP metadata: the same URL as the
+  // entity ID.
+  string saml_metadata_url = 11;
+  // Where service providers send authentication requests (HTTP-Redirect
+  // and HTTP-POST).
+  string saml_sso_url = 12;
+  // Where service providers send logout requests (HTTP-Redirect and
+  // HTTP-POST).
+  string saml_slo_url = 13;
+}

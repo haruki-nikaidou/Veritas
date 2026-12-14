@@ -1,0 +1,40 @@
+[package]
+name = "manage-tool"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Internal
+auth = { path = "../../modules/auth" }
+base = { path = "../../modules/base" }
+connection = { path = "../../modules/connection" }
+example = { path = "../../modules/example" }
+mailer = { path = "../../modules/mailer" }
+membership = { path = "../../modules/membership" }
+notification = { path = "../../modules/notification" }
+rebac = { path = "../../lib/rebac" }
+
+# Runtime
+tokio = { workspace = true }
+
+# Framework
+wakuwaku = { workspace = true }
+kanau = { workspace = true }
+
+# CLI
+clap = { workspace = true }
+
+# Persistence
+sqlx = { workspace = true }
+redis = { workspace = true }
+
+# Configuration
+serde_json = { workspace = true }
+
+# Data types
+time = { workspace = true }
+
+# Errors
+anyhow = { workspace = true }
