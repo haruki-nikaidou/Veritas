@@ -73,7 +73,7 @@ impl UserInfoError {
 
 /// The token of a bearer `Authorization` header: the scheme is `Bearer`
 /// in any case and the token is not empty.
-fn bearer(header: &str) -> Option<&str> {
+pub(super) fn bearer(header: &str) -> Option<&str> {
     let (scheme, token) = header.split_once(' ')?;
     (scheme.eq_ignore_ascii_case("bearer") && !token.is_empty()).then_some(token)
 }

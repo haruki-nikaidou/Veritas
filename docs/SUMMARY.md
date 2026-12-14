@@ -8,6 +8,7 @@
 - [Deployment](deployment.md)
 - [Forward-auth](forward-auth.md)
 - [SAML 2.0](saml.md)
+- [MCP server](mcp.md)
 
 # Building on Veritas
 

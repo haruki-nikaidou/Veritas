@@ -13,7 +13,8 @@ members = [
     "modules/example",
     "modules/mailer",
     "modules/membership",
-    "modules/notification"
+    "modules/notification",
+    "modules/mcp"
 ]
 
 [workspace.package]
@@ -63,6 +64,9 @@ redis = { version = "1.0", features = ["tokio-comp", "connection-manager", "uuid
 axum = { version = "0.8", features = ["macros", "form"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors"] }
+# MCP server (Streamable HTTP). Tool schemas need schemars 1.
+rmcp = { version = "3.13", features = ["transport-streamable-http-server"] }
+schemars = "1"
 
 # gRPC
 tonic-prost-build = "0.14"

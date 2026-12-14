@@ -151,6 +151,12 @@ pub struct KeepSessionAlive {
     pub id: Uuid,
 }
 
+/// The live session `id`, if any, without recording a request. Unguarded:
+/// for the authentication path only.
+pub struct FindLiveSession {
+    pub id: Uuid,
+}
+
 /// Record that the member of `session` proved who they are again, now, with
 /// `methods`. Not exposed over RPC: the sign-in flow calls it when a
 /// step-up completes.
@@ -456,6 +462,33 @@ impl Processor<KeepSessionAlive> for SessionService {
             })
             .await?;
         Ok(true)
+    }
+}
+
+impl Processor<FindLiveSession> for SessionService {
+    type Output = Option<ResolvedSession>;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, input: FindLiveSession) -> Result<Option<ResolvedSession>, Error> {
+        let now = utc(SystemTime::now()).ok_or_else(out_of_range)?;
+        let Some(row) = self.db.process(FindSession { id: input.id }).await? else {
+            return Ok(None);
+        };
+        if !is_live(
+            row.expires_at,
+            row.last_seen_at,
+            now,
+            idle(&self.session_config().await?),
+        ) {
+            return Ok(None);
+        }
+        Ok(Some(ResolvedSession {
+            id: row.id,
+            member: row.member_id,
+            authenticated_at: instant(row.authenticated_at),
+            methods: row.auth_methods.0,
+        }))
     }
 }
 

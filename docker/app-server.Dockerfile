@@ -33,6 +33,6 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # glibc, libgcc and CA certificates; runs as uid 65532.
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=build /out/ /usr/local/bin/
-# gRPC api, gRPC edge, public HTTP, health probes.
-EXPOSE 50051 50052 8000 8080
+# gRPC api, gRPC edge, public HTTP, MCP, health probes.
+EXPOSE 50051 50052 8000 8001 8080
 CMD ["app-server"]

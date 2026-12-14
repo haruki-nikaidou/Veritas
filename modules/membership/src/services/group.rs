@@ -41,8 +41,8 @@ use crate::permissions::{
     WriteGroups,
 };
 use crate::services::access::{
-    Allowed, GroupObject, GroupSubjectObject, Guard, OrgOrGroup, SelfOr, SubjectObject,
-    same_caller, via_organization,
+    Allowed, GroupObject, GroupSubjectObject, Guard, IsGroupMember, OrgOrGroup, SelfOr,
+    SubjectObject, same_caller, via_organization,
 };
 use crate::services::authz_cache::{AuthzReport, MembershipDb, committed, rollback};
 use crate::services::page::{Page, PageRequest};
@@ -229,6 +229,25 @@ impl GroupService {
     }
 }
 
+impl GroupService {
+    /// A page of the direct memberships of `group`.
+    async fn memberships_page(
+        &self,
+        group: GroupId,
+        page: PageRequest,
+    ) -> Result<Page<GroupMembershipView>, Error> {
+        let rows = self
+            .db
+            .process(ListGroupMembershipsPage {
+                group,
+                before: page.after.map(SubjectId),
+                limit: page.limit(),
+            })
+            .await?;
+        Ok(Page::from_rows(&page, rows, |row| row.subject_id.0).map(GroupMembershipView::from))
+    }
+}
+
 /// Create a group at the top level or under a parent. A taken slug, or a
 /// parent at the deepest level, is `InvalidInput`.
 pub struct CreateGroup {
@@ -278,6 +297,13 @@ pub struct ListGroups {
 /// [`Page::next`] is a subject ID.
 pub struct ListGroupMembers {
     pub guard: Guard<GroupObject, GroupRead>,
+    pub page: PageRequest,
+}
+
+/// A page of the direct memberships of a group the caller counts as a
+/// member of, whatever their windows. [`Page::next`] is a subject ID.
+pub struct ListFellowMembers {
+    pub guard: Guard<GroupObject, IsGroupMember>,
     pub page: PageRequest,
 }
 
@@ -461,16 +487,19 @@ impl Processor<ListGroupMembers> for GroupService {
 
     #[tracing::instrument(skip_all, err)]
     async fn process(&self, input: ListGroupMembers) -> Result<Page<GroupMembershipView>, Error> {
-        let rows = self
-            .db
-            .process(ListGroupMembershipsPage {
-                group: input.guard.subject().object.0,
-                before: input.page.after.map(SubjectId),
-                limit: input.page.limit(),
-            })
-            .await?;
-        Ok(Page::from_rows(&input.page, rows, |row| row.subject_id.0)
-            .map(GroupMembershipView::from))
+        self.memberships_page(input.guard.subject().object.0, input.page)
+            .await
+    }
+}
+
+impl Processor<ListFellowMembers> for GroupService {
+    type Output = Page<GroupMembershipView>;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, input: ListFellowMembers) -> Result<Page<GroupMembershipView>, Error> {
+        self.memberships_page(input.guard.subject().object.0, input.page)
+            .await
     }
 }
 

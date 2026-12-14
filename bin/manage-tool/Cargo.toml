@@ -15,6 +15,7 @@ mailer = { path = "../../modules/mailer" }
 membership = { path = "../../modules/membership" }
 notification = { path = "../../modules/notification" }
 rebac = { path = "../../lib/rebac" }
+mcp = { path = "../../modules/mcp" }
 
 # Runtime
 tokio = { workspace = true }

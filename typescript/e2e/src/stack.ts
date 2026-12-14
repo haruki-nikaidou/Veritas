@@ -35,6 +35,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
 		GRPC_API_LISTEN: '127.0.0.1:15051',
 		GRPC_EDGE_LISTEN: '127.0.0.1:15052',
 		HTTP_LISTEN: '127.0.0.1:18000',
+		MCP_LISTEN: '127.0.0.1:18001',
 		HEALTH_LISTEN: '127.0.0.1:18089'
 	};
 }

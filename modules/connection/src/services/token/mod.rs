@@ -24,6 +24,7 @@
 pub mod claims;
 pub mod client_auth;
 mod flows;
+mod resource;
 mod userinfo;
 
 use crate::config::ApplicationConnectionConfig;
@@ -66,6 +67,7 @@ use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 
+pub use resource::{AccessTokenCaller, AccessTokenError, AuthenticateAccessToken};
 pub use userinfo::{GetUserInfo, UserInfoError};
 
 /// How long a service account's access token lives, at most; also capped

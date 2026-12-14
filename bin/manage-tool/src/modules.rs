@@ -14,6 +14,7 @@ const CONFIGS: &[&[ConfigEntry]] = &[
     mailer::config::CONFIGS,
     membership::config::CONFIGS,
     notification::config::CONFIGS,
+    mcp::config::CONFIGS,
 ];
 
 const TOPICS: &[&[TopicSpec]] = &[

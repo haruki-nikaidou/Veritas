@@ -10,7 +10,7 @@
 
 use auth::services::authenticate::Authenticator;
 use auth::services::secret::ServiceAccountSecretService;
-use auth::services::session::{CreateSession, SessionService};
+use auth::services::session::{CreateSession, EndCallerSession, SessionService};
 use base::entities::redis::RedisDb;
 use base::services::config::ConfigLoader;
 use base64::Engine;
@@ -23,7 +23,8 @@ use connection::services::claims::{ClaimsService, NoExtraClaims};
 use connection::services::client_secret::ClientSecretService;
 use connection::services::signing_key::SigningKeyService;
 use connection::services::token::{
-    ExchangeToken, GetUserInfo, IssuedTokens, TokenService, UserInfoError,
+    AccessTokenCaller, AccessTokenError, AuthenticateAccessToken, ExchangeToken, GetUserInfo,
+    IssuedTokens, TokenService, UserInfoError,
 };
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
@@ -523,4 +524,66 @@ async fn an_id_token_names_its_session_and_carries_profile_claims_on_request(poo
     assert_eq!(claims["preferred_username"], "alice");
     assert!(claims.get("email").is_none());
     assert!(claims.get("groups").is_none());
+}
+
+/// What a resource server in this process learns from the `Authorization`
+/// header `authorization`.
+async fn authenticate(
+    env: &Env,
+    authorization: Option<&str>,
+) -> Result<AccessTokenCaller, AccessTokenError> {
+    env.tokens
+        .process(AuthenticateAccessToken {
+            authorization: authorization.map(str::to_owned),
+        })
+        .await
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_access_token_authenticates_its_member_while_its_session_lives(pool: PgPool) {
+    let env = env(pool).await;
+    let (application, alice, session, _) = signed_in_member(&env).await;
+    let issued = redeem(&env, application, alice, session, &["openid"]).await;
+    let bearer = format!("Bearer {}", issued.access_token);
+
+    let admitted = authenticate(&env, Some(&bearer)).await.unwrap();
+    assert_eq!(admitted.caller.subject(), Subject::Member(alice.0));
+    assert_eq!(admitted.application.0, application.0);
+    assert_eq!(admitted.scopes, ["openid"]);
+
+    assert!(matches!(
+        authenticate(&env, None).await,
+        Err(AccessTokenError::Missing)
+    ));
+    assert!(matches!(
+        authenticate(&env, Some("Bearer act_x")).await,
+        Err(AccessTokenError::Invalid)
+    ));
+    assert!(matches!(
+        authenticate(&env, Some("Basic abc")).await,
+        Err(AccessTokenError::Invalid)
+    ));
+
+    // The application stops admitting its member, then admits it again.
+    admit_everyone(&env, application, false).await;
+    assert!(matches!(
+        authenticate(&env, Some(&bearer)).await,
+        Err(AccessTokenError::Invalid)
+    ));
+    admit_everyone(&env, application, true).await;
+    assert!(authenticate(&env, Some(&bearer)).await.is_ok());
+
+    // The caller's credential is the session: ending it ends the token.
+    let ended = env
+        .sessions
+        .process(EndCallerSession {
+            caller: admitted.caller,
+        })
+        .await
+        .unwrap();
+    assert!(ended);
+    assert!(matches!(
+        authenticate(&env, Some(&bearer)).await,
+        Err(AccessTokenError::Invalid)
+    ));
 }

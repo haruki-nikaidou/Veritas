@@ -11,7 +11,7 @@
 
 use crate::config::PolicyConfig;
 use crate::services::secret::{ServiceAccountSecretService, VerifySecret};
-use crate::services::session::{ResolveSession, SessionService};
+use crate::services::session::{FindLiveSession, ResolveSession, SessionService};
 use crate::utils::token::{SERVICE_SECRET_PREFIX, SESSION_PREFIX};
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -48,6 +48,13 @@ impl Authenticator {
 /// Authenticate the credential of an `authorization: Bearer` header.
 pub struct Authenticate {
     pub bearer: String,
+}
+
+/// Authenticate the member of live session `session`, for a credential
+/// another module issued under that session and verified itself
+/// (`connection`'s access tokens). Unguarded: never pass an ID a client chose.
+pub struct AuthenticateSession {
+    pub session: Uuid,
 }
 
 /// Why a credential was rejected. Never told to the caller.
@@ -131,44 +138,93 @@ impl Authenticator {
             Err(AuthenticateError::Rejected(Rejection::Malformed))
         }
     }
+
+    /// The caller of an active `subject` that `credential` authenticated,
+    /// unless it holds root while `@auth/policy` forbids root sign-in.
+    async fn admit(
+        &self,
+        subject: Subject,
+        credential: Uuid,
+        authenticated_at: SystemTime,
+        methods: Vec<AuthMethod>,
+        now: SystemTime,
+    ) -> Result<Caller, AuthenticateError> {
+        let authz = self.resolver.authz(subject, now).await?;
+        if !authz.active {
+            return Err(AuthenticateError::Rejected(Rejection::SubjectInactive));
+        }
+        if authz.root {
+            let policy = self
+                .config
+                .process(LoadConfig::<PolicyConfig>::new())
+                .await?;
+            if !policy.permit_root_sign_in {
+                return Err(AuthenticateError::Rejected(Rejection::RootSignInForbidden));
+            }
+        }
+        Ok(mint(subject, credential, authenticated_at, methods))
+    }
+}
+
+/// `result`, with a rejection logged at `debug` and a failure at `error`.
+fn logged(result: Result<Caller, AuthenticateError>) -> Result<Caller, AuthenticateError> {
+    match &result {
+        Err(AuthenticateError::Rejected(reason)) => {
+            tracing::debug!(?reason, "rejected a credential");
+        }
+        Err(AuthenticateError::Internal(error)) => {
+            tracing::error!(%error, "could not authenticate a credential");
+        }
+        Ok(_) => {}
+    }
+    result
 }
 
 impl Processor<Authenticate> for Authenticator {
     type Output = Caller;
     type Error = AuthenticateError;
 
-    // No `err`: rejections are expected, and logged below at `debug`.
+    // No `err`: rejections are expected, and logged by `logged` at `debug`.
     #[tracing::instrument(skip_all)]
     async fn process(&self, input: Authenticate) -> Result<Caller, AuthenticateError> {
         let now = SystemTime::now();
-        let result = async {
-            let (subject, credential, authenticated_at, methods) =
-                self.credential(input.bearer, now).await?;
-            let authz = self.resolver.authz(subject, now).await?;
-            if !authz.active {
-                return Err(AuthenticateError::Rejected(Rejection::SubjectInactive));
+        logged(
+            async {
+                let (subject, credential, authenticated_at, methods) =
+                    self.credential(input.bearer, now).await?;
+                self.admit(subject, credential, authenticated_at, methods, now)
+                    .await
             }
-            if authz.root {
-                let policy = self
-                    .config
-                    .process(LoadConfig::<PolicyConfig>::new())
-                    .await?;
-                if !policy.permit_root_sign_in {
-                    return Err(AuthenticateError::Rejected(Rejection::RootSignInForbidden));
-                }
+            .await,
+        )
+    }
+}
+
+impl Processor<AuthenticateSession> for Authenticator {
+    type Output = Caller;
+    type Error = AuthenticateError;
+
+    // No `err`, as above.
+    #[tracing::instrument(skip_all)]
+    async fn process(&self, input: AuthenticateSession) -> Result<Caller, AuthenticateError> {
+        let now = SystemTime::now();
+        logged(
+            async {
+                let session = self
+                    .sessions
+                    .process(FindLiveSession { id: input.session })
+                    .await?
+                    .ok_or(AuthenticateError::Rejected(Rejection::Unknown))?;
+                self.admit(
+                    Subject::Member(session.member.0),
+                    session.id,
+                    session.authenticated_at,
+                    session.methods,
+                    now,
+                )
+                .await
             }
-            Ok(mint(subject, credential, authenticated_at, methods))
-        }
-        .await;
-        match &result {
-            Err(AuthenticateError::Rejected(reason)) => {
-                tracing::debug!(?reason, "rejected a credential");
-            }
-            Err(AuthenticateError::Internal(error)) => {
-                tracing::error!(%error, "could not authenticate a credential");
-            }
-            Ok(_) => {}
-        }
-        result
+            .await,
+        )
     }
 }

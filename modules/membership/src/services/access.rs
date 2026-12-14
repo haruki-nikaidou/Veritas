@@ -135,6 +135,37 @@ impl Predicate<Action<ResourceObject>> for OwnsResource {
     }
 }
 
+/// The caller does not count as a member of the group.
+pub static NOT_GROUP_MEMBER: DeniedReason = DeniedReason("the caller is not a member of the group");
+
+/// The caller counts as a member of the object's group now (a direct
+/// membership open now, there or in a group under it), and is active.
+/// Denied with [`NOT_GROUP_MEMBER`] or [`SUBJECT_INACTIVE`].
+#[derive(Debug)]
+pub struct IsGroupMember(());
+
+impl Predicate<Action<GroupObject>> for IsGroupMember {
+    type Ctx = PermissionResolver;
+
+    async fn check(
+        subject: &Action<GroupObject>,
+        ctx: &PermissionResolver,
+        _: CheckOrder,
+    ) -> Result<Self, ValidateError<Error>> {
+        let access = ctx
+            .access(subject.caller.subject(), SystemTime::now())
+            .await
+            .map_err(ValidateError::IoError)?;
+        if !access.active {
+            return Err(ValidateError::Deny(SUBJECT_INACTIVE));
+        }
+        if access.groups.binary_search(&subject.object.0.0).is_err() {
+            return Err(ValidateError::Deny(NOT_GROUP_MEMBER));
+        }
+        Ok(Self(()))
+    }
+}
+
 type Res = PermissionResolver;
 
 /// The caller holds `P` on the object.

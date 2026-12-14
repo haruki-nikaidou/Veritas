@@ -8,9 +8,11 @@
 //! - `grpc`: a **gRPC** server exposing each module's `rpc` services,
 //! - `http`: the public **HTTP** listener, for the endpoints an external
 //!   specification defines (OIDC, SAML, forward-auth),
+//! - `mcp`: the **MCP** listener, the Model Context Protocol endpoint an
+//!   OAuth access token of the OIDC provider opens,
 //! - `consumer`: an **Iggy consumer** driving each module's event `hooks`,
 //! - `cron`: a **cron executor** running each module's `CronJob`s,
-//! - `all` (default): all four in one process.
+//! - `all` (default): all five in one process.
 //!
 //! Shipping one binary that can run in several modes keeps deployment uniform
 //! while letting each responsibility scale independently.

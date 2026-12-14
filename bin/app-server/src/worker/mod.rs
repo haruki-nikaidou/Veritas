@@ -7,6 +7,7 @@
 //! |--------------|--------------------------------------------|---------------|
 //! | [`grpc`]     | each module's `rpc` servers, per class     | `grpc.rs`     |
 //! | [`http`]     | the public HTTP endpoints of `rpc` layers  | `http.rs`     |
+//! | [`mcp`]      | the MCP endpoint and its OAuth metadata    | `mcp.rs`      |
 //! | [`consumer`] | each module's Iggy event hooks, per topic  | `consumer.rs` |
 //! | [`cron`]     | each module's `CronJob`s                   | `cron.rs`     |
 //!
@@ -17,6 +18,7 @@ pub mod consumer;
 pub mod cron;
 pub mod grpc;
 pub mod http;
+pub mod mcp;
 
 use crate::dependencies::Dependencies;
 use crate::health_check::HealthCheck;
@@ -58,6 +60,8 @@ use connection::services::token::TokenService;
 use connection::services::webhook::WebhookService;
 use connection::services::webhook::client::WebhookClient;
 use example::services::member_number::MemberNumberService;
+// The worker module above shadows the crate's name in this file.
+use ::mcp::services::access::McpAccessService;
 use mailer::services::delivery::MailDeliveryService;
 use mailer::services::mailer::MailerService;
 use mailer::services::manage::MailerManageService;
@@ -100,6 +104,9 @@ pub enum Mode {
     Consumer,
     /// Run cron jobs.
     Cron,
+    /// Serve the MCP listener: the Model Context Protocol endpoint,
+    /// protected by OAuth.
+    Mcp,
     /// Every worker in one process, for small deployments.
     All,
 }
@@ -115,6 +122,10 @@ impl Mode {
 
     const fn runs_consumer(self) -> bool {
         matches!(self, Self::Consumer | Self::All)
+    }
+
+    const fn runs_mcp(self) -> bool {
+        matches!(self, Self::Mcp | Self::All)
     }
 
     const fn runs_cron(self) -> bool {
@@ -136,6 +147,8 @@ pub type Channels = (EmailChannel, InboxChannel);
 /// What [`services`] registers, most recent first. Keep it in step with the
 /// chain there; the compiler rejects any difference.
 pub type Services = registry![
+    // mcp
+    McpAccessService,
     // example
     MemberNumberService,
     // notification
@@ -636,6 +649,14 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     // example
     .compose_subservice(|s| {
         MemberNumberService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone())
+    })
+    // mcp
+    .compose_subservice(|s| {
+        McpAccessService::new(
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<TokenService, _>().clone(),
+            s.provide::<OidcMetadataService, _>().clone(),
+        )
     });
     Ok(services)
 }
@@ -663,6 +684,9 @@ pub async fn run(
     }
     if mode.runs_http() {
         servers.spawn(http::serve(&services, settings, shutdown.clone()).await?);
+    }
+    if mode.runs_mcp() {
+        servers.spawn(mcp::serve(&services, settings, shutdown.clone()).await?);
     }
     tokio::spawn(health.clone().watch(shutdown.clone()));
     tracing::info!(?mode, "workers started");

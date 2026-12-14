@@ -4,7 +4,7 @@ A deployment runs three programs against PostgreSQL, Redis and Apache Iggy:
 
 | Program | Does | Reference |
 |---|---|---|
-| `app-server` | Runs the modules: the gRPC listeners, the public HTTP listener, the event consumers and the cron jobs. One binary; `APP_MODE` picks which of them a process runs, so each scales on its own. | [settings](https://github.com/suitsu31-club/Airi/blob/main/bin/app-server/README.md#settings) |
+| `app-server` | Runs the modules: the gRPC listeners, the public HTTP listener, the MCP listener, the event consumers and the cron jobs. One binary; `APP_MODE` picks which of them a process runs, so each scales on its own. | [settings](https://github.com/suitsu31-club/Airi/blob/main/bin/app-server/README.md#settings) |
 | `manage-tool` | Prepares the database, the settings, the event topics and the permissions, and creates the first administrator. | [commands](https://github.com/suitsu31-club/Airi/blob/main/bin/manage-tool/README.md#commands) |
 | The dashboard | The web app: sign-in, account and admin pages. | [environment](https://github.com/suitsu31-club/Airi/blob/main/typescript/dashboard/README.md#environment) |
 
@@ -35,6 +35,7 @@ in to a fresh deployment until it has made the first administrator
 | gRPC `api` | `0.0.0.0:50051` | Any authenticated caller: members' sessions and service accounts. Private by default; safe to publish through a reverse proxy when scripts outside need the API. |
 | gRPC `edge` | `127.0.0.1:50052` | The dashboard only, which presents `EDGE_SECRET`. Never public. |
 | HTTP | `0.0.0.0:8000` | Public: OIDC, SAML, forward-auth and the upstream providers' callback. Publish it on the web origin's host through a reverse proxy, so browsers send it the session cookie. |
+| MCP | `0.0.0.0:8001` | Public, for MCP clients: the [MCP endpoint](mcp.md) and its OAuth metadata. Publish it through a reverse proxy at the URL `@mcp/server` names. Leave it unpublished when nobody uses MCP: without an application listed there it admits nobody. |
 | Health | `0.0.0.0:8080` | Probes: `/livez`, `/readyz`. |
 
 The dashboard is served from the web origin, the one origin `app-server`
@@ -54,7 +55,7 @@ docker build -f docker/dashboard.Dockerfile -t airi-dashboard .
 
 | Image | Runs | Ports |
 |---|---|---|
-| `airi-app-server` | `app-server`; `manage-tool` is beside it | 50051 gRPC `api`, 50052 gRPC `edge`, 8000 HTTP, 8080 health |
+| `airi-app-server` | `app-server`; `manage-tool` is beside it | 50051 gRPC `api`, 50052 gRPC `edge`, 8000 HTTP, 8001 MCP, 8080 health |
 | `airi-dashboard` | the SvelteKit web app on Bun | 3000 (`PORT`) |
 
 CI pushes both to `ghcr.io/<owner>/<repository>-app-server` and

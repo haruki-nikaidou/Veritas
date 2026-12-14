@@ -13,6 +13,7 @@ independently.
 | --------------- | ----------------------------------------------------------- |
 | `grpc`          | Serve each module's `rpc` services over HTTP/2 on two listeners, `api` and `edge` (see [gRPC listeners](#grpc-listeners)). |
 | `http`          | Serve the public HTTP endpoints an external specification defines (OIDC, …) on `HTTP_LISTEN` (see [HTTP listener](#http-listener)). |
+| `mcp`           | Serve the Model Context Protocol endpoint and its OAuth metadata on `MCP_LISTEN` (see [MCP listener](#mcp-listener)). |
 | `consumer`      | Drive each module's event `hooks` from Apache Iggy (one consumer per topic, explicit partition list). |
 | `cron`          | Run each module's `CronJob`s in-process.                    |
 | `all` (default) | All of the above in one process, for small deployments.    |
@@ -37,6 +38,7 @@ Every setting is a flag or an environment variable (`app-server --help`).
 | `GRPC_EDGE_LISTEN` | `127.0.0.1:50052` | `edge` gRPC listener. Loopback unless the web server runs elsewhere. |
 | `EDGE_SECRET` | required in `grpc` and `all` | Secret the web server presents on the `edge` listener: at least 32 printable ASCII characters, e.g. `openssl rand -base64 32`. |
 | `HTTP_LISTEN` | `0.0.0.0:8000` | Public HTTP listener (modes `http` and `all`). |
+| `MCP_LISTEN` | `0.0.0.0:8001` | MCP listener (modes `mcp` and `all`). |
 | `HEALTH_LISTEN` | `0.0.0.0:8080` | HTTP probes, served in every mode. |
 | `SHUTDOWN_TIMEOUT_SECS` | `30` | Time the workers get to drain after SIGTERM. |
 | `LOG_FORMAT` | `text` | `text` or `json`; the filter is `RUST_LOG` (default `info`). |
@@ -91,6 +93,17 @@ The forward-auth endpoints for reverse proxies, `/forward-auth/verify`
 The SAML endpoints, `/saml/metadata`, `/saml/sso`, `/saml/slo` and
 `/saml/deliver`, are served here too; see [SAML 2.0](../../docs/saml.md).
 
+## MCP listener
+
+The Model Context Protocol endpoint `/mcp` (Streamable HTTP, without
+sessions, so any replica answers any request) and its OAuth protected
+resource metadata under `/.well-known/oauth-protected-resource`, served on
+`MCP_LISTEN` by the `mcp` module. Publish it through a reverse proxy at the
+URL the setting `@mcp/server` names. `/mcp` takes an access token of the
+OIDC provider, issued to an application that setting lists; it needs no
+cookie, so its host need not be the web origin's. See
+[MCP server](../../docs/mcp.md).
+
 ## Health
 
 - `GET /livez` on `HEALTH_LISTEN`: 200 while the process answers.
@@ -112,8 +125,9 @@ The SAML endpoints, `/saml/metadata`, `/saml/sso`, `/saml/slo` and
   (`compose_grpc_service`), event handlers (`iggy_consumer`) and cron jobs
   (`cron_job`) from it, one file per worker under `src/worker/`; a missing
   dependency fails to compile.
-- Run the selected workers until SIGTERM or Ctrl-C, then stop the gRPC and
-  HTTP servers and `shutdown()` the consumer and cron runtimes, bounded by
+- Run the selected workers until SIGTERM or Ctrl-C, then stop the gRPC,
+  HTTP and MCP servers and `shutdown()` the consumer and cron runtimes,
+  bounded by
   `SHUTDOWN_TIMEOUT_SECS`.
 - Set up logging (`src/observability.rs`) and health checks
   (`src/health_check.rs`).

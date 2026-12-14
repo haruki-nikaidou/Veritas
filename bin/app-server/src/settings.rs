@@ -79,6 +79,11 @@ pub struct Settings {
     #[arg(long, env = "HTTP_LISTEN", default_value = "0.0.0.0:8000")]
     pub http_listen: SocketAddr,
 
+    /// Address of the MCP listener (modes `mcp` and `all`): the Streamable
+    /// HTTP endpoint `/mcp` and its OAuth protected resource metadata.
+    #[arg(long, env = "MCP_LISTEN", default_value = "0.0.0.0:8001")]
+    pub mcp_listen: SocketAddr,
+
     /// Address of the HTTP liveness and readiness probes (every mode).
     #[arg(long, env = "HEALTH_LISTEN", default_value = "0.0.0.0:8080")]
     pub health_listen: SocketAddr,

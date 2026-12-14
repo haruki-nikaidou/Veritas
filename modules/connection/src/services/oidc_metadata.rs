@@ -49,6 +49,10 @@ pub struct RenderJwks;
 /// The discovery document.
 pub struct RenderDiscovery;
 
+/// The provider's issuer, for a resource server in this process to name as
+/// its authorization server.
+pub struct GetIssuer;
+
 /// The discovery document's path under the issuer.
 pub const DISCOVERY_PATH: &str = "/.well-known/openid-configuration";
 /// The JWKS document's path under the issuer.
@@ -180,6 +184,20 @@ impl Processor<RenderDiscovery> for OidcMetadataService {
             Ok(discovery_document(&config.issuer).to_string())
         })
         .await
+    }
+}
+
+impl Processor<GetIssuer> for OidcMetadataService {
+    type Output = String;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, _: GetIssuer) -> Result<String, Error> {
+        let config = self
+            .config
+            .process(LoadConfig::<ApplicationConnectionConfig>::new())
+            .await?;
+        Ok(config.issuer.as_str().to_owned())
     }
 }
 
