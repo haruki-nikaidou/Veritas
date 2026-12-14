@@ -516,6 +516,6 @@ async fn an_invitation_goes_to_its_unverified_address_once(pool: PgPool) {
     );
     assert_eq!(
         mail(&pool, "ann@example.com").await,
-        [("You're invited to Airi".to_owned(), "html".to_owned())]
+        [("You're invited to Veritas".to_owned(), "html".to_owned())]
     );
 }

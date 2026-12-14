@@ -1,6 +1,6 @@
 [book]
-title = "Airi"
-description = "An identity provider for clubs and small teams, and a template for building your internal services on top of it."
+title = "Veritas"
+description = "An all-in-one homelab for families: one identity for everyone in the house, single sign-on to the services you already run, and more built-in features."
 language = "en"
 src = "docs"
 
@@ -8,6 +8,6 @@ src = "docs"
 build-dir = "target/book"
 
 [output.html]
-git-repository-url = "https://github.com/suitsu31-club/Airi"
-edit-url-template = "https://github.com/suitsu31-club/Airi/edit/main/{path}"
+git-repository-url = "https://github.com/haruki-nikaidou/Veritas"
+edit-url-template = "https://github.com/haruki-nikaidou/Veritas/edit/main/{path}"
 additional-js = ["docs/mermaid-init.js"]

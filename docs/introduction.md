@@ -1,35 +1,40 @@
 # Introduction
 
-Airi is an identity provider for clubs and small teams, and a template for
-building your internal services on top of it. It works two ways:
+Veritas is an all-in-one homelab for families: one identity for everyone in
+the house, single sign-on to the services you already run, and more built-in
+features. [Running Veritas](quick-start.md) covers setting it up.
 
-- **As a service.** An unmodified clone runs as the IdP for one organization:
-  a member directory, groups and roles, sign-in, and single sign-on to your
-  other applications. [Running Airi](quick-start.md) covers it.
-- **As a template.** Write your own modules beside the core ones. They key
-  their data by member ID, react to membership events, and check permissions
-  with the same proof the core modules use.
-  [Building on Airi](template.md) covers it.
+Veritas is built on [Airi](https://github.com/suitsu31-club/Airi), an
+identity provider and a template for building services on top of it. Airi's
+core modules provide the identity: the member directory, sign-in,
+permissions and single sign-on. Veritas's own features are modules beside
+them, and Airi's updates come in by merging upstream;
+[Building on Veritas](template.md) covers both. The chapters on the core
+call it Airi.
 
-## Features
+## Roadmap
+
+{{#include ../README.md:roadmap}}
+
+## Features today
 
 {{#include ../README.md:features}}
 
 ## Modules
 
-Airi's behaviour lives in modules, one crate each under `modules/`. A
+Veritas's behaviour lives in modules, one crate each under `modules/`. A
 module's README is its reference: what it owns, its events, permissions and
-settings.
+settings. All but `example` are Airi's core modules.
 
 | Module | Owns |
 |---|---|
-| [`base`](https://github.com/suitsu31-club/Airi/blob/main/modules/base/README.md) | Errors, configuration, the caller and permission-proof contract |
-| [`mailer`](https://github.com/suitsu31-club/Airi/blob/main/modules/mailer/README.md) | Sending rendered email through a relay |
-| [`notification`](https://github.com/suitsu31-club/Airi/blob/main/modules/notification/README.md) | Messages to a person: channels, templates, preferences, inbox |
-| [`membership`](https://github.com/suitsu31-club/Airi/blob/main/modules/membership/README.md) | Directory, groups, roles and grants, access rules, invitations |
-| [`auth`](https://github.com/suitsu31-club/Airi/blob/main/modules/auth/README.md) | Credentials, sessions, the login flow, upstream login, service accounts |
-| [`connection`](https://github.com/suitsu31-club/Airi/blob/main/modules/connection/README.md) | Application registry, OIDC, SAML, forward-auth, webhooks |
-| [`example`](https://github.com/suitsu31-club/Airi/blob/main/modules/example/README.md) | A worked example of a module of your own: member numbers |
+| [`base`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/base/README.md) | Errors, configuration, the caller and permission-proof contract |
+| [`mailer`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/mailer/README.md) | Sending rendered email through a relay |
+| [`notification`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/notification/README.md) | Messages to a person: channels, templates, preferences, inbox |
+| [`membership`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/membership/README.md) | Directory, groups, roles and grants, access rules, invitations |
+| [`auth`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/auth/README.md) | Credentials, sessions, the login flow, upstream login, service accounts |
+| [`connection`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/connection/README.md) | Application registry, OIDC, SAML, forward-auth, webhooks |
+| [`example`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/example/README.md) | A worked example of a module of your own: member numbers |
 
 ## Stack
 

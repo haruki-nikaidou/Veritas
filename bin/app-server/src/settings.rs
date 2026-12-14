@@ -11,7 +11,10 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 #[derive(Debug, Parser)]
-#[command(version, about = "Runs the Airi modules behind the selected workers")]
+#[command(
+    version,
+    about = "Runs the Veritas modules behind the selected workers"
+)]
 pub struct Settings {
     /// Workers this process runs.
     #[arg(long, env = "APP_MODE", value_enum, default_value_t = Mode::All)]

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "wakuwaku-template-workspace",
+      "name": "veritas",
     },
     "typescript/app-protobuf": {
       "name": "app-protobuf",

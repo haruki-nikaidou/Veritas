@@ -1,26 +1,38 @@
 <p align="center">
-  <img src="typescript/dashboard/static/logo.svg" alt="Airi logo" width="128" height="128">
+  <img src="typescript/dashboard/static/logo.svg" alt="Veritas logo" width="128" height="128">
 </p>
 
-# Airi
+# Veritas
 
-An identity provider for clubs and small teams, and a template for building
-your internal services on top of it.
+An all-in-one homelab for families: one identity for everyone in the house,
+single sign-on to the services you already run, and more built-in features.
 
-Airi works two ways:
+Veritas is built on [Airi](https://github.com/suitsu31-club/Airi), an
+identity provider and a template for building services on top of it. Airi's
+core modules give each member of the household one account, with groups,
+roles and relationship-based permissions; the homelab features are modules
+of Veritas's own beside them.
 
-- **As a service.** An unmodified clone runs as the IdP for one organization:
-  a member directory, groups and roles, sign-in, and single sign-on to your
-  other applications. Start with the [quick start](#quick-start), then
-  [Deployment](docs/deployment.md).
-- **As a template.** Write your own modules beside the core ones. They key
-  their data by member ID, react to membership events, and check permissions
-  with the same proof the core modules use. See
-  [Working from the template](docs/template.md).
+> **Status:** early. The identity core from Airi 0.1 works; the homelab
+> modules on the [roadmap](#roadmap) are not written yet.
 
-> **Status:** 0.1. Milestone [#1](https://github.com/suitsu31-club/Airi/issues/1) is complete; interfaces may still change before 1.0.
+## Roadmap
 
-## Features (0.1)
+<!-- ANCHOR: roadmap -->
+- **Identities:** one account per family member, groups and roles, and
+  permissions checked by relationship (ReBAC) and role (RBAC). From Airi's
+  core modules.
+- **Files:** encrypted file storage on an S3-compatible bucket, such as
+  RustFS.
+- **Torrents:** downloads through a qBittorrent connection.
+- **Media center:** a library with metadata, and age restrictions per member.
+- **Accounting:** household income and expenses, including recurring
+  payments such as the electricity bill and the rent.
+- **External services:** single sign-on over OIDC or SAML to the self-hosted
+  services that support it, such as Vaultwarden and Immich.
+<!-- ANCHOR_END: roadmap -->
+
+## Features today (from Airi)
 
 <!-- ANCHOR: features -->
 - **Directory:** members with lifecycle states, nested groups, roles and
@@ -78,11 +90,11 @@ signed in as the administrator; the admin console is at `/admin`.
 [mdBook](https://rust-lang.github.io/mdBook/): `mdbook serve --open` from the
 repository root.
 
-- **Running Airi:** [deployment](docs/deployment.md),
+- **Running Veritas:** [deployment](docs/deployment.md),
   [forward-auth](docs/forward-auth.md), [SAML 2.0](docs/saml.md).
-- **Building on Airi:** [working from the template](docs/template.md),
-  [adding a module](docs/add-a-module.md).
-- **Developing Airi:** [build and test](docs/build-and-test.md),
+- **Building on Veritas:** [working from the template](docs/template.md)
+  (taking Airi's updates), [adding a module](docs/add-a-module.md).
+- **Developing Veritas:** [build and test](docs/build-and-test.md),
   [continuous integration](docs/ci.md),
   [documentation](docs/documentation.md).
 

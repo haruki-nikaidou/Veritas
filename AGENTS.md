@@ -1,8 +1,10 @@
 # AGENTS.md
 
-A Rust backend built on [wakuwaku](https://www.wakuwaku.rs/en), plus a Bun
-workspace for the frontend. Every module looks the same, so code can be
-navigated mechanically.
+Veritas, an all-in-one homelab for families, built from the
+[Airi](https://github.com/suitsu31-club/Airi) template: a Rust backend on
+[wakuwaku](https://www.wakuwaku.rs/en), plus a Bun workspace for the
+frontend. Every module looks the same, so code can be navigated
+mechanically.
 
 ## Core idea
 
@@ -24,7 +26,7 @@ bin/              # Rust binaries: wiring only, no business logic
   app-server/     # runs modules behind pluggable workers (gRPC, HTTP, consumer, cron)
   manage-tool/    # CLI: migrations, config seeding, admin tasks
 conformance/      # the OpenID conformance suite against Airi, run by hand
-docs/             # the book (mdBook): running, building on, and developing Airi
+docs/             # the book (mdBook): running, building on, and developing Veritas
 lib/
   app_protobuf/   # generated gRPC/protobuf types + shared conversions (Rust)
 modules/          # business logic, one crate per feature; `base` is the template

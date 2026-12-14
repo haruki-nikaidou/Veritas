@@ -32,7 +32,7 @@ use clap::{Parser, Subcommand};
 use std::process::ExitCode;
 
 #[derive(Debug, Parser)]
-#[command(version, about = "Prepares and administers an Airi deployment")]
+#[command(version, about = "Prepares and administers a Veritas deployment")]
 struct Cli {
     #[command(subcommand)]
     command: Command,

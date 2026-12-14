@@ -68,9 +68,9 @@ pub struct SiteMetadataConfig {
 impl Default for SiteMetadataConfig {
     fn default() -> Self {
         Self {
-            site_name: "Airi".to_owned(),
+            site_name: "Veritas".to_owned(),
             site_description:
-                "Open-source IdP for clubs and small business. This is the default description. Change the description to start yours."
+                "An all-in-one homelab for families. This is the default description. Change the description to start yours."
                     .to_owned(),
             site_register_mode: RegisterMode::default(),
             default_locale: "en".to_owned(),
