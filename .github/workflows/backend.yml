@@ -1,7 +1,6 @@
 name: Backend
 
-# On every tag of a commit on main: the Rust checks, then the app-server image,
-# pushed to GHCR.
+# On every tag of a commit on main: the Rust checks.
 on:
   push:
     tags: ["**"]
@@ -72,12 +71,3 @@ jobs:
       - name: Service logs
         if: failure()
         run: docker compose -f compose.test.yaml logs --no-color
-
-  image:
-    needs: rust
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/image.yml
-    with:
-      image: app-server

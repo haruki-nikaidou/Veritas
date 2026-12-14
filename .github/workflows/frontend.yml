@@ -1,7 +1,6 @@
 name: Frontend
 
-# On every tag of a commit on main: the TypeScript checks, then the dashboard
-# image, pushed to GHCR.
+# On every tag of a commit on main: the TypeScript checks.
 on:
   push:
     tags: ["**"]
@@ -48,12 +47,3 @@ jobs:
             || { git status --short -- typescript/app-protobuf/src/generated; exit 1; }
       - name: Type check every package
         run: bun run check
-
-  image:
-    needs: typescript
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/image.yml
-    with:
-      image: dashboard
