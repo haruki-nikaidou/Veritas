@@ -63,8 +63,7 @@ CI pushes both to `ghcr.io/<owner>/<repository>-app-server` and
 
 | Pushed by | Tags |
 |---|---|
-| a merge to `main` | `main`, `sha-<short commit>` |
-| a tag on `main` | the tag's name, `latest`; for `vX.Y.Z` also `X.Y.Z` and `X.Y` |
+| a tag on `main` | the tag's name, `sha-<short commit>`, `latest`; for `vX.Y.Z` also `X.Y.Z` and `X.Y` |
 
 Both are configured through the environment their programs read (the
 references above). Run `manage-tool` by naming it after the image:

@@ -1,28 +1,10 @@
 name: Backend
 
-# After a merge to main that changes the backend, and on every tag of a commit
-# on main: the Rust checks, then the app-server image, pushed to GHCR. The
-# paths are what docker/app-server.Dockerfile.dockerignore lets in, plus what
-# the checks read. Tag pushes ignore them.
+# On every tag of a commit on main: the Rust checks, then the app-server image,
+# pushed to GHCR.
 on:
   push:
-    branches: [main]
     tags: ["**"]
-    paths:
-      - Cargo.toml
-      - Cargo.lock
-      - rust-toolchain.toml
-      - .sqlx/**
-      - bin/**
-      - lib/**
-      - modules/**
-      - proto/**
-      - migrations/**
-      - scripts/**
-      - compose.test.yaml
-      - docker/app-server.Dockerfile*
-      - .github/workflows/backend.yml
-      - .github/workflows/image.yml
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -47,11 +29,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-        if: github.ref_type == 'tag'
         with:
           fetch-depth: 0
       - name: The tag points at a commit of main
-        if: github.ref_type == 'tag'
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
             || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }

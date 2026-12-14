@@ -46,7 +46,7 @@ fresh database of its own.
 
 ## Checks
 
-CI runs these only after a merge to `main` ([Continuous integration](ci.md)),
+CI runs these only on tags ([Continuous integration](ci.md)),
 so run the ones your change touches before pushing, with the environment
 above:
 

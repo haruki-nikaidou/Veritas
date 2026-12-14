@@ -29,14 +29,13 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # main gets `main` and `sha-<short>`; a tag gets its name, `latest`, and
-      # for vX.Y.Z also `X.Y.Z` and `X.Y`.
+      # A tag gets its name, `sha-<short>`, `latest`, and for vX.Y.Z also
+      # `X.Y.Z` and `X.Y`.
       - id: meta
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}-${{ inputs.image }}
           tags: |
-            type=ref,event=branch
             type=sha
             type=ref,event=tag
             type=semver,pattern={{version}}
