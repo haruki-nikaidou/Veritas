@@ -19,8 +19,8 @@ bun install
 
 `--bun` runs the dashboard's build and dev server under Bun, the runtime
 production uses. After changing `proto/`, run `bun run generate:proto`: the
-generated TypeScript code is never edited by hand. The container images are
-in [Deployment](deployment.md#container-images).
+generated TypeScript code is never edited by hand. The Nix packages and the
+container images are in [Deployment](deployment.md#nix).
 
 ## Test services
 

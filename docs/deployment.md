@@ -42,6 +42,32 @@ The dashboard is served from the web origin, the one origin `app-server`
 sends browsers to and the session cookie and passkeys are bound to. It
 shares `EDGE_SECRET` with `app-server`.
 
+## Nix
+
+The flake at the repository root builds the three programs from source:
+
+| Package | Holds |
+|---|---|
+| `app-server` | `bin/app-server` and `bin/manage-tool` |
+| `dashboard` | `bin/veritas-dashboard`, which runs the built dashboard on Bun |
+| `default` | both of the above |
+
+```sh
+nix build github:haruki-nikaidou/Veritas#app-server
+nix build github:haruki-nikaidou/Veritas#dashboard
+```
+
+Both are configured through the environment their programs read (the
+references above); `veritas-dashboard` also reads `HOST` and `PORT` for its
+listener ([adapter-bun](https://svelte.dev/docs/kit/adapter-bun)). The flake
+holds packages only: PostgreSQL, Redis, Iggy and the services' units are the
+host's to set up, with `manage-tool`'s four commands run before `app-server`
+starts on every deploy.
+
+Rust comes from [rust-overlay](https://github.com/oxalica/rust-overlay) at
+the version `rust-toolchain.toml` pins. After a change to `bun.lock`, update
+`outputHash` in `nix/dashboard.nix`: the build prints the new one.
+
 ## Container images
 
 [`docker/`](https://github.com/suitsu31-club/Airi/tree/main/docker) builds
@@ -57,14 +83,6 @@ docker build -f docker/dashboard.Dockerfile -t airi-dashboard .
 |---|---|---|
 | `airi-app-server` | `app-server`; `manage-tool` is beside it | 50051 gRPC `api`, 50052 gRPC `edge`, 8000 HTTP, 8001 MCP, 8080 health |
 | `airi-dashboard` | the SvelteKit web app on Bun | 3000 (`PORT`) |
-
-CI pushes both to `ghcr.io/<owner>/<repository>-app-server` and
-`ghcr.io/<owner>/<repository>-dashboard`, lowercased
-(`ghcr.io/suitsu31-club/airi-app-server` here):
-
-| Pushed by | Tags |
-|---|---|
-| a tag on `main` | the tag's name, `sha-<short commit>`, `latest`; for `vX.Y.Z` also `X.Y.Z` and `X.Y` |
 
 Both are configured through the environment their programs read (the
 references above). Run `manage-tool` by naming it after the image:
