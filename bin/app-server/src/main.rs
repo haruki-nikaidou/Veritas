@@ -23,6 +23,10 @@
 #![deny(clippy::expect_used)]
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
+// The consumer worker's future nests one `IggyConsumerRegisterCenter` per
+// event a hook handles; a release build computes its layout past the default
+// query depth.
+#![recursion_limit = "256"]
 
 mod dependencies;
 mod health_check;
