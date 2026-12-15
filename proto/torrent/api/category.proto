@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+// The categories members file torrents under. Not qBittorrent's categories.
+service CategoryService {
+  // Every category, ordered by name. `torrents.base`.
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
+  // `torrents.base` and `torrents.manage`. `ALREADY_EXISTS`: the name is
+  // taken, whatever its case.
+  rpc CreateCategory(CreateCategoryRequest) returns (CreateCategoryResponse);
+  // `torrents.base` and `torrents.manage`. `ALREADY_EXISTS` as above.
+  rpc RenameCategory(RenameCategoryRequest) returns (RenameCategoryResponse);
+  // `torrents.base` and `torrents.manage`. Its torrents become
+  // uncategorized.
+  rpc DeleteCategory(DeleteCategoryRequest) returns (DeleteCategoryResponse);
+}
+
+message Category {
+  string id = 1;
+  string name = 2; // trimmed, 1 to 64 characters
+}
+
+message ListCategoriesRequest {}
+message ListCategoriesResponse { repeated Category categories = 1; }
+
+message CreateCategoryRequest { string name = 1; }
+message CreateCategoryResponse { Category category = 1; }
+
+message RenameCategoryRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RenameCategoryResponse { Category category = 1; }
+
+message DeleteCategoryRequest { string id = 1; }
+message DeleteCategoryResponse {}

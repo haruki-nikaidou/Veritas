@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE \"torrent\".\"category\" SET \"name\" = $2 WHERE \"id\" = $1\n            RETURNING \"id\" AS \"id: CategoryId\", \"name\", \"created_at\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: CategoryId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "torrent.category",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.category",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.category",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "513f3504bd7ef2ebc8966aac50f8369ed2284a46aa093447bd0c2b8651b3d529"
+}

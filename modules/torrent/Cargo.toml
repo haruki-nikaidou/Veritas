@@ -1,0 +1,71 @@
+[package]
+name = "torrent"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# The backend: tables, search index, services, gRPC handlers. app-server and manage-tool.
+server = [
+    "dep:base",
+    "dep:membership",
+    "dep:rebac",
+    "dep:wakuwaku",
+    "dep:sqlx",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:uuid",
+    "dep:time",
+    "dep:anyhow",
+]
+# The agent beside qBittorrent. torrent-agent.
+agent = ["dep:qbit-rs", "dep:reqwest", "dep:serde", "tonic/tls-aws-lc", "tonic/tls-native-roots"]
+
+[dependencies]
+# Internal
+app_protobuf = { path = "../../lib/app_protobuf" }
+
+# Framework
+kanau = { workspace = true }
+
+# gRPC / transport
+tonic = { workspace = true }
+
+# Runtime
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+tokio-util = { workspace = true }
+
+# Data types
+url = { workspace = true }
+
+# Errors
+thiserror = { workspace = true }
+
+# Tracing
+tracing = { workspace = true }
+
+# server
+base = { path = "../base", optional = true }
+membership = { path = "../membership", optional = true }
+rebac = { path = "../../lib/rebac", optional = true }
+wakuwaku = { workspace = true, optional = true }
+sqlx = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+time = { workspace = true, optional = true }
+anyhow = { workspace = true, optional = true }
+
+# agent
+qbit-rs = { workspace = true, optional = true }
+# `cookies`: qBittorrent's `sync/maindata` answers deltas to a session only.
+reqwest = { workspace = true, optional = true, features = ["cookies"] }
+
+[dev-dependencies]
+redis = { workspace = true }
+serde_json = { workspace = true }
+# `tokio::time::pause` for the timeouts of the hub.
+tokio = { workspace = true, features = ["test-util"] }

@@ -3,10 +3,10 @@
 //! - **Liveness**: the process answers. `GET /livez` on the health listener
 //!   returns 200 whenever the runtime can serve a request.
 //! - **Readiness**: the workers are started, no shutdown is in progress, and
-//!   every shared dependency (PostgreSQL primary and replica, Redis, Iggy)
-//!   answered its last probe. `GET /readyz` returns 200 or 503, and the gRPC
-//!   listener serves the same answer as the overall (`""`) status of
-//!   `grpc.health.v1.Health`.
+//!   every shared dependency (PostgreSQL primary and replica, Redis, Iggy,
+//!   Meilisearch) answered its last probe. `GET /readyz` returns 200 or 503,
+//!   and the gRPC listener serves the same answer as the overall (`""`)
+//!   status of `grpc.health.v1.Health`.
 //!
 //! The dependencies are probed in the background every [`PROBE_INTERVAL`],
 //! so a probe request never touches them.
@@ -25,6 +25,7 @@ use tokio_util::sync::CancellationToken;
 use tonic_health::ServingStatus;
 use tonic_health::pb::health_server::{Health, HealthServer};
 use wakuwaku::deps::iggy::prelude::{IggyClient, SystemClient};
+use wakuwaku::deps::meilisearch_sdk::client::Client as MeiliClient;
 
 /// Time between two probes of the dependencies.
 pub const PROBE_INTERVAL: Duration = Duration::from_secs(5);
@@ -39,6 +40,7 @@ pub struct HealthCheck {
     pg_read: Option<PgPool>,
     redis: ConnectionManager,
     iggy: Arc<IggyClient>,
+    meili: MeiliClient,
     ready: Arc<watch::Sender<bool>>,
 }
 
@@ -50,6 +52,7 @@ impl HealthCheck {
             pg_read: deps.has_read_replica.then(|| deps.pg_read.clone()),
             redis: deps.redis.clone(),
             iggy: deps.iggy.clone(),
+            meili: deps.meili.clone(),
             ready: Arc::new(watch::channel(false).0),
         }
     }
@@ -120,8 +123,9 @@ impl HealthCheck {
         let ping = redis::cmd("PING");
         let redis = probe("redis", ping.query_async::<()>(&mut redis));
         let iggy = probe("iggy", self.iggy.ping());
-        let (pg, pg_read, redis, iggy) = tokio::join!(pg, pg_read, redis, iggy);
-        pg.and(pg_read).and(redis).and(iggy)
+        let meili = probe("meilisearch", async { self.meili.health().await.map(drop) });
+        let (pg, pg_read, redis, iggy, meili) = tokio::join!(pg, pg_read, redis, iggy, meili);
+        pg.and(pg_read).and(redis).and(iggy).and(meili)
     }
 }
 

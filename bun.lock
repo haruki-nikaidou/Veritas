@@ -77,6 +77,43 @@
         "typescript": "^6.0.3",
       },
     },
+    "typescript/torrent-manager": {
+      "name": "torrent-manager",
+      "version": "0.0.1",
+      "dependencies": {
+        "app-protobuf": "workspace:*",
+        "grpc-client": "workspace:*",
+      },
+      "devDependencies": {
+        "@fontsource-variable/noto-sans": "^5.3.0",
+        "@inlang/paraglide-js": "^3.2.2",
+        "@sveltejs/adapter-bun": "^1.0.1",
+        "@sveltejs/kit": "^3.2.0",
+        "@sveltejs/vite-devtools-svelte": "^0.11.0",
+        "@sveltejs/vite-plugin-svelte": "^7.3.1",
+        "@tabler/icons-svelte": "^3.55.0",
+        "@tailwindcss/forms": "^0.5.11",
+        "@tailwindcss/typography": "^0.5.20",
+        "@tailwindcss/vite": "^4.3.5",
+        "@vitejs/devtools": "^0.8.3",
+        "@vitejs/devtools-oxc": "^0.8.3",
+        "@vitejs/devtools-rolldown": "^0.8.3",
+        "@vitejs/devtools-vite": "^0.8.3",
+        "@vitejs/devtools-vitest": "^0.8.3",
+        "bits-ui": "^2.20.0",
+        "cn": "^0.5.0",
+        "mode-watcher": "^1.1.0",
+        "shadcn-svelte": "^1.8.2",
+        "svelte": "^5.57.3",
+        "svelte-check": "^4.7.8",
+        "svelte-sonner": "^1.2.0",
+        "tailwind-variants": "^3.3.0",
+        "tailwindcss": "^4.3.5",
+        "tw-animate-css": "^1.4.0",
+        "typescript": "^6.0.3",
+        "vite": "^8.3.8",
+      },
+    },
   },
   "trustedDependencies": [
     "grpc-tools",
@@ -725,6 +762,8 @@
 
     "tinyglobby": ["tinyglobby@0.2.17", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.4" } }, "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g=="],
 
+    "torrent-manager": ["torrent-manager@workspace:typescript/torrent-manager"],
+
     "totalist": ["totalist@3.0.1", "", {}, "sha512-sf4i37nQ2LBx4m3wB74y+ubopq6W/dIzXg0FDGjsYnZHVa1Da8FH853wlL2gtUhg+xJXjfk3kUZS3BRoQeoQBQ=="],
 
     "tr46": ["tr46@0.0.3", "", {}, "sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw=="],
@@ -838,6 +877,8 @@
     "shadcn-svelte/commander": ["commander@14.0.3", "", {}, "sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw=="],
 
     "sharp/semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
+
+    "torrent-manager/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "mlly/pkg-types/confbox": ["confbox@0.1.8", "", {}, "sha512-RMtmw0iFkeR4YV+fUOSucriAQNb9g8zFR52MWCtl+cCZOFRNL6zeB395vPzFhEjjn4fMxXudmELnl/KF/WrK6w=="],
 

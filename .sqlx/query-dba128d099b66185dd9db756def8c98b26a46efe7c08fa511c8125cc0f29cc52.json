@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \"info_hash\" AS \"info_hash: InfoHash\"\n            FROM \"torrent\".\"torrent\" WHERE \"category_id\" = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "info_hash: InfoHash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.torrent",
+            "name": "info_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "dba128d099b66185dd9db756def8c98b26a46efe7c08fa511c8125cc0f29cc52"
+}

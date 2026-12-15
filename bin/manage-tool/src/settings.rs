@@ -8,8 +8,10 @@ use sqlx::postgres::PgPoolOptions;
 use std::sync::Arc;
 use std::time::Duration;
 use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
-use wakuwaku::entity::ReadWrite;
+use wakuwaku::deps::meilisearch_sdk::client::Client as MeiliClient;
+use wakuwaku::entity::meilisearch::MeiliSource;
 use wakuwaku::entity::redis::RedisSource;
+use wakuwaku::entity::{Db, ReadWrite};
 use wakuwaku::iggy::Publisher;
 
 #[derive(Debug, clap::Args)]
@@ -79,5 +81,29 @@ impl Iggy {
     pub async fn publisher(&self) -> anyhow::Result<Publisher> {
         let client = self.connect().await?;
         Publisher::new(Arc::new(client), &self.iggy_stream).context("parsing IGGY_STREAM")
+    }
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Meilisearch {
+    /// Meilisearch, e.g. `http://127.0.0.1:7700`.
+    #[arg(long, env = "MEILISEARCH_URL")]
+    pub meilisearch_url: String,
+
+    /// An API key that may create, swap and delete indexes, change settings,
+    /// write documents and read tasks.
+    #[arg(long, env = "MEILISEARCH_API_KEY", hide_env_values = true)]
+    pub meilisearch_api_key: Option<String>,
+}
+
+impl Meilisearch {
+    /// Does not connect until used.
+    pub fn connect(&self) -> anyhow::Result<Db<MeiliSource, ReadWrite>> {
+        let client = MeiliClient::new(
+            self.meilisearch_url.as_str(),
+            self.meilisearch_api_key.as_deref(),
+        )
+        .context("building the Meilisearch client (MEILISEARCH_URL)")?;
+        Ok(Db::new(MeiliSource::new(client)))
     }
 }

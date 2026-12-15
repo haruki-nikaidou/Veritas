@@ -49,6 +49,7 @@ export default async function globalSetup(): Promise<void> {
 	manage('config', 'set', '@base/site_metadata', JSON.stringify({ web_origin: WEB_ORIGIN }));
 	manage('config', 'set', '@connection/application_connection', JSON.stringify({ issuer: ISSUER }));
 	manage('iggy', 'provision');
+	manage('search', 'provision');
 	manage('permissions', 'sync');
 
 	const pids = [start(APP_SERVER, [], env, 'app-server.log')];

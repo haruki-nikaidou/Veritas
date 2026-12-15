@@ -29,6 +29,8 @@ export function serverEnv(): NodeJS.ProcessEnv {
 		REDIS_URL: 'redis://127.0.0.1:16379/15',
 		IGGY_URL: 'iggy://iggy:iggy@127.0.0.1:18090',
 		IGGY_STREAM: `airi_e2e_${Date.now()}`,
+		MEILISEARCH_URL: 'http://127.0.0.1:17700',
+		MEILISEARCH_API_KEY: 'airi-test-master-key',
 		EDGE_SECRET,
 		// Webhook deliveries are signed with it; unset, their job logs an error every run.
 		MAILER_SECRET_KEY: Buffer.from('e2e-mailer-secret-key-0123456789').toString('base64'),

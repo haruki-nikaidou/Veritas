@@ -106,3 +106,12 @@ pub mod example {
         tonic::include_proto!("app.example.api");
     }
 }
+
+/// The `torrent` module: `proto/torrent/`.
+pub mod torrent {
+    /// The `api` services: callable by any authenticated caller, each call
+    /// guarded by the permission proof.
+    pub mod api {
+        tonic::include_proto!("app.torrent.api");
+    }
+}

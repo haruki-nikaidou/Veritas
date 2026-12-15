@@ -339,8 +339,9 @@ impl UpstreamService {
         return_to: &str,
         purpose: UpstreamPurpose,
     ) -> Result<Authorization, UpstreamError> {
-        let return_to =
-            return_target::normalize(&site.web_origin, return_to).ok_or(Error::InvalidInput)?;
+        // The callback only lands on pages of the web frontend.
+        let return_to = return_target::normalize(&site.web_origin, &[], return_to)
+            .ok_or(Error::InvalidInput)?;
         let provider = self.enabled_provider(provider).await?;
         // Fails now, rather than at the callback, without a key or with the
         // wrong one.

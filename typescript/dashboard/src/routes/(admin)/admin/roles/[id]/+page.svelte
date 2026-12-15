@@ -128,6 +128,17 @@
 											{/if}
 										</FormDialog>
 									{/if}
+									{#if !role.privileged && can(data.abilities, 'membership.service_accounts.read')}
+										<FormDialog
+											action="?/grant_service_account"
+											label={m.role_grant_service_account()}
+											title={m.role_grant_service_account_title({ role: role.name })}
+											submit={m.grant_create()}
+										>
+											<UsernameField id="grant-service-account-username" />
+											<WindowFields id="grant-service-account" />
+										</FormDialog>
+									{/if}
 									{#if !role.privileged}
 										<FormDialog
 											action="?/grant_group"

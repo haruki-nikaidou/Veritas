@@ -1,0 +1,25 @@
+[package]
+name = "torrent-agent"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Internal
+torrent = { path = "../../modules/torrent", features = ["agent"] }
+
+# Runtime
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+
+# Configuration
+clap = { workspace = true }
+url = { workspace = true }
+
+# Errors
+anyhow = { workspace = true }
+
+# Observability
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

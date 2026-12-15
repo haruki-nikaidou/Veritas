@@ -15,5 +15,10 @@ export const variables = defineEnvVars({
 		// Optional here: the build runs this validation too, and a secret has no
 		// business being in the build environment.
 		schema: (value) => value || undefined
+	},
+	SESSION_COOKIE_DOMAIN: {
+		description:
+			'`Domain` of the session cookie, e.g. `example.com`. Set it when first-party apps on sibling hosts (the torrent manager) share the login; unset, the cookie stays on this host.',
+		schema: (value) => value || undefined
 	}
 });

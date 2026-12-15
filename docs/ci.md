@@ -7,7 +7,7 @@ repository:
 
 | Workflow | Checks |
 |---|---|
-| `backend.yml` | format, clippy, the migrations, the offline query data, the Rust tests |
+| `backend.yml` | format, clippy, the migrations, the offline query data, the Rust tests (against PostgreSQL, Redis, Iggy and Meilisearch) |
 | `frontend.yml` | the generated protobuf code is current, `bun run check` in every package |
 
 Both fail unless the tag points at a commit on `main`. Neither publishes

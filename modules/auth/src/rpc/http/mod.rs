@@ -4,9 +4,11 @@
 //!
 //! `auth` owns the cookies' names and formats. Both hold a token (a prefix
 //! and 43 base64url characters), and both have the attributes `HttpOnly;
-//! Secure; SameSite=Lax; Path=/`, without `Domain`, as the `__Host-` prefix
-//! requires. The web server sets them; Rust reads them, and clears the
-//! binding cookie once its callback has used it.
+//! Secure; SameSite=Lax; Path=/`. The session cookie also carries `Domain`
+//! when the web server is given `SESSION_COOKIE_DOMAIN`, so first-party apps
+//! on sibling hosts share the login; the upstream binding cookie never does,
+//! as its `__Host-` prefix requires. The web server sets them; Rust reads
+//! them, and clears the binding cookie once its callback has used it.
 //!
 //! - [`SESSION_COOKIE`]: the session token, set when a sign-in completes,
 //!   read by `connection`'s `/authorize` ([`session_token`]);
@@ -26,7 +28,7 @@ use axum::http::HeaderMap;
 use axum::http::header::COOKIE;
 
 /// The name of the session cookie.
-pub const SESSION_COOKIE: &str = "__Host-airi_session";
+pub const SESSION_COOKIE: &str = "__Secure-airi_session";
 
 /// The name of the cookie binding an upstream authorization to the browser
 /// that began it, as a literal for [`CLEAR_UPSTREAM_BINDING`].

@@ -1,3 +1,4 @@
+import { SESSION_COOKIE_DOMAIN } from '$app/env/private';
 import { error, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { SessionServiceDefinition } from 'app-protobuf/auth/api/session';
 import { MemberServiceDefinition, type Member } from 'app-protobuf/membership/api/member';
@@ -6,21 +7,25 @@ import { ClientError, Status, type Backend, type Clients, type EndUser } from 'g
 /**
  * The session cookie. `auth` owns its name and format
  * (`modules/auth/src/rpc/http/mod.rs`), because Rust reads it too: `ses_`
- * and 43 base64url characters, `HttpOnly; Secure; SameSite=Lax; Path=/`.
+ * and 43 base64url characters, `HttpOnly; Secure; SameSite=Lax; Path=/`,
+ * with `Domain` when `SESSION_COOKIE_DOMAIN` is set.
  */
-export const SESSION_COOKIE = '__Host-airi_session';
+export const SESSION_COOKIE = '__Secure-airi_session';
 
 const SESSION_TOKEN = /^ses_[A-Za-z0-9_-]{43}$/;
 
+/** Where the cookie is sent: this host, or every host under `SESSION_COOKIE_DOMAIN`. */
+const scope = SESSION_COOKIE_DOMAIN === undefined ? {} : { domain: SESSION_COOKIE_DOMAIN };
+
 /** Keep the session `token` in the browser, until `expires` when known. */
 export function setSessionCookie(cookies: Cookies, token: string, expires: Date | undefined) {
-	cookies.set(SESSION_COOKIE, token, { path: '/', httpOnly: true, secure: true, sameSite: 'lax', expires });
+	cookies.set(SESSION_COOKIE, token, { path: '/', httpOnly: true, secure: true, sameSite: 'lax', expires, ...scope });
 }
 
 /** Forget the session cookie. */
 export function clearSessionCookie(cookies: Cookies) {
-	// `__Host-` needs `Secure` and `Path=/` on the removal too.
-	cookies.delete(SESSION_COOKIE, { path: '/', secure: true });
+	// A removal only matches with the `Domain` the cookie was set with; `__Secure-` needs `Secure` on it too.
+	cookies.delete(SESSION_COOKIE, { path: '/', secure: true, ...scope });
 }
 
 /**

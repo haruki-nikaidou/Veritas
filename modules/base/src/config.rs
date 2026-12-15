@@ -63,6 +63,10 @@ pub struct SiteMetadataConfig {
     /// Origin of the web frontend. Browsers are redirected to its pages
     /// (sign-in, consent) and to no other origin.
     pub web_origin: WebOrigin,
+    /// Origins of the other first-party web apps (the torrent manager). A
+    /// sign-in may return to their pages; they read the session cookie, so
+    /// each is a host under the web server's `SESSION_COOKIE_DOMAIN`.
+    pub app_origins: Vec<WebOrigin>,
 }
 
 impl Default for SiteMetadataConfig {
@@ -76,6 +80,7 @@ impl Default for SiteMetadataConfig {
             default_locale: "en".to_owned(),
             // The development server of the web frontend.
             web_origin: WebOrigin("http://localhost:5173".to_owned()),
+            app_origins: Vec::new(),
         }
     }
 }

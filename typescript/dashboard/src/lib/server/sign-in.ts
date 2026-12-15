@@ -112,7 +112,10 @@ export async function completeSignIn(event: RequestEvent, flow: string): Promise
 		setSessionCookie(event.cookies, completed.sessionToken, completed.sessionExpiresAt);
 	}
 	clearFlow(event.cookies);
-	redirect(303, completed.returnTo ?? '/account');
+	const target = completed.returnTo ?? '/account';
+	// app-server returns a URL only for an origin listed in `app_origins`.
+	if (/^https?:\/\//.test(target)) redirect(303, target, { external: [new URL(target).origin] });
+	redirect(303, target);
 }
 
 /**

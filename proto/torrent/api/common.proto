@@ -1,0 +1,223 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+import "google/protobuf/empty.proto";
+
+// Messages the torrent services and the agent link share. Times are Unix
+// seconds and speeds bytes per second, as qBittorrent reports them.
+
+enum TorrentState {
+  TORRENT_STATE_UNSPECIFIED = 0; // qBittorrent `unknown`
+  TORRENT_STATE_ERROR = 1;
+  TORRENT_STATE_MISSING_FILES = 2;
+  TORRENT_STATE_UPLOADING = 3;
+  TORRENT_STATE_STOPPED_UP = 4; // pausedUP / stoppedUP
+  TORRENT_STATE_QUEUED_UP = 5;
+  TORRENT_STATE_STALLED_UP = 6;
+  TORRENT_STATE_CHECKING_UP = 7;
+  TORRENT_STATE_FORCED_UP = 8;
+  TORRENT_STATE_ALLOCATING = 9;
+  TORRENT_STATE_DOWNLOADING = 10;
+  TORRENT_STATE_META_DL = 11;
+  TORRENT_STATE_STOPPED_DL = 12; // pausedDL / stoppedDL
+  TORRENT_STATE_QUEUED_DL = 13;
+  TORRENT_STATE_STALLED_DL = 14;
+  TORRENT_STATE_CHECKING_DL = 15;
+  TORRENT_STATE_FORCED_DL = 16;
+  TORRENT_STATE_CHECKING_RESUME_DATA = 17;
+  TORRENT_STATE_MOVING = 18;
+}
+
+// A torrent as qBittorrent reports it.
+message Torrent {
+  string info_hash = 1; // qBittorrent's torrent ID: 40 lowercase hex
+  string name = 2;
+  TorrentState state = 3;
+  double progress = 4; // 0..1
+  int64 size = 5; // bytes selected for download
+  int64 total_size = 6;
+  int64 downloaded = 7;
+  int64 uploaded = 8;
+  int64 amount_left = 9;
+  int64 download_speed = 10;
+  int64 upload_speed = 11;
+  int64 eta_seconds = 12; // 8640000: unknown
+  double ratio = 13;
+  int32 seeds_connected = 14;
+  int32 seeds_total = 15;
+  int32 leechers_connected = 16;
+  int32 leechers_total = 17;
+  string category = 18; // qBittorrent's category; empty: none
+  repeated string tags = 19; // qBittorrent's tags
+  string save_path = 20;
+  string content_path = 21;
+  string tracker = 22;
+  int64 added_at = 23;
+  int64 completed_at = 24; // <= 0: not completed
+  int64 last_activity_at = 25;
+  int64 download_limit = 26; // <= 0: unlimited
+  int64 upload_limit = 27; // <= 0: unlimited
+  int32 priority = 28; // queue position; <= 0: not queued
+  bool force_start = 29;
+  bool sequential_download = 30;
+  bool private = 31;
+  double availability = 32;
+}
+
+message TransferInfo {
+  int64 download_speed = 1;
+  int64 upload_speed = 2;
+  int64 downloaded_session = 3;
+  int64 uploaded_session = 4;
+  int64 download_limit = 5; // 0: unlimited
+  int64 upload_limit = 6; // 0: unlimited
+  bool alt_speed_enabled = 7;
+  int64 free_space = 8;
+  string connection_status = 9; // connected | firewalled | disconnected
+  int64 dht_nodes = 10;
+}
+
+// A category of qBittorrent: not one of the torrent manager's own.
+message QbCategory {
+  string name = 1;
+  string save_path = 2;
+}
+
+message QbCategoryList { repeated QbCategory categories = 1; }
+message TagList { repeated string tags = 1; }
+
+enum FilePriority {
+  FILE_PRIORITY_DO_NOT_DOWNLOAD = 0;
+  FILE_PRIORITY_NORMAL = 1;
+  FILE_PRIORITY_HIGH = 6;
+  FILE_PRIORITY_MAXIMAL = 7;
+}
+
+message Tracker {
+  string url = 1;
+  int32 tier = 2;
+  int32 status = 3; // qBittorrent's 0..4
+  string message = 4;
+  int32 peers = 5;
+  int32 seeds = 6;
+  int32 leechers = 7;
+  int32 downloaded = 8;
+}
+
+message TorrentFile {
+  uint32 index = 1;
+  string name = 2;
+  int64 size = 3;
+  double progress = 4;
+  FilePriority priority = 5;
+  double availability = 6;
+}
+
+message TorrentProperties {
+  string save_path = 1;
+  string comment = 2;
+  string created_by = 3;
+  int64 created_at = 4;
+  int64 piece_size = 5;
+  int32 pieces_have = 6;
+  int32 pieces_total = 7;
+  int64 total_wasted = 8;
+  int64 time_elapsed_seconds = 9;
+  int64 seeding_time_seconds = 10;
+  int32 connections = 11;
+  int32 connections_limit = 12;
+  int64 download_speed_avg = 13;
+  int64 upload_speed_avg = 14;
+  int64 reannounce_seconds = 15;
+}
+
+message TorrentDetail {
+  TorrentProperties properties = 1;
+  repeated Tracker trackers = 2;
+  repeated TorrentFile files = 3;
+}
+
+message Peer {
+  string address = 1; // ip:port
+  string client = 2;
+  string country_code = 3;
+  string connection = 4;
+  string flags = 5;
+  double progress = 6;
+  int64 download_speed = 7;
+  int64 upload_speed = 8;
+  int64 downloaded = 9;
+  int64 uploaded = 10;
+  double relevance = 11;
+}
+
+message PeerList { repeated Peer peers = 1; }
+
+message TorrentFileUpload {
+  string filename = 1;
+  bytes data = 2; // at most 8 MiB
+}
+
+message TorrentSource {
+  oneof kind {
+    string url = 1; // http(s) URL of a .torrent file, or a magnet: URI
+    TorrentFileUpload file = 2;
+  }
+}
+
+message AddOptions {
+  string save_path = 1; // empty: qBittorrent's default
+  string category = 2; // qBittorrent's category; empty: none
+  repeated string tags = 3;
+  bool stopped = 4; // add without starting
+  bool skip_checking = 5;
+  bool sequential_download = 6;
+  string rename = 7; // empty: keep the torrent's name
+}
+
+message DeleteAction { bool delete_files = 1; }
+
+message SpeedLimits {
+  int64 download_limit = 1; // 0: unlimited
+  int64 upload_limit = 2; // 0: unlimited
+}
+
+message FilePriorityAction {
+  repeated uint32 indexes = 1;
+  FilePriority priority = 2;
+}
+
+enum QueueMove {
+  QUEUE_MOVE_UNSPECIFIED = 0;
+  QUEUE_MOVE_TOP = 1;
+  QUEUE_MOVE_UP = 2;
+  QUEUE_MOVE_DOWN = 3;
+  QUEUE_MOVE_BOTTOM = 4;
+}
+
+// One change to qBittorrent. `info_hashes` names the torrents acted on:
+// exactly one for `rename` and `set_file_priority`, none for the last three,
+// one or more otherwise.
+message ManageAction {
+  repeated string info_hashes = 1;
+  oneof kind {
+    google.protobuf.Empty start = 2;
+    google.protobuf.Empty stop = 3;
+    bool force_start = 4;
+    google.protobuf.Empty recheck = 5;
+    google.protobuf.Empty reannounce = 6;
+    DeleteAction delete = 7;
+    string rename = 8;
+    string set_location = 9;
+    string set_category = 10; // qBittorrent's category; empty clears it
+    TagList add_tags = 11;
+    TagList remove_tags = 12;
+    SpeedLimits set_limits = 13;
+    FilePriorityAction set_file_priority = 14;
+    QueueMove move_in_queue = 15;
+    bool set_alt_speed = 16;
+    QbCategory create_category = 17;
+    string remove_category = 18;
+  }
+}

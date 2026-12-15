@@ -24,7 +24,7 @@ call it Airi.
 
 Veritas's behaviour lives in modules, one crate each under `modules/`. A
 module's README is its reference: what it owns, its events, permissions and
-settings. All but `mcp` and `example` are Airi's core modules.
+settings. All but `mcp`, `torrent` and `example` are Airi's core modules.
 
 | Module | Owns |
 |---|---|
@@ -35,13 +35,16 @@ settings. All but `mcp` and `example` are Airi's core modules.
 | [`auth`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/auth/README.md) | Credentials, sessions, the login flow, upstream login, service accounts |
 | [`connection`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/connection/README.md) | Application registry, OIDC, SAML, forward-auth, webhooks |
 | [`mcp`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/mcp/README.md) | The Model Context Protocol server: tools for AI assistants, behind OAuth |
+| [`torrent`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/torrent/README.md) | The torrent manager: one qBittorrent through its agent, metadata and search |
 | [`example`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/example/README.md) | A worked example of a module of your own: member numbers |
 
 ## Stack
 
-Rust on [wakuwaku](https://www.wakuwaku.rs/en), with PostgreSQL, Redis and
-Apache Iggy, and a SvelteKit web front end that calls the backend over gRPC.
-Three programs make a deployment ([Deployment](deployment.md)):
-`app-server`, which runs the modules, `manage-tool`, which prepares what
-`app-server` needs, and the dashboard, the web app members and
-administrators use.
+Rust on [wakuwaku](https://www.wakuwaku.rs/en), with PostgreSQL, Redis,
+Apache Iggy and Meilisearch, and SvelteKit web front ends that call the
+backend over gRPC. Three programs make a deployment
+([Deployment](deployment.md)): `app-server`, which runs the modules,
+`manage-tool`, which prepares what `app-server` needs, and the dashboard,
+the web app members and administrators use. The
+[torrent manager](torrent-manager.md) adds a web app of its own and an agent
+beside qBittorrent.

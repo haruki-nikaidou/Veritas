@@ -43,6 +43,7 @@ Each run starts from empty and runs beside a development stack:
 | Database | `airi_e2e` on `compose.test.yaml`'s PostgreSQL, dropped and created |
 | Redis | database 15 of `compose.test.yaml`'s Redis, flushed |
 | Iggy | a stream of its own on `compose.test.yaml`'s Iggy |
+| Meilisearch | `compose.test.yaml`'s, its indexes shared with the Rust tests |
 | `app-server` | gRPC `127.0.0.1:15051` (api) and `:15052` (edge), HTTP `:18000`, health `:18089` |
 | Dashboard | the production build, `http://localhost:15173` |
 | Gitea | `http://localhost:13000`, on the host network |

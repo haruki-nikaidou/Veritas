@@ -14,15 +14,21 @@ when the server starts:
 | `EDGE_SECRET` | (required) | the same value as `app-server`'s `EDGE_SECRET` |
 | `GRPC_API_URL` | `http://127.0.0.1:50051` | `app-server`'s `api` listener |
 | `GRPC_EDGE_URL` | `http://127.0.0.1:50052` | `app-server`'s `edge` listener |
+| `SESSION_COOKIE_DOMAIN` | (unset) | `Domain` of the session cookie, e.g. `example.com`: set it when a first-party app on a sibling host (the torrent manager) shares the login. Unset, the cookie stays on this host. |
 
 ### Origin
 
 The app is served from `web_origin` in `@base/site_metadata` (default
 `http://localhost:5173`), the one origin `app-server` sends browsers to and
-the session cookie and passkeys are bound to. `handleSite` in
+passkeys are bound to; the session cookie is this host's too, unless
+`SESSION_COOKIE_DOMAIN` widens it. `handleSite` in
 `src/hooks.server.ts` reads it from `app-server` on every request: a page
 asked for on another origin moves there (308), any other request is refused
 (421). Change it with `manage-tool config`.
+
+A sign-in may end on a page of another first-party app, when its origin is
+listed in `app_origins` of the same setting; any other `return_to` outside
+`web_origin` is refused.
 
 The server takes its own origin as `https://` plus the request's `Host` (TLS
 is assumed to end at a proxy), so set:

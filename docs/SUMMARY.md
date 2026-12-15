@@ -9,6 +9,7 @@
 - [Forward-auth](forward-auth.md)
 - [SAML 2.0](saml.md)
 - [MCP server](mcp.md)
+- [Torrent manager](torrent-manager.md)
 
 # Building on Veritas
 

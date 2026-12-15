@@ -1,12 +1,16 @@
 # Deployment
 
-A deployment runs three programs against PostgreSQL, Redis and Apache Iggy:
+A deployment runs three programs against PostgreSQL, Redis, Apache Iggy and
+Meilisearch:
 
 | Program | Does | Reference |
 |---|---|---|
 | `app-server` | Runs the modules: the gRPC listeners, the public HTTP listener, the MCP listener, the event consumers and the cron jobs. One binary; `APP_MODE` picks which of them a process runs, so each scales on its own. | [settings](https://github.com/suitsu31-club/Airi/blob/main/bin/app-server/README.md#settings) |
-| `manage-tool` | Prepares the database, the settings, the event topics and the permissions, and creates the first administrator. | [commands](https://github.com/suitsu31-club/Airi/blob/main/bin/manage-tool/README.md#commands) |
+| `manage-tool` | Prepares the database, the settings, the event topics, the search indexes and the permissions, and creates the first administrator. | [commands](https://github.com/suitsu31-club/Airi/blob/main/bin/manage-tool/README.md#commands) |
 | The dashboard | The web app: sign-in, account and admin pages. | [environment](https://github.com/suitsu31-club/Airi/blob/main/typescript/dashboard/README.md#environment) |
+
+The [torrent manager](torrent-manager.md) adds two more, a second web app
+and the agent beside qBittorrent; its chapter has their setup.
 
 ## On every deploy
 
@@ -16,10 +20,11 @@ Before `app-server` starts:
 manage-tool migrate up
 manage-tool config seed
 manage-tool iggy provision
+manage-tool search provision
 manage-tool permissions sync
 ```
 
-All four change only what is missing or outdated, so they are safe to run
+All five change only what is missing or outdated, so they are safe to run
 on every deploy. `app-server` does none of this itself, and stops at startup
 when an event topic it consumes is missing.
 
@@ -39,40 +44,46 @@ in to a fresh deployment until it has made the first administrator
 | Health | `0.0.0.0:8080` | Probes: `/livez`, `/readyz`. |
 
 The dashboard is served from the web origin, the one origin `app-server`
-sends browsers to and the session cookie and passkeys are bound to. It
-shares `EDGE_SECRET` with `app-server`.
+sends browsers to and passkeys are bound to. The session cookie is that
+host's too, unless `SESSION_COOKIE_DOMAIN` widens it to the sibling hosts of
+other first-party apps. The dashboard shares `EDGE_SECRET` with
+`app-server`.
 
 ## Nix
 
-The flake at the repository root builds the three programs from source:
+The flake at the repository root builds the programs from source:
 
 | Package | Holds |
 |---|---|
 | `app-server` | `bin/app-server` and `bin/manage-tool` |
 | `dashboard` | `bin/veritas-dashboard`, which runs the built dashboard on Bun |
-| `default` | both of the above |
+| `torrent-manager` | `bin/veritas-torrent-manager`, which runs the built torrent manager on Bun |
+| `torrent-agent` | `bin/torrent-agent`, for the machine qBittorrent runs on |
+| `default` | the first three |
 
 ```sh
 nix build github:haruki-nikaidou/Veritas#app-server
 nix build github:haruki-nikaidou/Veritas#dashboard
 ```
 
-Both are configured through the environment their programs read (the
-references above); `veritas-dashboard` also reads `HOST` and `PORT` for its
+All are configured through the environment their programs read (the
+references above); the web apps also read `HOST` and `PORT` for their
 listener ([adapter-bun](https://svelte.dev/docs/kit/adapter-bun)). The flake
-holds packages only: PostgreSQL, Redis, Iggy and the services' units are the
-host's to set up, with `manage-tool`'s four commands run before `app-server`
-starts on every deploy.
+holds packages only: PostgreSQL, Redis, Iggy, Meilisearch and the services'
+units are the host's to set up, with `manage-tool`'s five commands run
+before `app-server` starts on every deploy.
 
 Rust comes from [rust-overlay](https://github.com/oxalica/rust-overlay) at
 the version `rust-toolchain.toml` pins. After a change to `bun.lock`, update
-`outputHash` in `nix/dashboard.nix`: the build prints the new one.
+`outputHash` in `nix/dashboard.nix`: the build prints the new one. Both web
+apps install from that one set of packages.
 
 ## Container images
 
 [`docker/`](https://github.com/suitsu31-club/Airi/tree/main/docker) builds
 two images, both distroless on Debian 13's glibc and running as a non-root
-user. Build them from the repository root:
+user. There is none yet for the torrent manager and its agent. Build them
+from the repository root:
 
 ```sh
 docker build -f docker/app-server.Dockerfile -t airi-app-server .

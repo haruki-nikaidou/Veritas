@@ -25,18 +25,21 @@ docs at <https://www.wakuwaku.rs/en> cover the details.
 bin/              # Rust binaries: wiring only, no business logic
   app-server/     # runs modules behind pluggable workers (gRPC, HTTP, consumer, cron)
   manage-tool/    # CLI: migrations, config seeding, admin tasks
+  torrent-agent/  # runs beside qBittorrent; the `agent` feature of modules/torrent
 conformance/      # the OpenID conformance suite against Airi, run by hand
 docs/             # the book (mdBook): running, building on, and developing Veritas
 lib/
   app_protobuf/   # generated gRPC/protobuf types + shared conversions (Rust)
 modules/          # business logic, one crate per feature; `base` is the template
   example/        # a worked example of a module of your own
+  torrent/        # the torrent manager; cargo features `server` and `agent`
 proto/            # protobuf definitions, the single source of truth for the API
 migrations/       # SQLx migrations for every module
 scripts/          # checks CI runs (migrations)
 typescript/       # Bun workspace: all TypeScript packages
   app-protobuf/   # generated gRPC/protobuf TypeScript code (shared)
   dashboard/      # the SvelteKit web app
+  torrent-manager/ # the torrent manager's SvelteKit web app, on its own host
   grpc-client/    # the web server's gRPC connection to app-server
   e2e/            # browser tests (Playwright) against a real stack
 ```

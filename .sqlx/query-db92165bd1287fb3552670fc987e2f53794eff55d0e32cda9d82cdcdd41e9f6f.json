@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE \"torrent\".\"torrent\" SET \"title\" = $2, \"category_id\" = $3, \"attributes\" = $4\n            WHERE \"info_hash\" = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "db92165bd1287fb3552670fc987e2f53794eff55d0e32cda9d82cdcdd41e9f6f"
+}

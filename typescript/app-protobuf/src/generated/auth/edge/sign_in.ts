@@ -77,7 +77,10 @@ export interface StartSignInRequest {
   identifier?:
     | string
     | undefined;
-  /** A path on the web origin, or a URL of it. */
+  /**
+   * A path on the web origin, a URL of it, or a URL of a first-party app
+   * origin (`@base/site_metadata` `app_origins`).
+   */
   returnTo?: string | undefined;
 }
 
@@ -123,7 +126,10 @@ export interface CompleteSignInResponse {
   sessionExpiresAt:
     | Date
     | undefined;
-  /** A path on the web origin to send the browser to. */
+  /**
+   * A path on the web origin, or the URL of a first-party app page, to send
+   * the browser to.
+   */
   returnTo?: string | undefined;
 }
 

@@ -60,6 +60,10 @@ use app_protobuf::membership::edge::invitation_service_server::InvitationService
 use app_protobuf::notification::api::inbox_service_server::InboxServiceServer;
 use app_protobuf::notification::api::mail_service_server::MailServiceServer;
 use app_protobuf::notification::api::preference_service_server::PreferenceServiceServer;
+use app_protobuf::torrent::api::agent_service_server::AgentServiceServer;
+use app_protobuf::torrent::api::category_service_server::CategoryServiceServer;
+use app_protobuf::torrent::api::source_service_server::SourceServiceServer;
+use app_protobuf::torrent::api::torrent_service_server::TorrentServiceServer;
 use auth::rpc::api::{
     AuditRpc, ContactVerificationRpc, EnrolmentLinkRpc, PasskeyRpc, PasswordRpc,
     ServiceAccountSecretRpc, SessionRpc, SignInSettingsRpc, TotpRpc, UpstreamIdentityRpc,
@@ -123,6 +127,13 @@ use tokio_util::sync::CancellationToken;
 use tonic::service::{InterceptorLayer, Routes};
 use tonic::transport::Server;
 use tonic::transport::server::{Router, TcpIncoming};
+use torrent::model::MAX_MESSAGE_BYTES;
+use torrent::rpc::api::{AgentRpc, CategoryRpc, SourceRpc, TorrentRpc};
+use torrent::services::catalog::CatalogService;
+use torrent::services::category::CategoryService;
+use torrent::services::link::AgentLinkService;
+use torrent::services::source::SourceService;
+use torrent::services::torrent::TorrentService;
 use tower::layer::util::{Identity, Stack};
 
 /// The layers of the api listener: [`AuthLayer`], a credential required.
@@ -148,7 +159,7 @@ pub fn serve(
     let edge_auth = EdgeAuth::new(edge_secret).context("reading EDGE_SECRET")?;
     let api_incoming = bind(settings.grpc_api_listen, "GRPC_API_LISTEN")?;
     let edge_incoming = bind(settings.grpc_edge_listen, "GRPC_EDGE_LISTEN")?;
-    let api = api_router(services, health);
+    let api = api_router(services, health, shutdown.clone());
     let edge = edge_router(services, health, edge_auth);
 
     tracing::info!(
@@ -173,8 +184,13 @@ fn bind(listen: SocketAddr, setting: &str) -> anyhow::Result<TcpIncoming> {
 }
 
 /// The `api` services: callable by any authenticated caller, each call
-/// guarded by the permission proof.
-fn api_router(services: &Services, health: &HealthCheck) -> Router<ApiLayers> {
+/// guarded by the permission proof. `shutdown` ends the streams that would
+/// otherwise stay open for as long as their client does.
+fn api_router(
+    services: &Services,
+    health: &HealthCheck,
+    shutdown: CancellationToken,
+) -> Router<ApiLayers> {
     let authenticator = services.provide::<Authenticator, _>().clone();
     let (_, register) = services
         .clone()
@@ -350,6 +366,38 @@ fn api_router(services: &Services, health: &HealthCheck) -> Router<ApiLayers> {
         .compose_grpc_service(|s| {
             MemberNumberServiceServer::new(MemberNumberRpc::new(
                 s.provide::<MemberNumberService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        // torrent
+        .compose_grpc_service(|s| {
+            AgentServiceServer::new(AgentRpc::new(
+                s.provide::<AgentLinkService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+                shutdown,
+            ))
+            // A state update lists every torrent.
+            .max_decoding_message_size(MAX_MESSAGE_BYTES)
+        })
+        .compose_grpc_service(|s| {
+            TorrentServiceServer::new(TorrentRpc::new(
+                s.provide::<TorrentService, _>().clone(),
+                s.provide::<CatalogService, _>().clone(),
+                s.provide::<SourceService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+            // `AddTorrent` carries a `.torrent` file.
+            .max_decoding_message_size(MAX_MESSAGE_BYTES)
+        })
+        .compose_grpc_service(|s| {
+            CategoryServiceServer::new(CategoryRpc::new(
+                s.provide::<CategoryService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            SourceServiceServer::new(SourceRpc::new(
+                s.provide::<SourceService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })

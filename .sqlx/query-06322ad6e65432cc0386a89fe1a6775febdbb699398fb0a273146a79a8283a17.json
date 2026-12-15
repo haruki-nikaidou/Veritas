@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \"info_hash\" AS \"info_hash: InfoHash\", \"name\", \"title\",\n                   \"category_id\" AS \"category_id: CategoryId\",\n                   \"attributes\" AS \"attributes: Json<Attributes>\", \"first_seen_at\"\n            FROM \"torrent\".\"torrent\"\n            WHERE \"title\" IS NOT NULL OR \"category_id\" IS NOT NULL OR \"attributes\" <> '{}'\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "info_hash: InfoHash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.torrent",
+            "name": "info_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.torrent",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.torrent",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "category_id: CategoryId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "torrent.torrent",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "attributes: Json<Attributes>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "torrent.torrent",
+            "name": "attributes"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "first_seen_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.torrent",
+            "name": "first_seen_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "06322ad6e65432cc0386a89fe1a6775febdbb699398fb0a273146a79a8283a17"
+}

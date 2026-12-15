@@ -1,0 +1,99 @@
+# `torrent`
+
+The torrent manager: a web UI's backend for one qBittorrent. The chapter
+[`docs/torrent-manager.md`](../../docs/torrent-manager.md) says how to run
+it; this is the crate's reference.
+
+One crate, two halves, chosen by cargo feature:
+
+| Feature | Used by | Holds |
+|---|---|---|
+| `server` | `app-server`, `manage-tool` | tables, search index, services, gRPC handlers |
+| `agent` | `bin/torrent-agent` | the qBittorrent client and the uplink |
+| (none) | both | `model`: the domain types of the link, and their protobuf conversions |
+
+The agent build pulls in neither the database nor another module
+(`cargo tree -p torrent-agent -i base` finds nothing). `server` depends on
+`base` and `membership`; nothing depends on this crate but the binaries.
+
+## The link
+
+`torrent-agent` dials `app.torrent.api.AgentService/Link` on the api
+listener as a service account holding `torrents.agent`, and holds that one
+bidirectional stream (`proto/torrent/api/agent.proto`):
+
+- up: `hello`, then a `state` every poll, changed or not, and a `result`
+  for every command;
+- down: `command`s, each with an ID its result repeats.
+
+The first update of a link is `full` (every torrent); later ones carry the
+complete record of each torrent that changed. The server ends a link that
+sends nothing for 30 s, a newer link replaces an older one, and a command
+unanswered for 30 s fails as `DEADLINE_EXCEEDED`.
+
+`AgentHub` (`services/hub.rs`) is the server end: the link, the pending
+commands and the live state, in the memory of the process holding the
+stream. That is why the `grpc` worker runs as one process: another one would
+see no agent. Nothing is lost by a restart but the list until the agent
+reconnects.
+
+## What is stored
+
+| Where | What |
+|---|---|
+| `torrent.torrent` | one row per torrent ever reported: its name, and the metadata members gave it (title, category, attributes) |
+| `torrent.category` | the categories members file torrents under; not qBittorrent's |
+| Meilisearch `torrent_torrents` | a projection of the two, for `SearchTorrents` |
+| `@torrent/sources` | the known-source hosts |
+
+PostgreSQL is the source of truth. Each write reindexes the rows it changed
+without waiting for Meilisearch, and a failure there is logged, never
+returned: `manage-tool search rebuild` repairs the index. A row is deleted
+only when qBittorrent reports the torrent removed; one merely absent from a
+full update keeps its metadata.
+
+## Services and rules
+
+Every member-facing rule includes `torrents.base`.
+
+| Service | Operations | Rule |
+|---|---|---|
+| `TorrentService` | `ListTorrents`, `GetDetail`, `GetPeers` | `torrents.base` |
+| | `AddKnown` (a URL on a known source) | + `torrents.add` or `torrents.add_arbitrary` |
+| | `AddArbitrary` (any URL, magnet or file) | + `torrents.add_arbitrary` |
+| | `Manage` | + `torrents.manage` |
+| `CatalogService` | `UpdateMetadata`, `SearchTorrents` | `torrents.base` |
+| `CategoryService` | `ListCategories` | `torrents.base` |
+| | `CreateCategory`, `RenameCategory`, `DeleteCategory` | + `torrents.manage` |
+| `SourceService` | `GetSources` | `torrents.base` |
+| | `SetSources` | + `torrents.manage` |
+| `AgentLinkService` | `Attach` | `torrents.agent` |
+
+No built-in role holds any of the five permissions. `SourceService`'s
+`Classify` turns a URL into a `KnownUrl` or leaves it arbitrary; the handler
+proves the rule that fits, and `AddKnown` only takes a `KnownUrl`. Veritas
+never fetches the URL: qBittorrent does.
+
+Errors are the module's own (`error.rs`): agent offline (`UNAVAILABLE`),
+agent timeout (`DEADLINE_EXCEEDED`), qBittorrent's refusal with its own
+words (`FAILED_PRECONDITION`), a taken category name (`ALREADY_EXISTS`), and
+`base::Error` for the rest.
+
+## The agent
+
+`agent::run` connects, serves the link, and reconnects after a backoff of
+1 s doubling to 30 s. Each poll asks qBittorrent's `sync/maindata` for what
+changed, merges it into the agent's copy (`agent/merge.rs`) and sends the
+complete records of the changed torrents; when qBittorrent does not answer,
+the update says so and the next good poll is a full one. Commands run one at
+a time, in order, through [qbit-rs](https://crates.io/crates/qbit-rs).
+qBittorrent must let clients on localhost in without authentication.
+
+## Tests
+
+| File | Needs | Checks |
+|---|---|---|
+| unit tests | nothing | info-hashes, known hosts, metadata bounds, the hub, the sync merge |
+| `tests/catalog.rs` | PostgreSQL | the upsert and the two document queries |
+| `tests/search.rs` | PostgreSQL, Meilisearch | a title is found once reindexed, and gone with its row |
+| `tests/link.rs` | PostgreSQL, Redis, Meilisearch | the agent against the server over a real stream, with a fake qBittorrent |

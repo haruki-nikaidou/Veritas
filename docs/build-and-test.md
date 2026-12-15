@@ -12,20 +12,22 @@
 ## Building
 
 ```sh
-SQLX_OFFLINE=true cargo build -p app-server -p manage-tool
+SQLX_OFFLINE=true cargo build -p app-server -p manage-tool -p torrent-agent
 bun install
 (cd typescript/dashboard && bun --bun run build)
+(cd typescript/torrent-manager && bun --bun run build)
 ```
 
-`--bun` runs the dashboard's build and dev server under Bun, the runtime
+`--bun` runs the web apps' build and dev server under Bun, the runtime
 production uses. After changing `proto/`, run `bun run generate:proto`: the
 generated TypeScript code is never edited by hand. The Nix packages and the
 container images are in [Deployment](deployment.md#nix).
 
 ## Test services
 
-Integration tests need PostgreSQL, Redis and Iggy. `compose.test.yaml`
-starts throwaway ones on offset ports, so it runs beside a development stack:
+Integration tests need PostgreSQL, Redis, Iggy and Meilisearch.
+`compose.test.yaml` starts throwaway ones on offset ports, so it runs beside
+a development stack:
 
 ```sh
 docker compose -f compose.test.yaml up -d --wait
@@ -33,11 +35,12 @@ docker compose -f compose.test.yaml up -d --wait
 export SQLX_OFFLINE=true \
   DATABASE_URL=postgres://airi:airi@127.0.0.1:15432/airi \
   REDIS_URL=redis://127.0.0.1:16379 \
-  IGGY_URL=iggy://iggy:iggy@127.0.0.1:18090
+  IGGY_URL=iggy://iggy:iggy@127.0.0.1:18090 \
+  MEILISEARCH_URL=http://127.0.0.1:17700 MEILISEARCH_API_KEY=airi-test-master-key
 cargo run -p manage-tool -- iggy provision   # once per stack: the topics events go to
 cargo test --workspace
 
-docker compose -f compose.test.yaml down     # discards every database and topic
+docker compose -f compose.test.yaml down     # discards every database, topic and index
 ```
 
 `SQLX_OFFLINE=true` keeps the queries checked against the committed `.sqlx/`

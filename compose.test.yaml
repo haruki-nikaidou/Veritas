@@ -80,3 +80,19 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.15
+    environment:
+      MEILI_MASTER_KEY: airi-test-master-key
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_ENV: development
+    tmpfs:
+      - /meili_data
+    ports:
+      - 127.0.0.1:17700:7700
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:7700/health]
+      interval: 1s
+      timeout: 3s
+      retries: 30

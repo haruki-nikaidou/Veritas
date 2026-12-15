@@ -29,7 +29,8 @@ pub struct GetSiteSettings {
     pub guard: Guard<Organization, Allowed<ReadSite, Organization>>,
 }
 
-/// Replace every setting of the site; answers the written settings.
+/// Replace the settings of the site listed here; answers the written
+/// settings. `app_origins` is not among them and stays as stored.
 pub struct UpdateSiteSettings {
     pub guard: Guard<Organization, Allowed<WriteSite, Organization>>,
     pub site_name: Proven<String, ValidDisplayName>,
@@ -57,12 +58,17 @@ impl Processor<UpdateSiteSettings> for SiteSettingsService {
 
     #[tracing::instrument(skip_all, err)]
     async fn process(&self, input: UpdateSiteSettings) -> Result<SiteMetadataConfig, Error> {
+        let stored = self
+            .config
+            .process(LoadConfig::<SiteMetadataConfig>::new())
+            .await?;
         let value = SiteMetadataConfig {
             site_name: input.site_name.subject().clone(),
             site_description: input.site_description.subject().clone(),
             site_register_mode: input.register_mode,
             default_locale: input.default_locale.subject().clone(),
             web_origin: input.web_origin,
+            app_origins: stored.app_origins,
         };
         // The loader may read a replica, so answer what was written.
         self.updater

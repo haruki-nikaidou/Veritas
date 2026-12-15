@@ -8,7 +8,8 @@ request path.
 Every command but `admin create` is idempotent, and every command exits
 non-zero on failure. Connection settings come from flags or the environment,
 with the same names as `app-server`'s: `DATABASE_URL`, `REDIS_URL`,
-`IGGY_URL`, `IGGY_STREAM`. `manage-tool <command> --help` lists the flags.
+`IGGY_URL`, `IGGY_STREAM`, `MEILISEARCH_URL`, `MEILISEARCH_API_KEY`.
+`manage-tool <command> --help` lists the flags.
 
 | Command                         | Needs                                   | Does                                                                                           |
 |---------------------------------|-----------------------------------------|------------------------------------------------------------------------------------------------|
@@ -19,13 +20,16 @@ with the same names as `app-server`'s: `DATABASE_URL`, `REDIS_URL`,
 | `config get <key>`              | `DATABASE_URL`                          | Prints one setting as JSON (its default while none is stored).                                 |
 | `config set <key> <json>`       | `DATABASE_URL`, `REDIS_URL`             | Replaces one setting after decoding the JSON as its type, and drops its cached copy.           |
 | `iggy provision`                | `IGGY_URL`, `IGGY_STREAM`               | Creates the stream and each module's main topics that are missing.                             |
+| `search provision`              | `MEILISEARCH_URL`                       | Creates each module's search index that is missing and applies its settings.                   |
+| `search rebuild`                | `MEILISEARCH_URL`, `DATABASE_URL`       | Refills each search index from PostgreSQL in a copy, then swaps it in.                         |
 | `permissions sync`              | `DATABASE_URL`, `REDIS_URL`             | Stores every declared permission, deletes undeclared ones, resets the built-in roles' defaults.|
-| `admin create --username NAME`  | all four                                | Creates the first administrator and prints a one-time link to enrol (see below).               |
+| `admin create --username NAME`  | PostgreSQL, Redis and Iggy              | Creates the first administrator and prints a one-time link to enrol (see below).               |
 
-A fresh deployment runs `migrate up`, `config seed`, `iggy provision` and
-`permissions sync` before `app-server` starts, then `admin create`. Config
-keys are `@<module>/<name>`, e.g. `@mailer/transport`. `config set` takes the
-whole value; fields with a `#[serde(default)]` may be left out.
+A fresh deployment runs `migrate up`, `config seed`, `iggy provision`,
+`search provision` and `permissions sync` before `app-server` starts, then
+`admin create`. Config keys are `@<module>/<name>`, e.g. `@mailer/transport`.
+`config set` takes the whole value; fields with a `#[serde(default)]` may be
+left out.
 
 `iggy provision` creates each topic with the partition count its module
 declares, which bounds how many consumer replicas (`CONSUMER_SHARDS`) work on
@@ -33,6 +37,12 @@ it. An existing topic is never repartitioned, since that would move existing
 keys to other partitions; a count that differs from the declared one is
 reported as a warning. wakuwaku creates the `retry_<topic>` topics itself when
 a consumer starts.
+
+`search provision` changes an index's settings in place, which makes
+Meilisearch reindex its documents; `search rebuild` is for an index that
+fell behind PostgreSQL (Meilisearch was unreachable during a change, or lost
+its data). Its API key must be able to create, swap and delete indexes, as
+a master key can. Searches see the old documents until the swap.
 
 ## The first administrator
 

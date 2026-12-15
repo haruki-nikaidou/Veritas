@@ -15,6 +15,7 @@ const CONFIGS: &[&[ConfigEntry]] = &[
     membership::config::CONFIGS,
     notification::config::CONFIGS,
     mcp::config::CONFIGS,
+    torrent::config::CONFIGS,
 ];
 
 const TOPICS: &[&[TopicSpec]] = &[
@@ -32,6 +33,7 @@ const PERMISSIONS: &[&[PermissionSpec]] = &[
     example::permissions::PERMISSIONS,
     membership::permissions::PERMISSIONS,
     notification::permissions::PERMISSIONS,
+    torrent::permissions::PERMISSIONS,
 ];
 
 /// Every setting of every module.

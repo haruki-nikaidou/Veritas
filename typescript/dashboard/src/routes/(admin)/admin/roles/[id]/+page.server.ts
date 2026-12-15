@@ -9,9 +9,11 @@ import {
 	groupNames,
 	memberByUsername,
 	NO_SUCH_MEMBER,
+	NO_SUCH_SERVICE_ACCOUNT,
 	pageOf,
 	refused,
 	required,
+	serviceAccountByUsername,
 	subjectOf,
 	subjectViews,
 	windowOf
@@ -115,6 +117,20 @@ export const actions = {
 			await locals.grpc
 				.api(RoleServiceDefinition)
 				.grantOrganizationRole({ roleId: params.id, subject: { memberId: member.id }, window });
+			return { done: 'granted' as const };
+		});
+	},
+	/** Grant the role to the service account named `username`. */
+	grant_service_account: async ({ locals, params, request }) => {
+		const data = await request.formData();
+		const window = windowOf(data);
+		if (window === null) return BAD_WINDOW();
+		return attempt(async () => {
+			const account = await serviceAccountByUsername(locals.grpc, field(data, 'username'));
+			if (account === null) return NO_SUCH_SERVICE_ACCOUNT();
+			await locals.grpc
+				.api(RoleServiceDefinition)
+				.grantOrganizationRole({ roleId: params.id, subject: { serviceAccountId: account.id }, window });
 			return { done: 'granted' as const };
 		});
 	},

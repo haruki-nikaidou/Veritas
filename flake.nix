@@ -37,18 +37,28 @@
       packages = forAllSystems (
         pkgs:
         let
-          app-server = pkgs.callPackage ./nix/app-server.nix {
-            rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-          };
+          rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          app-server = pkgs.callPackage ./nix/app-server.nix { inherit rustToolchain; };
           dashboard = pkgs.callPackage ./nix/dashboard.nix { };
+          torrent-manager = pkgs.callPackage ./nix/torrent-manager.nix {
+            inherit (dashboard) bunDeps;
+          };
+          # Runs beside qBittorrent, not with the rest: not part of `default`.
+          torrent-agent = pkgs.callPackage ./nix/torrent-agent.nix { inherit rustToolchain; };
         in
         {
-          inherit app-server dashboard;
+          inherit
+            app-server
+            dashboard
+            torrent-manager
+            torrent-agent
+            ;
           default = pkgs.symlinkJoin {
             name = "veritas-${app-server.version}";
             paths = [
               app-server
               dashboard
+              torrent-manager
             ];
           };
         }

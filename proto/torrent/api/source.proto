@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+// The known sources: the hosts a member holding only `torrents.add` may add
+// .torrent URLs from. A host also covers its subdomains.
+service SourceService {
+  // `torrents.base`.
+  rpc GetKnownSources(GetKnownSourcesRequest) returns (GetKnownSourcesResponse);
+  // Replace the list. `torrents.base` and `torrents.manage`.
+  rpc SetKnownSources(SetKnownSourcesRequest) returns (SetKnownSourcesResponse);
+}
+
+message GetKnownSourcesRequest {}
+message GetKnownSourcesResponse { repeated string hosts = 1; }
+
+message SetKnownSourcesRequest {
+  // Host names such as `nyaa.si`: no scheme, port or path. At most 100.
+  repeated string hosts = 1;
+}
+
+message SetKnownSourcesResponse {}

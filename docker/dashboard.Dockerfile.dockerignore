@@ -9,3 +9,7 @@ typescript/dashboard/build
 typescript/dashboard/.svelte-kit
 typescript/dashboard/src/lib/paraglide
 typescript/dashboard/project.inlang/cache
+typescript/torrent-manager/build
+typescript/torrent-manager/.svelte-kit
+typescript/torrent-manager/src/lib/paraglide
+typescript/torrent-manager/project.inlang/cache

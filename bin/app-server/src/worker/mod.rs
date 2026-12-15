@@ -86,7 +86,14 @@ use notification::services::preference::PreferenceService;
 use std::sync::Arc;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
+use torrent::services::catalog::CatalogService;
+use torrent::services::category::CategoryService;
+use torrent::services::hub::AgentHub;
+use torrent::services::link::AgentLinkService;
+use torrent::services::source::SourceService;
+use torrent::services::torrent::TorrentService;
 use wakuwaku::ServiceBuilder;
+use wakuwaku::entity::meilisearch::MeiliSource;
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
@@ -147,6 +154,13 @@ pub type Channels = (EmailChannel, InboxChannel);
 /// What [`services`] registers, most recent first. Keep it in step with the
 /// chain there; the compiler rejects any difference.
 pub type Services = registry![
+    // torrent
+    TorrentService,
+    SourceService,
+    CategoryService,
+    AgentLinkService,
+    CatalogService,
+    AgentHub,
     // mcp
     McpAccessService,
     // example
@@ -211,6 +225,7 @@ pub type Services = registry![
     ConfigUpdater,
     ConfigLoader,
     // shared dependencies
+    Db<MeiliSource, ReadWrite>,
     Publisher,
     RedisDb<ReadWrite>,
     Db<PgSource, ReadOnly>,
@@ -239,6 +254,9 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
         deps.redis.clone(),
     )))
     .push(deps.publisher.clone())
+    .push(Db::<MeiliSource, ReadWrite>::new(MeiliSource::new(
+        deps.meili.clone(),
+    )))
     // base
     .compose_subservice(|s| {
         ConfigLoader::new(
@@ -656,6 +674,38 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<ConfigLoader, _>().clone(),
             s.provide::<TokenService, _>().clone(),
             s.provide::<OidcMetadataService, _>().clone(),
+        )
+    })
+    // torrent
+    .compose_subservice(|_| AgentHub::new())
+    .compose_subservice(|s| {
+        CatalogService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<Db<MeiliSource, ReadWrite>, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        AgentLinkService::new(
+            s.provide::<AgentHub, _>().clone(),
+            s.provide::<CatalogService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        CategoryService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<CatalogService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        SourceService::new(
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<ConfigUpdater, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        TorrentService::new(
+            s.provide::<AgentHub, _>().clone(),
+            s.provide::<CatalogService, _>().clone(),
         )
     });
     Ok(services)

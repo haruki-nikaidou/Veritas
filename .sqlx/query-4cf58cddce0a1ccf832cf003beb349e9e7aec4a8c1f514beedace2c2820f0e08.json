@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"torrent\".\"torrent\" (\"info_hash\", \"name\")\nSELECT * FROM unnest($1::text[], $2::text[])\nON CONFLICT (\"info_hash\") DO UPDATE SET \"name\" = EXCLUDED.\"name\"\nWHERE \"torrent\".\"torrent\".\"name\" IS DISTINCT FROM EXCLUDED.\"name\"\nRETURNING \"info_hash\" AS \"info_hash: InfoHash\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "info_hash: InfoHash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.torrent",
+            "name": "info_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4cf58cddce0a1ccf832cf003beb349e9e7aec4a8c1f514beedace2c2820f0e08"
+}

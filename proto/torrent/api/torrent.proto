@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+import "google/protobuf/timestamp.proto";
+import "torrent/api/common.proto";
+
+// The torrents of the qBittorrent the agent runs beside.
+//
+// `UNAVAILABLE`: the agent is not connected. `DEADLINE_EXCEEDED`: it did not
+// answer within 30 s. `FAILED_PRECONDITION`: qBittorrent refused or is
+// unreachable; the message is for the member. `NOT_FOUND`: no such torrent
+// or category.
+service TorrentService {
+  // Every torrent with its metadata, and the state of the agent. `torrents.base`.
+  rpc ListTorrents(ListTorrentsRequest) returns (ListTorrentsResponse);
+  // Properties, trackers and files, asked of qBittorrent now. `torrents.base`.
+  rpc GetTorrentDetail(GetTorrentDetailRequest) returns (GetTorrentDetailResponse);
+  // Connected peers, asked of qBittorrent now. `torrents.base`.
+  rpc GetTorrentPeers(GetTorrentPeersRequest) returns (GetTorrentPeersResponse);
+  // Full-text search over names, titles, categories and attributes. `torrents.base`.
+  rpc SearchTorrents(SearchTorrentsRequest) returns (SearchTorrentsResponse);
+  // Replace a torrent's title, category and attributes. `torrents.base`.
+  rpc UpdateTorrentMetadata(UpdateTorrentMetadataRequest) returns (UpdateTorrentMetadataResponse);
+  // Add a torrent. A .torrent URL on a known-source host needs `torrents.add`
+  // or `torrents.add_arbitrary`; a magnet, any other URL or a file needs
+  // `torrents.add_arbitrary`. Always also `torrents.base`.
+  rpc AddTorrent(AddTorrentRequest) returns (AddTorrentResponse);
+  // `torrents.base` and `torrents.manage`.
+  rpc ManageTorrents(ManageTorrentsRequest) returns (ManageTorrentsResponse);
+}
+
+message AgentStatus {
+  bool connected = 1;
+  bool qbittorrent_reachable = 2;
+  string agent_version = 3;
+  string qbittorrent_version = 4;
+  google.protobuf.Timestamp connected_at = 5; // unset while not connected
+}
+
+// What members record about a torrent.
+message TorrentMetadata {
+  string title = 1; // empty: none
+  // A category of CategoryService. Unset: uncategorized.
+  optional string category_id = 2;
+  map<string, string> attributes = 3;
+}
+
+message TorrentItem {
+  Torrent torrent = 1;
+  TorrentMetadata metadata = 2;
+}
+
+message ListTorrentsRequest {}
+
+message ListTorrentsResponse {
+  AgentStatus agent = 1;
+  repeated TorrentItem torrents = 2; // the last known state while the agent is away
+  TransferInfo transfer = 3;
+  repeated QbCategory qb_categories = 4;
+  repeated string qb_tags = 5;
+}
+
+message GetTorrentDetailRequest { string info_hash = 1; }
+message GetTorrentDetailResponse { TorrentDetail detail = 1; }
+
+message GetTorrentPeersRequest { string info_hash = 1; }
+message GetTorrentPeersResponse { repeated Peer peers = 1; }
+
+message SearchTorrentsRequest {
+  string query = 1;
+  // Only torrents of this category.
+  optional string category_id = 2;
+}
+
+message SearchTorrentsResponse {
+  repeated string info_hashes = 1; // best match first, at most 1000
+}
+
+message UpdateTorrentMetadataRequest {
+  string info_hash = 1;
+  TorrentMetadata metadata = 2;
+}
+
+message UpdateTorrentMetadataResponse {}
+
+message AddTorrentRequest {
+  TorrentSource source = 1;
+  AddOptions options = 2;
+}
+
+message AddTorrentResponse {}
+
+message ManageTorrentsRequest { ManageAction action = 1; }
+message ManageTorrentsResponse {}

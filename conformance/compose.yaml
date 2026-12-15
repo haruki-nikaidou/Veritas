@@ -64,6 +64,20 @@ services:
       timeout: 3s
       retries: 30
 
+  meilisearch:
+    image: getmeili/meilisearch:v1.15
+    environment:
+      MEILI_MASTER_KEY: airi-test-master-key
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_ENV: development
+    tmpfs:
+      - /meili_data
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:7700/health]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
   app-server:
     build:
       context: ..
@@ -72,6 +86,8 @@ services:
       DATABASE_URL: postgres://airi:airi@postgres:5432/airi
       REDIS_URL: redis://redis:6379
       IGGY_URL: iggy://iggy:iggy@172.31.52.2:8090
+      MEILISEARCH_URL: http://meilisearch:7700
+      MEILISEARCH_API_KEY: airi-test-master-key
       EDGE_SECRET: ${EDGE_SECRET:?}
       MAILER_SECRET_KEY: ${MAILER_SECRET_KEY:?}
       # The dashboard is another container.
@@ -82,6 +98,8 @@ services:
       redis:
         condition: service_healthy
       iggy:
+        condition: service_healthy
+      meilisearch:
         condition: service_healthy
     ports:
       - 127.0.0.1:18089:8080

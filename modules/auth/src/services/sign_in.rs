@@ -694,7 +694,8 @@ impl SignInService {
         ))
     }
 
-    /// `target` as a path on the web origin.
+    /// `target` as a path on the web origin, or as the URL of a page of a
+    /// first-party app.
     async fn return_target(&self, target: Option<String>) -> Result<Option<String>, SignInError> {
         let Some(target) = target else {
             return Ok(None);
@@ -703,7 +704,7 @@ impl SignInService {
             .config
             .process(LoadConfig::<SiteMetadataConfig>::new())
             .await?;
-        return_target::normalize(&site.web_origin, &target)
+        return_target::normalize(&site.web_origin, &site.app_origins, &target)
             .map(Some)
             .ok_or(SignInError::InvalidReturnTarget)
     }

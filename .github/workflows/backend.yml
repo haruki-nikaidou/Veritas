@@ -20,6 +20,8 @@ env:
   DATABASE_URL: postgres://airi:airi@127.0.0.1:15432/airi
   REDIS_URL: redis://127.0.0.1:16379
   IGGY_URL: iggy://iggy:iggy@127.0.0.1:18090
+  MEILISEARCH_URL: http://127.0.0.1:17700
+  MEILISEARCH_API_KEY: airi-test-master-key
 
 jobs:
   on-main:
@@ -52,7 +54,7 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Start PostgreSQL, Redis and Iggy
+      - name: Start PostgreSQL, Redis, Iggy and Meilisearch
         run: docker compose -f compose.test.yaml up -d --wait
       - name: Migrations apply from empty, and every down restores the schema
         run: scripts/check-migrations.sh

@@ -46,6 +46,15 @@ pub struct Settings {
     #[arg(long, env = "IGGY_STREAM", default_value = "airi")]
     pub iggy_stream: String,
 
+    /// Meilisearch, e.g. `http://127.0.0.1:7700`, without a trailing `/`.
+    #[arg(long, env = "MEILISEARCH_URL")]
+    pub meilisearch_url: String,
+
+    /// Meilisearch API key: one that may search, write documents and read
+    /// tasks. Unset for a server without a master key.
+    #[arg(long, env = "MEILISEARCH_API_KEY", hide_env_values = true)]
+    pub meilisearch_api_key: Option<String>,
+
     /// Index of this consumer replica, in `0..CONSUMER_SHARDS`.
     #[arg(long, env = "CONSUMER_SHARD", default_value_t = 0)]
     pub consumer_shard: u32,
@@ -74,8 +83,7 @@ pub struct Settings {
 
     /// Address of the public HTTP listener (modes `http` and `all`): the
     /// endpoints an external specification defines, such as OIDC. Publish
-    /// it on the web origin's host, so it receives the `__Host-` session
-    /// cookie.
+    /// it on the web origin's host, so it receives the session cookie.
     #[arg(long, env = "HTTP_LISTEN", default_value = "0.0.0.0:8000")]
     pub http_listen: SocketAddr,
 

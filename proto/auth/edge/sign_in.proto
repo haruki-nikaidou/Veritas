@@ -84,7 +84,8 @@ message StartSignInRequest {
   // The username or contact address the visitor typed. Unset for a method
   // that identifies the member itself (a passkey, an upstream provider).
   optional string identifier = 1;
-  // A path on the web origin, or a URL of it.
+  // A path on the web origin, a URL of it, or a URL of a first-party app
+  // origin (`@base/site_metadata` `app_origins`).
   optional string return_to = 2;
 }
 
@@ -112,7 +113,8 @@ message CompleteSignInResponse {
   optional string session_token = 1;
   // The absolute end of the new session.
   google.protobuf.Timestamp session_expires_at = 2;
-  // A path on the web origin to send the browser to.
+  // A path on the web origin, or the URL of a first-party app page, to send
+  // the browser to.
   optional string return_to = 3;
 }
 

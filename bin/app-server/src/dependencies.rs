@@ -1,7 +1,7 @@
 //! The shared dependencies, connected once at startup.
 //!
-//! Schema migrations and Iggy topics are not touched here: `manage-tool`
-//! applies and provisions them before the server starts.
+//! Schema migrations, Iggy topics and Meilisearch indexes are not touched
+//! here: `manage-tool` applies and provisions them before the server starts.
 
 use crate::settings::Settings;
 use anyhow::Context;
@@ -10,6 +10,7 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use std::sync::Arc;
 use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
+use wakuwaku::deps::meilisearch_sdk::client::Client as MeiliClient;
 use wakuwaku::iggy::Publisher;
 
 /// Connections shared by every module. Cloning shares them.
@@ -27,6 +28,8 @@ pub struct Dependencies {
     pub iggy: Arc<IggyClient>,
     /// Publishes to [`Settings::iggy_stream`].
     pub publisher: Publisher,
+    /// Does not connect until used.
+    pub meili: MeiliClient,
 }
 
 impl Dependencies {
@@ -60,6 +63,12 @@ impl Dependencies {
         let publisher =
             Publisher::new(iggy.clone(), &settings.iggy_stream).context("parsing IGGY_STREAM")?;
 
+        let meili = MeiliClient::new(
+            settings.meilisearch_url.as_str(),
+            settings.meilisearch_api_key.as_deref(),
+        )
+        .context("building the Meilisearch client (MEILISEARCH_URL)")?;
+
         Ok(Self {
             pg,
             pg_read,
@@ -67,6 +76,7 @@ impl Dependencies {
             redis,
             iggy,
             publisher,
+            meili,
         })
     }
 }

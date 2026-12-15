@@ -33,6 +33,8 @@ Every setting is a flag or an environment variable (`app-server --help`).
 | `REDIS_URL` | required | Redis. |
 | `IGGY_URL` | required | Iggy connection string with credentials, e.g. `iggy://iggy:iggy@127.0.0.1:8090`. |
 | `IGGY_STREAM` | `airi` | Iggy stream holding every topic. |
+| `MEILISEARCH_URL` | required | Meilisearch, e.g. `http://127.0.0.1:7700`. |
+| `MEILISEARCH_API_KEY` | unset | API key that may search, write documents and read tasks. Unset for a server without a master key. |
 | `CONSUMER_SHARD`, `CONSUMER_SHARDS` | `0`, `1` | Consumer replica `i` of `n` consumes the partitions whose ID modulo `n` is `i`. |
 | `GRPC_API_LISTEN` | `0.0.0.0:50051` | `api` gRPC listener. |
 | `GRPC_EDGE_LISTEN` | `127.0.0.1:50052` | `edge` gRPC listener. Loopback unless the web server runs elsewhere. |
@@ -45,8 +47,8 @@ Every setting is a flag or an environment variable (`app-server --help`).
 | `MAILER_SECRET_KEY` | unset | The key of every secret stored encrypted: 32 bytes in standard base64. Read by `mailer` for the SMTP credentials and by `auth` for the upstream providers' client secrets; without it, neither can be stored or used. |
 
 `app-server` neither migrates the database nor creates the Iggy stream and
-topics: [`manage-tool`](../manage-tool/README.md) does, before it starts. A
-consumer whose topic is missing stops the startup.
+topics or the Meilisearch indexes: [`manage-tool`](../manage-tool/README.md)
+does, before it starts. A consumer whose topic is missing stops the startup.
 
 ## gRPC listeners
 
@@ -82,7 +84,7 @@ Endpoints an external specification defines (OIDC discovery, JWKS,
 authorization, the upstream providers' OAuth callback `/upstream/callback`,
 …) are plain HTTP handlers in a module's `rpc` layer, with no proto, served
 on `HTTP_LISTEN`. Publish it on the web origin's host through a reverse
-proxy, so the browser sends it the `__Host-` cookies (the session, and the
+proxy, so the browser sends it the sign-in cookies (the session, and the
 binding of an upstream sign-in to its browser). Paths are relative to the
 listener root; a proxy may strip a path prefix the issuer URL carries.
 
@@ -108,8 +110,9 @@ cookie, so its host need not be the web origin's. See
 
 - `GET /livez` on `HEALTH_LISTEN`: 200 while the process answers.
 - `GET /readyz` on `HEALTH_LISTEN`: 200 once the workers are started and
-  PostgreSQL (primary and replica), Redis and Iggy answered their last probe
-  (every 5 s); 503 otherwise, and from the moment shutdown starts.
+  PostgreSQL (primary and replica), Redis, Iggy and Meilisearch answered
+  their last probe (every 5 s); 503 otherwise, and from the moment shutdown
+  starts.
 - In `grpc` and `all` modes, the overall (`""`) status of
   `grpc.health.v1.Health` on both gRPC listeners follows `/readyz`. On the
   edge listener it needs the secret, like every call there.
@@ -117,9 +120,9 @@ cookie, so its host need not be the web origin's. See
 ## Responsibilities
 
 - Load settings and construct the shared dependencies: PostgreSQL pools and
-  the Redis connection wrapped in `Db` handles, and a connected
-  `Arc<IggyClient>` plus the `Publisher` for the app's Iggy stream
-  (`src/dependencies.rs`).
+  the Redis connection wrapped in `Db` handles, a connected
+  `Arc<IggyClient>` plus the `Publisher` for the app's Iggy stream, and the
+  Meilisearch client (`src/dependencies.rs`).
 - Register them and each module's services in a `wakuwaku::ServiceBuilder`
   (`worker::services`), and build each worker's gRPC servers
   (`compose_grpc_service`), event handlers (`iggy_consumer`) and cron jobs

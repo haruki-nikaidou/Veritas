@@ -13,8 +13,9 @@ core modules give each member of the household one account, with groups,
 roles and relationship-based permissions; the homelab features are modules
 of Veritas's own beside them.
 
-> **Status:** early. The identity core from Airi 0.1 works; the homelab
-> modules on the [roadmap](#roadmap) are not written yet.
+> **Status:** early. The identity core from Airi 0.1 works, and so does the
+> first homelab module, the torrent manager; the rest of the
+> [roadmap](#roadmap) is not written yet.
 
 ## Roadmap
 
@@ -24,7 +25,8 @@ of Veritas's own beside them.
   core modules.
 - **Files:** encrypted file storage on an S3-compatible bucket, such as
   RustFS.
-- **Torrents:** downloads through a qBittorrent connection.
+- **Torrents:** downloads through a qBittorrent connection. Built: the
+  torrent manager.
 - **Media center:** a library with metadata, and age restrictions per member.
 - **Accounting:** household income and expenses, including recurring
   payments such as the electricity bill and the rent.
@@ -55,7 +57,8 @@ write a module.
 
 <!-- ANCHOR: quick-start -->
 Everything on one machine, on the throwaway services of `compose.test.yaml`
-(nothing persists). Needs Docker, Rust, `protoc` and Bun.
+(nothing persists). Needs Docker, Rust, `protoc` and Bun. The torrent manager
+is not started here: its chapter of the book has the steps.
 
 ```sh
 docker compose -f compose.test.yaml up -d --wait
@@ -64,11 +67,13 @@ export SQLX_OFFLINE=true \
   DATABASE_URL=postgres://airi:airi@127.0.0.1:15432/airi \
   REDIS_URL=redis://127.0.0.1:16379 \
   IGGY_URL=iggy://iggy:iggy@127.0.0.1:18090 \
+  MEILISEARCH_URL=http://127.0.0.1:17700 MEILISEARCH_API_KEY=airi-test-master-key \
   EDGE_SECRET="$(openssl rand -base64 32)"
 cargo build -p app-server -p manage-tool
 ./target/debug/manage-tool migrate up
 ./target/debug/manage-tool config seed
 ./target/debug/manage-tool iggy provision
+./target/debug/manage-tool search provision
 ./target/debug/manage-tool permissions sync
 ./target/debug/app-server &
 
@@ -92,7 +97,7 @@ repository root.
 
 - **Running Veritas:** [deployment](docs/deployment.md),
   [forward-auth](docs/forward-auth.md), [SAML 2.0](docs/saml.md),
-  [MCP server](docs/mcp.md).
+  [MCP server](docs/mcp.md), [torrent manager](docs/torrent-manager.md).
 - **Building on Veritas:** [working from the template](docs/template.md)
   (taking Airi's updates), [adding a module](docs/add-a-module.md).
 - **Developing Veritas:** [build and test](docs/build-and-test.md),

@@ -18,6 +18,7 @@ export type FormErrorCode =
 	| 'not_found'
 	| 'conflict'
 	| 'no_such_member'
+	| 'no_such_service_account'
 	| 'register_mode'
 	| 'last_method'
 	| 'provider_in_use'
@@ -70,6 +71,8 @@ export function formErrorMessage(e: FormError): string {
 			return m.error_conflict();
 		case 'no_such_member':
 			return m.error_no_such_member();
+		case 'no_such_service_account':
+			return m.error_no_such_service_account();
 		case 'register_mode':
 			return m.error_register_mode();
 		case 'last_method':

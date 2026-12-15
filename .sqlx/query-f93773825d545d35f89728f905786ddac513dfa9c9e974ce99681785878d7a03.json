@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"torrent\".\"torrent\" WHERE \"info_hash\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f93773825d545d35f89728f905786ddac513dfa9c9e974ce99681785878d7a03"
+}

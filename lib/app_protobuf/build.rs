@@ -42,6 +42,11 @@ const PROTOS: &[&str] = &[
     "../../proto/notification/api/preference.proto",
     "../../proto/notification/api/mail.proto",
     "../../proto/example/api/member_number.proto",
+    "../../proto/torrent/api/common.proto",
+    "../../proto/torrent/api/agent.proto",
+    "../../proto/torrent/api/torrent.proto",
+    "../../proto/torrent/api/category.proto",
+    "../../proto/torrent/api/source.proto",
 ];
 
 fn main() -> std::io::Result<()> {

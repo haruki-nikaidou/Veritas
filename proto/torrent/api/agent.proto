@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+import "google/protobuf/empty.proto";
+import "torrent/api/common.proto";
+
+// The link of the torrent agent. Needs `torrents.agent`.
+service AgentService {
+  // One stream per agent. The first message is `hello`; then a `state`
+  // every poll, changed or not, and a `result` for every `command`. A newer
+  // stream replaces an older one. The server ends a stream that sends
+  // nothing for 30 s.
+  //
+  // Not named `Connect`: tonic's generated client has a `connect` of its own.
+  rpc Link(stream AgentMessage) returns (stream ServerMessage);
+}
+
+message AgentMessage {
+  oneof body {
+    AgentHello hello = 1;
+    StateUpdate state = 2;
+    CommandResult result = 3;
+  }
+}
+
+message AgentHello { string agent_version = 1; }
+
+message StateUpdate {
+  bool qbittorrent_reachable = 1; // false: every other field is unset
+  string qbittorrent_version = 2;
+  bool full = 3; // `torrents` is every torrent; anything else is gone
+  repeated Torrent torrents = 4; // complete records of the new or changed torrents
+  repeated string removed = 5; // info-hashes
+  TransferInfo transfer = 6; // unset: unchanged
+  QbCategoryList categories = 7; // unset: unchanged; else every category
+  TagList tags = 8; // unset: unchanged; else every tag
+}
+
+message ServerMessage {
+  oneof body {
+    Command command = 1;
+  }
+}
+
+message AddCommand {
+  TorrentSource source = 1;
+  AddOptions options = 2;
+}
+
+message Command {
+  uint64 id = 1;
+  oneof kind {
+    AddCommand add = 2;
+    ManageAction manage = 3;
+    string get_detail = 4; // info-hash
+    string get_peers = 5; // info-hash
+  }
+}
+
+message CommandResult {
+  uint64 id = 1;
+  oneof outcome {
+    string error = 2; // qBittorrent refused or is unreachable
+    google.protobuf.Empty done = 3;
+    TorrentDetail detail = 4;
+    PeerList peers = 5;
+  }
+}

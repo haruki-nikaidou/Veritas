@@ -7,6 +7,7 @@
 //! - `migrate up | down | status`: the SQL migrations in `migrations/`,
 //! - `config seed | get | set`: module configuration in `base.module_config`,
 //! - `iggy provision`: the Iggy stream and every module's topics,
+//! - `search provision | rebuild`: the Meilisearch indexes of the modules,
 //! - `permissions sync`: the permission names modules declare in code,
 //! - `admin create`: the first administrator, with a link to enrol.
 //!
@@ -26,6 +27,7 @@ mod iggy;
 mod migrate;
 mod modules;
 mod permissions;
+mod search;
 mod settings;
 
 use clap::{Parser, Subcommand};
@@ -46,6 +48,8 @@ enum Command {
     Config(config::Args),
     /// Create the Iggy stream and topics.
     Iggy(iggy::Args),
+    /// Create and rebuild the Meilisearch indexes.
+    Search(search::Args),
     /// Mirror the permissions modules declare in the database.
     Permissions(permissions::Args),
     /// Create the first administrator of a fresh deployment.
@@ -58,6 +62,7 @@ async fn main() -> ExitCode {
         Command::Migrate(args) => migrate::run(args).await,
         Command::Config(args) => config::run(args).await,
         Command::Iggy(args) => iggy::run(args).await,
+        Command::Search(args) => search::run(args).await,
         Command::Permissions(args) => permissions::run(args).await,
         Command::Admin(args) => admin::run(args).await,
     };

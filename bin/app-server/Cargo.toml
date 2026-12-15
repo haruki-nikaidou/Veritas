@@ -16,6 +16,7 @@ membership = { path = "../../modules/membership" }
 notification = { path = "../../modules/notification" }
 app_protobuf = { path = "../../lib/app_protobuf" }
 mcp = { path = "../../modules/mcp" }
+torrent = { path = "../../modules/torrent", features = ["server"] }
 
 # Runtime
 tokio = { workspace = true }

@@ -1,0 +1,35 @@
+//! # `torrent`: the torrent manager
+//!
+//! A web UI's backend for one qBittorrent instance, in two halves that share
+//! this crate:
+//!
+//! - feature `server`: the tables, the search index, the services and the
+//!   gRPC handlers `app-server` runs (and `manage-tool` provisions);
+//! - feature `agent`: the program beside qBittorrent (`bin/torrent-agent`),
+//!   which polls it and holds one bidirectional stream to `app-server`.
+//!
+//! [`model`] is what both halves speak, and has no feature: the agent build
+//! pulls in neither the database nor the other modules.
+
+#![deny(clippy::unwrap_used)]
+#![deny(clippy::expect_used)]
+#![deny(clippy::panic)]
+#![warn(clippy::arithmetic_side_effects)]
+
+pub mod model;
+
+#[cfg(feature = "agent")]
+pub mod agent;
+
+#[cfg(feature = "server")]
+pub mod config;
+#[cfg(feature = "server")]
+pub mod entities;
+#[cfg(feature = "server")]
+pub mod error;
+#[cfg(feature = "server")]
+pub mod permissions;
+#[cfg(feature = "server")]
+pub mod rpc;
+#[cfg(feature = "server")]
+pub mod services;

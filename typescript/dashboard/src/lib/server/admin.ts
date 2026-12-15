@@ -6,7 +6,7 @@ import { error, fail, type ActionFailure } from '@sveltejs/kit';
 import type { Subject, Window, PageRequest } from 'app-protobuf/membership/api/common';
 import { GroupServiceDefinition } from 'app-protobuf/membership/api/group';
 import { MemberServiceDefinition, MemberState, type Member } from 'app-protobuf/membership/api/member';
-import { ServiceAccountServiceDefinition } from 'app-protobuf/membership/api/service_account';
+import { ServiceAccountServiceDefinition, type ServiceAccount } from 'app-protobuf/membership/api/service_account';
 import { ClientError, Status, httpStatus, type Clients } from 'grpc-client';
 import type { MemberStateName, SubjectView } from '#lib/admin.js';
 import type { FormError } from '#lib/form-error.js';
@@ -176,6 +176,22 @@ export async function memberByUsername(grpc: Clients, username: string): Promise
 
 /** The failure of a form naming no member. */
 export const NO_SUCH_MEMBER = () => fail(404, { error: 'no_such_member' } satisfies FormError);
+
+/**
+ * The service account named `username`, found through ListServiceAccounts,
+ * which matches username prefixes; `null` when none has that username.
+ */
+export async function serviceAccountByUsername(grpc: Clients, username: string): Promise<ServiceAccount | null> {
+	const wanted = username.trim().toLowerCase();
+	if (wanted === '') return null;
+	const { serviceAccounts } = await grpc
+		.api(ServiceAccountServiceDefinition)
+		.listServiceAccounts({ query: wanted, page: { pageSize: 200, pageToken: '' } });
+	return serviceAccounts.find((account) => account.username.toLowerCase() === wanted) ?? null;
+}
+
+/** The failure of a form naming no service account. */
+export const NO_SUCH_SERVICE_ACCOUNT = () => fail(404, { error: 'no_such_service_account' } satisfies FormError);
 
 /**
  * Look up the name of each of `ids` with `get`; an ID the member may not
