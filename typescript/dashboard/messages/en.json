@@ -712,7 +712,7 @@
 	"application_require_pkce": "Require PKCE",
 	"application_require_pkce_hint": "Turn this off only for an application that can't send PKCE. Public clients always need it.",
 	"application_redirect_uris": "Redirect URIs",
-	"application_redirect_uris_hint": "One per line, 1 to 20. They must match what the application sends exactly.",
+	"application_redirect_uris_hint": "One per line, 1 to 20. They must match what the application sends exactly, except the port of http://127.0.0.1 and http://[::1], which may be any.",
 	"application_post_logout_redirect_uris": "Post-logout redirect URIs",
 	"application_uris_one_per_line": "One per line. Optional.",
 	"application_scopes": "Scopes",

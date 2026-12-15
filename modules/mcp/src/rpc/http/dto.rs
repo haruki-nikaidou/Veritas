@@ -381,7 +381,8 @@ impl From<saml_attribute::AttributeNameFormat> for AttributeNameFormat {
 /// The settings of an OIDC client, as an administrator gives them.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(super) struct OidcSettings {
-    /// 1–20 URIs, compared byte for byte with a request's `redirect_uri`.
+    /// 1–20 URIs, compared byte for byte with a request's `redirect_uri`,
+    /// except that `http` on `127.0.0.1` or `[::1]` matches on any port.
     pub redirect_uris: Vec<String>,
     #[serde(default)]
     pub post_logout_redirect_uris: Vec<String>,

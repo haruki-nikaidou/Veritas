@@ -118,15 +118,54 @@ pub fn client_id(params: &Params) -> Result<ApplicationId, ErrorPage> {
         .ok_or(ErrorPage::UnknownClient)
 }
 
-/// The `redirect_uri`, when it is byte for byte one `client` registered.
+/// The `redirect_uri`, when it is one `client` registered: byte for byte, or
+/// a loopback IP redirect URI on another port (RFC 8252 §7.3).
 pub fn registered_redirect_uri<'a>(
     params: &'a Params,
     client: &OidcClientEntity,
 ) -> Result<&'a str, ErrorPage> {
     params
         .single("redirect_uri")
-        .filter(|uri| client.redirect_uris.iter().any(|known| known == uri))
+        .filter(|uri| {
+            client
+                .redirect_uris
+                .iter()
+                .any(|known| redirect_uri_matches(known, uri))
+        })
         .ok_or(ErrorPage::InvalidRedirectUri)
+}
+
+/// Whether `requested` is `registered` byte for byte, or both are loopback IP
+/// redirect URIs equal but for their ports: native apps listen on a port the
+/// operating system picks (RFC 8252 §7.3). `localhost` is not a loopback IP
+/// (RFC 8252 §8.3) and matches byte for byte.
+fn redirect_uri_matches(registered: &str, requested: &str) -> bool {
+    registered == requested
+        || matches!(
+            (loopback_ip_without_port(registered), loopback_ip_without_port(requested)),
+            (Some(registered), Some(requested)) if registered == requested
+        )
+}
+
+/// `uri` split around its port, `(scheme and host, path and query)`, when it
+/// is `http` on `127.0.0.1` or `[::1]` with a valid port or none.
+fn loopback_ip_without_port(uri: &str) -> Option<(&'static str, &str)> {
+    const ORIGINS: [&str; 2] = ["http://127.0.0.1", "http://[::1]"];
+    ORIGINS.into_iter().find_map(|origin| {
+        let rest = uri.strip_prefix(origin)?;
+        let rest = match rest.strip_prefix(':') {
+            Some(port_and_rest) => {
+                let end = port_and_rest
+                    .find(|c: char| !c.is_ascii_digit())
+                    .unwrap_or(port_and_rest.len());
+                let (port, rest) = port_and_rest.split_at(end);
+                port.parse::<u16>().ok()?;
+                rest
+            }
+            None => rest,
+        };
+        (rest.is_empty() || rest.starts_with(['/', '?'])).then_some((origin, rest))
+    })
 }
 
 /// The `state` to send back with an error: only when it was sent once.
@@ -460,6 +499,51 @@ mod tests {
         // Byte for byte: a trailing slash is another URI.
         let slash = with("redirect_uri", Some("https://rp.example/cb/"));
         assert!(registered_redirect_uri(&slash, &client()).is_err());
+    }
+
+    #[test]
+    fn loopback_ip_redirect_uris_match_on_any_port() {
+        let mut native = client();
+        native.redirect_uris = vec![
+            "http://127.0.0.1".to_owned(),
+            "http://[::1]:8080/cb?app=1".to_owned(),
+            "http://localhost/cb".to_owned(),
+        ];
+        let matched = |uri: &str| {
+            registered_redirect_uri(&with("redirect_uri", Some(uri)), &native)
+                .map(str::to_owned)
+                .ok()
+        };
+        for uri in [
+            "http://127.0.0.1:53817",
+            "http://127.0.0.1",
+            "http://[::1]/cb?app=1",
+            "http://[::1]:1/cb?app=1",
+            "http://[::1]:65535/cb?app=1",
+            "http://localhost/cb",
+        ] {
+            // The code goes to the port the request sent.
+            assert_eq!(matched(uri).as_deref(), Some(uri), "{uri}");
+        }
+        for uri in [
+            "https://127.0.0.1:53817",
+            "http://127.0.0.2:53817",
+            "http://127.0.0.1.evil.example:53817",
+            "http://127.0.0.1:53817@evil.example",
+            "http://127.0.0.1:53817/",
+            "http://127.0.0.1:53817#frag",
+            "http://127.0.0.1:",
+            "http://127.0.0.1:65536",
+            "http://127.0.0.1:+1",
+            "http://[::1]:53817",
+            "http://[::1]:53817/cb?app=2",
+            "http://localhost:53817/cb",
+        ] {
+            assert_eq!(matched(uri), None, "{uri}");
+        }
+        // Other URIs keep their port.
+        let port = with("redirect_uri", Some("https://rp.example:8443/cb"));
+        assert!(registered_redirect_uri(&port, &client()).is_err());
     }
 
     #[test]

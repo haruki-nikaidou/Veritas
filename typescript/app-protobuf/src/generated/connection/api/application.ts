@@ -233,10 +233,11 @@ export interface OidcClientSettings {
   /**
    * 1–20 distinct absolute URIs without a fragment: `https`, `http` on a
    * loopback host, or (public clients only) a private-use scheme with a `.`.
-   * Matched byte for byte.
+   * Matched byte for byte, except that a loopback IP URI (`http` on
+   * `127.0.0.1` or `[::1]`) matches on any port (RFC 8252 §7.3).
    */
   redirectUris: string[];
-  /** At most 20, with the same rules. */
+  /** At most 20, with the same rules, but matched byte for byte on any host. */
   postLogoutRedirectUris: string[];
   /**
    * Must include `openid`; out of `openid`, `profile`, `email`, `groups`,

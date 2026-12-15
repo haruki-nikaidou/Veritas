@@ -38,7 +38,8 @@ text_enum! {
 pub struct OidcClientEntity {
     pub application_id: ApplicationId,
     pub client_type: ClientType,
-    /// Compared byte for byte with a request's `redirect_uri`.
+    /// Compared byte for byte with a request's `redirect_uri`, except that
+    /// `http` on `127.0.0.1` or `[::1]` matches on any port (RFC 8252 §7.3).
     pub redirect_uris: Vec<String>,
     pub post_logout_redirect_uris: Vec<String>,
     pub allowed_scopes: Vec<String>,
