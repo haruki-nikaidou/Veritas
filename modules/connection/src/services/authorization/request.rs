@@ -393,6 +393,7 @@ mod tests {
             profile_in_id_token: false,
             backchannel_logout_uri: None,
             require_pkce: true,
+            jwt_access_tokens: false,
         }
     }
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT\n                \"application_id\" AS \"application_id: ApplicationId\",\n                \"client_type\" AS \"client_type: ClientType\", \"redirect_uris\",\n                \"post_logout_redirect_uris\", \"allowed_scopes\", \"access_token_lifetime_secs\",\n                \"id_token_lifetime_secs\", \"refresh_token_lifetime_secs\",\n                \"consent_policy\" AS \"consent_policy: ConsentPolicy\", \"groups_claim\",\n                \"roles_claim\", \"group_filter\", \"profile_in_id_token\", \"backchannel_logout_uri\",\n                \"require_pkce\"\n            FROM \"connection\".\"oidc_client\"\n            WHERE \"application_id\" = $1\n            FOR UPDATE\n            ",
+  "query": "\n            SELECT\n                \"application_id\" AS \"application_id: ApplicationId\",\n                \"client_type\" AS \"client_type: ClientType\", \"redirect_uris\",\n                \"post_logout_redirect_uris\", \"allowed_scopes\", \"access_token_lifetime_secs\",\n                \"id_token_lifetime_secs\", \"refresh_token_lifetime_secs\",\n                \"consent_policy\" AS \"consent_policy: ConsentPolicy\", \"groups_claim\",\n                \"roles_claim\", \"group_filter\", \"profile_in_id_token\", \"backchannel_logout_uri\",\n                \"require_pkce\", \"jwt_access_tokens\"\n            FROM \"connection\".\"oidc_client\"\n            WHERE \"application_id\" = $1\n            ",
   "describe": {
     "columns": [
       {
@@ -167,6 +167,17 @@
             "name": "require_pkce"
           }
         }
+      },
+      {
+        "ordinal": 15,
+        "name": "jwt_access_tokens",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "connection.oidc_client",
+            "name": "jwt_access_tokens"
+          }
+        }
       }
     ],
     "parameters": {
@@ -189,8 +200,9 @@
       false,
       false,
       true,
+      false,
       false
     ]
   },
-  "hash": "6b02eeac1f0e93f34125a706c12e6dfc512be0e99f7ca32f137a4a13b91d57da"
+  "hash": "086c1f3d93caa3d4b7549d185c5bb60020e9694b30658edadb56d801ca9d6cea"
 }

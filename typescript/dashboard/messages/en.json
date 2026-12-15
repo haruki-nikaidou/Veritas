@@ -733,6 +733,8 @@
 	"application_access_token_lifetime": "Access token",
 	"application_id_token_lifetime": "ID token",
 	"application_refresh_token_lifetime": "Refresh token",
+	"application_jwt_access_tokens": "Issue JWT access tokens",
+	"application_jwt_access_tokens_hint": "For an application whose API verifies access tokens itself: they become signed JWTs that name this client ID as their audience. Such an API accepts a token until it expires, even after it is revoked, so keep the access token lifetime short.",
 	"application_secret_placeholder": "<your client secret>",
 	"application_created": "Application created",
 	"application_created_description": "Configure the application with these settings.",

@@ -90,6 +90,13 @@ message OidcClientSettings {
   // true. Only a confidential client may turn it off, for a relying party
   // that cannot send PKCE.
   optional bool require_pkce = 13;
+  // Whether the access tokens whose audience is the application are JWTs
+  // (RFC 9068, `typ` `at+jwt`) signed with the keys of the JWKS document,
+  // for a resource server that verifies them itself: `aud` is the client ID
+  // and `sid` the member's session. Otherwise they are opaque. A JWT stays
+  // valid to such a resource server until it expires, whatever is revoked
+  // meanwhile; the userinfo and introspection endpoints refuse it at once.
+  bool jwt_access_tokens = 14;
 }
 
 // A client secret, without its value.
@@ -121,6 +128,8 @@ message OidcClient {
   optional string backchannel_logout_uri = 15;
   // Whether an authorization request must carry a PKCE challenge.
   bool require_pkce = 16;
+  // Whether the access tokens whose audience is the application are JWTs.
+  bool jwt_access_tokens = 17;
 }
 
 // The settings of an application a reverse proxy protects (forward-auth).

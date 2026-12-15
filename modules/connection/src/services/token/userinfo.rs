@@ -3,12 +3,11 @@
 //! The token comes as a bearer token (RFC 6750 §2.1) or as the
 //! `access_token` form parameter (§2.2), not both.
 
-use super::{OPENID, TokenService, params_of, token_hash};
+use super::{OPENID, TokenService, access_token_hash, params_of};
 use crate::entities::db::oidc_client::FindOidcClient;
 use crate::entities::db::token::{FindAccessToken, FindTokenGrant};
 use crate::services::claims::{ClaimSettings, ClaimsTarget, MemberClaims};
 use crate::services::{application_resource, now_utc};
-use crate::utils::token::ACCESS_TOKEN_PREFIX;
 use base::Error;
 use kanau::processor::Processor;
 use membership::services::access_rule::{AccessDecision, CheckAccess};
@@ -94,8 +93,7 @@ impl Processor<GetUserInfo> for TokenService {
             (Some(token), None) | (None, Some(token)) => token,
             (None, None) => return Err(UserInfoError::MissingToken),
         };
-        let token_hash =
-            token_hash(token, ACCESS_TOKEN_PREFIX).ok_or(UserInfoError::InvalidToken)?;
+        let token_hash = access_token_hash(token).ok_or(UserInfoError::InvalidToken)?;
         let access = self
             .db
             .process(FindAccessToken { token_hash })

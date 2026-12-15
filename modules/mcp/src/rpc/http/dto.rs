@@ -409,6 +409,11 @@ pub(super) struct OidcSettings {
     pub backchannel_logout_uri: Option<String>,
     /// Unset: true. Only a confidential client may turn it off.
     pub require_pkce: Option<bool>,
+    /// Whether the access tokens whose audience is the application are JWTs
+    /// (RFC 9068) a resource server verifies itself, with `aud` set to the
+    /// client ID; unset: opaque tokens.
+    #[serde(default)]
+    pub jwt_access_tokens: bool,
 }
 
 fn oidc_spec(oidc: OidcSettings) -> Result<OidcClientSpec, String> {
@@ -431,6 +436,7 @@ fn oidc_spec(oidc: OidcSettings) -> Result<OidcClientSpec, String> {
         profile_in_id_token: oidc.profile_in_id_token,
         backchannel_logout_uri: oidc.backchannel_logout_uri,
         require_pkce: oidc.require_pkce,
+        jwt_access_tokens: oidc.jwt_access_tokens,
     })
 }
 
@@ -600,6 +606,7 @@ pub(super) struct OidcClient {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub backchannel_logout_uri: Option<String>,
     pub require_pkce: bool,
+    pub jwt_access_tokens: bool,
 }
 
 fn oidc_client(client: OidcClientEntity, secrets: Vec<ClientSecretEntity>) -> OidcClient {
@@ -624,6 +631,7 @@ fn oidc_client(client: OidcClientEntity, secrets: Vec<ClientSecretEntity>) -> Oi
         profile_in_id_token: client.profile_in_id_token,
         backchannel_logout_uri: client.backchannel_logout_uri,
         require_pkce: client.require_pkce,
+        jwt_access_tokens: client.jwt_access_tokens,
     }
 }
 

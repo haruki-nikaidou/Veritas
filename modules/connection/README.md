@@ -44,6 +44,31 @@ Only a confidential client may turn it off, for a relying party that cannot
 send PKCE; a public client always needs PKCE. A client that is exempt but
 sends a challenge is still held to it.
 
+A second per-application setting, `jwt_access_tokens`, is `false` by
+default: access tokens are opaque (`act_…`), and a resource server learns
+what one stands for from `/introspect` or `/userinfo`. `/userinfo` answers
+for a token of any application, and only a confidential client can
+introspect, so a resource server that must know which application a token
+was issued to, such as the backend of a public client, turns the setting
+on. The access tokens whose audience is the application are then JWTs
+(RFC 9068, `typ` `at+jwt`), signed like ID tokens with the keys of `/jwks`,
+and the resource server verifies them itself:
+
+| Claim                      | Value                                                                  |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `iss`, `exp`, `iat`, `jti` | the issuer, the token's lifetime and its ID                            |
+| `aud`                      | the application's client ID                                            |
+| `client_id`                | the client ID; for a service account's token, the service account's ID |
+| `sub`                      | the member's ID, or the service account's                              |
+| `scope`                    | the scopes, space-separated; absent when there are none                |
+| `sid`                      | the member's session, as in the ID token and the logout token          |
+
+A JWT is stored by its hash like an opaque token, so `/userinfo`,
+`/introspect` and `/revoke` take it, and the first two refuse it once it is
+revoked, its session has ended or its member is no longer admitted. A
+resource server that only verifies the signature accepts it until `exp`:
+keep the access token lifetime short for such a client.
+
 The OpenID conformance suite is run against the provider from
 [`conformance/`](../../conformance/README.md): its Config OP and Basic OP
 plans. The run is started by hand with `conformance/run.sh`.

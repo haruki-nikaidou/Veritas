@@ -383,4 +383,17 @@
 			</Field.Field>
 		</div>
 	</Field.FieldSet>
+	<Field.Field orientation="horizontal">
+		<Checkbox
+			id="application-jwt-access-tokens"
+			name="jwt_access_tokens"
+			value="true"
+			checked={application?.jwtAccessTokens ?? false}
+			{disabled}
+		/>
+		<Field.FieldContent>
+			<Field.FieldLabel for="application-jwt-access-tokens">{m.application_jwt_access_tokens()}</Field.FieldLabel>
+			<Field.FieldDescription>{m.application_jwt_access_tokens_hint()}</Field.FieldDescription>
+		</Field.FieldContent>
+	</Field.Field>
 {/if}

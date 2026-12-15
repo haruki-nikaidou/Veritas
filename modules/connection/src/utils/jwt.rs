@@ -21,9 +21,12 @@ pub const JWT_TYPE: &str = "JWT";
 /// The `typ` of back-channel logout tokens (OpenID Connect Back-Channel
 /// Logout 1.0 §2.4).
 pub const LOGOUT_TOKEN_TYPE: &str = "logout+jwt";
+/// The `typ` of JWT access tokens (RFC 9068 §2.1).
+pub const ACCESS_TOKEN_TYPE: &str = "at+jwt";
 
-/// The longest token [`verify_rs256`] reads, in bytes.
-const MAX_JWS_LEN: usize = 16_384;
+/// The longest token this provider signs or [`verify_rs256`] reads, in
+/// bytes.
+pub const MAX_JWS_LEN: usize = 16_384;
 
 /// The JOSE header of every token.
 #[derive(Serialize)]

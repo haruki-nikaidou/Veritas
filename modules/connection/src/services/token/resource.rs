@@ -3,11 +3,10 @@
 //! was issued to. The resource server decides which applications it accepts.
 
 use super::userinfo::bearer;
-use super::{TokenService, token_hash};
+use super::{TokenService, access_token_hash};
 use crate::entities::db::application::ApplicationId;
 use crate::entities::db::token::{FindAccessToken, FindTokenGrant};
 use crate::services::{application_resource, now_utc};
-use crate::utils::token::ACCESS_TOKEN_PREFIX;
 use auth::services::authenticate::{AuthenticateError, AuthenticateSession};
 use base::Error;
 use kanau::processor::Processor;
@@ -65,7 +64,7 @@ impl Processor<AuthenticateAccessToken> for TokenService {
             .as_deref()
             .ok_or(AccessTokenError::Missing)?;
         let token = bearer(header).ok_or(AccessTokenError::Invalid)?;
-        let token_hash = token_hash(token, ACCESS_TOKEN_PREFIX).ok_or(AccessTokenError::Invalid)?;
+        let token_hash = access_token_hash(token).ok_or(AccessTokenError::Invalid)?;
         let access = self
             .db
             .process(FindAccessToken { token_hash })

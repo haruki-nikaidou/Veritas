@@ -292,7 +292,18 @@ export interface OidcClientSettings {
    * true. Only a confidential client may turn it off, for a relying party
    * that cannot send PKCE.
    */
-  requirePkce?: boolean | undefined;
+  requirePkce?:
+    | boolean
+    | undefined;
+  /**
+   * Whether the access tokens whose audience is the application are JWTs
+   * (RFC 9068, `typ` `at+jwt`) signed with the keys of the JWKS document,
+   * for a resource server that verifies them itself: `aud` is the client ID
+   * and `sid` the member's session. Otherwise they are opaque. A JWT stays
+   * valid to such a resource server until it expires, whatever is revoked
+   * meanwhile; the userinfo and introspection endpoints refuse it at once.
+   */
+  jwtAccessTokens: boolean;
 }
 
 /** A client secret, without its value. */
@@ -330,6 +341,8 @@ export interface OidcClient {
     | undefined;
   /** Whether an authorization request must carry a PKCE challenge. */
   requirePkce: boolean;
+  /** Whether the access tokens whose audience is the application are JWTs. */
+  jwtAccessTokens: boolean;
 }
 
 /** The settings of an application a reverse proxy protects (forward-auth). */
@@ -523,6 +536,7 @@ function createBaseOidcClientSettings(): OidcClientSettings {
     profileInIdToken: false,
     backchannelLogoutUri: undefined,
     requirePkce: undefined,
+    jwtAccessTokens: false,
   };
 }
 
@@ -566,6 +580,9 @@ export const OidcClientSettings: MessageFns<OidcClientSettings> = {
     }
     if (message.requirePkce !== undefined) {
       writer.uint32(104).bool(message.requirePkce);
+    }
+    if (message.jwtAccessTokens !== false) {
+      writer.uint32(112).bool(message.jwtAccessTokens);
     }
     return writer;
   },
@@ -681,6 +698,14 @@ export const OidcClientSettings: MessageFns<OidcClientSettings> = {
           message.requirePkce = reader.bool();
           continue;
         }
+        case 14: {
+          if (tag !== 112) {
+            break;
+          }
+
+          message.jwtAccessTokens = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -757,6 +782,11 @@ export const OidcClientSettings: MessageFns<OidcClientSettings> = {
         : isSet(object.require_pkce)
         ? globalThis.Boolean(object.require_pkce)
         : undefined,
+      jwtAccessTokens: isSet(object.jwtAccessTokens)
+        ? globalThis.Boolean(object.jwtAccessTokens)
+        : isSet(object.jwt_access_tokens)
+        ? globalThis.Boolean(object.jwt_access_tokens)
+        : false,
     };
   },
 
@@ -801,6 +831,9 @@ export const OidcClientSettings: MessageFns<OidcClientSettings> = {
     if (message.requirePkce !== undefined) {
       obj.requirePkce = message.requirePkce;
     }
+    if (message.jwtAccessTokens !== false) {
+      obj.jwtAccessTokens = message.jwtAccessTokens;
+    }
     return obj;
   },
 
@@ -822,6 +855,7 @@ export const OidcClientSettings: MessageFns<OidcClientSettings> = {
     message.profileInIdToken = object.profileInIdToken ?? false;
     message.backchannelLogoutUri = object.backchannelLogoutUri ?? undefined;
     message.requirePkce = object.requirePkce ?? undefined;
+    message.jwtAccessTokens = object.jwtAccessTokens ?? false;
     return message;
   },
 };
@@ -944,6 +978,7 @@ function createBaseOidcClient(): OidcClient {
     profileInIdToken: false,
     backchannelLogoutUri: undefined,
     requirePkce: false,
+    jwtAccessTokens: false,
   };
 }
 
@@ -996,6 +1031,9 @@ export const OidcClient: MessageFns<OidcClient> = {
     }
     if (message.requirePkce !== false) {
       writer.uint32(128).bool(message.requirePkce);
+    }
+    if (message.jwtAccessTokens !== false) {
+      writer.uint32(136).bool(message.jwtAccessTokens);
     }
     return writer;
   },
@@ -1135,6 +1173,14 @@ export const OidcClient: MessageFns<OidcClient> = {
           message.requirePkce = reader.bool();
           continue;
         }
+        case 17: {
+          if (tag !== 136) {
+            break;
+          }
+
+          message.jwtAccessTokens = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1224,6 +1270,11 @@ export const OidcClient: MessageFns<OidcClient> = {
         : isSet(object.require_pkce)
         ? globalThis.Boolean(object.require_pkce)
         : false,
+      jwtAccessTokens: isSet(object.jwtAccessTokens)
+        ? globalThis.Boolean(object.jwtAccessTokens)
+        : isSet(object.jwt_access_tokens)
+        ? globalThis.Boolean(object.jwt_access_tokens)
+        : false,
     };
   },
 
@@ -1277,6 +1328,9 @@ export const OidcClient: MessageFns<OidcClient> = {
     if (message.requirePkce !== false) {
       obj.requirePkce = message.requirePkce;
     }
+    if (message.jwtAccessTokens !== false) {
+      obj.jwtAccessTokens = message.jwtAccessTokens;
+    }
     return obj;
   },
 
@@ -1301,6 +1355,7 @@ export const OidcClient: MessageFns<OidcClient> = {
     message.profileInIdToken = object.profileInIdToken ?? false;
     message.backchannelLogoutUri = object.backchannelLogoutUri ?? undefined;
     message.requirePkce = object.requirePkce ?? false;
+    message.jwtAccessTokens = object.jwtAccessTokens ?? false;
     return message;
   },
 };

@@ -145,6 +145,9 @@ pub struct OidcClientSpec {
     pub backchannel_logout_uri: Option<String>,
     /// `None`: true. Only a confidential client may turn it off.
     pub require_pkce: Option<bool>,
+    /// Whether the access tokens whose audience is the application are JWTs
+    /// (RFC 9068) instead of opaque.
+    pub jwt_access_tokens: bool,
 }
 
 /// The settings of an application a reverse proxy protects.
@@ -220,6 +223,7 @@ pub struct CheckedOidcClient {
     pub profile_in_id_token: bool,
     pub backchannel_logout_uri: Option<String>,
     pub require_pkce: bool,
+    pub jwt_access_tokens: bool,
 }
 
 /// Proxy settings that follow every rule.
@@ -381,6 +385,7 @@ fn check_oidc(
         profile_in_id_token: oidc.profile_in_id_token,
         backchannel_logout_uri: oidc.backchannel_logout_uri,
         require_pkce,
+        jwt_access_tokens: oidc.jwt_access_tokens,
     })
 }
 
@@ -613,6 +618,7 @@ mod tests {
                 profile_in_id_token: false,
                 backchannel_logout_uri: None,
                 require_pkce: None,
+                jwt_access_tokens: false,
             },
         }
     }

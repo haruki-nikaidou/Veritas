@@ -2,8 +2,16 @@
 //! revocation (RFC 7009), introspection (RFC 7662) and the OIDC userinfo
 //! endpoint (OpenID Connect Core §5.3).
 //!
-//! Access tokens (`act_…`) and refresh tokens (`rft_…`) are opaque; only
-//! their hashes are stored, under a grant (`connection.token_grant`):
+//! Access tokens and refresh tokens (`rft_…`) are stored only as their
+//! hashes, under a grant (`connection.token_grant`). An access token is
+//! opaque (`act_…`) or, when the client of its audience is set for it
+//! (`jwt_access_tokens`), a JWT (RFC 9068) a resource server verifies
+//! itself with the published keys. A JWT is stored under the hash of its
+//! text like an opaque token, so the endpoints here treat both alike and
+//! refuse either once it is revoked; a resource server that only verifies
+//! the signature accepts a JWT until it expires.
+//!
+//! The grant types:
 //!
 //! - `authorization_code` (with the PKCE verifier, unless the client is
 //!   exempt and its code has no challenge) redeems a code for an access
@@ -41,7 +49,7 @@ use crate::services::claims::{ClaimSettings, ClaimsService, ClaimsTarget, Member
 use crate::services::client_secret::{ClientSecretService, VerifyClientSecret};
 use crate::services::signing_key::{ActiveSigningKey, SigningKeyService};
 use crate::services::{application_resource, now_utc};
-use crate::utils::jwt::{JWT_TYPE, sign_rs256};
+use crate::utils::jwt::{ACCESS_TOKEN_TYPE, JWT_TYPE, MAX_JWS_LEN, sign_rs256};
 use crate::utils::time::{from_unix_ms, utc};
 use crate::utils::token::{
     self, ACCESS_TOKEN_PREFIX, MAX_TOKEN_LEN, REFRESH_TOKEN_PREFIX, TokenHash,
@@ -52,7 +60,7 @@ use auth::services::session::{KeepSessionAlive, SessionService};
 use auth::utils::token::SERVICE_SECRET_PREFIX;
 use base::Error;
 use base::services::config::{ConfigLoader, LoadConfig};
-use claims::{IdTokenClaims, amr, parse_scope, unix_secs};
+use claims::{AccessTokenClaims, IdTokenClaims, amr, parse_scope, unix_secs};
 use client_auth::{ClientCredentials, client_credentials};
 use flows::{Issue, Rotation, RotationOutcome};
 use kanau::processor::Processor;
@@ -278,24 +286,6 @@ fn params_of(pairs: Vec<(String, String)>) -> Result<Params, TokenError> {
     Ok(params)
 }
 
-/// A new access token of `grant` for `scopes`, living `secs` from `now`.
-fn mint_access(
-    grant: TokenGrantId,
-    scopes: Vec<String>,
-    now: PrimitiveDateTime,
-    secs: u32,
-) -> Result<Minted<AccessTokenEntity>, TokenError> {
-    let value = token::generate(ACCESS_TOKEN_PREFIX);
-    let row = AccessTokenEntity {
-        token_hash: token::hash(&value),
-        grant_id: grant,
-        scopes,
-        issued_at: now,
-        expires_at: after(now, secs)?,
-    };
-    Ok(Minted { value, row })
-}
-
 /// A new refresh token of `grant`, living `secs` from `now`.
 fn mint_refresh(
     grant: TokenGrantId,
@@ -328,11 +318,57 @@ fn token_hash(presented: &str, prefix: &str) -> Option<TokenHash> {
         .then(|| token::hash(presented))
 }
 
+/// The hash of `presented` when it looks like an access token: an opaque
+/// one, or a JWT. Whoever presents a JWT whose hash is stored presents the
+/// very text this provider signed, so its signature is not checked again.
+fn access_token_hash(presented: &str) -> Option<TokenHash> {
+    token_hash(presented, ACCESS_TOKEN_PREFIX).or_else(|| {
+        (presented.len() <= MAX_JWS_LEN && presented.split('.').count() == 3)
+            .then(|| token::hash(presented))
+    })
+}
+
 impl TokenService {
     async fn connection_config(&self) -> Result<ApplicationConnectionConfig, Error> {
         self.config
             .process(LoadConfig::<ApplicationConnectionConfig>::new())
             .await
+    }
+
+    /// A new access token of `grant` for `scopes`, valid from `now` until
+    /// `expires_at`: a JWT (RFC 9068) when `jwt`, else opaque.
+    async fn mint_access(
+        &self,
+        config: &ApplicationConnectionConfig,
+        grant: &TokenGrantEntity,
+        jwt: bool,
+        scopes: Vec<String>,
+        now: PrimitiveDateTime,
+        expires_at: PrimitiveDateTime,
+    ) -> Result<Minted<AccessTokenEntity>, TokenError> {
+        let value = if jwt {
+            let claims = AccessTokenClaims::new(
+                config.issuer.as_str(),
+                grant,
+                &scopes,
+                now,
+                expires_at,
+                Uuid::now_v7(),
+            )
+            .ok_or_else(|| TokenError::Internal(Error::Io(anyhow!("a grant has no holder"))))?;
+            let key = self.keys.process(ActiveSigningKey).await?;
+            sign_rs256(key.id, &key.private_key, ACCESS_TOKEN_TYPE, &claims)?
+        } else {
+            token::generate(ACCESS_TOKEN_PREFIX)
+        };
+        let row = AccessTokenEntity {
+            token_hash: token::hash(&value),
+            grant_id: grant.id,
+            scopes,
+            issued_at: now,
+            expires_at,
+        };
+        Ok(Minted { value, row })
     }
 
     /// The OIDC client `creds` authenticate: a confidential client with
@@ -537,7 +573,7 @@ impl TokenService {
             client.access_token_lifetime_secs,
             config.max_token_lifetime_secs,
         );
-        let access = mint_access(grant_id, code.scopes.clone(), now, expires_in)?;
+        let access_expires_at = after(now, expires_in)?;
         let refresh = code
             .scopes
             .iter()
@@ -557,10 +593,20 @@ impl TokenService {
             auth_time: Some(auth_time),
             auth_methods: Some(code.auth_methods),
             created_at: now,
-            expires_at: refresh.as_ref().map_or(access.row.expires_at, |refresh| {
-                refresh.row.expires_at.max(access.row.expires_at)
+            expires_at: refresh.as_ref().map_or(access_expires_at, |refresh| {
+                refresh.row.expires_at.max(access_expires_at)
             }),
         };
+        let access = self
+            .mint_access(
+                &config,
+                &grant,
+                client.jwt_access_tokens,
+                grant.scopes.clone(),
+                now,
+                access_expires_at,
+            )
+            .await?;
         let id_token = self
             .id_token(&config, &client, &grant, &grant.scopes, code.nonce, now)
             .await?;
@@ -658,7 +704,16 @@ impl TokenService {
             client.access_token_lifetime_secs,
             config.max_token_lifetime_secs,
         );
-        let access = mint_access(grant.id, scopes.clone(), now, expires_in)?;
+        let access = self
+            .mint_access(
+                &config,
+                &grant,
+                client.jwt_access_tokens,
+                scopes.clone(),
+                now,
+                after(now, expires_in)?,
+            )
+            .await?;
         let refresh = mint_refresh(grant.id, now, client.refresh_token_lifetime_secs)?;
         let rotated = flows::rotate(
             &self.db,
@@ -744,10 +799,17 @@ impl TokenService {
 
         let config = self.connection_config().await?;
         let expires_in = SERVICE_ACCOUNT_TOKEN_LIFETIME_SECS.min(config.max_token_lifetime_secs);
-        let grant_id = TokenGrantId(Uuid::now_v7());
-        let access = mint_access(grant_id, Vec::new(), now, expires_in)?;
+        let expires_at = after(now, expires_in)?;
+        // The audience's setting decides the format, whoever holds the token.
+        let jwt = self
+            .db
+            .process(FindOidcClient {
+                application_id: application,
+            })
+            .await?
+            .is_some_and(|client| client.jwt_access_tokens);
         let grant = TokenGrantEntity {
-            id: grant_id,
+            id: TokenGrantId(Uuid::now_v7()),
             application_id: application,
             member_id: None,
             session_id: None,
@@ -756,8 +818,11 @@ impl TokenService {
             auth_time: None,
             auth_methods: None,
             created_at: now,
-            expires_at: access.row.expires_at,
+            expires_at,
         };
+        let access = self
+            .mint_access(&config, &grant, jwt, Vec::new(), now, expires_at)
+            .await?;
         flows::issue(
             &self.db,
             Issue {
@@ -798,7 +863,7 @@ impl TokenService {
         presented: &str,
         client: &OidcClientEntity,
     ) -> Result<Option<ActiveToken>, TokenError> {
-        let Some(token_hash) = token_hash(presented, ACCESS_TOKEN_PREFIX) else {
+        let Some(token_hash) = access_token_hash(presented) else {
             return Ok(None);
         };
         let Some(access) = self.db.process(FindAccessToken { token_hash }).await? else {
@@ -895,7 +960,7 @@ impl Processor<RevokeToken> for TokenService {
         let presented = params
             .single("token")
             .ok_or(TokenError::InvalidRequest("token is required"))?;
-        // `token_type_hint` is ignored: the prefix tells the kind.
+        // `token_type_hint` is ignored: the token's shape tells the kind.
         if let Some(token_hash) = token_hash(presented, REFRESH_TOKEN_PREFIX) {
             if let Some(refresh) = self.db.process(FindRefreshToken { token_hash }).await?
                 && self.owned_grant(refresh.grant_id, &client).await?
@@ -906,7 +971,7 @@ impl Processor<RevokeToken> for TokenService {
                     })
                     .await?;
             }
-        } else if let Some(token_hash) = token_hash(presented, ACCESS_TOKEN_PREFIX)
+        } else if let Some(token_hash) = access_token_hash(presented)
             && let Some(access) = self.db.process(FindAccessToken { token_hash }).await?
             && self.owned_grant(access.grant_id, &client).await?
         {

@@ -60,6 +60,9 @@ pub struct OidcClientEntity {
     /// Whether a request without a PKCE challenge is refused. Always true
     /// for a public client.
     pub require_pkce: bool,
+    /// Whether the access tokens whose audience is the application are JWTs
+    /// (RFC 9068) instead of opaque.
+    pub jwt_access_tokens: bool,
 }
 
 impl Entity for OidcClientEntity {}
@@ -89,8 +92,9 @@ impl Execute<PgSource> for InsertOidcClient {
                 ("application_id", "client_type", "redirect_uris", "post_logout_redirect_uris",
                  "allowed_scopes", "access_token_lifetime_secs", "id_token_lifetime_secs",
                  "refresh_token_lifetime_secs", "consent_policy", "groups_claim", "roles_claim",
-                 "group_filter", "profile_in_id_token", "backchannel_logout_uri", "require_pkce")
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                 "group_filter", "profile_in_id_token", "backchannel_logout_uri", "require_pkce",
+                 "jwt_access_tokens")
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
             RETURNING
                 "application_id" AS "application_id: ApplicationId",
                 "client_type" AS "client_type: ClientType", "redirect_uris",
@@ -98,7 +102,7 @@ impl Execute<PgSource> for InsertOidcClient {
                 "id_token_lifetime_secs", "refresh_token_lifetime_secs",
                 "consent_policy" AS "consent_policy: ConsentPolicy", "groups_claim",
                 "roles_claim", "group_filter", "profile_in_id_token", "backchannel_logout_uri",
-                "require_pkce"
+                "require_pkce", "jwt_access_tokens"
             "#,
             client.application_id as ApplicationId,
             client.client_type as ClientType,
@@ -115,6 +119,7 @@ impl Execute<PgSource> for InsertOidcClient {
             client.profile_in_id_token,
             client.backchannel_logout_uri,
             client.require_pkce,
+            client.jwt_access_tokens,
         )
         .fetch_one(conn)
         .await
@@ -147,7 +152,7 @@ impl Execute<PgSource> for FindOidcClient {
                 "id_token_lifetime_secs", "refresh_token_lifetime_secs",
                 "consent_policy" AS "consent_policy: ConsentPolicy", "groups_claim",
                 "roles_claim", "group_filter", "profile_in_id_token", "backchannel_logout_uri",
-                "require_pkce"
+                "require_pkce", "jwt_access_tokens"
             FROM "connection"."oidc_client"
             WHERE "application_id" = $1
             "#,
@@ -184,7 +189,7 @@ impl Execute<PgSource> for OidcClientsOf {
                 "id_token_lifetime_secs", "refresh_token_lifetime_secs",
                 "consent_policy" AS "consent_policy: ConsentPolicy", "groups_claim",
                 "roles_claim", "group_filter", "profile_in_id_token", "backchannel_logout_uri",
-                "require_pkce"
+                "require_pkce", "jwt_access_tokens"
             FROM "connection"."oidc_client"
             WHERE "application_id" = ANY($1)
             "#,
@@ -213,6 +218,7 @@ pub struct UpdateOidcClient {
     pub profile_in_id_token: bool,
     pub backchannel_logout_uri: Option<String>,
     pub require_pkce: bool,
+    pub jwt_access_tokens: bool,
 }
 
 impl Query for UpdateOidcClient {
@@ -233,7 +239,7 @@ impl Execute<PgSource> for UpdateOidcClient {
                 "access_token_lifetime_secs" = $5, "id_token_lifetime_secs" = $6,
                 "refresh_token_lifetime_secs" = $7, "consent_policy" = $8, "groups_claim" = $9,
                 "roles_claim" = $10, "group_filter" = $11, "profile_in_id_token" = $12,
-                "backchannel_logout_uri" = $13, "require_pkce" = $14
+                "backchannel_logout_uri" = $13, "require_pkce" = $14, "jwt_access_tokens" = $15
             WHERE "application_id" = $1
             RETURNING
                 "application_id" AS "application_id: ApplicationId",
@@ -242,7 +248,7 @@ impl Execute<PgSource> for UpdateOidcClient {
                 "id_token_lifetime_secs", "refresh_token_lifetime_secs",
                 "consent_policy" AS "consent_policy: ConsentPolicy", "groups_claim",
                 "roles_claim", "group_filter", "profile_in_id_token", "backchannel_logout_uri",
-                "require_pkce"
+                "require_pkce", "jwt_access_tokens"
             "#,
             self.application_id as ApplicationId,
             &self.redirect_uris,
@@ -258,6 +264,7 @@ impl Execute<PgSource> for UpdateOidcClient {
             self.profile_in_id_token,
             self.backchannel_logout_uri,
             self.require_pkce,
+            self.jwt_access_tokens,
         )
         .fetch_optional(conn)
         .await
@@ -291,7 +298,7 @@ impl Execute<PgSource> for LockOidcClient {
                 "id_token_lifetime_secs", "refresh_token_lifetime_secs",
                 "consent_policy" AS "consent_policy: ConsentPolicy", "groups_claim",
                 "roles_claim", "group_filter", "profile_in_id_token", "backchannel_logout_uri",
-                "require_pkce"
+                "require_pkce", "jwt_access_tokens"
             FROM "connection"."oidc_client"
             WHERE "application_id" = $1
             FOR UPDATE

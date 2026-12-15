@@ -52,6 +52,8 @@ export interface ApplicationFormValues {
 	rolesClaim: string;
 	groupFilter: string[];
 	profileInIdToken: boolean;
+	/** Whether its access tokens are JWTs an API verifies itself, instead of opaque. */
+	jwtAccessTokens: boolean;
 	backchannelLogoutUri: string;
 	/** A SAML application's settings; empty for the others. */
 	saml: SamlFormValues;
@@ -79,6 +81,7 @@ export function formValues(application: Application): ApplicationFormValues {
 		rolesClaim: oidc?.rolesClaim ?? 'roles',
 		groupFilter: oidc?.groupFilter ?? [],
 		profileInIdToken: oidc?.profileInIdToken ?? false,
+		jwtAccessTokens: oidc?.jwtAccessTokens ?? false,
 		backchannelLogoutUri: oidc?.backchannelLogoutUri ?? '',
 		saml: samlFormValues(application.saml)
 	};
@@ -252,6 +255,7 @@ export function applicationForm(data: FormData): ApplicationForm | null {
 			groupFilter: lines(data, 'group_filter'),
 			profileInIdToken: data.get('profile_in_id_token') === 'true',
 			requirePkce: data.get('require_pkce') === 'true',
+			jwtAccessTokens: data.get('jwt_access_tokens') === 'true',
 			backchannelLogoutUri: optional(data, 'backchannel_logout_uri')
 		},
 		proxy: undefined,

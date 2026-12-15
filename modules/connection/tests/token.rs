@@ -23,11 +23,14 @@ use connection::services::authorization_code::{AuthorizationCodeService, IssueCo
 use connection::services::claims::{ClaimsService, NoExtraClaims};
 use connection::services::client_secret::ClientSecretService;
 use connection::services::portal::{OwnGuard, PortalService, RevokeConsent};
-use connection::services::signing_key::{PublishedSigningKeys, SigningKeyService};
-use connection::services::token::{
-    ExchangeToken, IntrospectToken, Introspection, IssuedTokens, RevokeToken, TokenError,
-    TokenService,
+use connection::services::signing_key::{
+    PublishedSigningKeys, SigningKeyService, VerificationKeys,
 };
+use connection::services::token::{
+    ExchangeToken, GetUserInfo, IntrospectToken, Introspection, IssuedTokens, RevokeToken,
+    TokenError, TokenService, UserInfoError,
+};
+use connection::utils::jwt::verify_rs256;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use membership::permissions::WriteAccessRules;
@@ -421,6 +424,31 @@ fn error_code<T: Debug>(result: Result<T, TokenError>) -> &'static str {
 fn jwt_part(jwt: &str, index: usize) -> Value {
     let part = jwt.split('.').nth(index).unwrap();
     serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap()
+}
+
+/// From now on, the access tokens whose audience is `application` are JWTs.
+async fn issue_jwt_access_tokens(env: &Env, application: ApplicationId) {
+    sqlx::query(
+        r#"UPDATE "connection"."oidc_client" SET "jwt_access_tokens" = true
+           WHERE "application_id" = $1"#,
+    )
+    .bind(application.0)
+    .execute(&env.pool)
+    .await
+    .unwrap();
+}
+
+/// The userinfo answer for the bearer token `access_token`.
+async fn userinfo(
+    env: &Env,
+    access_token: &str,
+) -> Result<serde_json::Map<String, Value>, UserInfoError> {
+    env.tokens
+        .process(GetUserInfo {
+            authorization: Some(format!("Bearer {access_token}")),
+            params: Vec::new(),
+        })
+        .await
 }
 
 /// A public, first-party client that admits every member, a member and a
@@ -932,6 +960,22 @@ async fn a_service_account_gets_a_token_for_a_resource_that_admits_it(pool: PgPo
     assert_eq!(active.client_id, account);
     assert!(active.scopes.is_empty());
 
+    // The resource's setting makes the account's token a JWT too.
+    issue_jwt_access_tokens(&env, resource).await;
+    let jwt = send(request(&[]), Some(&resource_id))
+        .await
+        .unwrap()
+        .access_token;
+    let claims = jwt_part(&jwt, 1);
+    assert_eq!(claims["aud"], resource_id);
+    assert_eq!(claims["sub"], account_id);
+    assert_eq!(claims["client_id"], account_id);
+    assert!(claims.get("sid").is_none() && claims.get("scope").is_none());
+    assert!(matches!(
+        introspect(&env, resource, &resource_secret, &jwt).await,
+        Introspection::Active(_)
+    ));
+
     assert_eq!(
         error_code(send(request(&[]), Some(&elsewhere_id)).await),
         "invalid_target"
@@ -947,6 +991,89 @@ async fn a_service_account_gets_a_token_for_a_resource_that_admits_it(pool: PgPo
         error_code(send(wrong, Some(&resource_id)).await),
         "invalid_client"
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_client_set_for_it_gets_jwt_access_tokens_the_endpoints_still_take(pool: PgPool) {
+    let env = env(pool).await;
+    let (a, a_secret) = confidential(&env).await;
+    let (b, b_secret) = confidential(&env).await;
+    issue_jwt_access_tokens(&env, a).await;
+    let alice = member(&env.pool, "alice").await;
+    let session = sign_in(&env, alice).await;
+    let scopes = ["offline_access", "openid"];
+    let issued = redeem_confidential(&env, (a, &a_secret), alice, session, &scopes).await;
+    let jwt = issued.access_token;
+
+    // A resource server verifies it with a published key, then reads who
+    // it is for.
+    let header = jwt_part(&jwt, 0);
+    assert_eq!(header["typ"], "at+jwt");
+    let published = env.keys.process(PublishedSigningKeys).await.unwrap();
+    assert_eq!(header["kid"], published[0].kid);
+    let keys = env.keys.process(VerificationKeys).await.unwrap();
+    let key_of = |kid: Uuid| {
+        keys.iter()
+            .find(|key| key.id == kid)
+            .map(|key| key.private_key.as_slice())
+    };
+    let claims = verify_rs256(&jwt, key_of).unwrap();
+    assert_eq!(claims["iss"], "http://localhost:8000");
+    assert_eq!(claims["aud"], a.0.to_string());
+    assert_eq!(claims["client_id"], a.0.to_string());
+    assert_eq!(claims["sub"], alice.0.to_string());
+    assert_eq!(claims["sid"], session.to_string());
+    assert_eq!(claims["scope"], "offline_access openid");
+    assert_eq!(
+        claims["exp"].as_i64().unwrap() - claims["iat"].as_i64().unwrap(),
+        3600
+    );
+
+    // The endpoints take it as they take an opaque token.
+    assert_eq!(
+        userinfo(&env, &jwt).await.unwrap()["sub"],
+        alice.0.to_string()
+    );
+    let Introspection::Active(active) = introspect(&env, a, &a_secret, &jwt).await else {
+        panic!("the audience sees the token inactive");
+    };
+    assert_eq!(active.subject, alice.0);
+    assert_eq!(
+        introspect(&env, b, &b_secret, &jwt).await,
+        Introspection::Inactive
+    );
+    // Not the text that was signed.
+    assert!(matches!(
+        userinfo(&env, &format!("{jwt}A")).await,
+        Err(UserInfoError::InvalidToken)
+    ));
+
+    // A refresh issues another one.
+    let refreshed = exchange(
+        &env,
+        &[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", &issued.refresh_token.unwrap()),
+        ],
+        basic(a, &a_secret),
+    )
+    .await
+    .unwrap()
+    .access_token;
+    assert_eq!(jwt_part(&refreshed, 1)["aud"], a.0.to_string());
+    assert_ne!(jwt_part(&refreshed, 1)["jti"], claims["jti"]);
+
+    // Only its client revokes it, and only it.
+    assert_eq!(
+        error_code(revoke(&env, b, &b_secret, &jwt).await),
+        "unauthorized_client"
+    );
+    revoke(&env, a, &a_secret, &jwt).await.unwrap();
+    assert!(matches!(
+        userinfo(&env, &jwt).await,
+        Err(UserInfoError::InvalidToken)
+    ));
+    assert!(userinfo(&env, &refreshed).await.is_ok());
 }
 
 /// A guard for `member` acting on its own data.

@@ -733,6 +733,8 @@
 	"application_access_token_lifetime": "アクセストークン",
 	"application_id_token_lifetime": "ID トークン",
 	"application_refresh_token_lifetime": "リフレッシュトークン",
+	"application_jwt_access_tokens": "JWT のアクセストークンを発行する",
+	"application_jwt_access_tokens_hint": "アクセストークンを自ら検証する API を持つアプリケーション向けです。アクセストークンは、このクライアント ID をオーディエンスとする署名付き JWT になります。そのような API は取り消されたトークンも有効期限まで受け入れるため、アクセストークンの有効期間は短くしてください。",
 	"application_secret_placeholder": "<クライアントシークレット>",
 	"application_created": "アプリケーションを作成しました",
 	"application_created_description": "アプリケーションに次の設定を構成してください。",
