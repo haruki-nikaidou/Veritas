@@ -5,6 +5,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import MemberAvatar from '#lib/components/member-avatar.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -53,6 +54,11 @@
 			? []
 			: [{ value: data.profile.locale, label: data.profile.locale }])
 	]);
+	/** The picture URL being typed, previewed before it is saved; `null` until the member edits it. */
+	let avatarDraft = $state<string | null>(null);
+	const avatarPreview = $derived((avatarDraft ?? data.profile.avatarUrl).trim() || null);
+	/** The latest birthday app-server accepts: today, in UTC. */
+	const today = new Date().toISOString().slice(0, 10);
 </script>
 
 <div class="flex flex-col gap-8">
@@ -87,6 +93,39 @@
 								items={[{ value: '', label: m.account_locale_default() }, ...locales]}
 							/>
 							<Field.FieldDescription>{m.account_locale_hint()}</Field.FieldDescription>
+						</Field.Field>
+						<Field.Field>
+							<Field.FieldLabel for="avatar_url">{m.member_avatar_url()}</Field.FieldLabel>
+							<div class="flex items-center gap-3">
+								<MemberAvatar
+									src={avatarPreview}
+									name={data.profile.displayName || data.profile.username}
+									size="lg"
+								/>
+								<Input
+									id="avatar_url"
+									name="avatar_url"
+									type="url"
+									autocomplete="photo"
+									placeholder="https://"
+									value={data.profile.avatarUrl}
+									oninput={(event) => (avatarDraft = event.currentTarget.value)}
+								/>
+							</div>
+							<Field.FieldDescription>{m.account_avatar_url_hint()}</Field.FieldDescription>
+						</Field.Field>
+						<Field.Field>
+							<Field.FieldLabel for="birthday">{m.member_birthday()}</Field.FieldLabel>
+							<Input
+								id="birthday"
+								name="birthday"
+								type="date"
+								autocomplete="bday"
+								min="1900-01-01"
+								max={today}
+								value={data.profile.birthday}
+							/>
+							<Field.FieldDescription>{m.account_birthday_hint()}</Field.FieldDescription>
 						</Field.Field>
 						<Button type="submit" class="self-start">{m.save()}</Button>
 					</Field.FieldGroup>

@@ -30,8 +30,9 @@ export default defineConfig({
 					// Style attributes: app.html's wrapper and shadcn-svelte components
 					// render them. They cannot run script.
 					'style-src-attr': ['unsafe-inline'],
-					// Application icons are administrator-given `https` URLs on other
-					// origins.
+					// Application icons and member pictures are administrator- and
+					// member-given `https` URLs on other origins. (Loopback `http`
+					// pictures, allowed for development, are not.)
 					'img-src': ['self', 'https:'],
 					'object-src': ['none'],
 					'base-uri': ['self'],

@@ -50,6 +50,12 @@ pub(super) struct Whoami {
     /// Unset: the site default.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
+    /// An absolute `https` URL of the member's picture.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    /// `YYYY-MM-DD`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub birthday: Option<String>,
 }
 
 impl From<MemberView> for Whoami {
@@ -59,6 +65,8 @@ impl From<MemberView> for Whoami {
             username: member.username,
             display_name: member.display_name,
             locale: member.locale,
+            avatar_url: member.avatar_url,
+            birthday: member.birthday.map(|birthday| birthday.to_string()),
         }
     }
 }

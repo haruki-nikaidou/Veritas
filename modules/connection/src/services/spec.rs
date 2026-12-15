@@ -22,8 +22,8 @@ pub const SUPPORTED_SCOPES: &[&str] = &[
 ];
 
 /// Claim names the provider sets itself (registered JWT claims, the ID
-/// token's and the standard OIDC claims): the groups and roles claims, and
-/// extra claims added in code, never take one.
+/// token's, the standard OIDC claims and `age`): the groups and roles
+/// claims, and extra claims added in code, never take one.
 pub const RESERVED_CLAIM_NAMES: &[&str] = &[
     "iss",
     "sub",
@@ -60,6 +60,7 @@ pub const RESERVED_CLAIM_NAMES: &[&str] = &[
     "phone_number_verified",
     "address",
     "updated_at",
+    "age",
 ];
 
 /// The claim the groups are released under when none is given.

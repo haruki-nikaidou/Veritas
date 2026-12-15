@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            UPDATE \"membership\".\"member\"\n            SET \"state\" = $2, \"deleted_at\" = $3, \"updated_at\" = $4\n            WHERE \"id\" = $1\n            RETURNING\n                \"id\" AS \"id: MemberId\", \"state\" AS \"state: MemberState\", \"username\",\n                \"display_name\", \"locale\", \"created_at\", \"updated_at\", \"deleted_at\"\n            ",
+  "query": "\n            SELECT\n                \"id\" AS \"id: MemberId\", \"state\" AS \"state: MemberState\", \"username\",\n                \"display_name\", \"locale\", \"created_at\", \"updated_at\", \"deleted_at\",\n                \"avatar_url\", \"birthday\"\n            FROM \"membership\".\"member\"\n            WHERE \"id\" = $1\n            ",
   "describe": {
     "columns": [
       {
@@ -90,14 +90,33 @@
             "name": "deleted_at"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "avatar_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "membership.member",
+            "name": "avatar_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "birthday",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "membership.member",
+            "name": "birthday"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Text",
-        "Timestamp",
-        "Timestamp"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -108,8 +127,10 @@
       true,
       false,
       false,
+      true,
+      true,
       true
     ]
   },
-  "hash": "80361ecd5de7d38522e81e55292d6b622ddd5f78eb23fab46ae1247b0cb62806"
+  "hash": "500d7fd7bff664fcbe3d028775cc506eeeb94165c4fa941e342cec539dae2390"
 }

@@ -36,7 +36,12 @@
 	 * The navigation of a members-only page: the member's own pages, their
 	 * connections, then the organization and administration pages they may open.
 	 */
-	let { memberName, abilities, unread }: { memberName: string; abilities: Abilities; unread: number } = $props();
+	let {
+		memberName,
+		memberAvatar,
+		abilities,
+		unread
+	}: { memberName: string; memberAvatar: string | null; abilities: Abilities; unread: number } = $props();
 
 	// On a phone the sidebar covers the page: close it once a link is followed.
 	const sidebar = Sidebar.useSidebar();
@@ -185,7 +190,7 @@
 		{@render group(m.nav_admin(), administration)}
 	</Sidebar.Content>
 	<Sidebar.Footer>
-		<NavUser {memberName} />
+		<NavUser {memberName} {memberAvatar} />
 	</Sidebar.Footer>
 	<Sidebar.Rail />
 </Sidebar.Root>

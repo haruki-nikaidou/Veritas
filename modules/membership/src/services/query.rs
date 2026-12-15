@@ -25,13 +25,14 @@ use crate::entities::db::service_account::{
 use crate::entities::db::subject::subject_id;
 use crate::permissions::{WriteGroupMembers, WriteGroups};
 use crate::services::member::ContactAddressView;
+use crate::utils::profile::age_on;
 use crate::utils::time::utc;
 use anyhow::anyhow;
 use base::Error;
 use kanau::processor::Processor;
 use rebac::{PermissionSpec, Subject};
 use std::time::SystemTime;
-use time::PrimitiveDateTime;
+use time::{Date, PrimitiveDateTime};
 use type_safe_data::mail::EmailAddress;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly};
@@ -234,6 +235,12 @@ pub struct ClaimSubject {
     pub locale: Option<String>,
     /// UTC.
     pub updated_at: PrimitiveDateTime,
+    /// An absolute `https` URL of the member's picture.
+    pub avatar_url: Option<String>,
+    /// A calendar date, no time zone.
+    pub birthday: Option<Date>,
+    /// Whole years since `birthday` on `now`'s date in UTC.
+    pub age: Option<u16>,
     /// The primary contact address, if the member has one.
     pub primary_address: Option<ClaimAddress>,
     /// Effective groups at `now` (open memberships and every group above
@@ -300,6 +307,11 @@ impl Processor<FindClaimSubject> for MembershipQueryService {
             display_name: member.display_name,
             locale: member.locale,
             updated_at: member.updated_at,
+            avatar_url: member.avatar_url,
+            birthday: member.birthday,
+            age: member
+                .birthday
+                .and_then(|birthday| age_on(birthday, now.date())),
             primary_address,
             groups,
             roles,

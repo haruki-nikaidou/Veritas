@@ -43,6 +43,7 @@ time = { workspace = true }
 rust_decimal = { workspace = true }
 compact_str = { workspace = true }
 smallvec = { workspace = true }
+url = { workspace = true }
 
 # Tracing
 tracing = { workspace = true }

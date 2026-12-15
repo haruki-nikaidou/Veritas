@@ -13,6 +13,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	return {
 		site: { name: locals.site.siteName, webOrigin: locals.site.webOrigin },
 		memberName: locals.member.displayName || locals.member.username || '',
+		memberAvatar: locals.member.avatarUrl ?? null,
 		can
 	};
 };

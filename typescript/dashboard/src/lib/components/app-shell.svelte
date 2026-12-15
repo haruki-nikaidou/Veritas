@@ -7,16 +7,23 @@
 	/** The frame of a members-only page: the sidebar, and the page beside it. */
 	let {
 		memberName,
+		memberAvatar,
 		abilities,
 		unread,
 		sidebarOpen,
 		children
-	}: { memberName: string; abilities: Abilities; unread: number; sidebarOpen: boolean; children: Snippet } =
-		$props();
+	}: {
+		memberName: string;
+		memberAvatar: string | null;
+		abilities: Abilities;
+		unread: number;
+		sidebarOpen: boolean;
+		children: Snippet;
+	} = $props();
 </script>
 
 <Sidebar.Provider open={sidebarOpen}>
-	<AppSidebar {memberName} {abilities} {unread} />
+	<AppSidebar {memberName} {memberAvatar} {abilities} {unread} />
 	<Sidebar.Inset>
 		<header class="flex h-12 items-center border-b px-4">
 			<Sidebar.Trigger />

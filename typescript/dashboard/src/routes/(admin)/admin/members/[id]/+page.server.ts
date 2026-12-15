@@ -21,6 +21,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			name: memberLabel(member),
 			username: member.username ?? null,
 			displayName: member.displayName ?? null,
+			avatarUrl: member.avatarUrl ?? null,
+			birthday: member.birthday ?? null,
 			state: memberStateName(member.state),
 			createdAt: member.createdAt ?? null,
 			deletedAt: member.deletedAt ?? null,

@@ -117,7 +117,7 @@ impl VeritasTools {
 
     #[tracing::instrument(skip_all)]
     #[tool(
-        description = "The signed-in member: its ID, username, display name and locale.",
+        description = "The signed-in member: its ID, username, display name, locale, avatar URL and birthday.",
         annotations(read_only_hint = true)
     )]
     async fn whoami(&self, ctx: RequestContext<RoleServer>) -> Result<Json<Whoami>, String> {

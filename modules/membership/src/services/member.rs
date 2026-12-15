@@ -32,6 +32,7 @@ use crate::permissions::{ChangeUsername, ReadMembers, WriteMembers};
 use crate::services::access::{Allowed, Guard, MemberObject, SelfOr, via_permission};
 use crate::services::authz_cache::{AuthzReport, MembershipDb, committed};
 use crate::services::page::{Page, PageRequest};
+use crate::utils::profile::{ValidAvatarUrl, is_birthday};
 use crate::utils::text::{ValidDisplayName, ValidLocale, ValidUsername};
 use crate::utils::time::{unix_ms, utc};
 use anyhow::anyhow;
@@ -42,7 +43,7 @@ use rebac::Organization;
 use sqlx::Postgres;
 use std::collections::HashMap;
 use std::time::SystemTime;
-use time::PrimitiveDateTime;
+use time::{Date, PrimitiveDateTime};
 use type_safe_data::mail::EmailAddress;
 use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
@@ -54,7 +55,8 @@ pub use crate::entities::db::member::{MemberId, MemberState};
 
 /// Run a query in a flow's `step` on the `mut` transaction `$tx`, and
 /// evaluate to its output; on an error, end the flow with a rollback whose
-/// output is the error mapped by `$map` (default: [`Error::from`]).
+/// output is the error mapped by `$map` (default: [`Error::from`]). The
+/// flow implements `From<TxEnd<Self>>`.
 macro_rules! try_run {
     ($tx:ident, $query:expr) => {
         $crate::services::member::try_run!($tx, $query, ::base::Error::from)
@@ -66,7 +68,7 @@ macro_rules! try_run {
             Ok(value) => value,
             Err(error) => {
                 return $tx
-                    .end(Self::End($crate::services::authz_cache::rollback(($map)(
+                    .end(Self::from($crate::services::authz_cache::rollback(($map)(
                         error,
                     ))))
                     .await;
@@ -75,11 +77,12 @@ macro_rules! try_run {
     }};
 }
 
-/// End a flow's `step` with a rollback whose output is `$error`.
+/// End a flow's `step` with a rollback whose output is `$error`. The flow
+/// implements `From<TxEnd<Self>>`.
 macro_rules! bail {
     ($tx:ident, $error:expr) => {
         return $tx
-            .end(Self::End($crate::services::authz_cache::rollback($error)))
+            .end(Self::from($crate::services::authz_cache::rollback($error)))
             .await
     };
 }
@@ -150,6 +153,10 @@ pub struct MemberView {
     pub updated_at: PrimitiveDateTime,
     /// UTC; set exactly while deleted.
     pub deleted_at: Option<PrimitiveDateTime>,
+    /// An absolute `https` URL; `None`: no avatar.
+    pub avatar_url: Option<String>,
+    /// `None`: not given.
+    pub birthday: Option<Date>,
     /// Oldest first.
     pub contact_addresses: Vec<ContactAddressView>,
 }
@@ -165,6 +172,8 @@ impl MemberView {
             created_at: member.created_at,
             updated_at: member.updated_at,
             deleted_at: member.deleted_at,
+            avatar_url: member.avatar_url,
+            birthday: member.birthday,
             contact_addresses: addresses.into_iter().map(Into::into).collect(),
         }
     }
@@ -569,14 +578,18 @@ impl Processor<ListMembers> for MemberService {
     }
 }
 
-/// Change a member's display name and locale; each `None` keeps the current
-/// value, and `locale: Some(None)` resets it to the site default.
-/// `NotFound` for an unknown member, `InvalidInput` if it is deleted.
+/// Change a member's display name, locale, avatar and birthday; each `None`
+/// keeps the current value, and `Some(None)` clears the locale (back to the
+/// site default), the avatar or the birthday. `NotFound` for an unknown
+/// member, `InvalidInput` if it is deleted or the birthday is before
+/// 1900-01-01 or after today (UTC).
 #[derive(Debug)]
 pub struct UpdateMemberProfile {
     pub guard: Guard<MemberObject, SelfOr<WriteMembers, MemberObject>>,
     pub display_name: Option<Proven<String, ValidDisplayName>>,
     pub locale: Option<Option<Proven<String, ValidLocale>>>,
+    pub avatar_url: Option<Option<Proven<String, ValidAvatarUrl>>>,
+    pub birthday: Option<Option<Date>>,
 }
 
 impl Processor<UpdateMemberProfile> for MemberService {
@@ -586,6 +599,12 @@ impl Processor<UpdateMemberProfile> for MemberService {
     #[tracing::instrument(skip_all, err)]
     async fn process(&self, input: UpdateMemberProfile) -> Result<MemberView, Error> {
         let id = target(&input.guard);
+        let at = now_utc()?;
+        if let Some(Some(birthday)) = input.birthday
+            && !is_birthday(birthday, at.date())
+        {
+            return Err(Error::InvalidInput);
+        }
         let updated = self
             .db
             .process(SetMemberProfile {
@@ -596,7 +615,11 @@ impl Processor<UpdateMemberProfile> for MemberService {
                     .locale
                     .flatten()
                     .map(|locale| locale.subject().clone()),
-                at: now_utc()?,
+                set_avatar_url: input.avatar_url.is_some(),
+                avatar_url: input.avatar_url.flatten().map(|url| url.subject().clone()),
+                set_birthday: input.birthday.is_some(),
+                birthday: input.birthday.flatten(),
+                at,
             })
             .await?;
         if updated.is_none() {
@@ -677,9 +700,10 @@ struct StateChange {
     at: PrimitiveDateTime,
 }
 
+/// `End` is boxed: it carries the whole member row.
 enum MemberStateFlow {
     Start(StateChange),
-    End(TxEnd<MemberStateFlow>),
+    End(Box<TxEnd<MemberStateFlow>>),
 }
 
 tx_effect! {
@@ -688,7 +712,7 @@ tx_effect! {
 
 impl From<TxEnd<MemberStateFlow>> for MemberStateFlow {
     fn from(end: TxEnd<MemberStateFlow>) -> Self {
-        Self::End(end)
+        Self::End(Box::new(end))
     }
 }
 
@@ -730,16 +754,16 @@ impl TxFlow for MemberStateFlow {
                 at: change.at,
             }
         );
-        tx.end(Self::End(TxEnd::Commit {
+        tx.end(Self::End(Box::new(TxEnd::Commit {
             output: member,
             report: AuthzReport::subject(SubjectId(id.0)),
-        }))
+        })))
         .await
     }
 
     fn finished(self) -> Either<Self, TxEnd<Self>> {
         match self {
-            Self::End(end) => Either::Right(end),
+            Self::End(end) => Either::Right(*end),
             state => Either::Left(state),
         }
     }

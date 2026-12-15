@@ -1,7 +1,9 @@
 UPDATE "membership"."member"
 SET "display_name" = COALESCE($2, "display_name"),
     "locale" = CASE WHEN $3 THEN $4 ELSE "locale" END,
-    "updated_at" = $5
+    "avatar_url" = CASE WHEN $5 THEN $6 ELSE "avatar_url" END,
+    "birthday" = CASE WHEN $7 THEN $8 ELSE "birthday" END,
+    "updated_at" = $9
 WHERE "id" = $1 AND "state" <> 'deleted'
 RETURNING
     "id" AS "id: MemberId",
@@ -11,4 +13,6 @@ RETURNING
     "locale",
     "created_at",
     "updated_at",
-    "deleted_at"
+    "deleted_at",
+    "avatar_url",
+    "birthday"

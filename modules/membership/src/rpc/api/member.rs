@@ -10,6 +10,7 @@ use crate::services::member::{
     SuspendMember, UpdateMemberProfile,
 };
 use crate::services::resolver::PermissionResolver;
+use crate::utils::profile::{VALID_AVATAR_URL, parse_date};
 use crate::utils::text::{VALID_DISPLAY_NAME, VALID_LOCALE, VALID_USERNAME};
 use app_protobuf::membership::api as pb;
 use app_protobuf::membership::api::member_service_server::MemberService as MemberApi;
@@ -149,6 +150,17 @@ impl MemberApi for MemberRpc {
             Some(locale) if locale.is_empty() => Some(None),
             Some(locale) => Some(Some(convert::verified(&VALID_LOCALE, locale)?)),
         };
+        // `""` clears the avatar or the birthday.
+        let avatar_url = match req.avatar_url {
+            None => None,
+            Some(url) if url.is_empty() => Some(None),
+            Some(url) => Some(Some(convert::verified(&VALID_AVATAR_URL, url)?)),
+        };
+        let birthday = match req.birthday.as_deref() {
+            None => None,
+            Some("") => Some(None),
+            Some(text) => Some(Some(parse_date(text).ok_or(Error::InvalidInput)?)),
+        };
         let guard = guard::<_, SelfWriteGuard>(&self.resolver, caller, MemberObject(id)).await?;
         let member = self
             .members
@@ -156,6 +168,8 @@ impl MemberApi for MemberRpc {
                 guard,
                 display_name,
                 locale,
+                avatar_url,
+                birthday,
             })
             .await?;
         Ok(Response::new(convert::member(member)))

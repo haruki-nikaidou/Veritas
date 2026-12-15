@@ -52,7 +52,7 @@ with a short reason (`permission denied`, `not found`, `invalid input`,
 
 | Tool | Does | Needs |
 |---|---|---|
-| `whoami` | The member's ID, username, display name and locale. | nothing |
+| `whoami` | The member's ID, username, display name, locale, avatar URL and birthday. | nothing |
 | `list_my_groups` | The member's direct memberships, and every group it counts as a member of now. | nothing |
 | `list_group_members` | A page of a group's direct members. | to count as a member of the group now (`membership`'s `IsGroupMember`) |
 | `get_provider_info` | The issuer and endpoints applications are configured with. | `connection.applications.read` |

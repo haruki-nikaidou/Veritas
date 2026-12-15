@@ -133,8 +133,8 @@ pub fn discovery_document(issuer: &Issuer) -> serde_json::Value {
         "scopes_supported": endpoints.scopes_supported,
         "claims_supported": [
             "sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "amr", "sid", "name",
-            "preferred_username", "locale", "updated_at", "email", "email_verified", "groups",
-            "roles",
+            "preferred_username", "locale", "picture", "birthdate", "age", "updated_at", "email",
+            "email_verified", "groups", "roles",
         ],
         "code_challenge_methods_supported": ["S256"],
         "grant_types_supported": ["authorization_code", "refresh_token", "client_credentials"],

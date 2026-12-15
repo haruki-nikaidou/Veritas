@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { IconLogout, IconSunMoon, IconUser, IconUserCircle } from '@tabler/icons-svelte';
 	import { ModeWatcher, userPrefersMode } from 'mode-watcher';
+	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
@@ -49,7 +50,13 @@
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
 						<Button {...props} variant="ghost" size="sm" class="ms-auto max-w-56">
-							<IconUserCircle data-icon="inline-start" />
+							<Avatar.Root size="sm" data-icon="inline-start">
+								{#if data.memberAvatar !== null}
+									<!-- A member-given URL on another origin. -->
+									<Avatar.Image src={data.memberAvatar} alt="" referrerpolicy="no-referrer" />
+								{/if}
+								<Avatar.Fallback><IconUserCircle /></Avatar.Fallback>
+							</Avatar.Root>
 							<span class="truncate">{data.memberName}</span>
 						</Button>
 					{/snippet}

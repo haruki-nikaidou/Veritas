@@ -20,6 +20,8 @@ declare global {
 		interface PageData {
 			site: { name: string; webOrigin: string };
 			memberName: string;
+			/** The member's avatar: an absolute URL, usually on another origin. */
+			memberAvatar: string | null;
 			can: Can;
 		}
 		// interface PageState {}

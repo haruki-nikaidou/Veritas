@@ -77,9 +77,10 @@ that is not registered.
   | Transient | A new random ID at every sign-on. |
 
 - Each attribute the application lists carries one claim: `sub`, `name`,
-  `preferred_username`, `email`, `email_verified`, `locale`, `groups` (group
-  slugs) or `roles` (role names). An attribute whose claim has no value for
-  the member is left out.
+  `preferred_username`, `email`, `email_verified`, `locale`, `picture` (the
+  avatar URL), `birthdate` (`YYYY-MM-DD`), `age` (whole years, in decimal),
+  `groups` (group slugs) or `roles` (role names). An attribute whose claim
+  has no value for the member is left out.
 - A member who gives up on the "no access" page sends the service provider
   the status `RequestDenied`.
 

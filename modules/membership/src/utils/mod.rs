@@ -5,6 +5,7 @@
 //! dependencies (database, Redis, message queue) belongs in
 //! [`services`](crate::services) instead.
 
+pub mod profile;
 pub mod text;
 pub mod time;
 pub mod token;

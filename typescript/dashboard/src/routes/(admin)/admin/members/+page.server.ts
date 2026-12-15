@@ -19,6 +19,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 				id: member.id,
 				name: memberLabel(member),
 				username: member.username ?? null,
+				avatarUrl: member.avatarUrl ?? null,
 				state: memberStateName(member.state),
 				createdAt: member.createdAt ?? null
 			})),

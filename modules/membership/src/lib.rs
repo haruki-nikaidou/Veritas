@@ -38,7 +38,8 @@
 //! - [`config`] — the purge delay, invitations' enrolment window and
 //!   attempt limit, and join requests' expiry, retention and limit.
 //! - [`permissions`] — the permissions this module checks.
-//! - [`utils`] — text rules (usernames, display names) and time conversion.
+//! - [`utils`] — text rules (usernames, display names), profile rules
+//!   (avatar URLs, birthdays) and time conversion.
 //!
 //! See `AGENTS.md` at the workspace root for the full authoring guide.
 

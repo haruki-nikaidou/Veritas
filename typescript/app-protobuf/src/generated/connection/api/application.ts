@@ -350,7 +350,7 @@ export interface SamlAttribute {
   nameFormat: SamlAttributeNameFormat;
   /**
    * The claim it carries: sub, name, preferred_username, email,
-   * email_verified, locale, groups or roles.
+   * email_verified, locale, picture, birthdate, age, groups or roles.
    */
   source: string;
 }

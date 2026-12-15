@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            UPDATE \"membership\".\"member\"\n            SET \"state\" = 'active', \"username\" = $2, \"display_name\" = $3, \"updated_at\" = $4\n            WHERE \"id\" = $1 AND \"state\" = 'invited'\n            RETURNING\n                \"id\" AS \"id: MemberId\", \"state\" AS \"state: MemberState\", \"username\",\n                \"display_name\", \"locale\", \"created_at\", \"updated_at\", \"deleted_at\"\n            ",
+  "query": "UPDATE \"membership\".\"member\"\nSET \"display_name\" = COALESCE($2, \"display_name\"),\n    \"locale\" = CASE WHEN $3 THEN $4 ELSE \"locale\" END,\n    \"avatar_url\" = CASE WHEN $5 THEN $6 ELSE \"avatar_url\" END,\n    \"birthday\" = CASE WHEN $7 THEN $8 ELSE \"birthday\" END,\n    \"updated_at\" = $9\nWHERE \"id\" = $1 AND \"state\" <> 'deleted'\nRETURNING\n    \"id\" AS \"id: MemberId\",\n    \"state\" AS \"state: MemberState\",\n    \"username\",\n    \"display_name\",\n    \"locale\",\n    \"created_at\",\n    \"updated_at\",\n    \"deleted_at\",\n    \"avatar_url\",\n    \"birthday\"\n",
   "describe": {
     "columns": [
       {
@@ -90,13 +90,40 @@
             "name": "deleted_at"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "avatar_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "membership.member",
+            "name": "avatar_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "birthday",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "membership.member",
+            "name": "birthday"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
         "Text",
+        "Bool",
         "Text",
+        "Bool",
+        "Text",
+        "Bool",
+        "Date",
         "Timestamp"
       ]
     },
@@ -108,8 +135,10 @@
       true,
       false,
       false,
+      true,
+      true,
       true
     ]
   },
-  "hash": "b03b48300c1089e4b67194eb9395131cb019d6577f173d5ea01dbf917c740e13"
+  "hash": "84720552b105cc0035681c87cd8475ad1f109cca792d4bc6cea002d402a0c39f"
 }

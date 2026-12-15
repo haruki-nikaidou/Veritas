@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconLogout, IconSelector, IconSunMoon, IconUser, IconUserCircle } from '@tabler/icons-svelte';
+	import { IconLogout, IconSelector, IconSunMoon, IconUser } from '@tabler/icons-svelte';
 	import { userPrefersMode } from 'mode-watcher';
+	import MemberAvatar from '#lib/components/member-avatar.svelte';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/** The signed-in member at the foot of the sidebar: a menu to their page, the colour theme, and signing out. */
-	let { memberName }: { memberName: string } = $props();
+	let { memberName, memberAvatar }: { memberName: string; memberAvatar: string | null } = $props();
 
 	const sidebar = Sidebar.useSidebar();
 	let signOut: HTMLFormElement;
@@ -25,7 +26,7 @@
 						size="lg"
 						class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
 					>
-						<IconUserCircle />
+						<MemberAvatar src={memberAvatar} name={memberName} />
 						<span class="flex-1 truncate font-medium">{memberName}</span>
 						<IconSelector />
 					</Sidebar.MenuButton>
@@ -38,7 +39,10 @@
 				sideOffset={4}
 			>
 				<DropdownMenu.Group>
-					<DropdownMenu.Label class="truncate">{memberName}</DropdownMenu.Label>
+					<DropdownMenu.Label class="flex items-center gap-2">
+						<MemberAvatar src={memberAvatar} name={memberName} size="sm" />
+						<span class="truncate">{memberName}</span>
+					</DropdownMenu.Label>
 				</DropdownMenu.Group>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Group>

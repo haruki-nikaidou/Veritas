@@ -94,6 +94,12 @@ export interface Member {
   /** Set while the member is deleted. */
   deletedAt: Date | undefined;
   contactAddresses: ContactAddress[];
+  /** An absolute `https` URL of the member's picture; unset: none. */
+  avatarUrl?:
+    | string
+    | undefined;
+  /** `YYYY-MM-DD`, a calendar date without a time zone; unset: not given. */
+  birthday?: string | undefined;
 }
 
 export interface CreateMemberRequest {
@@ -134,7 +140,18 @@ export interface UpdateMemberProfileRequest {
     | string
     | undefined;
   /** An empty string clears it back to the site default. */
-  locale?: string | undefined;
+  locale?:
+    | string
+    | undefined;
+  /**
+   * An absolute `https` URL (`http` on a loopback host) of at most 2048
+   * bytes, without whitespace or credentials. An empty string clears it.
+   */
+  avatarUrl?:
+    | string
+    | undefined;
+  /** `YYYY-MM-DD`, from 1900-01-01 to today (UTC). An empty string clears it. */
+  birthday?: string | undefined;
 }
 
 export interface ChangeMemberUsernameRequest {
@@ -326,6 +343,8 @@ function createBaseMember(): Member {
     updatedAt: undefined,
     deletedAt: undefined,
     contactAddresses: [],
+    avatarUrl: undefined,
+    birthday: undefined,
   };
 }
 
@@ -357,6 +376,12 @@ export const Member: MessageFns<Member> = {
     }
     for (const v of message.contactAddresses) {
       ContactAddress.encode(v!, writer.uint32(74).fork()).join();
+    }
+    if (message.avatarUrl !== undefined) {
+      writer.uint32(82).string(message.avatarUrl);
+    }
+    if (message.birthday !== undefined) {
+      writer.uint32(90).string(message.birthday);
     }
     return writer;
   },
@@ -440,6 +465,22 @@ export const Member: MessageFns<Member> = {
           message.contactAddresses.push(ContactAddress.decode(reader, reader.uint32()));
           continue;
         }
+        case 10: {
+          if (tag !== 82) {
+            break;
+          }
+
+          message.avatarUrl = reader.string();
+          continue;
+        }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.birthday = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -480,6 +521,12 @@ export const Member: MessageFns<Member> = {
         : globalThis.Array.isArray(object?.contact_addresses)
         ? object.contact_addresses.map((e: any) => ContactAddress.fromJSON(e))
         : [],
+      avatarUrl: isSet(object.avatarUrl)
+        ? globalThis.String(object.avatarUrl)
+        : isSet(object.avatar_url)
+        ? globalThis.String(object.avatar_url)
+        : undefined,
+      birthday: isSet(object.birthday) ? globalThis.String(object.birthday) : undefined,
     };
   },
 
@@ -512,6 +559,12 @@ export const Member: MessageFns<Member> = {
     if (message.contactAddresses?.length) {
       obj.contactAddresses = message.contactAddresses.map((e) => ContactAddress.toJSON(e));
     }
+    if (message.avatarUrl !== undefined) {
+      obj.avatarUrl = message.avatarUrl;
+    }
+    if (message.birthday !== undefined) {
+      obj.birthday = message.birthday;
+    }
     return obj;
   },
 
@@ -529,6 +582,8 @@ export const Member: MessageFns<Member> = {
     message.updatedAt = object.updatedAt ?? undefined;
     message.deletedAt = object.deletedAt ?? undefined;
     message.contactAddresses = object.contactAddresses?.map((e) => ContactAddress.fromPartial(e)) || [];
+    message.avatarUrl = object.avatarUrl ?? undefined;
+    message.birthday = object.birthday ?? undefined;
     return message;
   },
 };
@@ -947,7 +1002,7 @@ export const ListMembersResponse: MessageFns<ListMembersResponse> = {
 };
 
 function createBaseUpdateMemberProfileRequest(): UpdateMemberProfileRequest {
-  return { memberId: "", displayName: undefined, locale: undefined };
+  return { memberId: "", displayName: undefined, locale: undefined, avatarUrl: undefined, birthday: undefined };
 }
 
 export const UpdateMemberProfileRequest: MessageFns<UpdateMemberProfileRequest> = {
@@ -960,6 +1015,12 @@ export const UpdateMemberProfileRequest: MessageFns<UpdateMemberProfileRequest> 
     }
     if (message.locale !== undefined) {
       writer.uint32(26).string(message.locale);
+    }
+    if (message.avatarUrl !== undefined) {
+      writer.uint32(34).string(message.avatarUrl);
+    }
+    if (message.birthday !== undefined) {
+      writer.uint32(42).string(message.birthday);
     }
     return writer;
   },
@@ -995,6 +1056,22 @@ export const UpdateMemberProfileRequest: MessageFns<UpdateMemberProfileRequest> 
           message.locale = reader.string();
           continue;
         }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.avatarUrl = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.birthday = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1017,6 +1094,12 @@ export const UpdateMemberProfileRequest: MessageFns<UpdateMemberProfileRequest> 
         ? globalThis.String(object.display_name)
         : undefined,
       locale: isSet(object.locale) ? globalThis.String(object.locale) : undefined,
+      avatarUrl: isSet(object.avatarUrl)
+        ? globalThis.String(object.avatarUrl)
+        : isSet(object.avatar_url)
+        ? globalThis.String(object.avatar_url)
+        : undefined,
+      birthday: isSet(object.birthday) ? globalThis.String(object.birthday) : undefined,
     };
   },
 
@@ -1031,6 +1114,12 @@ export const UpdateMemberProfileRequest: MessageFns<UpdateMemberProfileRequest> 
     if (message.locale !== undefined) {
       obj.locale = message.locale;
     }
+    if (message.avatarUrl !== undefined) {
+      obj.avatarUrl = message.avatarUrl;
+    }
+    if (message.birthday !== undefined) {
+      obj.birthday = message.birthday;
+    }
     return obj;
   },
 
@@ -1042,6 +1131,8 @@ export const UpdateMemberProfileRequest: MessageFns<UpdateMemberProfileRequest> 
     message.memberId = object.memberId ?? "";
     message.displayName = object.displayName ?? undefined;
     message.locale = object.locale ?? undefined;
+    message.avatarUrl = object.avatarUrl ?? undefined;
+    message.birthday = object.birthday ?? undefined;
     return message;
   },
 };

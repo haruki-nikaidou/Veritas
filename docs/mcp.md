@@ -66,7 +66,7 @@ the same permission.
 
 | Tool | Does | Needs |
 | --- | --- | --- |
-| `whoami` | Your member ID, username, display name and locale. | |
+| `whoami` | Your member ID, username, display name, locale, avatar URL and birthday. | |
 | `list_my_groups` | Your group memberships, and every group you count as a member of now. | |
 | `list_group_members` | The members of a group. | To be a member of the group, or of a group under it. |
 | `get_provider_info` | The issuer and endpoints applications are configured with. | `connection.applications.read` |

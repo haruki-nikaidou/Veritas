@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            INSERT INTO \"membership\".\"member\" (\"id\", \"state\", \"username\", \"display_name\", \"locale\")\n            VALUES ($1, $2, $3, $4, $5)\n            RETURNING\n                \"id\" AS \"id: MemberId\", \"state\" AS \"state: MemberState\", \"username\",\n                \"display_name\", \"locale\", \"created_at\", \"updated_at\", \"deleted_at\"\n            ",
+  "query": "\n            SELECT\n                \"id\" AS \"id: MemberId\", \"state\" AS \"state: MemberState\", \"username\",\n                \"display_name\", \"locale\", \"created_at\", \"updated_at\", \"deleted_at\",\n                \"avatar_url\", \"birthday\"\n            FROM \"membership\".\"member\"\n            WHERE \"id\" = $1\n            FOR UPDATE\n            ",
   "describe": {
     "columns": [
       {
@@ -90,15 +90,33 @@
             "name": "deleted_at"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "avatar_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "membership.member",
+            "name": "avatar_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "birthday",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "membership.member",
+            "name": "birthday"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Text",
-        "Text",
-        "Text",
-        "Text"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -109,8 +127,10 @@
       true,
       false,
       false,
+      true,
+      true,
       true
     ]
   },
-  "hash": "3de490013174b144956afb7f4833ce602727c3f434f0f8a26fc20382301a32d5"
+  "hash": "3722f294ea8c94485e461100868451b2c0d0af2523cb9b5fb56093922e02192d"
 }

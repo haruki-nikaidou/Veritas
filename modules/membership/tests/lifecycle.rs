@@ -23,11 +23,13 @@ use membership::services::service_account::{
     CreateServiceAccount, DeleteServiceAccount, ReinstateServiceAccount, RestoreServiceAccount,
     ServiceAccountService, ServiceAccountState, SuspendServiceAccount,
 };
+use membership::utils::profile::VALID_AVATAR_URL;
 use membership::utils::text::{VALID_DISPLAY_NAME, VALID_LOCALE, VALID_USERNAME};
 use rebac::{Access, Action, AuthMethod, Caller, Object, Organization, Scope, Subject};
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::time::SystemTime;
+use time::{Date, Duration, Month, OffsetDateTime};
 use uuid::Uuid;
 use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
@@ -345,11 +347,26 @@ async fn a_member_updates_its_own_profile(pool: PgPool) {
             guard: own().await.unwrap(),
             display_name: Some(text(&VALID_DISPLAY_NAME, "Alice Liddell")),
             locale: Some(Some(text(&VALID_LOCALE, "ja"))),
+            avatar_url: Some(Some(text(
+                &VALID_AVATAR_URL,
+                "https://example.com/alice.png",
+            ))),
+            birthday: Some(Some(
+                Date::from_calendar_date(2000, Month::February, 29).unwrap(),
+            )),
         })
         .await
         .unwrap();
     assert_eq!(updated.display_name.as_deref(), Some("Alice Liddell"));
     assert_eq!(updated.locale.as_deref(), Some("ja"));
+    assert_eq!(
+        updated.avatar_url.as_deref(),
+        Some("https://example.com/alice.png")
+    );
+    assert_eq!(
+        updated.birthday,
+        Some(Date::from_calendar_date(2000, Month::February, 29).unwrap())
+    );
 
     let cleared = env
         .members
@@ -357,11 +374,42 @@ async fn a_member_updates_its_own_profile(pool: PgPool) {
             guard: own().await.unwrap(),
             display_name: None,
             locale: Some(None),
+            avatar_url: Some(None),
+            birthday: None,
         })
         .await
         .unwrap();
     assert_eq!(cleared.display_name.as_deref(), Some("Alice Liddell"));
     assert_eq!(cleared.locale, None);
+    assert_eq!(cleared.avatar_url, None);
+    assert_eq!(
+        cleared.birthday, updated.birthday,
+        "None keeps the birthday"
+    );
+
+    // After today (UTC), even if the date turns during the test, and before
+    // 1900-01-01: both refused.
+    let future = OffsetDateTime::now_utc().date() + Duration::days(2);
+    for birthday in [
+        future,
+        Date::from_calendar_date(1899, Month::December, 31).unwrap(),
+    ] {
+        assert!(
+            matches!(
+                env.members
+                    .process(UpdateMemberProfile {
+                        guard: own().await.unwrap(),
+                        display_name: None,
+                        locale: None,
+                        avatar_url: None,
+                        birthday: Some(Some(birthday)),
+                    })
+                    .await,
+                Err(Error::InvalidInput)
+            ),
+            "{birthday}"
+        );
+    }
 
     assert!(
         matches!(

@@ -28,6 +28,10 @@ text_enum! {
         Email = "email",
         EmailVerified = "email_verified",
         Locale = "locale",
+        Picture = "picture",
+        Birthdate = "birthdate",
+        /// Whole years, written in decimal.
+        Age = "age",
         Groups = "groups",
         Roles = "roles",
     }

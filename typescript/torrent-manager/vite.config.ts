@@ -28,7 +28,8 @@ export default defineConfig({
 					// Style attributes: app.html's wrapper and shadcn-svelte components
 					// render them. They cannot run script.
 					'style-src-attr': ['unsafe-inline'],
-					'img-src': ['self'],
+					// Member avatars are `https` URLs on other origins.
+					'img-src': ['self', 'https:'],
 					'object-src': ['none'],
 					'base-uri': ['self'],
 					'frame-ancestors': ['none']

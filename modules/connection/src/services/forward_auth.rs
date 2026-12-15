@@ -465,6 +465,9 @@ mod tests {
             display_name: None,
             locale: None,
             updated_at: datetime!(2026-01-01 00:00:00),
+            avatar_url: None,
+            birthday: None,
+            age: None,
             primary_address: Some(ClaimAddress {
                 address: EmailAddress::new("alice@example.com").unwrap(),
                 verified,

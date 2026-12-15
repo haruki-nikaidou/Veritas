@@ -243,6 +243,8 @@ pub(crate) fn member(member: MemberView) -> pb::Member {
             .into_iter()
             .map(contact_address)
             .collect(),
+        avatar_url: member.avatar_url,
+        birthday: member.birthday.map(|birthday| birthday.to_string()),
     }
 }
 

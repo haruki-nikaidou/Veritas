@@ -11,7 +11,7 @@ use sqlx::encode::IsNull;
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgArgumentBuffer, PgTypeInfo, PgValueRef};
 use sqlx::{Decode, Encode, PgConnection, Postgres, Type};
-use time::PrimitiveDateTime;
+use time::{Date, PrimitiveDateTime};
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Entity, Execute, Query, Read, Write};
@@ -90,7 +90,8 @@ impl<'r> Decode<'r, Postgres> for MemberState {
 ///
 /// `username` and `display_name` are set unless the member is
 /// [`Invited`](MemberState::Invited); `deleted_at` is set exactly when it is
-/// [`Deleted`](MemberState::Deleted).
+/// [`Deleted`](MemberState::Deleted). `avatar_url` has 1–2048 bytes;
+/// `birthday` is on or after 1900-01-01.
 #[derive(Debug, Clone)]
 pub struct MemberEntity {
     pub id: MemberId,
@@ -108,6 +109,11 @@ pub struct MemberEntity {
     pub updated_at: PrimitiveDateTime,
     /// UTC; set exactly when the member is deleted.
     pub deleted_at: Option<PrimitiveDateTime>,
+    /// An absolute `https` URL (`http` on a loopback host); `None`: no
+    /// avatar.
+    pub avatar_url: Option<String>,
+    /// A calendar date, no time zone; `None`: not given.
+    pub birthday: Option<Date>,
 }
 
 impl Entity for MemberEntity {}
@@ -187,7 +193,8 @@ impl Execute<PgSource> for InsertMember {
             VALUES ($1, $2, $3, $4, $5)
             RETURNING
                 "id" AS "id: MemberId", "state" AS "state: MemberState", "username",
-                "display_name", "locale", "created_at", "updated_at", "deleted_at"
+                "display_name", "locale", "created_at", "updated_at", "deleted_at",
+                "avatar_url", "birthday"
             "#,
             self.id as MemberId,
             self.state as MemberState,
@@ -221,7 +228,8 @@ impl Execute<PgSource> for FindMember {
             r#"
             SELECT
                 "id" AS "id: MemberId", "state" AS "state: MemberState", "username",
-                "display_name", "locale", "created_at", "updated_at", "deleted_at"
+                "display_name", "locale", "created_at", "updated_at", "deleted_at",
+                "avatar_url", "birthday"
             FROM "membership"."member"
             WHERE "id" = $1
             "#,
@@ -255,7 +263,8 @@ impl Execute<PgSource> for LockMember {
             r#"
             SELECT
                 "id" AS "id: MemberId", "state" AS "state: MemberState", "username",
-                "display_name", "locale", "created_at", "updated_at", "deleted_at"
+                "display_name", "locale", "created_at", "updated_at", "deleted_at",
+                "avatar_url", "birthday"
             FROM "membership"."member"
             WHERE "id" = $1
             FOR UPDATE
@@ -295,7 +304,8 @@ impl Execute<PgSource> for SetMemberState {
             WHERE "id" = $1
             RETURNING
                 "id" AS "id: MemberId", "state" AS "state: MemberState", "username",
-                "display_name", "locale", "created_at", "updated_at", "deleted_at"
+                "display_name", "locale", "created_at", "updated_at", "deleted_at",
+                "avatar_url", "birthday"
             "#,
             self.id as MemberId,
             self.state as MemberState,
@@ -336,7 +346,8 @@ impl Execute<PgSource> for ActivateInvitedMember {
             WHERE "id" = $1 AND "state" = 'invited'
             RETURNING
                 "id" AS "id: MemberId", "state" AS "state: MemberState", "username",
-                "display_name", "locale", "created_at", "updated_at", "deleted_at"
+                "display_name", "locale", "created_at", "updated_at", "deleted_at",
+                "avatar_url", "birthday"
             "#,
             self.id as MemberId,
             self.username,
@@ -349,14 +360,20 @@ impl Execute<PgSource> for ActivateInvitedMember {
 }
 
 /// Change the profile of a member that isn't deleted, at `at` (UTC):
-/// `display_name` when set, `locale` when `set_locale` (to `locale`, `None`
-/// for the site default). `None` if no such member exists or it is deleted.
+/// `display_name` when set; `locale` when `set_locale` (to `locale`, `None`
+/// for the site default); `avatar_url` when `set_avatar_url` and
+/// `birthday` when `set_birthday` (to the value given, `None` clears it).
+/// `None` if no such member exists or it is deleted.
 #[derive(Debug)]
 pub struct SetMemberProfile {
     pub id: MemberId,
     pub display_name: Option<String>,
     pub set_locale: bool,
     pub locale: Option<String>,
+    pub set_avatar_url: bool,
+    pub avatar_url: Option<String>,
+    pub set_birthday: bool,
+    pub birthday: Option<Date>,
     pub at: PrimitiveDateTime,
 }
 
@@ -377,6 +394,10 @@ impl Execute<PgSource> for SetMemberProfile {
             self.display_name,
             self.set_locale,
             self.locale,
+            self.set_avatar_url,
+            self.avatar_url,
+            self.set_birthday,
+            self.birthday,
             self.at,
         )
         .fetch_optional(conn)
@@ -412,7 +433,8 @@ impl Execute<PgSource> for SetMemberUsername {
             WHERE "id" = $1 AND "state" IN ('active', 'suspended')
             RETURNING
                 "id" AS "id: MemberId", "state" AS "state: MemberState", "username",
-                "display_name", "locale", "created_at", "updated_at", "deleted_at"
+                "display_name", "locale", "created_at", "updated_at", "deleted_at",
+                "avatar_url", "birthday"
             "#,
             self.id as MemberId,
             self.username,

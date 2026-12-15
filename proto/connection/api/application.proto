@@ -168,7 +168,7 @@ message SamlAttribute {
   string name = 1;
   SamlAttributeNameFormat name_format = 2;
   // The claim it carries: sub, name, preferred_username, email,
-  // email_verified, locale, groups or roles.
+  // email_verified, locale, picture, birthdate, age, groups or roles.
   string source = 3;
 }
 

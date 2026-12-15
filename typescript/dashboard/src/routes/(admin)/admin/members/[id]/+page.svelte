@@ -6,6 +6,7 @@
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
+	import MemberAvatar from '#lib/components/member-avatar.svelte';
 	import MemberStateBadge from '#lib/components/member-state-badge.svelte';
 	import WindowText from '#lib/components/window-text.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
@@ -35,6 +36,7 @@
 
 <div class="flex flex-col gap-8">
 	<div class="flex flex-wrap items-center gap-3">
+		<MemberAvatar src={member.avatarUrl} name={member.name} size="lg" />
 		<h1 class="text-2xl font-semibold">{member.name}</h1>
 		<MemberStateBadge state={member.state} />
 		<div class="ms-auto flex gap-2">
@@ -99,6 +101,10 @@
 				<dd>{member.username ?? '—'}</dd>
 				<dt class="text-muted-foreground">{m.member_display_name()}</dt>
 				<dd>{member.displayName ?? '—'}</dd>
+				<dt class="text-muted-foreground">{m.member_avatar_url()}</dt>
+				<dd class="break-all">{member.avatarUrl ?? '—'}</dd>
+				<dt class="text-muted-foreground">{m.member_birthday()}</dt>
+				<dd>{member.birthday ?? '—'}</dd>
 				<dt class="text-muted-foreground">{m.created_at()}</dt>
 				<dd>{member.createdAt ? formatDate(member.createdAt) : '—'}</dd>
 				{#if member.deletedAt}

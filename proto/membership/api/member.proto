@@ -68,6 +68,10 @@ message Member {
   // Set while the member is deleted.
   google.protobuf.Timestamp deleted_at = 8;
   repeated ContactAddress contact_addresses = 9;
+  // An absolute `https` URL of the member's picture; unset: none.
+  optional string avatar_url = 10;
+  // `YYYY-MM-DD`, a calendar date without a time zone; unset: not given.
+  optional string birthday = 11;
 }
 
 message CreateMemberRequest {
@@ -102,6 +106,11 @@ message UpdateMemberProfileRequest {
   optional string display_name = 2;
   // An empty string clears it back to the site default.
   optional string locale = 3;
+  // An absolute `https` URL (`http` on a loopback host) of at most 2048
+  // bytes, without whitespace or credentials. An empty string clears it.
+  optional string avatar_url = 4;
+  // `YYYY-MM-DD`, from 1900-01-01 to today (UTC). An empty string clears it.
+  optional string birthday = 5;
 }
 
 message ChangeMemberUsernameRequest {

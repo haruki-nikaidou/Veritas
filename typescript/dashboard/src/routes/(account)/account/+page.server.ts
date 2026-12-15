@@ -3,7 +3,7 @@ import { ContactVerificationServiceDefinition } from 'app-protobuf/auth/api/cont
 import { MemberServiceDefinition } from 'app-protobuf/membership/api/member';
 import { ClientError, RetryAfter, Status } from 'grpc-client';
 import type { FormError } from '#lib/form-error.js';
-import { optional, refused } from '#lib/server/admin.js';
+import { optional, refused, refusedForm } from '#lib/server/admin.js';
 import { field } from '#lib/server/sign-in.js';
 import { guarded } from '#lib/server/step-up.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -22,7 +22,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		profile: {
 			username: member.username ?? '',
 			displayName: member.displayName ?? '',
-			locale: member.locale ?? ''
+			locale: member.locale ?? '',
+			avatarUrl: member.avatarUrl ?? '',
+			birthday: member.birthday ?? ''
 		},
 		addresses: member.contactAddresses.map(({ id, address, verified, isPrimary, isNotification }) => ({
 			id,
@@ -46,15 +48,22 @@ export const actions = {
 	profile: async (event) => {
 		const memberId = self(event.locals);
 		const data = await event.request.formData();
-		return guarded(event, async () => {
-			await event.locals.grpc.api(MemberServiceDefinition).updateMemberProfile({
-				memberId,
-				displayName: optional(data, 'display_name'),
-				// Empty resets it to the site default.
-				locale: field(data, 'locale').trim()
-			});
-			return { done: 'profile' as const };
-		});
+		return guarded(
+			event,
+			async () => {
+				await event.locals.grpc.api(MemberServiceDefinition).updateMemberProfile({
+					memberId,
+					displayName: optional(data, 'display_name'),
+					// Empty resets the language to the site default and clears the picture and birthday.
+					locale: field(data, 'locale').trim(),
+					avatarUrl: field(data, 'avatar_url').trim(),
+					birthday: field(data, 'birthday').trim()
+				});
+				return { done: 'profile' as const };
+			},
+			// A malformed picture URL or birthday is the member's to fix.
+			refusedForm
+		);
 	},
 	username: async (event) => {
 		const memberId = self(event.locals);

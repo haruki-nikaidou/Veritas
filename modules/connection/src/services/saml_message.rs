@@ -184,8 +184,9 @@ pub fn name_id_value(
 
 /// The attributes `rows` release about `member`, each with its values:
 /// `sub` is the member's ID; any other source is the claim of that name, a
-/// string as one value, a boolean as `true` or `false`, an array as its
-/// strings. An attribute whose claim is missing or empty is left out.
+/// string as one value, a boolean as `true` or `false`, a number in
+/// decimal, an array as its strings. An attribute whose claim is missing
+/// or empty is left out.
 pub fn attributes_of(
     rows: &[SamlAttributeEntity],
     member: Uuid,
@@ -198,6 +199,7 @@ pub fn attributes_of(
                 source => match claims.get(source.as_str())? {
                     Value::String(text) => vec![text.clone()],
                     Value::Bool(flag) => vec![flag.to_string()],
+                    Value::Number(number) => vec![number.to_string()],
                     Value::Array(items) => items
                         .iter()
                         .filter_map(|item| item.as_str().map(str::to_owned))
@@ -775,6 +777,7 @@ mod tests {
             "name": "Alice",
             "email": "alice@example.com",
             "email_verified": true,
+            "age": 18,
             "groups": ["staff", "wiki-editors"],
             "roles": [],
         }) else {
@@ -961,6 +964,7 @@ mod tests {
             row("verified", ClaimSource::EmailVerified),
             row("locale", ClaimSource::Locale),
             row("roles", ClaimSource::Roles),
+            row("age", ClaimSource::Age),
         ];
         let attributes = attributes_of(&rows, member, &claims());
         let basic = AttributeNameFormat::Basic;
@@ -974,6 +978,7 @@ mod tests {
                     vec!["staff".to_owned(), "wiki-editors".to_owned()]
                 ),
                 ("verified".to_owned(), basic, vec!["true".to_owned()]),
+                ("age".to_owned(), basic, vec!["18".to_owned()]),
             ]
         );
     }

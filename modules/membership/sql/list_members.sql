@@ -6,7 +6,9 @@ SELECT
     "locale",
     "created_at",
     "updated_at",
-    "deleted_at"
+    "deleted_at",
+    "avatar_url",
+    "birthday"
 FROM "membership"."member"
 WHERE ($1::uuid IS NULL OR "id" < $1)
   AND ($2::text IS NULL OR "state" = $2)

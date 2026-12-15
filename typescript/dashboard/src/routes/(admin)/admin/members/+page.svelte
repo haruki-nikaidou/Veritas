@@ -4,6 +4,7 @@
 	import { formatDate } from '#lib/admin.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import MemberAvatar from '#lib/components/member-avatar.svelte';
 	import MemberStateBadge from '#lib/components/member-state-badge.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -70,12 +71,15 @@
 						{#each members as member (member.id)}
 							<Table.Row>
 								<Table.Cell>
-									<a
-										href={resolve('/(admin)/admin/members/[id]', { id: member.id })}
-										class="font-medium underline-offset-4 hover:underline"
-									>
-										{member.name}
-									</a>
+									<div class="flex items-center gap-2">
+										<MemberAvatar src={member.avatarUrl} name={member.name} size="sm" />
+										<a
+											href={resolve('/(admin)/admin/members/[id]', { id: member.id })}
+											class="font-medium underline-offset-4 hover:underline"
+										>
+											{member.name}
+										</a>
+									</div>
 								</Table.Cell>
 								<Table.Cell class="text-muted-foreground">{member.username ?? ''}</Table.Cell>
 								<Table.Cell><MemberStateBadge state={member.state} /></Table.Cell>

@@ -3563,6 +3563,7 @@ dependencies = [
  "type_safe_data",
  "unicode-normalization",
  "unicode-segmentation",
+ "url",
  "uuid",
  "wakuwaku",
 ]

@@ -3,8 +3,10 @@
 //!
 //! The scopes a token carries decide what is released:
 //!
-//! - `profile`: `name`, `preferred_username`, `locale`, `updated_at`. In
-//!   ID tokens only when the client's `profile_in_id_token` is set.
+//! - `profile`: `name`, `preferred_username`, `locale`, `picture`,
+//!   `birthdate`, `age` (whole years, on the day the claims are made, in
+//!   UTC), `updated_at`. In ID tokens only when the client's
+//!   `profile_in_id_token` is set. Each unset one is left out.
 //! - `email` (userinfo only): `email`, `email_verified` of the primary
 //!   contact address.
 //! - `groups` (userinfo only): the slugs of the member's effective groups
@@ -98,6 +100,15 @@ pub fn directory_claims(
             if let Some(value) = value {
                 claims.insert(claim.to_owned(), Value::from(value.as_str()));
             }
+        }
+        if let Some(avatar_url) = &subject.avatar_url {
+            claims.insert("picture".to_owned(), Value::from(avatar_url.as_str()));
+        }
+        if let Some(birthday) = subject.birthday {
+            claims.insert("birthdate".to_owned(), Value::from(birthday.to_string()));
+        }
+        if let Some(age) = subject.age {
+            claims.insert("age".to_owned(), Value::from(age));
         }
         claims.insert(
             "updated_at".to_owned(),
@@ -246,7 +257,7 @@ mod tests {
     use membership::entities::db::group::{GroupId, GroupSlug};
     use membership::services::query::ClaimAddress;
     use serde_json::json;
-    use time::macros::datetime;
+    use time::macros::{date, datetime};
     use type_safe_data::mail::EmailAddress;
 
     fn subject() -> ClaimSubject {
@@ -255,6 +266,9 @@ mod tests {
             display_name: Some("Alice".to_owned()),
             locale: Some("ja".to_owned()),
             updated_at: datetime!(2026-01-01 00:00:00),
+            avatar_url: Some("https://example.com/alice.png".to_owned()),
+            birthday: Some(date!(2008 - 02 - 29)),
+            age: Some(17),
             primary_address: Some(ClaimAddress {
                 address: EmailAddress::new("alice@example.com").unwrap(),
                 verified: true,
@@ -311,6 +325,9 @@ mod tests {
                 "name": "Alice",
                 "preferred_username": "alice",
                 "locale": "ja",
+                "picture": "https://example.com/alice.png",
+                "birthdate": "2008-02-29",
+                "age": 17,
                 "updated_at": 1_767_225_600,
             })
         );
@@ -326,7 +343,18 @@ mod tests {
         let with = directory_claims(&subject(), &all, &with_profile, ClaimsTarget::IdToken);
         let mut keys: Vec<&str> = with.keys().map(String::as_str).collect();
         keys.sort_unstable();
-        assert_eq!(keys, ["locale", "name", "preferred_username", "updated_at"]);
+        assert_eq!(
+            keys,
+            [
+                "age",
+                "birthdate",
+                "locale",
+                "name",
+                "picture",
+                "preferred_username",
+                "updated_at"
+            ]
+        );
     }
 
     #[test]

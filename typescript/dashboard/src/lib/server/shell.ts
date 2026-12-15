@@ -6,9 +6,10 @@ import { SIDEBAR_COOKIE_NAME } from '#lib/components/ui/sidebar/constants.js';
 import { memberName } from '#lib/server/session.js';
 
 /**
- * What the frame of a members-only page shows: who is signed in, what they
- * may do (which decides the sidebar's links), how many inbox items are
- * unread, and whether the sidebar is open, which the sidebar keeps in a cookie.
+ * What the frame of a members-only page shows: who is signed in (with their
+ * picture's URL, `null` without one), what they may do (which decides the
+ * sidebar's links), how many inbox items are unread, and whether the sidebar
+ * is open, which the sidebar keeps in a cookie.
  */
 export async function shell({ locals, cookies }: { locals: App.Locals; cookies: Cookies }) {
 	const name = memberName(locals);
@@ -18,6 +19,7 @@ export async function shell({ locals, cookies }: { locals: App.Locals; cookies: 
 	]);
 	return {
 		memberName: name,
+		memberAvatar: locals.member?.avatarUrl ?? null,
 		abilities,
 		unread,
 		sidebarOpen: cookies.get(SIDEBAR_COOKIE_NAME) !== 'false'
