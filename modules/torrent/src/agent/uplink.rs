@@ -3,6 +3,7 @@
 
 use super::merge::{SyncState, merge};
 use super::qbit::{Poll, Version};
+use super::sync::SyncData;
 use crate::model::{
     AgentHello, AgentMessage, Command, CommandOutcome, IssuedCommand, MAX_MESSAGE_BYTES,
     StateUpdate,
