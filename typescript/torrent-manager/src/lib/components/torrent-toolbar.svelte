@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { IconDots, IconPlus } from '@tabler/icons-svelte';
 	import { DELETE, MORE_ACTIONS, START, STOP, VIEW_ACTIONS, type TorrentAction } from '#lib/actions.js';
+	import type { Layout } from '#lib/columns.js';
 	import ActionMenu from '#lib/components/action-menu.svelte';
+	import ColumnPicker from '#lib/components/column-picker.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -10,14 +12,16 @@
 
 	/**
 	 * What can be done above the torrent list: add a torrent, act on the
-	 * `count` selected ones, and search. While the agent is `offline` nothing
-	 * that reaches qBittorrent is offered.
+	 * `count` selected ones, search, and choose the columns. While the agent
+	 * is `offline` nothing that reaches qBittorrent is offered.
 	 */
 	let {
 		can,
 		count,
 		offline,
 		query = $bindable(''),
+		layout = $bindable(),
+		onlayout,
 		onadd,
 		onaction
 	}: {
@@ -25,6 +29,8 @@
 		count: number;
 		offline: boolean;
 		query: string;
+		layout: Layout;
+		onlayout: (layout: Layout) => void;
 		onadd: () => void;
 		onaction: (action: TorrentAction) => void;
 	} = $props();
@@ -76,4 +82,5 @@
 		aria-label={m.search_placeholder()}
 		class="ms-auto h-8 w-64"
 	/>
+	<ColumnPicker bind:layout {onlayout} />
 </div>

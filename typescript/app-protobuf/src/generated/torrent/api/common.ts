@@ -244,6 +244,195 @@ export function queueMoveToJSON(object: QueueMove): string {
   }
 }
 
+/** How qBittorrent lays out the files of a torrent it adds. */
+export enum ContentLayout {
+  UNSPECIFIED = 0,
+  ORIGINAL = 1,
+  SUBFOLDER = 2,
+  NO_SUBFOLDER = 3,
+  UNRECOGNIZED = -1,
+}
+
+export function contentLayoutFromJSON(object: any): ContentLayout {
+  switch (object) {
+    case 0:
+    case "CONTENT_LAYOUT_UNSPECIFIED":
+      return ContentLayout.UNSPECIFIED;
+    case 1:
+    case "CONTENT_LAYOUT_ORIGINAL":
+      return ContentLayout.ORIGINAL;
+    case 2:
+    case "CONTENT_LAYOUT_SUBFOLDER":
+      return ContentLayout.SUBFOLDER;
+    case 3:
+    case "CONTENT_LAYOUT_NO_SUBFOLDER":
+      return ContentLayout.NO_SUBFOLDER;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return ContentLayout.UNRECOGNIZED;
+  }
+}
+
+export function contentLayoutToJSON(object: ContentLayout): string {
+  switch (object) {
+    case ContentLayout.UNSPECIFIED:
+      return "CONTENT_LAYOUT_UNSPECIFIED";
+    case ContentLayout.ORIGINAL:
+      return "CONTENT_LAYOUT_ORIGINAL";
+    case ContentLayout.SUBFOLDER:
+      return "CONTENT_LAYOUT_SUBFOLDER";
+    case ContentLayout.NO_SUBFOLDER:
+      return "CONTENT_LAYOUT_NO_SUBFOLDER";
+    case ContentLayout.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
+/** The transports qBittorrent connects to peers with. */
+export enum PeerProtocol {
+  UNSPECIFIED = 0,
+  TCP_AND_UTP = 1,
+  TCP = 2,
+  UTP = 3,
+  UNRECOGNIZED = -1,
+}
+
+export function peerProtocolFromJSON(object: any): PeerProtocol {
+  switch (object) {
+    case 0:
+    case "PEER_PROTOCOL_UNSPECIFIED":
+      return PeerProtocol.UNSPECIFIED;
+    case 1:
+    case "PEER_PROTOCOL_TCP_AND_UTP":
+      return PeerProtocol.TCP_AND_UTP;
+    case 2:
+    case "PEER_PROTOCOL_TCP":
+      return PeerProtocol.TCP;
+    case 3:
+    case "PEER_PROTOCOL_UTP":
+      return PeerProtocol.UTP;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return PeerProtocol.UNRECOGNIZED;
+  }
+}
+
+export function peerProtocolToJSON(object: PeerProtocol): string {
+  switch (object) {
+    case PeerProtocol.UNSPECIFIED:
+      return "PEER_PROTOCOL_UNSPECIFIED";
+    case PeerProtocol.TCP_AND_UTP:
+      return "PEER_PROTOCOL_TCP_AND_UTP";
+    case PeerProtocol.TCP:
+      return "PEER_PROTOCOL_TCP";
+    case PeerProtocol.UTP:
+      return "PEER_PROTOCOL_UTP";
+    case PeerProtocol.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
+export enum Encryption {
+  UNSPECIFIED = 0,
+  PREFER = 1,
+  REQUIRE = 2,
+  DISABLE = 3,
+  UNRECOGNIZED = -1,
+}
+
+export function encryptionFromJSON(object: any): Encryption {
+  switch (object) {
+    case 0:
+    case "ENCRYPTION_UNSPECIFIED":
+      return Encryption.UNSPECIFIED;
+    case 1:
+    case "ENCRYPTION_PREFER":
+      return Encryption.PREFER;
+    case 2:
+    case "ENCRYPTION_REQUIRE":
+      return Encryption.REQUIRE;
+    case 3:
+    case "ENCRYPTION_DISABLE":
+      return Encryption.DISABLE;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return Encryption.UNRECOGNIZED;
+  }
+}
+
+export function encryptionToJSON(object: Encryption): string {
+  switch (object) {
+    case Encryption.UNSPECIFIED:
+      return "ENCRYPTION_UNSPECIFIED";
+    case Encryption.PREFER:
+      return "ENCRYPTION_PREFER";
+    case Encryption.REQUIRE:
+      return "ENCRYPTION_REQUIRE";
+    case Encryption.DISABLE:
+      return "ENCRYPTION_DISABLE";
+    case Encryption.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
+/** What qBittorrent does with a torrent that reached a share limit. */
+export enum ShareLimitAction {
+  UNSPECIFIED = 0,
+  STOP = 1,
+  REMOVE = 2,
+  REMOVE_WITH_FILES = 3,
+  SUPER_SEEDING = 4,
+  UNRECOGNIZED = -1,
+}
+
+export function shareLimitActionFromJSON(object: any): ShareLimitAction {
+  switch (object) {
+    case 0:
+    case "SHARE_LIMIT_ACTION_UNSPECIFIED":
+      return ShareLimitAction.UNSPECIFIED;
+    case 1:
+    case "SHARE_LIMIT_ACTION_STOP":
+      return ShareLimitAction.STOP;
+    case 2:
+    case "SHARE_LIMIT_ACTION_REMOVE":
+      return ShareLimitAction.REMOVE;
+    case 3:
+    case "SHARE_LIMIT_ACTION_REMOVE_WITH_FILES":
+      return ShareLimitAction.REMOVE_WITH_FILES;
+    case 4:
+    case "SHARE_LIMIT_ACTION_SUPER_SEEDING":
+      return ShareLimitAction.SUPER_SEEDING;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return ShareLimitAction.UNRECOGNIZED;
+  }
+}
+
+export function shareLimitActionToJSON(object: ShareLimitAction): string {
+  switch (object) {
+    case ShareLimitAction.UNSPECIFIED:
+      return "SHARE_LIMIT_ACTION_UNSPECIFIED";
+    case ShareLimitAction.STOP:
+      return "SHARE_LIMIT_ACTION_STOP";
+    case ShareLimitAction.REMOVE:
+      return "SHARE_LIMIT_ACTION_REMOVE";
+    case ShareLimitAction.REMOVE_WITH_FILES:
+      return "SHARE_LIMIT_ACTION_REMOVE_WITH_FILES";
+    case ShareLimitAction.SUPER_SEEDING:
+      return "SHARE_LIMIT_ACTION_SUPER_SEEDING";
+    case ShareLimitAction.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
 /** A torrent as qBittorrent reports it. */
 export interface Torrent {
   /** qBittorrent's torrent ID: 40 lowercase hex */
@@ -453,6 +642,114 @@ export interface ManageAction {
   setAltSpeed?: boolean | undefined;
   createCategory?: QbCategory | undefined;
   removeCategory?: string | undefined;
+}
+
+/**
+ * The preferences of qBittorrent the torrent manager shows and changes; its
+ * Web UI, authentication and external programs are never among them. Every
+ * field is optional: unset in an answer, qBittorrent did not report it;
+ * unset in a change, it stays as it is. Speeds are bytes per second, 0
+ * unlimited; a count of -1 is unlimited.
+ */
+export interface QbPreferences {
+  /** Downloads. */
+  savePath?:
+    | string
+    | undefined;
+  /** keep incomplete torrents in `temp_path` */
+  tempPathEnabled?: boolean | undefined;
+  tempPath?:
+    | string
+    | undefined;
+  /** add torrents without starting them */
+  addStopped?: boolean | undefined;
+  addToTopOfQueue?:
+    | boolean
+    | undefined;
+  /** allocate the whole size of the files at once */
+  preallocateAll?:
+    | boolean
+    | undefined;
+  /** append .!qB to incomplete files */
+  incompleteFilesExt?:
+    | boolean
+    | undefined;
+  /** new torrents take their category's save path */
+  autoTmmEnabled?: boolean | undefined;
+  contentLayout?:
+    | ContentLayout
+    | undefined;
+  /** Connection. */
+  listenPort?:
+    | number
+    | undefined;
+  /** UPnP / NAT-PMP port forwarding */
+  upnp?: boolean | undefined;
+  peerProtocol?: PeerProtocol | undefined;
+  maxConnections?: number | undefined;
+  maxConnectionsPerTorrent?: number | undefined;
+  maxUploads?: number | undefined;
+  maxUploadsPerTorrent?:
+    | number
+    | undefined;
+  /** Speed. */
+  downloadLimit?: bigint | undefined;
+  uploadLimit?: bigint | undefined;
+  altDownloadLimit?: bigint | undefined;
+  altUploadLimit?:
+    | bigint
+    | undefined;
+  /** the limits apply to µTP too */
+  limitUtpRate?:
+    | boolean
+    | undefined;
+  /** the limits count transport overhead */
+  limitTcpOverhead?:
+    | boolean
+    | undefined;
+  /** the limits apply to peers on the LAN */
+  limitLanPeers?:
+    | boolean
+    | undefined;
+  /** BitTorrent. */
+  dht?: boolean | undefined;
+  pex?:
+    | boolean
+    | undefined;
+  /** local peer discovery */
+  lsd?: boolean | undefined;
+  encryption?: Encryption | undefined;
+  anonymousMode?: boolean | undefined;
+  queueingEnabled?: boolean | undefined;
+  maxActiveDownloads?: number | undefined;
+  maxActiveUploads?: number | undefined;
+  maxActiveTorrents?: number | undefined;
+  dontCountSlowTorrents?:
+    | boolean
+    | undefined;
+  /**
+   * Share limits: each is read only with its `_enabled` flag, and turning
+   * one on needs its value too. A limit that is off is reported unset.
+   */
+  maxRatioEnabled?:
+    | boolean
+    | undefined;
+  /** 0 or more */
+  maxRatio?: number | undefined;
+  maxSeedingTimeEnabled?:
+    | boolean
+    | undefined;
+  /** 0 or more */
+  maxSeedingTimeMinutes?: number | undefined;
+  shareLimitAction?:
+    | ShareLimitAction
+    | undefined;
+  /** add `add_trackers` to new torrents */
+  addTrackersEnabled?:
+    | boolean
+    | undefined;
+  /** one tracker URL per line */
+  addTrackers?: string | undefined;
 }
 
 function createBaseTorrent(): Torrent {
@@ -3770,6 +4067,891 @@ export const ManageAction: MessageFns<ManageAction> = {
       ? QbCategory.fromPartial(object.createCategory)
       : undefined;
     message.removeCategory = object.removeCategory ?? undefined;
+    return message;
+  },
+};
+
+function createBaseQbPreferences(): QbPreferences {
+  return {
+    savePath: undefined,
+    tempPathEnabled: undefined,
+    tempPath: undefined,
+    addStopped: undefined,
+    addToTopOfQueue: undefined,
+    preallocateAll: undefined,
+    incompleteFilesExt: undefined,
+    autoTmmEnabled: undefined,
+    contentLayout: undefined,
+    listenPort: undefined,
+    upnp: undefined,
+    peerProtocol: undefined,
+    maxConnections: undefined,
+    maxConnectionsPerTorrent: undefined,
+    maxUploads: undefined,
+    maxUploadsPerTorrent: undefined,
+    downloadLimit: undefined,
+    uploadLimit: undefined,
+    altDownloadLimit: undefined,
+    altUploadLimit: undefined,
+    limitUtpRate: undefined,
+    limitTcpOverhead: undefined,
+    limitLanPeers: undefined,
+    dht: undefined,
+    pex: undefined,
+    lsd: undefined,
+    encryption: undefined,
+    anonymousMode: undefined,
+    queueingEnabled: undefined,
+    maxActiveDownloads: undefined,
+    maxActiveUploads: undefined,
+    maxActiveTorrents: undefined,
+    dontCountSlowTorrents: undefined,
+    maxRatioEnabled: undefined,
+    maxRatio: undefined,
+    maxSeedingTimeEnabled: undefined,
+    maxSeedingTimeMinutes: undefined,
+    shareLimitAction: undefined,
+    addTrackersEnabled: undefined,
+    addTrackers: undefined,
+  };
+}
+
+export const QbPreferences: MessageFns<QbPreferences> = {
+  encode(message: QbPreferences, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.savePath !== undefined) {
+      writer.uint32(10).string(message.savePath);
+    }
+    if (message.tempPathEnabled !== undefined) {
+      writer.uint32(16).bool(message.tempPathEnabled);
+    }
+    if (message.tempPath !== undefined) {
+      writer.uint32(26).string(message.tempPath);
+    }
+    if (message.addStopped !== undefined) {
+      writer.uint32(32).bool(message.addStopped);
+    }
+    if (message.addToTopOfQueue !== undefined) {
+      writer.uint32(40).bool(message.addToTopOfQueue);
+    }
+    if (message.preallocateAll !== undefined) {
+      writer.uint32(48).bool(message.preallocateAll);
+    }
+    if (message.incompleteFilesExt !== undefined) {
+      writer.uint32(56).bool(message.incompleteFilesExt);
+    }
+    if (message.autoTmmEnabled !== undefined) {
+      writer.uint32(64).bool(message.autoTmmEnabled);
+    }
+    if (message.contentLayout !== undefined) {
+      writer.uint32(72).int32(message.contentLayout);
+    }
+    if (message.listenPort !== undefined) {
+      writer.uint32(160).int32(message.listenPort);
+    }
+    if (message.upnp !== undefined) {
+      writer.uint32(168).bool(message.upnp);
+    }
+    if (message.peerProtocol !== undefined) {
+      writer.uint32(176).int32(message.peerProtocol);
+    }
+    if (message.maxConnections !== undefined) {
+      writer.uint32(184).int32(message.maxConnections);
+    }
+    if (message.maxConnectionsPerTorrent !== undefined) {
+      writer.uint32(192).int32(message.maxConnectionsPerTorrent);
+    }
+    if (message.maxUploads !== undefined) {
+      writer.uint32(200).int32(message.maxUploads);
+    }
+    if (message.maxUploadsPerTorrent !== undefined) {
+      writer.uint32(208).int32(message.maxUploadsPerTorrent);
+    }
+    if (message.downloadLimit !== undefined) {
+      if (BigInt.asIntN(64, message.downloadLimit) !== message.downloadLimit) {
+        throw new globalThis.Error("value provided for field message.downloadLimit of type int64 too large");
+      }
+      writer.uint32(240).int64(message.downloadLimit);
+    }
+    if (message.uploadLimit !== undefined) {
+      if (BigInt.asIntN(64, message.uploadLimit) !== message.uploadLimit) {
+        throw new globalThis.Error("value provided for field message.uploadLimit of type int64 too large");
+      }
+      writer.uint32(248).int64(message.uploadLimit);
+    }
+    if (message.altDownloadLimit !== undefined) {
+      if (BigInt.asIntN(64, message.altDownloadLimit) !== message.altDownloadLimit) {
+        throw new globalThis.Error("value provided for field message.altDownloadLimit of type int64 too large");
+      }
+      writer.uint32(256).int64(message.altDownloadLimit);
+    }
+    if (message.altUploadLimit !== undefined) {
+      if (BigInt.asIntN(64, message.altUploadLimit) !== message.altUploadLimit) {
+        throw new globalThis.Error("value provided for field message.altUploadLimit of type int64 too large");
+      }
+      writer.uint32(264).int64(message.altUploadLimit);
+    }
+    if (message.limitUtpRate !== undefined) {
+      writer.uint32(272).bool(message.limitUtpRate);
+    }
+    if (message.limitTcpOverhead !== undefined) {
+      writer.uint32(280).bool(message.limitTcpOverhead);
+    }
+    if (message.limitLanPeers !== undefined) {
+      writer.uint32(288).bool(message.limitLanPeers);
+    }
+    if (message.dht !== undefined) {
+      writer.uint32(320).bool(message.dht);
+    }
+    if (message.pex !== undefined) {
+      writer.uint32(328).bool(message.pex);
+    }
+    if (message.lsd !== undefined) {
+      writer.uint32(336).bool(message.lsd);
+    }
+    if (message.encryption !== undefined) {
+      writer.uint32(344).int32(message.encryption);
+    }
+    if (message.anonymousMode !== undefined) {
+      writer.uint32(352).bool(message.anonymousMode);
+    }
+    if (message.queueingEnabled !== undefined) {
+      writer.uint32(360).bool(message.queueingEnabled);
+    }
+    if (message.maxActiveDownloads !== undefined) {
+      writer.uint32(368).int32(message.maxActiveDownloads);
+    }
+    if (message.maxActiveUploads !== undefined) {
+      writer.uint32(376).int32(message.maxActiveUploads);
+    }
+    if (message.maxActiveTorrents !== undefined) {
+      writer.uint32(384).int32(message.maxActiveTorrents);
+    }
+    if (message.dontCountSlowTorrents !== undefined) {
+      writer.uint32(392).bool(message.dontCountSlowTorrents);
+    }
+    if (message.maxRatioEnabled !== undefined) {
+      writer.uint32(400).bool(message.maxRatioEnabled);
+    }
+    if (message.maxRatio !== undefined) {
+      writer.uint32(409).double(message.maxRatio);
+    }
+    if (message.maxSeedingTimeEnabled !== undefined) {
+      writer.uint32(416).bool(message.maxSeedingTimeEnabled);
+    }
+    if (message.maxSeedingTimeMinutes !== undefined) {
+      writer.uint32(424).int32(message.maxSeedingTimeMinutes);
+    }
+    if (message.shareLimitAction !== undefined) {
+      writer.uint32(432).int32(message.shareLimitAction);
+    }
+    if (message.addTrackersEnabled !== undefined) {
+      writer.uint32(440).bool(message.addTrackersEnabled);
+    }
+    if (message.addTrackers !== undefined) {
+      writer.uint32(450).string(message.addTrackers);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QbPreferences {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQbPreferences();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.savePath = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.tempPathEnabled = reader.bool();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.tempPath = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.addStopped = reader.bool();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.addToTopOfQueue = reader.bool();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.preallocateAll = reader.bool();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.incompleteFilesExt = reader.bool();
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.autoTmmEnabled = reader.bool();
+          continue;
+        }
+        case 9: {
+          if (tag !== 72) {
+            break;
+          }
+
+          message.contentLayout = reader.int32() as any;
+          continue;
+        }
+        case 20: {
+          if (tag !== 160) {
+            break;
+          }
+
+          message.listenPort = reader.int32();
+          continue;
+        }
+        case 21: {
+          if (tag !== 168) {
+            break;
+          }
+
+          message.upnp = reader.bool();
+          continue;
+        }
+        case 22: {
+          if (tag !== 176) {
+            break;
+          }
+
+          message.peerProtocol = reader.int32() as any;
+          continue;
+        }
+        case 23: {
+          if (tag !== 184) {
+            break;
+          }
+
+          message.maxConnections = reader.int32();
+          continue;
+        }
+        case 24: {
+          if (tag !== 192) {
+            break;
+          }
+
+          message.maxConnectionsPerTorrent = reader.int32();
+          continue;
+        }
+        case 25: {
+          if (tag !== 200) {
+            break;
+          }
+
+          message.maxUploads = reader.int32();
+          continue;
+        }
+        case 26: {
+          if (tag !== 208) {
+            break;
+          }
+
+          message.maxUploadsPerTorrent = reader.int32();
+          continue;
+        }
+        case 30: {
+          if (tag !== 240) {
+            break;
+          }
+
+          message.downloadLimit = reader.int64() as bigint;
+          continue;
+        }
+        case 31: {
+          if (tag !== 248) {
+            break;
+          }
+
+          message.uploadLimit = reader.int64() as bigint;
+          continue;
+        }
+        case 32: {
+          if (tag !== 256) {
+            break;
+          }
+
+          message.altDownloadLimit = reader.int64() as bigint;
+          continue;
+        }
+        case 33: {
+          if (tag !== 264) {
+            break;
+          }
+
+          message.altUploadLimit = reader.int64() as bigint;
+          continue;
+        }
+        case 34: {
+          if (tag !== 272) {
+            break;
+          }
+
+          message.limitUtpRate = reader.bool();
+          continue;
+        }
+        case 35: {
+          if (tag !== 280) {
+            break;
+          }
+
+          message.limitTcpOverhead = reader.bool();
+          continue;
+        }
+        case 36: {
+          if (tag !== 288) {
+            break;
+          }
+
+          message.limitLanPeers = reader.bool();
+          continue;
+        }
+        case 40: {
+          if (tag !== 320) {
+            break;
+          }
+
+          message.dht = reader.bool();
+          continue;
+        }
+        case 41: {
+          if (tag !== 328) {
+            break;
+          }
+
+          message.pex = reader.bool();
+          continue;
+        }
+        case 42: {
+          if (tag !== 336) {
+            break;
+          }
+
+          message.lsd = reader.bool();
+          continue;
+        }
+        case 43: {
+          if (tag !== 344) {
+            break;
+          }
+
+          message.encryption = reader.int32() as any;
+          continue;
+        }
+        case 44: {
+          if (tag !== 352) {
+            break;
+          }
+
+          message.anonymousMode = reader.bool();
+          continue;
+        }
+        case 45: {
+          if (tag !== 360) {
+            break;
+          }
+
+          message.queueingEnabled = reader.bool();
+          continue;
+        }
+        case 46: {
+          if (tag !== 368) {
+            break;
+          }
+
+          message.maxActiveDownloads = reader.int32();
+          continue;
+        }
+        case 47: {
+          if (tag !== 376) {
+            break;
+          }
+
+          message.maxActiveUploads = reader.int32();
+          continue;
+        }
+        case 48: {
+          if (tag !== 384) {
+            break;
+          }
+
+          message.maxActiveTorrents = reader.int32();
+          continue;
+        }
+        case 49: {
+          if (tag !== 392) {
+            break;
+          }
+
+          message.dontCountSlowTorrents = reader.bool();
+          continue;
+        }
+        case 50: {
+          if (tag !== 400) {
+            break;
+          }
+
+          message.maxRatioEnabled = reader.bool();
+          continue;
+        }
+        case 51: {
+          if (tag !== 409) {
+            break;
+          }
+
+          message.maxRatio = reader.double();
+          continue;
+        }
+        case 52: {
+          if (tag !== 416) {
+            break;
+          }
+
+          message.maxSeedingTimeEnabled = reader.bool();
+          continue;
+        }
+        case 53: {
+          if (tag !== 424) {
+            break;
+          }
+
+          message.maxSeedingTimeMinutes = reader.int32();
+          continue;
+        }
+        case 54: {
+          if (tag !== 432) {
+            break;
+          }
+
+          message.shareLimitAction = reader.int32() as any;
+          continue;
+        }
+        case 55: {
+          if (tag !== 440) {
+            break;
+          }
+
+          message.addTrackersEnabled = reader.bool();
+          continue;
+        }
+        case 56: {
+          if (tag !== 450) {
+            break;
+          }
+
+          message.addTrackers = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QbPreferences {
+    return {
+      savePath: isSet(object.savePath)
+        ? globalThis.String(object.savePath)
+        : isSet(object.save_path)
+        ? globalThis.String(object.save_path)
+        : undefined,
+      tempPathEnabled: isSet(object.tempPathEnabled)
+        ? globalThis.Boolean(object.tempPathEnabled)
+        : isSet(object.temp_path_enabled)
+        ? globalThis.Boolean(object.temp_path_enabled)
+        : undefined,
+      tempPath: isSet(object.tempPath)
+        ? globalThis.String(object.tempPath)
+        : isSet(object.temp_path)
+        ? globalThis.String(object.temp_path)
+        : undefined,
+      addStopped: isSet(object.addStopped)
+        ? globalThis.Boolean(object.addStopped)
+        : isSet(object.add_stopped)
+        ? globalThis.Boolean(object.add_stopped)
+        : undefined,
+      addToTopOfQueue: isSet(object.addToTopOfQueue)
+        ? globalThis.Boolean(object.addToTopOfQueue)
+        : isSet(object.add_to_top_of_queue)
+        ? globalThis.Boolean(object.add_to_top_of_queue)
+        : undefined,
+      preallocateAll: isSet(object.preallocateAll)
+        ? globalThis.Boolean(object.preallocateAll)
+        : isSet(object.preallocate_all)
+        ? globalThis.Boolean(object.preallocate_all)
+        : undefined,
+      incompleteFilesExt: isSet(object.incompleteFilesExt)
+        ? globalThis.Boolean(object.incompleteFilesExt)
+        : isSet(object.incomplete_files_ext)
+        ? globalThis.Boolean(object.incomplete_files_ext)
+        : undefined,
+      autoTmmEnabled: isSet(object.autoTmmEnabled)
+        ? globalThis.Boolean(object.autoTmmEnabled)
+        : isSet(object.auto_tmm_enabled)
+        ? globalThis.Boolean(object.auto_tmm_enabled)
+        : undefined,
+      contentLayout: isSet(object.contentLayout)
+        ? contentLayoutFromJSON(object.contentLayout)
+        : isSet(object.content_layout)
+        ? contentLayoutFromJSON(object.content_layout)
+        : undefined,
+      listenPort: isSet(object.listenPort)
+        ? globalThis.Number(object.listenPort)
+        : isSet(object.listen_port)
+        ? globalThis.Number(object.listen_port)
+        : undefined,
+      upnp: isSet(object.upnp) ? globalThis.Boolean(object.upnp) : undefined,
+      peerProtocol: isSet(object.peerProtocol)
+        ? peerProtocolFromJSON(object.peerProtocol)
+        : isSet(object.peer_protocol)
+        ? peerProtocolFromJSON(object.peer_protocol)
+        : undefined,
+      maxConnections: isSet(object.maxConnections)
+        ? globalThis.Number(object.maxConnections)
+        : isSet(object.max_connections)
+        ? globalThis.Number(object.max_connections)
+        : undefined,
+      maxConnectionsPerTorrent: isSet(object.maxConnectionsPerTorrent)
+        ? globalThis.Number(object.maxConnectionsPerTorrent)
+        : isSet(object.max_connections_per_torrent)
+        ? globalThis.Number(object.max_connections_per_torrent)
+        : undefined,
+      maxUploads: isSet(object.maxUploads)
+        ? globalThis.Number(object.maxUploads)
+        : isSet(object.max_uploads)
+        ? globalThis.Number(object.max_uploads)
+        : undefined,
+      maxUploadsPerTorrent: isSet(object.maxUploadsPerTorrent)
+        ? globalThis.Number(object.maxUploadsPerTorrent)
+        : isSet(object.max_uploads_per_torrent)
+        ? globalThis.Number(object.max_uploads_per_torrent)
+        : undefined,
+      downloadLimit: isSet(object.downloadLimit)
+        ? BigInt(object.downloadLimit)
+        : isSet(object.download_limit)
+        ? BigInt(object.download_limit)
+        : undefined,
+      uploadLimit: isSet(object.uploadLimit)
+        ? BigInt(object.uploadLimit)
+        : isSet(object.upload_limit)
+        ? BigInt(object.upload_limit)
+        : undefined,
+      altDownloadLimit: isSet(object.altDownloadLimit)
+        ? BigInt(object.altDownloadLimit)
+        : isSet(object.alt_download_limit)
+        ? BigInt(object.alt_download_limit)
+        : undefined,
+      altUploadLimit: isSet(object.altUploadLimit)
+        ? BigInt(object.altUploadLimit)
+        : isSet(object.alt_upload_limit)
+        ? BigInt(object.alt_upload_limit)
+        : undefined,
+      limitUtpRate: isSet(object.limitUtpRate)
+        ? globalThis.Boolean(object.limitUtpRate)
+        : isSet(object.limit_utp_rate)
+        ? globalThis.Boolean(object.limit_utp_rate)
+        : undefined,
+      limitTcpOverhead: isSet(object.limitTcpOverhead)
+        ? globalThis.Boolean(object.limitTcpOverhead)
+        : isSet(object.limit_tcp_overhead)
+        ? globalThis.Boolean(object.limit_tcp_overhead)
+        : undefined,
+      limitLanPeers: isSet(object.limitLanPeers)
+        ? globalThis.Boolean(object.limitLanPeers)
+        : isSet(object.limit_lan_peers)
+        ? globalThis.Boolean(object.limit_lan_peers)
+        : undefined,
+      dht: isSet(object.dht) ? globalThis.Boolean(object.dht) : undefined,
+      pex: isSet(object.pex) ? globalThis.Boolean(object.pex) : undefined,
+      lsd: isSet(object.lsd) ? globalThis.Boolean(object.lsd) : undefined,
+      encryption: isSet(object.encryption) ? encryptionFromJSON(object.encryption) : undefined,
+      anonymousMode: isSet(object.anonymousMode)
+        ? globalThis.Boolean(object.anonymousMode)
+        : isSet(object.anonymous_mode)
+        ? globalThis.Boolean(object.anonymous_mode)
+        : undefined,
+      queueingEnabled: isSet(object.queueingEnabled)
+        ? globalThis.Boolean(object.queueingEnabled)
+        : isSet(object.queueing_enabled)
+        ? globalThis.Boolean(object.queueing_enabled)
+        : undefined,
+      maxActiveDownloads: isSet(object.maxActiveDownloads)
+        ? globalThis.Number(object.maxActiveDownloads)
+        : isSet(object.max_active_downloads)
+        ? globalThis.Number(object.max_active_downloads)
+        : undefined,
+      maxActiveUploads: isSet(object.maxActiveUploads)
+        ? globalThis.Number(object.maxActiveUploads)
+        : isSet(object.max_active_uploads)
+        ? globalThis.Number(object.max_active_uploads)
+        : undefined,
+      maxActiveTorrents: isSet(object.maxActiveTorrents)
+        ? globalThis.Number(object.maxActiveTorrents)
+        : isSet(object.max_active_torrents)
+        ? globalThis.Number(object.max_active_torrents)
+        : undefined,
+      dontCountSlowTorrents: isSet(object.dontCountSlowTorrents)
+        ? globalThis.Boolean(object.dontCountSlowTorrents)
+        : isSet(object.dont_count_slow_torrents)
+        ? globalThis.Boolean(object.dont_count_slow_torrents)
+        : undefined,
+      maxRatioEnabled: isSet(object.maxRatioEnabled)
+        ? globalThis.Boolean(object.maxRatioEnabled)
+        : isSet(object.max_ratio_enabled)
+        ? globalThis.Boolean(object.max_ratio_enabled)
+        : undefined,
+      maxRatio: isSet(object.maxRatio)
+        ? globalThis.Number(object.maxRatio)
+        : isSet(object.max_ratio)
+        ? globalThis.Number(object.max_ratio)
+        : undefined,
+      maxSeedingTimeEnabled: isSet(object.maxSeedingTimeEnabled)
+        ? globalThis.Boolean(object.maxSeedingTimeEnabled)
+        : isSet(object.max_seeding_time_enabled)
+        ? globalThis.Boolean(object.max_seeding_time_enabled)
+        : undefined,
+      maxSeedingTimeMinutes: isSet(object.maxSeedingTimeMinutes)
+        ? globalThis.Number(object.maxSeedingTimeMinutes)
+        : isSet(object.max_seeding_time_minutes)
+        ? globalThis.Number(object.max_seeding_time_minutes)
+        : undefined,
+      shareLimitAction: isSet(object.shareLimitAction)
+        ? shareLimitActionFromJSON(object.shareLimitAction)
+        : isSet(object.share_limit_action)
+        ? shareLimitActionFromJSON(object.share_limit_action)
+        : undefined,
+      addTrackersEnabled: isSet(object.addTrackersEnabled)
+        ? globalThis.Boolean(object.addTrackersEnabled)
+        : isSet(object.add_trackers_enabled)
+        ? globalThis.Boolean(object.add_trackers_enabled)
+        : undefined,
+      addTrackers: isSet(object.addTrackers)
+        ? globalThis.String(object.addTrackers)
+        : isSet(object.add_trackers)
+        ? globalThis.String(object.add_trackers)
+        : undefined,
+    };
+  },
+
+  toJSON(message: QbPreferences): unknown {
+    const obj: any = {};
+    if (message.savePath !== undefined) {
+      obj.savePath = message.savePath;
+    }
+    if (message.tempPathEnabled !== undefined) {
+      obj.tempPathEnabled = message.tempPathEnabled;
+    }
+    if (message.tempPath !== undefined) {
+      obj.tempPath = message.tempPath;
+    }
+    if (message.addStopped !== undefined) {
+      obj.addStopped = message.addStopped;
+    }
+    if (message.addToTopOfQueue !== undefined) {
+      obj.addToTopOfQueue = message.addToTopOfQueue;
+    }
+    if (message.preallocateAll !== undefined) {
+      obj.preallocateAll = message.preallocateAll;
+    }
+    if (message.incompleteFilesExt !== undefined) {
+      obj.incompleteFilesExt = message.incompleteFilesExt;
+    }
+    if (message.autoTmmEnabled !== undefined) {
+      obj.autoTmmEnabled = message.autoTmmEnabled;
+    }
+    if (message.contentLayout !== undefined) {
+      obj.contentLayout = contentLayoutToJSON(message.contentLayout);
+    }
+    if (message.listenPort !== undefined) {
+      obj.listenPort = Math.round(message.listenPort);
+    }
+    if (message.upnp !== undefined) {
+      obj.upnp = message.upnp;
+    }
+    if (message.peerProtocol !== undefined) {
+      obj.peerProtocol = peerProtocolToJSON(message.peerProtocol);
+    }
+    if (message.maxConnections !== undefined) {
+      obj.maxConnections = Math.round(message.maxConnections);
+    }
+    if (message.maxConnectionsPerTorrent !== undefined) {
+      obj.maxConnectionsPerTorrent = Math.round(message.maxConnectionsPerTorrent);
+    }
+    if (message.maxUploads !== undefined) {
+      obj.maxUploads = Math.round(message.maxUploads);
+    }
+    if (message.maxUploadsPerTorrent !== undefined) {
+      obj.maxUploadsPerTorrent = Math.round(message.maxUploadsPerTorrent);
+    }
+    if (message.downloadLimit !== undefined) {
+      obj.downloadLimit = message.downloadLimit.toString();
+    }
+    if (message.uploadLimit !== undefined) {
+      obj.uploadLimit = message.uploadLimit.toString();
+    }
+    if (message.altDownloadLimit !== undefined) {
+      obj.altDownloadLimit = message.altDownloadLimit.toString();
+    }
+    if (message.altUploadLimit !== undefined) {
+      obj.altUploadLimit = message.altUploadLimit.toString();
+    }
+    if (message.limitUtpRate !== undefined) {
+      obj.limitUtpRate = message.limitUtpRate;
+    }
+    if (message.limitTcpOverhead !== undefined) {
+      obj.limitTcpOverhead = message.limitTcpOverhead;
+    }
+    if (message.limitLanPeers !== undefined) {
+      obj.limitLanPeers = message.limitLanPeers;
+    }
+    if (message.dht !== undefined) {
+      obj.dht = message.dht;
+    }
+    if (message.pex !== undefined) {
+      obj.pex = message.pex;
+    }
+    if (message.lsd !== undefined) {
+      obj.lsd = message.lsd;
+    }
+    if (message.encryption !== undefined) {
+      obj.encryption = encryptionToJSON(message.encryption);
+    }
+    if (message.anonymousMode !== undefined) {
+      obj.anonymousMode = message.anonymousMode;
+    }
+    if (message.queueingEnabled !== undefined) {
+      obj.queueingEnabled = message.queueingEnabled;
+    }
+    if (message.maxActiveDownloads !== undefined) {
+      obj.maxActiveDownloads = Math.round(message.maxActiveDownloads);
+    }
+    if (message.maxActiveUploads !== undefined) {
+      obj.maxActiveUploads = Math.round(message.maxActiveUploads);
+    }
+    if (message.maxActiveTorrents !== undefined) {
+      obj.maxActiveTorrents = Math.round(message.maxActiveTorrents);
+    }
+    if (message.dontCountSlowTorrents !== undefined) {
+      obj.dontCountSlowTorrents = message.dontCountSlowTorrents;
+    }
+    if (message.maxRatioEnabled !== undefined) {
+      obj.maxRatioEnabled = message.maxRatioEnabled;
+    }
+    if (message.maxRatio !== undefined) {
+      obj.maxRatio = message.maxRatio;
+    }
+    if (message.maxSeedingTimeEnabled !== undefined) {
+      obj.maxSeedingTimeEnabled = message.maxSeedingTimeEnabled;
+    }
+    if (message.maxSeedingTimeMinutes !== undefined) {
+      obj.maxSeedingTimeMinutes = Math.round(message.maxSeedingTimeMinutes);
+    }
+    if (message.shareLimitAction !== undefined) {
+      obj.shareLimitAction = shareLimitActionToJSON(message.shareLimitAction);
+    }
+    if (message.addTrackersEnabled !== undefined) {
+      obj.addTrackersEnabled = message.addTrackersEnabled;
+    }
+    if (message.addTrackers !== undefined) {
+      obj.addTrackers = message.addTrackers;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<QbPreferences>): QbPreferences {
+    return QbPreferences.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<QbPreferences>): QbPreferences {
+    const message = createBaseQbPreferences();
+    message.savePath = object.savePath ?? undefined;
+    message.tempPathEnabled = object.tempPathEnabled ?? undefined;
+    message.tempPath = object.tempPath ?? undefined;
+    message.addStopped = object.addStopped ?? undefined;
+    message.addToTopOfQueue = object.addToTopOfQueue ?? undefined;
+    message.preallocateAll = object.preallocateAll ?? undefined;
+    message.incompleteFilesExt = object.incompleteFilesExt ?? undefined;
+    message.autoTmmEnabled = object.autoTmmEnabled ?? undefined;
+    message.contentLayout = object.contentLayout ?? undefined;
+    message.listenPort = object.listenPort ?? undefined;
+    message.upnp = object.upnp ?? undefined;
+    message.peerProtocol = object.peerProtocol ?? undefined;
+    message.maxConnections = object.maxConnections ?? undefined;
+    message.maxConnectionsPerTorrent = object.maxConnectionsPerTorrent ?? undefined;
+    message.maxUploads = object.maxUploads ?? undefined;
+    message.maxUploadsPerTorrent = object.maxUploadsPerTorrent ?? undefined;
+    message.downloadLimit = (object.downloadLimit !== undefined && object.downloadLimit !== null)
+      ? BigInt(object.downloadLimit)
+      : undefined;
+    message.uploadLimit = (object.uploadLimit !== undefined && object.uploadLimit !== null)
+      ? BigInt(object.uploadLimit)
+      : undefined;
+    message.altDownloadLimit = (object.altDownloadLimit !== undefined && object.altDownloadLimit !== null)
+      ? BigInt(object.altDownloadLimit)
+      : undefined;
+    message.altUploadLimit = (object.altUploadLimit !== undefined && object.altUploadLimit !== null)
+      ? BigInt(object.altUploadLimit)
+      : undefined;
+    message.limitUtpRate = object.limitUtpRate ?? undefined;
+    message.limitTcpOverhead = object.limitTcpOverhead ?? undefined;
+    message.limitLanPeers = object.limitLanPeers ?? undefined;
+    message.dht = object.dht ?? undefined;
+    message.pex = object.pex ?? undefined;
+    message.lsd = object.lsd ?? undefined;
+    message.encryption = object.encryption ?? undefined;
+    message.anonymousMode = object.anonymousMode ?? undefined;
+    message.queueingEnabled = object.queueingEnabled ?? undefined;
+    message.maxActiveDownloads = object.maxActiveDownloads ?? undefined;
+    message.maxActiveUploads = object.maxActiveUploads ?? undefined;
+    message.maxActiveTorrents = object.maxActiveTorrents ?? undefined;
+    message.dontCountSlowTorrents = object.dontCountSlowTorrents ?? undefined;
+    message.maxRatioEnabled = object.maxRatioEnabled ?? undefined;
+    message.maxRatio = object.maxRatio ?? undefined;
+    message.maxSeedingTimeEnabled = object.maxSeedingTimeEnabled ?? undefined;
+    message.maxSeedingTimeMinutes = object.maxSeedingTimeMinutes ?? undefined;
+    message.shareLimitAction = object.shareLimitAction ?? undefined;
+    message.addTrackersEnabled = object.addTrackersEnabled ?? undefined;
+    message.addTrackers = object.addTrackers ?? undefined;
     return message;
   },
 };

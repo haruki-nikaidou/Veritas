@@ -2,7 +2,16 @@
 	import './layout.css';
 	import { asset, resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconLogout, IconSunMoon, IconUser, IconUserCircle } from '@tabler/icons-svelte';
+	import {
+		IconDownload,
+		IconLogout,
+		IconSettings,
+		IconSunMoon,
+		IconTags,
+		IconUser,
+		IconUserCircle,
+		type Icon
+	} from '@tabler/icons-svelte';
 	import { ModeWatcher, userPrefersMode } from 'mode-watcher';
 	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -15,6 +24,13 @@
 	let { data, children }: LayoutProps = $props();
 
 	let signOut: HTMLFormElement;
+
+	/** The application's tabs; Settings only for a member who may change them. */
+	const tabs = $derived<{ href: '/' | '/metadata' | '/settings'; label: string; icon: Icon }[]>([
+		{ href: '/', label: m.nav_torrents(), icon: IconDownload },
+		{ href: '/metadata', label: m.nav_metadata(), icon: IconTags },
+		...(data.can.manage ? [{ href: '/settings' as const, label: m.nav_settings(), icon: IconSettings }] : [])
+	]);
 </script>
 
 <svelte:head>
@@ -26,25 +42,27 @@
 
 <Tooltip.Provider>
 	<div class="flex h-svh flex-col">
-		<header class="flex h-12 shrink-0 items-center gap-4 border-b px-4">
-			<a href={resolve('/')} class="flex items-center gap-2">
+		<header class="flex h-12 shrink-0 items-center gap-4 border-b px-4 max-sm:gap-2 max-sm:px-2">
+			<a href={resolve('/')} class="flex min-w-0 items-center gap-2">
 				<img src={asset('logo.svg')} alt="" class="size-6" />
-				<span class="font-semibold">{data.site.name}</span>
-				<span class="text-muted-foreground">{m.app_title()}</span>
+				<span class="truncate font-semibold max-sm:sr-only">{data.site.name}</span>
+				<span class="text-muted-foreground max-md:hidden">{m.app_title()}</span>
 			</a>
+			<!-- Narrow screens show the tabs' icons only; the label stays for screen readers. -->
 			<nav class="flex items-center gap-1">
-				<Button href={resolve('/')} variant={page.route.id === '/' ? 'secondary' : 'ghost'} size="sm">
-					{m.nav_torrents()}
-				</Button>
-				{#if data.can.manage}
+				{#each tabs as tab (tab.href)}
+					{@const current = page.route.id === tab.href}
 					<Button
-						href={resolve('/settings')}
-						variant={page.route.id === '/settings' ? 'secondary' : 'ghost'}
+						href={resolve(tab.href)}
+						variant={current ? 'secondary' : 'ghost'}
 						size="sm"
+						aria-current={current ? 'page' : undefined}
+						title={tab.label}
 					>
-						{m.nav_settings()}
+						<tab.icon data-icon="inline-start" />
+						<span class="max-sm:sr-only">{tab.label}</span>
 					</Button>
-				{/if}
+				{/each}
 			</nav>
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
@@ -57,7 +75,7 @@
 								{/if}
 								<Avatar.Fallback><IconUserCircle /></Avatar.Fallback>
 							</Avatar.Root>
-							<span class="truncate">{data.memberName}</span>
+							<span class="truncate max-sm:sr-only">{data.memberName}</span>
 						</Button>
 					{/snippet}
 				</DropdownMenu.Trigger>

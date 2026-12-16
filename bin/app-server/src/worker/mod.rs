@@ -89,7 +89,9 @@ use tokio_util::sync::CancellationToken;
 use torrent::services::catalog::CatalogService;
 use torrent::services::category::CategoryService;
 use torrent::services::hub::AgentHub;
+use torrent::services::layout::LayoutService;
 use torrent::services::link::AgentLinkService;
+use torrent::services::qbittorrent::QbittorrentService;
 use torrent::services::source::SourceService;
 use torrent::services::torrent::TorrentService;
 use wakuwaku::ServiceBuilder;
@@ -155,6 +157,8 @@ pub type Channels = (EmailChannel, InboxChannel);
 /// chain there; the compiler rejects any difference.
 pub type Services = registry![
     // torrent
+    LayoutService,
+    QbittorrentService,
     TorrentService,
     SourceService,
     CategoryService,
@@ -707,7 +711,9 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<AgentHub, _>().clone(),
             s.provide::<CatalogService, _>().clone(),
         )
-    });
+    })
+    .compose_subservice(|s| QbittorrentService::new(s.provide::<AgentHub, _>().clone()))
+    .compose_subservice(|s| LayoutService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()));
     Ok(services)
 }
 

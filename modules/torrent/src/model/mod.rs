@@ -297,8 +297,122 @@ pub enum ManageKind {
     RemoveCategory(String),
 }
 
+/// How qBittorrent lays out the files of a torrent it adds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContentLayout {
+    /// As the torrent lays them out.
+    Original,
+    /// Always in a folder named after the torrent.
+    Subfolder,
+    /// Never in a folder of the torrent's own.
+    NoSubfolder,
+}
+
+/// The transports qBittorrent connects to peers with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PeerProtocol {
+    TcpAndUtp,
+    Tcp,
+    Utp,
+}
+
+/// Whether qBittorrent encrypts its connections to peers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Encryption {
+    /// Encrypt when the peer can; else connect in the clear.
+    Prefer,
+    /// Only encrypted connections.
+    Require,
+    Disable,
+}
+
+/// What qBittorrent does with a torrent that reached a share limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShareLimitAction {
+    Stop,
+    /// Remove the torrent, keeping its files.
+    Remove,
+    RemoveWithFiles,
+    SuperSeeding,
+}
+
+/// The preferences of qBittorrent the torrent manager shows and changes; its
+/// Web UI, authentication and external programs are never among them.
+///
+/// Every field is optional: `None` in an answer, qBittorrent did not report
+/// it (or reported a value with no counterpart here); `None` in a change, it
+/// stays as it is. Speeds are bytes per second, 0 unlimited; a count of -1
+/// is unlimited. A share limit is set with its `_enabled` flag, and only
+/// read while enabled.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct QbPreferences {
+    // Downloads.
+    /// Not empty.
+    pub save_path: Option<String>,
+    /// Keep incomplete torrents in `temp_path`.
+    pub temp_path_enabled: Option<bool>,
+    pub temp_path: Option<String>,
+    /// Add torrents without starting them.
+    pub add_stopped: Option<bool>,
+    pub add_to_top_of_queue: Option<bool>,
+    /// Allocate the whole size of the files at once.
+    pub preallocate_all: Option<bool>,
+    /// Append `.!qB` to incomplete files.
+    pub incomplete_files_ext: Option<bool>,
+    /// New torrents take their category's save path.
+    pub auto_tmm_enabled: Option<bool>,
+    pub content_layout: Option<ContentLayout>,
+
+    // Connection.
+    /// 1 to 65535.
+    pub listen_port: Option<i32>,
+    /// UPnP / NAT-PMP port forwarding.
+    pub upnp: Option<bool>,
+    pub peer_protocol: Option<PeerProtocol>,
+    pub max_connections: Option<i32>,
+    pub max_connections_per_torrent: Option<i32>,
+    pub max_uploads: Option<i32>,
+    pub max_uploads_per_torrent: Option<i32>,
+
+    // Speed.
+    pub download_limit: Option<i64>,
+    pub upload_limit: Option<i64>,
+    pub alt_download_limit: Option<i64>,
+    pub alt_upload_limit: Option<i64>,
+    /// The limits apply to µTP too.
+    pub limit_utp_rate: Option<bool>,
+    /// The limits count transport overhead.
+    pub limit_tcp_overhead: Option<bool>,
+    /// The limits apply to peers on the LAN.
+    pub limit_lan_peers: Option<bool>,
+
+    // BitTorrent.
+    pub dht: Option<bool>,
+    pub pex: Option<bool>,
+    /// Local peer discovery.
+    pub lsd: Option<bool>,
+    pub encryption: Option<Encryption>,
+    pub anonymous_mode: Option<bool>,
+    pub queueing_enabled: Option<bool>,
+    pub max_active_downloads: Option<i32>,
+    pub max_active_uploads: Option<i32>,
+    pub max_active_torrents: Option<i32>,
+    pub dont_count_slow_torrents: Option<bool>,
+    pub max_ratio_enabled: Option<bool>,
+    /// 0 or more.
+    pub max_ratio: Option<f64>,
+    pub max_seeding_time_enabled: Option<bool>,
+    /// 0 or more.
+    pub max_seeding_time_minutes: Option<i32>,
+    pub share_limit_action: Option<ShareLimitAction>,
+    /// Add `add_trackers` to new torrents.
+    pub add_trackers_enabled: Option<bool>,
+    /// One tracker URL per line.
+    pub add_trackers: Option<String>,
+}
+
 /// What the server asks of the agent.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     Add {
         source: TorrentSource,
@@ -307,10 +421,13 @@ pub enum Command {
     Manage(ManageAction),
     GetDetail(InfoHash),
     GetPeers(InfoHash),
+    GetPreferences,
+    /// Change the preferences that are set; the rest stay as they are.
+    SetPreferences(QbPreferences),
 }
 
 /// A [`Command`] on the link, with the ID its answer repeats.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct IssuedCommand {
     pub id: u64,
     pub command: Command,
@@ -322,6 +439,8 @@ pub enum CommandOutcome {
     Done,
     Detail(TorrentDetail),
     Peers(Vec<Peer>),
+    /// The answer to [`Command::GetPreferences`].
+    Preferences(QbPreferences),
     /// qBittorrent refused or is unreachable: its own words.
     Error(String),
 }

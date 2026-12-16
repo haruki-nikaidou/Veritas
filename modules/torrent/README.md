@@ -24,7 +24,10 @@ bidirectional stream (`proto/torrent/api/agent.proto`):
 
 - up: `hello`, then a `state` every poll, changed or not, and a `result`
   for every command;
-- down: `command`s, each with an ID its result repeats.
+- down: `command`s, each with an ID its result repeats: add a torrent,
+  change torrents or qBittorrent, or ask for a torrent's detail or peers or
+  for qBittorrent's preferences (`get_preferences`, answered with
+  `preferences`; `set_preferences` changes those that are set).
 
 The first update of a link is `full` (every torrent); later ones carry the
 complete record of each torrent that changed. The server ends a link that
@@ -43,7 +46,8 @@ reconnects.
 |---|---|
 | `torrent.torrent` | one row per torrent ever reported: its name, and the metadata members gave it (title, category, attributes) |
 | `torrent.category` | the categories members file torrents under; not qBittorrent's |
-| Meilisearch `torrent_torrents` | a projection of the two, for `SearchTorrents` |
+| `torrent.table_layout` | each member's layout of the torrent list: the columns shown, in order, and their widths; none until the member saves one |
+| Meilisearch `torrent_torrents` | a projection of the first two, for `SearchTorrents` |
 | `@torrent/sources` | the known-source hosts |
 
 PostgreSQL is the source of truth. Each write reindexes the rows it changed
@@ -67,12 +71,16 @@ Every member-facing rule includes `torrents.base`.
 | | `CreateCategory`, `RenameCategory`, `DeleteCategory` | + `torrents.manage` |
 | `SourceService` | `GetSources` | `torrents.base` |
 | | `SetSources` | + `torrents.manage` |
+| `QbittorrentService` | `GetPreferences`, `SetPreferences` (qBittorrent's own) | + `torrents.manage` |
+| `LayoutService` | `GetLayout`, `SetLayout` (the caller's own; a service account has none) | `torrents.base` |
 | `AgentLinkService` | `Attach` | `torrents.agent` |
 
 No built-in role holds any of the five permissions. `SourceService`'s
 `Classify` turns a URL into a `KnownUrl` or leaves it arbitrary; the handler
 proves the rule that fits, and `AddKnown` only takes a `KnownUrl`. Veritas
-never fetches the URL: qBittorrent does.
+never fetches the URL: qBittorrent does. A change of preferences is a
+`CheckedPreferences` and a layout a `TableLayout`: only their `parse`, which
+refuses values out of the bounds the proto documents, makes one.
 
 Errors are the module's own (`error.rs`): agent offline (`UNAVAILABLE`),
 agent timeout (`DEADLINE_EXCEEDED`), qBittorrent's refusal with its own
@@ -86,14 +94,19 @@ words (`FAILED_PRECONDITION`), a taken category name (`ALREADY_EXISTS`), and
 changed, merges it into the agent's copy (`agent/merge.rs`) and sends the
 complete records of the changed torrents; when qBittorrent does not answer,
 the update says so and the next good poll is a full one. Commands run one at
-a time, in order, through [qbit-rs](https://crates.io/crates/qbit-rs).
-qBittorrent must let clients on localhost in without authentication.
+a time, in order, through [qbit-rs](https://crates.io/crates/qbit-rs),
+except speed limits and preferences, which the agent posts itself.
+Preferences (`agent/preferences.rs`) are read leniently, a value of another
+type being left unset, and only the keys `QbPreferences` names are ever read
+or written: qBittorrent's Web UI, its credentials and external programs stay
+out of reach. qBittorrent must let clients on localhost in without
+authentication.
 
 ## Tests
 
 | File | Needs | Checks |
 |---|---|---|
-| unit tests | nothing | info-hashes, known hosts, metadata bounds, the hub, the sync merge |
+| unit tests | nothing | info-hashes, known hosts, metadata bounds, preference and layout bounds, the preference keys, the hub, the sync merge |
 | `tests/catalog.rs` | PostgreSQL | the upsert and the two document queries |
 | `tests/search.rs` | PostgreSQL, Meilisearch | a title is found once reindexed, and gone with its row |
 | `tests/link.rs` | PostgreSQL, Redis, Meilisearch | the agent against the server over a real stream, with a fake qBittorrent |

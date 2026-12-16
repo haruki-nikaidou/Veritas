@@ -2,12 +2,14 @@
 //! conversions: the gRPC handlers and the agent both use them.
 //!
 //! Encoding never fails. Decoding fails with [`InvalidMessage`] on a missing
-//! oneof, an unknown enum value or a string that is not an info-hash; a
-//! message with only plain fields decodes with `From`.
+//! oneof, an unknown enum value (an optional one included, when set) or a
+//! string that is not an info-hash; a message with only plain fields
+//! decodes with `From`.
 
 use super::{
-    AddOptions, AgentHello, AgentMessage, Command, CommandOutcome, FilePriority, InfoHash,
-    IssuedCommand, LiveTorrent, ManageAction, ManageKind, Peer, QbCategory, QueueMove, StateUpdate,
+    AddOptions, AgentHello, AgentMessage, Command, CommandOutcome, ContentLayout, Encryption,
+    FilePriority, InfoHash, IssuedCommand, LiveTorrent, ManageAction, ManageKind, Peer,
+    PeerProtocol, QbCategory, QbPreferences, QueueMove, ShareLimitAction, StateUpdate,
     TorrentDetail, TorrentFile, TorrentProperties, TorrentSource, TorrentState, Tracker,
     TransferInfo,
 };
@@ -186,6 +188,113 @@ mirror_enum!(
         Up => Up,
         Down => Down,
         Bottom => Bottom,
+    }
+);
+// The `*_UNSPECIFIED` values of the four below have no counterpart either.
+mirror_enum!(
+    ContentLayout,
+    ContentLayout {
+        Original => Original,
+        Subfolder => Subfolder,
+        NoSubfolder => NoSubfolder,
+    }
+);
+mirror_enum!(
+    PeerProtocol,
+    PeerProtocol {
+        TcpAndUtp => TcpAndUtp,
+        Tcp => Tcp,
+        Utp => Utp,
+    }
+);
+mirror_enum!(
+    Encryption,
+    Encryption {
+        Prefer => Prefer,
+        Require => Require,
+        Disable => Disable,
+    }
+);
+mirror_enum!(
+    ShareLimitAction,
+    ShareLimitAction {
+        Stop => Stop,
+        Remove => Remove,
+        RemoveWithFiles => RemoveWithFiles,
+        SuperSeeding => SuperSeeding,
+    }
+);
+
+/// Both directions for [`QbPreferences`]: its plain fields move as they are,
+/// its optional enums decode with the `TryFrom<i32>` of `mirror_enum!`.
+macro_rules! preferences {
+    (plain { $($plain:ident),+ $(,)? } enums { $($enum:ident),+ $(,)? }) => {
+        impl From<QbPreferences> for pb::QbPreferences {
+            fn from(value: QbPreferences) -> Self {
+                Self {
+                    $($plain: value.$plain,)+
+                    $($enum: value.$enum.map(i32::from),)+
+                }
+            }
+        }
+
+        impl TryFrom<pb::QbPreferences> for QbPreferences {
+            type Error = InvalidMessage;
+
+            fn try_from(value: pb::QbPreferences) -> Result<Self, InvalidMessage> {
+                Ok(Self {
+                    $($plain: value.$plain,)+
+                    $($enum: value.$enum.map(TryInto::try_into).transpose()?,)+
+                })
+            }
+        }
+    };
+}
+
+preferences!(
+    plain {
+        save_path,
+        temp_path_enabled,
+        temp_path,
+        add_stopped,
+        add_to_top_of_queue,
+        preallocate_all,
+        incomplete_files_ext,
+        auto_tmm_enabled,
+        listen_port,
+        upnp,
+        max_connections,
+        max_connections_per_torrent,
+        max_uploads,
+        max_uploads_per_torrent,
+        download_limit,
+        upload_limit,
+        alt_download_limit,
+        alt_upload_limit,
+        limit_utp_rate,
+        limit_tcp_overhead,
+        limit_lan_peers,
+        dht,
+        pex,
+        lsd,
+        anonymous_mode,
+        queueing_enabled,
+        max_active_downloads,
+        max_active_uploads,
+        max_active_torrents,
+        dont_count_slow_torrents,
+        max_ratio_enabled,
+        max_ratio,
+        max_seeding_time_enabled,
+        max_seeding_time_minutes,
+        add_trackers_enabled,
+        add_trackers,
+    }
+    enums {
+        content_layout,
+        peer_protocol,
+        encryption,
+        share_limit_action,
     }
 );
 
@@ -434,6 +543,8 @@ impl From<IssuedCommand> for pb::Command {
             Command::Manage(action) => Kind::Manage(action.into()),
             Command::GetDetail(hash) => Kind::GetDetail(hash.0),
             Command::GetPeers(hash) => Kind::GetPeers(hash.0),
+            Command::GetPreferences => Kind::GetPreferences(()),
+            Command::SetPreferences(preferences) => Kind::SetPreferences(preferences.into()),
         };
         Self {
             id: issued.id,
@@ -455,6 +566,8 @@ impl TryFrom<pb::Command> for IssuedCommand {
             Kind::Manage(action) => Command::Manage(action.try_into()?),
             Kind::GetDetail(hash) => Command::GetDetail(info_hash(&hash)?),
             Kind::GetPeers(hash) => Command::GetPeers(info_hash(&hash)?),
+            Kind::GetPreferences(()) => Command::GetPreferences,
+            Kind::SetPreferences(preferences) => Command::SetPreferences(preferences.try_into()?),
         };
         Ok(Self {
             id: command.id,
@@ -489,6 +602,7 @@ impl From<CommandOutcome> for pb::command_result::Outcome {
             CommandOutcome::Peers(peers) => Self::Peers(pb::PeerList {
                 peers: peers.into_iter().map(Into::into).collect(),
             }),
+            CommandOutcome::Preferences(preferences) => Self::Preferences(preferences.into()),
             CommandOutcome::Error(message) => Self::Error(message),
         }
     }
@@ -503,6 +617,7 @@ impl TryFrom<pb::command_result::Outcome> for CommandOutcome {
             Outcome::Done(()) => Self::Done,
             Outcome::Detail(detail) => Self::Detail(detail.try_into()?),
             Outcome::Peers(list) => Self::Peers(list.peers.into_iter().map(Into::into).collect()),
+            Outcome::Preferences(preferences) => Self::Preferences(preferences.try_into()?),
             Outcome::Error(message) => Self::Error(message),
         })
     }

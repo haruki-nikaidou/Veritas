@@ -1,29 +1,16 @@
 <script lang="ts">
 	import { IconArrowDown, IconArrowUp, type Icon } from '@tabler/icons-svelte';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { formatBytes, formatLimit, formatSpeed } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import type { AgentView, Can, TransferView } from '#lib/torrents.js';
+	import type { AgentView, TransferView } from '#lib/torrents.js';
 
 	/**
 	 * The foot of the torrent list: the agent and qBittorrent, the free disk
-	 * space, and the total speeds with their limits. `onaltspeed` turns
-	 * qBittorrent's alternative speed limits on or off.
+	 * space, and the total speeds with their limits.
 	 */
-	let {
-		agent,
-		transfer,
-		can,
-		onaltspeed
-	}: {
-		agent: AgentView;
-		transfer: TransferView;
-		can: Can;
-		onaltspeed: (enabled: boolean) => void;
-	} = $props();
+	let { agent, transfer }: { agent: AgentView; transfer: TransferView } = $props();
 </script>
 
 {#snippet speed(label: string, Arrow: Icon, bytesPerSecond: number, limit: number)}
@@ -52,18 +39,6 @@
 	<Separator orientation="vertical" />
 	<span>{m.status_free_space({ size: formatBytes(transfer.freeSpace) })}</span>
 	<div class="ms-auto flex items-center gap-3">
-		{#if can.manage}
-			<div class="flex items-center gap-2">
-				<Switch
-					id="alt-speed"
-					size="sm"
-					disabled={!agent.connected}
-					bind:checked={() => transfer.altSpeedEnabled, onaltspeed}
-				/>
-				<Label for="alt-speed" class="text-xs font-normal">{m.status_alt_speed()}</Label>
-			</div>
-			<Separator orientation="vertical" />
-		{/if}
 		{@render speed(m.status_download(), IconArrowDown, transfer.downloadSpeed, transfer.downloadLimit)}
 		{@render speed(m.status_upload(), IconArrowUp, transfer.uploadSpeed, transfer.uploadLimit)}
 	</div>

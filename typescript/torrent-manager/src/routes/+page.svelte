@@ -2,8 +2,10 @@
 	import { page } from '$app/state';
 	import { IconAlertCircle, IconAlertTriangle, IconDownload, IconPlugConnectedX } from '@tabler/icons-svelte';
 	import { untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { submitAction, type TorrentAction } from '#lib/actions.js';
+	import { layoutOf, type Layout } from '#lib/columns.js';
 	import AddTorrentDialog from '#lib/components/add-torrent-dialog.svelte';
 	import DetailSheet from '#lib/components/detail-sheet.svelte';
 	import FilterList from '#lib/components/filter-list.svelte';
@@ -17,6 +19,7 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { matchesFilters, NO_FILTERS, type Filters } from '#lib/filters.js';
+	import { saveLayout } from '#lib/layout.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { poll } from '#lib/poll.js';
 	import { DEFAULT_SORT, sortTorrents, type Sort } from '#lib/sort.js';
@@ -134,6 +137,18 @@
 	let detailOpen = $state(false);
 	const detailed = $derived(torrents.find((torrent) => torrent.infoHash === detailHash));
 
+	/** The member's columns: kept by LayoutService once they settle for half a second. */
+	let layout = $state.raw<Layout>(untrack(() => layoutOf(data.layout)));
+	let saving: ReturnType<typeof setTimeout> | undefined;
+	function keepLayout(next: Layout) {
+		clearTimeout(saving);
+		saving = setTimeout(() => {
+			saveLayout({ columns: next.columns, widths: next.widths as Record<string, number> }).catch(() =>
+				toast.error(m.columns_save_failed())
+			);
+		}, 500);
+	}
+
 	function manage(action: string, on: TorrentView[], extra: [string, string][] = []): Promise<boolean> {
 		return submitAction('manage', [
 			['action', action],
@@ -201,6 +216,8 @@
 			count={selection.length}
 			{offline}
 			bind:query
+			bind:layout
+			onlayout={keepLayout}
 			onadd={() => (adding = true)}
 			onaction={act}
 		/>
@@ -255,6 +272,8 @@
 					{selected}
 					bind:sort
 					sortable={hits === null}
+					bind:layout
+					onlayout={keepLayout}
 					can={data.can}
 					{offline}
 					onaction={act}
@@ -269,16 +288,7 @@
 	</section>
 </div>
 {#if view}
-	<StatusBar
-		agent={view.agent}
-		transfer={view.transfer}
-		can={data.can}
-		onaltspeed={(enabled) =>
-			void submitAction('manage', [
-				['action', 'set_alt_speed'],
-				['value', String(enabled)]
-			])}
-	/>
+	<StatusBar agent={view.agent} transfer={view.transfer} />
 {/if}
 
 <!-- Before the dialogs: overlays stack in this order, and the metadata dialog opens over the sheet. -->

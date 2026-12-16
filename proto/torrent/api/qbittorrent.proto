@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+import "torrent/api/common.proto";
+
+// qBittorrent's own preferences, asked of it through the agent. Every call
+// needs `torrents.base` and `torrents.manage`.
+//
+// `UNAVAILABLE`: the agent is not connected. `DEADLINE_EXCEEDED`: it did not
+// answer within 30 s. `FAILED_PRECONDITION`: qBittorrent refused or is
+// unreachable; the message is for the member. `INVALID_ARGUMENT`: a value
+// out of the range `QbPreferences` documents.
+service QbittorrentService {
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
+  // Change the preferences that are set; the rest stay as they are.
+  rpc SetPreferences(SetPreferencesRequest) returns (SetPreferencesResponse);
+}
+
+message GetPreferencesRequest {}
+message GetPreferencesResponse { QbPreferences preferences = 1; }
+
+message SetPreferencesRequest { QbPreferences preferences = 1; }
+message SetPreferencesResponse {}

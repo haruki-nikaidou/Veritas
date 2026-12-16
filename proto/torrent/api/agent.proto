@@ -55,6 +55,8 @@ message Command {
     ManageAction manage = 3;
     string get_detail = 4; // info-hash
     string get_peers = 5; // info-hash
+    google.protobuf.Empty get_preferences = 6;
+    QbPreferences set_preferences = 7; // only the fields that are set
   }
 }
 
@@ -65,5 +67,6 @@ message CommandResult {
     google.protobuf.Empty done = 3;
     TorrentDetail detail = 4;
     PeerList peers = 5;
+    QbPreferences preferences = 6; // the answer to `get_preferences`
   }
 }

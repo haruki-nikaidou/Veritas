@@ -13,6 +13,7 @@ import {
   ManageAction,
   PeerList,
   QbCategoryList,
+  QbPreferences,
   TagList,
   Torrent,
   TorrentDetail,
@@ -75,6 +76,11 @@ export interface Command {
     | undefined;
   /** info-hash */
   getPeers?: string | undefined;
+  getPreferences?:
+    | Empty
+    | undefined;
+  /** only the fields that are set */
+  setPreferences?: QbPreferences | undefined;
 }
 
 export interface CommandResult {
@@ -83,7 +89,11 @@ export interface CommandResult {
   error?: string | undefined;
   done?: Empty | undefined;
   detail?: TorrentDetail | undefined;
-  peers?: PeerList | undefined;
+  peers?:
+    | PeerList
+    | undefined;
+  /** the answer to `get_preferences` */
+  preferences?: QbPreferences | undefined;
 }
 
 function createBaseAgentMessage(): AgentMessage {
@@ -582,7 +592,15 @@ export const AddCommand: MessageFns<AddCommand> = {
 };
 
 function createBaseCommand(): Command {
-  return { id: 0n, add: undefined, manage: undefined, getDetail: undefined, getPeers: undefined };
+  return {
+    id: 0n,
+    add: undefined,
+    manage: undefined,
+    getDetail: undefined,
+    getPeers: undefined,
+    getPreferences: undefined,
+    setPreferences: undefined,
+  };
 }
 
 export const Command: MessageFns<Command> = {
@@ -604,6 +622,12 @@ export const Command: MessageFns<Command> = {
     }
     if (message.getPeers !== undefined) {
       writer.uint32(42).string(message.getPeers);
+    }
+    if (message.getPreferences !== undefined) {
+      Empty.encode(message.getPreferences, writer.uint32(50).fork()).join();
+    }
+    if (message.setPreferences !== undefined) {
+      QbPreferences.encode(message.setPreferences, writer.uint32(58).fork()).join();
     }
     return writer;
   },
@@ -655,6 +679,22 @@ export const Command: MessageFns<Command> = {
           message.getPeers = reader.string();
           continue;
         }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.getPreferences = Empty.decode(reader, reader.uint32());
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.setPreferences = QbPreferences.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -679,6 +719,16 @@ export const Command: MessageFns<Command> = {
         : isSet(object.get_peers)
         ? globalThis.String(object.get_peers)
         : undefined,
+      getPreferences: isSet(object.getPreferences)
+        ? Empty.fromJSON(object.getPreferences)
+        : isSet(object.get_preferences)
+        ? Empty.fromJSON(object.get_preferences)
+        : undefined,
+      setPreferences: isSet(object.setPreferences)
+        ? QbPreferences.fromJSON(object.setPreferences)
+        : isSet(object.set_preferences)
+        ? QbPreferences.fromJSON(object.set_preferences)
+        : undefined,
     };
   },
 
@@ -699,6 +749,12 @@ export const Command: MessageFns<Command> = {
     if (message.getPeers !== undefined) {
       obj.getPeers = message.getPeers;
     }
+    if (message.getPreferences !== undefined) {
+      obj.getPreferences = Empty.toJSON(message.getPreferences);
+    }
+    if (message.setPreferences !== undefined) {
+      obj.setPreferences = QbPreferences.toJSON(message.setPreferences);
+    }
     return obj;
   },
 
@@ -714,12 +770,18 @@ export const Command: MessageFns<Command> = {
       : undefined;
     message.getDetail = object.getDetail ?? undefined;
     message.getPeers = object.getPeers ?? undefined;
+    message.getPreferences = (object.getPreferences !== undefined && object.getPreferences !== null)
+      ? Empty.fromPartial(object.getPreferences)
+      : undefined;
+    message.setPreferences = (object.setPreferences !== undefined && object.setPreferences !== null)
+      ? QbPreferences.fromPartial(object.setPreferences)
+      : undefined;
     return message;
   },
 };
 
 function createBaseCommandResult(): CommandResult {
-  return { id: 0n, error: undefined, done: undefined, detail: undefined, peers: undefined };
+  return { id: 0n, error: undefined, done: undefined, detail: undefined, peers: undefined, preferences: undefined };
 }
 
 export const CommandResult: MessageFns<CommandResult> = {
@@ -741,6 +803,9 @@ export const CommandResult: MessageFns<CommandResult> = {
     }
     if (message.peers !== undefined) {
       PeerList.encode(message.peers, writer.uint32(42).fork()).join();
+    }
+    if (message.preferences !== undefined) {
+      QbPreferences.encode(message.preferences, writer.uint32(50).fork()).join();
     }
     return writer;
   },
@@ -792,6 +857,14 @@ export const CommandResult: MessageFns<CommandResult> = {
           message.peers = PeerList.decode(reader, reader.uint32());
           continue;
         }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.preferences = QbPreferences.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -808,6 +881,7 @@ export const CommandResult: MessageFns<CommandResult> = {
       done: isSet(object.done) ? Empty.fromJSON(object.done) : undefined,
       detail: isSet(object.detail) ? TorrentDetail.fromJSON(object.detail) : undefined,
       peers: isSet(object.peers) ? PeerList.fromJSON(object.peers) : undefined,
+      preferences: isSet(object.preferences) ? QbPreferences.fromJSON(object.preferences) : undefined,
     };
   },
 
@@ -828,6 +902,9 @@ export const CommandResult: MessageFns<CommandResult> = {
     if (message.peers !== undefined) {
       obj.peers = PeerList.toJSON(message.peers);
     }
+    if (message.preferences !== undefined) {
+      obj.preferences = QbPreferences.toJSON(message.preferences);
+    }
     return obj;
   },
 
@@ -844,6 +921,9 @@ export const CommandResult: MessageFns<CommandResult> = {
       : undefined;
     message.peers = (object.peers !== undefined && object.peers !== null)
       ? PeerList.fromPartial(object.peers)
+      : undefined;
+    message.preferences = (object.preferences !== undefined && object.preferences !== null)
+      ? QbPreferences.fromPartial(object.preferences)
       : undefined;
     return message;
   },

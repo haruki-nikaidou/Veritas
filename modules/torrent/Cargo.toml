@@ -21,7 +21,14 @@ server = [
     "dep:anyhow",
 ]
 # The agent beside qBittorrent. torrent-agent.
-agent = ["dep:qbit-rs", "dep:reqwest", "dep:serde", "tonic/tls-aws-lc", "tonic/tls-native-roots"]
+agent = [
+    "dep:qbit-rs",
+    "dep:reqwest",
+    "dep:serde",
+    "dep:serde_json",
+    "tonic/tls-aws-lc",
+    "tonic/tls-native-roots",
+]
 
 [dependencies]
 # Internal

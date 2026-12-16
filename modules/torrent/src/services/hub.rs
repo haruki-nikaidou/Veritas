@@ -9,6 +9,7 @@ use crate::model::{
     AgentHello, COMMAND_TIMEOUT, Command, CommandOutcome, InfoHash, IssuedCommand, LiveTorrent,
     QbCategory, StateUpdate, TransferInfo,
 };
+use anyhow::anyhow;
 use kanau::processor::Processor;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -305,6 +306,14 @@ impl Processor<Dispatch> for AgentHub {
             outcome => Ok(outcome),
         }
     }
+}
+
+/// The agent answered a [`Dispatch`] with the answer of another kind.
+pub fn unexpected(outcome: &CommandOutcome) -> Error {
+    base::Error::Io(anyhow!(
+        "unexpected answer of the torrent agent: {outcome:?}"
+    ))
+    .into()
 }
 
 /// Whether qBittorrent has the torrent, as last reported.

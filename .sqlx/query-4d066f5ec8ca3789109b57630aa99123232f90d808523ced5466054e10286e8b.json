@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \"member_id\" AS \"member_id: MemberId\", \"columns\",\n                   \"widths\" AS \"widths: Json<Widths>\"\n            FROM \"torrent\".\"table_layout\" WHERE \"member_id\" = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "torrent.table_layout",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "columns",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "torrent.table_layout",
+            "name": "columns"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "widths: Json<Widths>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "torrent.table_layout",
+            "name": "widths"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4d066f5ec8ca3789109b57630aa99123232f90d808523ced5466054e10286e8b"
+}

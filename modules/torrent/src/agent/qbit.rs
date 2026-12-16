@@ -1,10 +1,12 @@
 //! qBittorrent's Web API, as the three things the agent asks of it: the
 //! changes since the last poll, its version, and one [`Command`].
 
+use super::preferences;
 use super::sync::SyncData;
 use crate::model::{
     AddOptions, Command, CommandOutcome, FilePriority, InfoHash, ManageAction, ManageKind, Peer,
-    QueueMove, TorrentDetail, TorrentFile, TorrentProperties, TorrentSource, Tracker,
+    QbPreferences, QueueMove, TorrentDetail, TorrentFile, TorrentProperties, TorrentSource,
+    Tracker,
 };
 use kanau::processor::Processor;
 use qbit_rs::Qbit;
@@ -124,6 +126,10 @@ impl QbitClient {
                 return Ok(CommandOutcome::Detail(self.detail(&hash).await?));
             }
             Command::GetPeers(hash) => return Ok(CommandOutcome::Peers(self.peers(&hash).await?)),
+            Command::GetPreferences => {
+                return Ok(CommandOutcome::Preferences(self.preferences().await?));
+            }
+            Command::SetPreferences(change) => self.set_preferences(change).await?,
         }
         Ok(CommandOutcome::Done)
     }
@@ -284,6 +290,41 @@ impl QbitClient {
             .finish();
         self.http
             .post(self.base.join(endpoint)?)
+            .timeout(HTTP_TIMEOUT)
+            .header(
+                reqwest::header::CONTENT_TYPE,
+                "application/x-www-form-urlencoded",
+            )
+            .body(form)
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
+    }
+
+    /// qBittorrent's preferences, around qbit-rs, which refuses an answer
+    /// with a key it does not know or a value of an unexpected type.
+    async fn preferences(&self) -> Result<QbPreferences, PollError> {
+        let answer: serde_json::Map<String, serde_json::Value> = self
+            .http
+            .get(self.base.join("api/v2/app/preferences")?)
+            .timeout(HTTP_TIMEOUT)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        Ok(preferences::from_json(&answer))
+    }
+
+    /// Change the preferences that are set in `change`, and no others.
+    async fn set_preferences(&self, change: QbPreferences) -> Result<(), PollError> {
+        let json = serde_json::Value::Object(preferences::to_json(change)).to_string();
+        let form = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("json", &json)
+            .finish();
+        self.http
+            .post(self.base.join("api/v2/app/setPreferences")?)
             .timeout(HTTP_TIMEOUT)
             .header(
                 reqwest::header::CONTENT_TYPE,

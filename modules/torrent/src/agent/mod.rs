@@ -9,6 +9,7 @@
 //! [`QbitClient`].
 
 mod merge;
+mod preferences;
 mod qbit;
 mod sync;
 mod uplink;

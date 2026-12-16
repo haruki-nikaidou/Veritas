@@ -6,7 +6,9 @@
 pub mod catalog;
 pub mod category;
 pub mod hub;
+pub mod layout;
 pub mod link;
+pub mod qbittorrent;
 pub mod source;
 pub mod torrent;
 

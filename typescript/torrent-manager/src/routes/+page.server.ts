@@ -1,23 +1,26 @@
 import { CategoryServiceDefinition } from 'app-protobuf/torrent/api/category';
 import { FilePriority, QueueMove, type ManageAction, type TorrentSource } from 'app-protobuf/torrent/api/common';
+import { LayoutServiceDefinition } from 'app-protobuf/torrent/api/layout';
 import { SourceServiceDefinition } from 'app-protobuf/torrent/api/source';
 import { TorrentServiceDefinition } from 'app-protobuf/torrent/api/torrent';
 import { m } from '#lib/paraglide/messages.js';
-import { attempt, field, fields, invalid, listOf, required } from '#lib/server/calls.js';
+import { attempt, field, fields, invalid, limitOf, listOf, required } from '#lib/server/calls.js';
 import { MAX_TORRENT_FILE_BYTES } from '#lib/torrents.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
  * What the torrent list needs beside the torrents themselves, which it
- * polls (`#lib/torrents.remote.js`): the categories to file them under, and
- * the hosts a member with only `torrents.add` may add from.
+ * polls (`#lib/torrents.remote.js`): the categories to file them under, the
+ * hosts a member with only `torrents.add` may add from, and the member's
+ * layout of the list (`null` until it saves one).
  */
 export const load: PageServerLoad = async ({ locals }) => {
-	const [{ categories }, { hosts }] = await Promise.all([
+	const [{ categories }, { hosts }, { layout }] = await Promise.all([
 		required(locals.grpc.api(CategoryServiceDefinition).listCategories({})),
-		required(locals.grpc.api(SourceServiceDefinition).getKnownSources({}))
+		required(locals.grpc.api(SourceServiceDefinition).getKnownSources({})),
+		required(locals.grpc.api(LayoutServiceDefinition).getTableLayout({}))
 	]);
-	return { categories: categories.map(({ id, name }) => ({ id, name })), hosts };
+	return { categories: categories.map(({ id, name }) => ({ id, name })), hosts, layout: layout ?? null };
 };
 
 const FILE_PRIORITIES: Record<string, FilePriority> = {
@@ -33,17 +36,6 @@ const QUEUE_MOVES: Record<string, QueueMove> = {
 	down: QueueMove.DOWN,
 	bottom: QueueMove.BOTTOM
 };
-
-/**
- * A speed limit field, entered in KiB/s, as bytes/s: 0 (unlimited) when
- * empty, `null` when not a number.
- */
-function limitOf(data: FormData, name: string): bigint | null {
-	const text = field(data, name).trim();
-	if (text === '') return 0n;
-	const kib = Number(text);
-	return Number.isFinite(kib) && kib >= 0 ? BigInt(Math.round(kib * 1024)) : null;
-}
 
 /**
  * The change a `manage` form asks for: `action` names the member of
@@ -92,8 +84,6 @@ function manageAction(data: FormData): ManageAction | null {
 			const moveInQueue = QUEUE_MOVES[field(data, 'direction')];
 			return moveInQueue === undefined ? null : { infoHashes, moveInQueue };
 		}
-		case 'set_alt_speed':
-			return { infoHashes: [], setAltSpeed: value === 'true' };
 		case 'create_category':
 			return {
 				infoHashes: [],

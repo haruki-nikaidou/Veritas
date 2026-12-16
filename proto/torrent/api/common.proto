@@ -221,3 +221,92 @@ message ManageAction {
     string remove_category = 18;
   }
 }
+
+// How qBittorrent lays out the files of a torrent it adds.
+enum ContentLayout {
+  CONTENT_LAYOUT_UNSPECIFIED = 0;
+  CONTENT_LAYOUT_ORIGINAL = 1;
+  CONTENT_LAYOUT_SUBFOLDER = 2;
+  CONTENT_LAYOUT_NO_SUBFOLDER = 3;
+}
+
+// The transports qBittorrent connects to peers with.
+enum PeerProtocol {
+  PEER_PROTOCOL_UNSPECIFIED = 0;
+  PEER_PROTOCOL_TCP_AND_UTP = 1;
+  PEER_PROTOCOL_TCP = 2;
+  PEER_PROTOCOL_UTP = 3;
+}
+
+enum Encryption {
+  ENCRYPTION_UNSPECIFIED = 0;
+  ENCRYPTION_PREFER = 1;
+  ENCRYPTION_REQUIRE = 2;
+  ENCRYPTION_DISABLE = 3;
+}
+
+// What qBittorrent does with a torrent that reached a share limit.
+enum ShareLimitAction {
+  SHARE_LIMIT_ACTION_UNSPECIFIED = 0;
+  SHARE_LIMIT_ACTION_STOP = 1;
+  SHARE_LIMIT_ACTION_REMOVE = 2;
+  SHARE_LIMIT_ACTION_REMOVE_WITH_FILES = 3;
+  SHARE_LIMIT_ACTION_SUPER_SEEDING = 4;
+}
+
+// The preferences of qBittorrent the torrent manager shows and changes; its
+// Web UI, authentication and external programs are never among them. Every
+// field is optional: unset in an answer, qBittorrent did not report it;
+// unset in a change, it stays as it is. Speeds are bytes per second, 0
+// unlimited; a count of -1 is unlimited.
+message QbPreferences {
+  // Downloads.
+  optional string save_path = 1; // not empty
+  optional bool temp_path_enabled = 2; // keep incomplete torrents in `temp_path`
+  optional string temp_path = 3;
+  optional bool add_stopped = 4; // add torrents without starting them
+  optional bool add_to_top_of_queue = 5;
+  optional bool preallocate_all = 6; // allocate the whole size of the files at once
+  optional bool incomplete_files_ext = 7; // append .!qB to incomplete files
+  optional bool auto_tmm_enabled = 8; // new torrents take their category's save path
+  optional ContentLayout content_layout = 9;
+
+  // Connection.
+  optional int32 listen_port = 20; // 1 to 65535
+  optional bool upnp = 21; // UPnP / NAT-PMP port forwarding
+  optional PeerProtocol peer_protocol = 22;
+  optional int32 max_connections = 23;
+  optional int32 max_connections_per_torrent = 24;
+  optional int32 max_uploads = 25;
+  optional int32 max_uploads_per_torrent = 26;
+
+  // Speed.
+  optional int64 download_limit = 30;
+  optional int64 upload_limit = 31;
+  optional int64 alt_download_limit = 32;
+  optional int64 alt_upload_limit = 33;
+  optional bool limit_utp_rate = 34; // the limits apply to µTP too
+  optional bool limit_tcp_overhead = 35; // the limits count transport overhead
+  optional bool limit_lan_peers = 36; // the limits apply to peers on the LAN
+
+  // BitTorrent.
+  optional bool dht = 40;
+  optional bool pex = 41;
+  optional bool lsd = 42; // local peer discovery
+  optional Encryption encryption = 43;
+  optional bool anonymous_mode = 44;
+  optional bool queueing_enabled = 45;
+  optional int32 max_active_downloads = 46;
+  optional int32 max_active_uploads = 47;
+  optional int32 max_active_torrents = 48;
+  optional bool dont_count_slow_torrents = 49;
+  // Share limits: each is read only with its `_enabled` flag, and turning
+  // one on needs its value too. A limit that is off is reported unset.
+  optional bool max_ratio_enabled = 50;
+  optional double max_ratio = 51; // 0 or more
+  optional bool max_seeding_time_enabled = 52;
+  optional int32 max_seeding_time_minutes = 53; // 0 or more
+  optional ShareLimitAction share_limit_action = 54;
+  optional bool add_trackers_enabled = 55; // add `add_trackers` to new torrents
+  optional string add_trackers = 56; // one tracker URL per line
+}

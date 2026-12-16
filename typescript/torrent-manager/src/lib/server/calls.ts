@@ -94,3 +94,14 @@ export function listOf(value: string): string[] {
 		.map((entry) => entry.trim())
 		.filter((entry) => entry !== '');
 }
+
+/**
+ * A speed limit field, entered in KiB/s, as bytes/s: 0 (unlimited) when
+ * empty, `null` when not a number.
+ */
+export function limitOf(data: FormData, name: string): bigint | null {
+	const text = field(data, name).trim();
+	if (text === '') return 0n;
+	const kib = Number(text);
+	return Number.isFinite(kib) && kib >= 0 ? BigInt(Math.round(kib * 1024)) : null;
+}

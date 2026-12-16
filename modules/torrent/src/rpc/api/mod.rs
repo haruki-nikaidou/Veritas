@@ -4,11 +4,15 @@
 
 mod agent;
 mod category;
+mod layout;
+mod qbittorrent;
 mod source;
 mod torrent;
 
 pub use agent::AgentRpc;
 pub use category::CategoryRpc;
+pub use layout::LayoutRpc;
+pub use qbittorrent::QbittorrentRpc;
 pub use source::SourceRpc;
 pub use torrent::TorrentRpc;
 

@@ -62,6 +62,8 @@ use app_protobuf::notification::api::mail_service_server::MailServiceServer;
 use app_protobuf::notification::api::preference_service_server::PreferenceServiceServer;
 use app_protobuf::torrent::api::agent_service_server::AgentServiceServer;
 use app_protobuf::torrent::api::category_service_server::CategoryServiceServer;
+use app_protobuf::torrent::api::layout_service_server::LayoutServiceServer;
+use app_protobuf::torrent::api::qbittorrent_service_server::QbittorrentServiceServer;
 use app_protobuf::torrent::api::source_service_server::SourceServiceServer;
 use app_protobuf::torrent::api::torrent_service_server::TorrentServiceServer;
 use auth::rpc::api::{
@@ -128,10 +130,12 @@ use tonic::service::{InterceptorLayer, Routes};
 use tonic::transport::Server;
 use tonic::transport::server::{Router, TcpIncoming};
 use torrent::model::MAX_MESSAGE_BYTES;
-use torrent::rpc::api::{AgentRpc, CategoryRpc, SourceRpc, TorrentRpc};
+use torrent::rpc::api::{AgentRpc, CategoryRpc, LayoutRpc, QbittorrentRpc, SourceRpc, TorrentRpc};
 use torrent::services::catalog::CatalogService;
 use torrent::services::category::CategoryService;
+use torrent::services::layout::LayoutService;
 use torrent::services::link::AgentLinkService;
+use torrent::services::qbittorrent::QbittorrentService;
 use torrent::services::source::SourceService;
 use torrent::services::torrent::TorrentService;
 use tower::layer::util::{Identity, Stack};
@@ -398,6 +402,18 @@ fn api_router(
         .compose_grpc_service(|s| {
             SourceServiceServer::new(SourceRpc::new(
                 s.provide::<SourceService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            QbittorrentServiceServer::new(QbittorrentRpc::new(
+                s.provide::<QbittorrentService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            LayoutServiceServer::new(LayoutRpc::new(
+                s.provide::<LayoutService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })

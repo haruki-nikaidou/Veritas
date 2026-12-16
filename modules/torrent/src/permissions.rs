@@ -48,7 +48,7 @@ permission!(
 permission!(
     ManageTorrents,
     "torrents.manage",
-    "Start, stop, change and delete torrents, and change the torrent manager's categories and known sources."
+    "Start, stop, change and delete torrents, change the torrent manager's categories and known sources, and change qBittorrent's preferences."
 );
 permission!(
     ActAsTorrentAgent,

@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+// How the torrent list shows for the calling member. `torrents.base`; a
+// service account has no layout (`INVALID_ARGUMENT`).
+service LayoutService {
+  rpc GetTableLayout(GetTableLayoutRequest) returns (GetTableLayoutResponse);
+  // Replace the calling member's layout. `INVALID_ARGUMENT` for one out of
+  // the bounds `TableLayout` documents.
+  rpc SetTableLayout(SetTableLayoutRequest) returns (SetTableLayoutResponse);
+}
+
+// The web app names the columns; Veritas only keeps them. A column key is 1
+// to 32 characters of `a-z`, `0-9` and `_`.
+message TableLayout {
+  // The columns shown, in order: at most 64 keys, without duplicates.
+  repeated string columns = 1;
+  // Widths in CSS pixels, 32 to 4000, by column key; at most 64 entries. A
+  // column without one has the web app's default width.
+  map<string, uint32> widths = 2;
+}
+
+message GetTableLayoutRequest {}
+message GetTableLayoutResponse {
+  TableLayout layout = 1; // unset: the member never saved one
+}
+
+message SetTableLayoutRequest { TableLayout layout = 1; }
+message SetTableLayoutResponse {}

@@ -11,10 +11,9 @@ use crate::model::{
     ManageAction, ManageKind, Peer, QbCategory, TorrentDetail, TorrentSource, TransferInfo,
 };
 use crate::services::catalog::{CatalogService, ListMetadata};
-use crate::services::hub::{AgentHub, AgentStatus, Dispatch, Holds, Snapshot};
+use crate::services::hub::{AgentHub, AgentStatus, Dispatch, Holds, Snapshot, unexpected};
 use crate::services::source::KnownUrl;
 use crate::services::{AddArbitraryGuard, AddKnownGuard, BaseGuard, ManageGuard};
-use anyhow::anyhow;
 use kanau::processor::Processor;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -58,14 +57,6 @@ impl TorrentService {
 /// qBittorrent takes tags as a comma-separated list.
 fn is_tag(tag: &str) -> bool {
     !tag.trim().is_empty() && !tag.contains(',')
-}
-
-/// The agent answered a command with the answer of another kind.
-fn unexpected(outcome: &CommandOutcome) -> Error {
-    base::Error::Io(anyhow!(
-        "unexpected answer of the torrent agent: {outcome:?}"
-    ))
-    .into()
 }
 
 /// Every torrent with its metadata, and the state of the agent.

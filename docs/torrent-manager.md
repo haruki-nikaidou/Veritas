@@ -2,8 +2,8 @@
 
 A web UI for one qBittorrent, behind Veritas's login: the list of torrents
 with live progress, adding from a link or a file, starting, stopping and
-deleting, and metadata of your own (a title, a category, free attributes)
-with full-text search over it.
+deleting, metadata of your own (a title, a category, free attributes) with
+full-text search over it, and qBittorrent's own settings.
 
 ## How it works
 
@@ -46,7 +46,7 @@ console; the first administrator (root) holds everything.
 | `torrents.base` | Open the torrent manager, see every torrent and edit torrent metadata. Every other permission here needs it too. |
 | `torrents.add` | Add torrents from a link to a [known source](#known-sources). |
 | `torrents.add_arbitrary` | Add torrents from any link, magnet link or `.torrent` file. |
-| `torrents.manage` | Start, stop, change and delete torrents, and change the categories and the known sources. |
+| `torrents.manage` | Start, stop, change and delete torrents, change the categories and the known sources, and change qBittorrent's settings. |
 | `torrents.agent` | Connect as the torrent agent. Give it to the agent's service account only. |
 
 ## Setting up
@@ -112,18 +112,38 @@ refused; the Nix package sets it.
 ## Known sources
 
 The known sources are a list of host names, edited on the torrent manager's
-Settings page. A member holding `torrents.add` may add a torrent from an
-`http` or `https` link on one of those hosts or on a subdomain of one
-(`nyaa.si` also covers `sukebei.nyaa.si`); anything else, magnet links and
-files included, needs `torrents.add_arbitrary`. Veritas never fetches the
-link itself: qBittorrent does.
+Settings page (*Known sources* tab). A member holding `torrents.add` may add
+a torrent from an `http` or `https` link on one of those hosts or on a
+subdomain of one (`nyaa.si` also covers `sukebei.nyaa.si`); anything else,
+magnet links and files included, needs `torrents.add_arbitrary`. Veritas
+never fetches the link itself: qBittorrent does.
+
+## qBittorrent's settings
+
+The Settings page also shows a part of qBittorrent's own preferences, asked
+of qBittorrent through the agent each time the page opens: the save paths
+and how torrents are added, the listening port and connection limits, the
+global and alternative speed limits (and whether the alternative ones are in
+use), peer discovery, encryption, the queue, share limits and trackers added
+to new torrents. Saving a tab changes only what that tab shows. While the
+agent is offline the page says so and shows only the known sources.
+
+qBittorrent's Web UI, its authentication and the programs it runs are never
+among them: nothing in Veritas can change them.
+
+## The list
+
+Each member picks the columns the list shows and drags their widths; Veritas
+keeps that layout per member, in `torrent.table_layout`.
 
 ## Categories and search
 
 A torrent's category here is the torrent manager's own, separate from
 qBittorrent's categories and tags, which are shown beside it and changed
-with `torrents.manage`. Search covers the title, the torrent's name, the
-category's name and the attributes.
+with `torrents.manage`. The categories are listed on the Metadata page,
+where a member holding `torrents.manage` creates, renames and deletes them.
+Search covers the title, the torrent's name, the category's name and the
+attributes.
 
 PostgreSQL is the source of truth. When Meilisearch was unreachable during a
 change, or lost its data, refill the index from the tables:
@@ -143,3 +163,4 @@ manage-tool search rebuild
 | "qBittorrent unreachable" | The agent runs but qBittorrent does not answer at `QBITTORRENT_URL`, or the localhost bypass is off. |
 | Search finds nothing that the list shows | The index is behind: `manage-tool search rebuild`. |
 | A `.torrent` upload fails at once | `BODY_SIZE_LIMIT` is unset on the torrent manager. |
+| Settings says qBittorrent's settings can't be shown: "the agent does not know this command" | The agent is older than `app-server`: update `torrent-agent`. |
