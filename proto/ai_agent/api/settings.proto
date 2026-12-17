@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package app.ai_agent.api;
+
+// How every AI application's agent behaves, and where it keeps memories.
+// Every call needs `ai_agent.manage`.
+service SettingsService {
+  rpc GetAgentSettings(GetAgentSettingsRequest) returns (AgentSettings);
+  // `INVALID_ARGUMENT`: a value out of range or an unknown default model.
+  rpc UpdateAgentSettings(AgentSettings) returns (AgentSettings);
+  rpc GetMemoryBackend(GetMemoryBackendRequest) returns (MemoryBackend);
+  rpc SetMemoryBackend(SetMemoryBackendRequest) returns (MemoryBackend);
+  // Turns memory off. Memories already kept stay on the Hindsight server.
+  rpc DeleteMemoryBackend(DeleteMemoryBackendRequest) returns (MemoryBackend);
+}
+
+message AgentSettings {
+  string system_prompt = 1; // at most 16 000 characters; precedes every application's own
+  optional string default_model_id = 2; // unset: no model, runs fail
+  uint32 max_turns = 3; // 1 to 32
+  uint32 max_output_tokens = 4; // 256 to 32 768
+}
+
+message GetAgentSettingsRequest {}
+
+message MemoryBackend {
+  bool configured = 1; // false: memory is off and every other field is empty
+  string base_url = 2;
+  string bank_prefix = 3;
+  bool has_api_key = 4;
+}
+
+message GetMemoryBackendRequest {}
+
+message SetMemoryBackendRequest {
+  string base_url = 1; // http or https
+  optional string api_key = 2; // unset: keeps the stored key
+  string bank_prefix = 3; // 1 to 32 of a-z, 0-9 and -
+}
+
+message DeleteMemoryBackendRequest {}

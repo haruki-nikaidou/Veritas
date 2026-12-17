@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"ai_agent\".\"memory_backend\"\n                       (\"base_url\", \"api_key_encrypted\", \"bank_prefix\", \"updated_at\")\n                   VALUES ($1, $2, $3, $4)\n                   ON CONFLICT (\"id\") DO UPDATE SET \"base_url\" = EXCLUDED.\"base_url\",\n                       \"api_key_encrypted\" = EXCLUDED.\"api_key_encrypted\",\n                       \"bank_prefix\" = EXCLUDED.\"bank_prefix\", \"updated_at\" = EXCLUDED.\"updated_at\"\n                   RETURNING \"base_url\", \"api_key_encrypted\" AS \"api_key_encrypted: ApiKey\",\n                       \"bank_prefix\", \"updated_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "base_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.memory_backend",
+            "name": "base_url"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "api_key_encrypted: ApiKey",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.memory_backend",
+            "name": "api_key_encrypted"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "bank_prefix",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.memory_backend",
+            "name": "bank_prefix"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.memory_backend",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bytea",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "55940b9372505b65f301411807f3fd650ed62b690004be5d7d29017c787d8703"
+}

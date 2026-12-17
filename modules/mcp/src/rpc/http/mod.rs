@@ -18,7 +18,7 @@
 //! path under it, so it is found at the URL the public resource URI implies
 //! whether or not a reverse proxy strips a prefix.
 
-mod dto;
+pub mod dto;
 mod tools;
 
 pub use crate::config::RESOURCE_METADATA_PATH;

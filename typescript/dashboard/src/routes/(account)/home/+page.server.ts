@@ -1,0 +1,42 @@
+import { error } from '@sveltejs/kit';
+import { SpendServiceDefinition } from 'app-protobuf/ai_agent/api/spend';
+import { PortalServiceDefinition } from 'app-protobuf/connection/api/portal';
+import { can } from '#lib/abilities.js';
+import { allowed, required } from '#lib/server/admin.js';
+import type { PageServerLoad } from './$types';
+
+/**
+ * The home page: the applications the member may open and, for a member
+ * who may use AI applications, this month's AI usage (`null` otherwise).
+ * Both stream in after the page; amounts are decimal strings of app-server's
+ * integers.
+ */
+export const load: PageServerLoad = async ({ locals, parent }) => {
+	if (locals.member === null) error(401, 'Not signed in');
+	const { abilities } = await parent();
+	return {
+		// No icons: the CSP blocks external images.
+		applications: required(locals.grpc.api(PortalServiceDefinition).listLaunchableApplications({})).then(
+			({ applications }) => applications.map(({ id, name, launchUrl }) => ({ id, name, launchUrl: launchUrl ?? null }))
+		),
+		usage: can(abilities, 'ai_agent.use')
+			? allowed(locals.grpc.api(SpendServiceDefinition).getUsageSummary({})).then((summary) =>
+					summary === null
+						? null
+						: {
+								budgetMicroUsd: summary.budgetMicroUsd.toString(),
+								spentNanoUsd: summary.spentNanoUsd.toString(),
+								periodStart: summary.periodStart ?? null,
+								models: summary.models.map((usage) => ({
+									provider: usage.provider,
+									model: usage.model,
+									requests: usage.requests.toString(),
+									inputTokens: usage.inputTokens.toString(),
+									outputTokens: usage.outputTokens.toString(),
+									costNanoUsd: usage.costNanoUsd.toString()
+								}))
+							}
+				)
+			: null
+	};
+};

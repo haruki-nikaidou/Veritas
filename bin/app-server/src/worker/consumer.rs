@@ -10,6 +10,8 @@
 use super::{Channels, Services};
 use crate::dependencies::Dependencies;
 use crate::settings::Settings;
+use ai_agent::events::usage::UsageRecorded;
+use ai_agent::hooks::usage::RecordUsageHandler;
 use anyhow::{Context, bail};
 use auth::events::credential::PasswordChanged;
 use auth::events::email_code::EmailCodeIssued;
@@ -67,6 +69,16 @@ pub async fn start(
         let (_, runtime) = services
             .clone()
             .iggy_consumer::<AuditLogger, AuditRecorded, _>()
+            .start(deps.iggy.clone(), config)
+            .await?;
+        runtimes.push(runtime);
+    }
+
+    // ai_agent_usage: `ai_agent` counts the usage of model calls.
+    if let Some(config) = topics.config::<UsageRecorded>().await? {
+        let (_, runtime) = services
+            .clone()
+            .iggy_consumer::<RecordUsageHandler, UsageRecorded, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);

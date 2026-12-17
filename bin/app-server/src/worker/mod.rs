@@ -23,6 +23,14 @@ pub mod mcp;
 use crate::dependencies::Dependencies;
 use crate::health_check::HealthCheck;
 use crate::settings::Settings;
+use ai_agent::rpc::script::VeritasHosts;
+use ai_agent::services::gateway::ModelGateway;
+use ai_agent::services::memory::MemoryService;
+use ai_agent::services::provider::ProviderService;
+use ai_agent::services::run::AgentService;
+use ai_agent::services::settings::SettingsService;
+use ai_agent::services::skill::SkillService;
+use ai_agent::services::spend::SpendService;
 use anyhow::{Context, anyhow};
 use auth::services::audit::AuditService;
 use auth::services::authenticate::Authenticator;
@@ -97,6 +105,7 @@ use torrent::services::torrent::TorrentService;
 use wakuwaku::ServiceBuilder;
 use wakuwaku::entity::meilisearch::MeiliSource;
 use wakuwaku::entity::redis::RedisSource;
+use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
 use wakuwaku::iggy::Publisher;
@@ -156,6 +165,14 @@ pub type Channels = (EmailChannel, InboxChannel);
 /// What [`services`] registers, most recent first. Keep it in step with the
 /// chain there; the compiler rejects any difference.
 pub type Services = registry![
+    // ai_agent
+    AgentService,
+    MemoryService,
+    SpendService,
+    SkillService,
+    SettingsService,
+    ModelGateway,
+    ProviderService,
     // torrent
     LayoutService,
     QbittorrentService,
@@ -229,6 +246,7 @@ pub type Services = registry![
     ConfigUpdater,
     ConfigLoader,
     // shared dependencies
+    WatchHub,
     Db<MeiliSource, ReadWrite>,
     Publisher,
     RedisDb<ReadWrite>,
@@ -239,7 +257,7 @@ pub type Services = registry![
 /// Build every module's services from the shared dependencies.
 pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     // The key of every secret stored encrypted: SMTP credentials, upstream
-    // client secrets and webhook secrets.
+    // client secrets, webhook secrets and AI provider keys.
     let secret_key = secret_key_from_env()
         .context("reading MAILER_SECRET_KEY")?
         .map(Arc::new);
@@ -261,6 +279,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     .push(Db::<MeiliSource, ReadWrite>::new(MeiliSource::new(
         deps.meili.clone(),
     )))
+    .push(deps.watch_hub.clone())
     // base
     .compose_subservice(|s| {
         ConfigLoader::new(
@@ -630,7 +649,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<Publisher, _>().clone(),
             s.provide::<ConfigLoader, _>().clone(),
             webhook_client,
-            secret_key,
+            secret_key.clone(),
         )
     })
     // notification
@@ -713,7 +732,61 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
         )
     })
     .compose_subservice(|s| QbittorrentService::new(s.provide::<AgentHub, _>().clone()))
-    .compose_subservice(|s| LayoutService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()));
+    .compose_subservice(|s| LayoutService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()))
+    // ai_agent
+    .compose_subservice(|s| {
+        ProviderService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        ModelGateway::new(
+            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        SettingsService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<ConfigUpdater, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| SkillService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()))
+    .compose_subservice(|s| {
+        SpendService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<ConfigUpdater, _>().clone(),
+            s.provide::<MembershipQueryService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        MemoryService::new(s.provide::<Db<PgSource, ReadOnly>, _>().clone(), secret_key)
+    })
+    .compose_subservice(|s| {
+        AgentService::new(
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            s.provide::<WatchHub, _>().clone(),
+            s.provide::<Publisher, _>().clone(),
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<ModelGateway, _>().clone(),
+            s.provide::<SpendService, _>().clone(),
+            s.provide::<SkillService, _>().clone(),
+            s.provide::<MemoryService, _>().clone(),
+            Arc::new(VeritasHosts::new(
+                s.provide::<MemberService, _>().clone(),
+                s.provide::<GroupService, _>().clone(),
+                s.provide::<RoleService, _>().clone(),
+                s.provide::<ApplicationService, _>().clone(),
+                s.provide::<TorrentService, _>().clone(),
+                s.provide::<SourceService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            )),
+        )
+    });
     Ok(services)
 }
 

@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package app.ai_agent.api;
+
+import "google/protobuf/timestamp.proto";
+
+// Budgets and usage. Amounts: `*_micro_usd` in 1e-6 USD, `*_nano_usd` in
+// 1e-9 USD. A budget covers a calendar month in UTC.
+service SpendService {
+  // A member's budget and usage this month. A member reads its own; another
+  // member's needs `ai_agent.spend_control`.
+  rpc GetUsageSummary(GetUsageSummaryRequest) returns (UsageSummary);
+  // A member's usage by hour, model and provider; at most 31 days. Allowed
+  // as `GetUsageSummary`.
+  rpc ListHourlyUsage(ListHourlyUsageRequest) returns (ListHourlyUsageResponse);
+  // The rest need `ai_agent.spend_control`.
+  rpc GetDefaultBudget(GetDefaultBudgetRequest) returns (DefaultBudget);
+  rpc SetDefaultBudget(DefaultBudget) returns (DefaultBudget);
+  // The members with their own budget or with usage this month, the biggest
+  // spenders first; at most 500.
+  rpc ListMemberSpend(ListMemberSpendRequest) returns (ListMemberSpendResponse);
+  // `NOT_FOUND`: no member has the username.
+  rpc SetMemberBudget(SetMemberBudgetRequest) returns (MemberSpend);
+  // The member falls back to the default budget.
+  rpc ClearMemberBudget(ClearMemberBudgetRequest) returns (MemberSpend);
+}
+
+message ModelUsage {
+  string provider = 1;
+  string model = 2;
+  int64 requests = 3;
+  int64 input_tokens = 4; // includes cached and cache-creation input
+  int64 cached_input_tokens = 5;
+  int64 cache_creation_input_tokens = 6;
+  int64 output_tokens = 7; // includes reasoning
+  int64 reasoning_tokens = 8;
+  int64 cost_nano_usd = 9;
+}
+
+message GetUsageSummaryRequest {
+  optional string member_id = 1; // unset: the caller
+}
+
+message UsageSummary {
+  string member_id = 1;
+  google.protobuf.Timestamp period_start = 2;
+  int64 budget_micro_usd = 3;
+  bool budget_overridden = 4; // the member has a budget of its own
+  int64 spent_nano_usd = 5;
+  repeated ModelUsage models = 6; // cost descending
+}
+
+message ListHourlyUsageRequest {
+  optional string member_id = 1; // unset: the caller
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3; // exclusive
+}
+
+message HourlyUsage {
+  google.protobuf.Timestamp hour = 1;
+  ModelUsage usage = 2;
+}
+
+message ListHourlyUsageResponse { repeated HourlyUsage hours = 1; } // oldest first
+
+message GetDefaultBudgetRequest {}
+message DefaultBudget { int64 monthly_micro_usd = 1; }
+
+message MemberSpend {
+  string member_id = 1;
+  optional string username = 2; // unset: a member without a username
+  optional string display_name = 3;
+  int64 budget_micro_usd = 4;
+  bool budget_overridden = 5;
+  int64 spent_nano_usd = 6;
+}
+
+message ListMemberSpendRequest {}
+message ListMemberSpendResponse { repeated MemberSpend members = 1; }
+
+message SetMemberBudgetRequest {
+  oneof member {
+    string member_id = 1;
+    string username = 2;
+  }
+  int64 monthly_micro_usd = 3;
+}
+
+message ClearMemberBudgetRequest { string member_id = 1; }

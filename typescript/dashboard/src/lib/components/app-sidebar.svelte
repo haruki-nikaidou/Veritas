@@ -10,6 +10,7 @@
 		IconDevices,
 		IconHierarchy2,
 		IconHistory,
+		IconHome,
 		IconId,
 		IconKey,
 		IconListSearch,
@@ -20,6 +21,7 @@
 		IconRobot,
 		IconShieldCheck,
 		IconShieldLock,
+		IconSparkles,
 		IconUser,
 		IconUserQuestion,
 		IconUsers,
@@ -55,10 +57,12 @@
 		badge?: number;
 	}
 
-	const home = resolve('/(account)/account');
+	const home = resolve('/(account)/home');
+	const account = resolve('/(account)/account');
 
 	const personal: Link[] = $derived([
-		{ href: home, label: m.account_title(), icon: IconUser },
+		{ href: home, label: m.home_title(), icon: IconHome },
+		{ href: account, label: m.account_title(), icon: IconUser },
 		{ href: resolve('/(account)/account/security'), label: m.security_title(), icon: IconShieldCheck },
 		{ href: resolve('/(account)/account/sessions'), label: m.sessions_title(), icon: IconDevices },
 		{ href: resolve('/(account)/account/groups'), label: m.groups_title(), icon: IconUsersGroup },
@@ -107,6 +111,12 @@
 				href: resolve('/(admin)/admin/signing-keys'),
 				label: m.admin_signing_keys(),
 				icon: IconKey
+			},
+			{
+				section: 'ai-agent',
+				href: resolve('/(admin)/admin/ai-agent'),
+				label: m.admin_ai_agent(),
+				icon: IconSparkles
 			}
 		])
 	]);
@@ -143,7 +153,7 @@
 	/** A link is current on its page and the pages under it; the account page only on itself. */
 	function current(href: string): boolean {
 		const path = page.url.pathname;
-		return href === home ? path === href : path === href || path.startsWith(`${href}/`);
+		return href === account ? path === href : path === href || path.startsWith(`${href}/`);
 	}
 </script>
 

@@ -4,6 +4,7 @@
 //! take a Redis lock themselves.
 
 use super::Services;
+use ai_agent::hooks::usage::DeleteOldUsageReceipts;
 use auth::hooks::session_expiry::ExpireSessionsJob;
 use auth::services::session::SessionService;
 use base::entities::redis::RedisDb;
@@ -32,6 +33,10 @@ use wakuwaku::services::cron_job::CronRuntime;
 pub fn start(services: &Services) -> CronRuntime {
     let (_, runtime) = services
         .clone()
+        // ai_agent
+        .compose_cron_job(|s| {
+            DeleteOldUsageReceipts::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone())
+        })
         // auth
         .compose_cron_job(|s| ExpireSessionsJob::new(s.provide::<SessionService, _>().clone()))
         // base

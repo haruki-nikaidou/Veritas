@@ -1,0 +1,156 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"ai_agent\".\"model\"\n                   (\"id\", \"provider_id\", \"model\", \"display_name\", \"enabled\", \"input_price\",\n                    \"output_price\", \"cached_input_price\", \"cache_write_price\")\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n               RETURNING \"id\", \"provider_id\" AS \"provider_id: ProviderId\", \"model\",\n                   \"display_name\", \"enabled\", \"input_price\", \"output_price\",\n                   \"cached_input_price\", \"cache_write_price\", \"created_at\", \"updated_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "provider_id: ProviderId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "provider_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "model",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "model"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "display_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "display_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "input_price",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "input_price"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "output_price",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "output_price"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "cached_input_price",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "cached_input_price"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "cache_write_price",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "cache_write_price"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.model",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "04ef329e863f8fbbd7fb9067704b2eb2ea780caf3d1a3d287ea55b9e37b6472a"
+}

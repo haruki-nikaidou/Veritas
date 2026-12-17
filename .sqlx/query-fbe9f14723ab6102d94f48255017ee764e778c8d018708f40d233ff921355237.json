@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- What member $1 spent from hour $2 on, in nano-USD.\nSELECT COALESCE(sum(\"cost_nano_usd\"), 0)::bigint AS \"spent!\"\nFROM \"ai_agent\".\"usage_hourly\"\nWHERE \"member_id\" = $1 AND \"hour\" >= $2\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "spent!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fbe9f14723ab6102d94f48255017ee764e778c8d018708f40d233ff921355237"
+}

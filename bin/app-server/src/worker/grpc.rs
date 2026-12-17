@@ -20,7 +20,18 @@
 use super::Services;
 use crate::health_check::HealthCheck;
 use crate::settings::Settings;
+use ai_agent::rpc::api::{ProviderRpc, RunRpc, SettingsRpc, SkillRpc, SpendRpc};
+use ai_agent::services::provider::ProviderService;
+use ai_agent::services::run::AgentService;
+use ai_agent::services::settings::SettingsService;
+use ai_agent::services::skill::SkillService;
+use ai_agent::services::spend::SpendService;
 use anyhow::Context;
+use app_protobuf::ai_agent::api::provider_service_server::ProviderServiceServer;
+use app_protobuf::ai_agent::api::run_service_server::RunServiceServer;
+use app_protobuf::ai_agent::api::settings_service_server::SettingsServiceServer;
+use app_protobuf::ai_agent::api::skill_service_server::SkillServiceServer;
+use app_protobuf::ai_agent::api::spend_service_server::SpendServiceServer;
 use app_protobuf::auth::api::audit_service_server::AuditServiceServer;
 use app_protobuf::auth::api::contact_verification_service_server::ContactVerificationServiceServer;
 use app_protobuf::auth::api::enrolment_link_service_server::EnrolmentLinkServiceServer;
@@ -378,7 +389,7 @@ fn api_router(
             AgentServiceServer::new(AgentRpc::new(
                 s.provide::<AgentLinkService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
-                shutdown,
+                shutdown.clone(),
             ))
             // A state update lists every torrent.
             .max_decoding_message_size(MAX_MESSAGE_BYTES)
@@ -415,6 +426,38 @@ fn api_router(
             LayoutServiceServer::new(LayoutRpc::new(
                 s.provide::<LayoutService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        // ai_agent
+        .compose_grpc_service(|s| {
+            ProviderServiceServer::new(ProviderRpc::new(
+                s.provide::<ProviderService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            SettingsServiceServer::new(SettingsRpc::new(
+                s.provide::<SettingsService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            SkillServiceServer::new(SkillRpc::new(
+                s.provide::<SkillService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            SpendServiceServer::new(SpendRpc::new(
+                s.provide::<SpendService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            RunServiceServer::new(RunRpc::new(
+                s.provide::<AgentService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+                shutdown,
             ))
         })
         .into_router_fn();

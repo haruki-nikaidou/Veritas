@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package app.ai_agent.api;
+
+import "google/protobuf/timestamp.proto";
+
+// Instructions an agent may load by name. Every call needs `ai_agent.manage`.
+service SkillService {
+  // Every skill, ordered by name.
+  rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
+  // `ALREADY_EXISTS`: the name is taken.
+  rpc CreateSkill(CreateSkillRequest) returns (Skill);
+  rpc UpdateSkill(UpdateSkillRequest) returns (Skill);
+  rpc DeleteSkill(DeleteSkillRequest) returns (DeleteSkillResponse);
+}
+
+message Skill {
+  string id = 1;
+  string name = 2; // lowercase words joined by `-`, at most 64 characters
+  string description = 3; // 1 to 512 characters, shown to the agent
+  string body = 4; // 1 to 32 000 characters, loaded on demand
+  bool enabled = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ListSkillsRequest {}
+message ListSkillsResponse { repeated Skill skills = 1; }
+
+message CreateSkillRequest {
+  string name = 1;
+  string description = 2;
+  string body = 3;
+  bool enabled = 4;
+}
+
+message UpdateSkillRequest {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string body = 4;
+  bool enabled = 5;
+}
+
+message DeleteSkillRequest { string id = 1; }
+message DeleteSkillResponse {}

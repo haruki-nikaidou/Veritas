@@ -9,7 +9,8 @@
 //! - `iggy provision`: the Iggy stream and every module's topics,
 //! - `search provision | rebuild`: the Meilisearch indexes of the modules,
 //! - `permissions sync`: the permission names modules declare in code,
-//! - `admin create`: the first administrator, with a link to enrol.
+//! - `admin create`: the first administrator, with a link to enrol,
+//! - `ai-agent seed-role`: the custom role "Spend control".
 //!
 //! Every command but `admin create` is idempotent; every command exits
 //! non-zero on failure. The modules it manages are listed in [`modules`].
@@ -22,6 +23,7 @@
 #![warn(clippy::arithmetic_side_effects)]
 
 mod admin;
+mod ai_agent;
 mod config;
 mod iggy;
 mod migrate;
@@ -54,6 +56,8 @@ enum Command {
     Permissions(permissions::Args),
     /// Create the first administrator of a fresh deployment.
     Admin(admin::Args),
+    /// Set up what the `ai_agent` module needs.
+    AiAgent(ai_agent::Args),
 }
 
 #[tokio::main]
@@ -65,6 +69,7 @@ async fn main() -> ExitCode {
         Command::Search(args) => search::run(args).await,
         Command::Permissions(args) => permissions::run(args).await,
         Command::Admin(args) => admin::run(args).await,
+        Command::AiAgent(args) => ai_agent::run(args).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

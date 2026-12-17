@@ -54,7 +54,7 @@ export const actions = {
 				.redeemInvitation({ token: params.token }, wait.options);
 			({ flow } = await locals.grpc
 				.edge(SignInServiceDefinition)
-				.startEnrolment({ memberId, returnTo: '/account' }, wait.options));
+				.startEnrolment({ memberId, returnTo: '/home' }, wait.options));
 		} catch (e) {
 			switch (statusOf(e)) {
 				case Status.NOT_FOUND:

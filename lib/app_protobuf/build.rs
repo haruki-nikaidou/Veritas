@@ -49,6 +49,11 @@ const PROTOS: &[&str] = &[
     "../../proto/torrent/api/source.proto",
     "../../proto/torrent/api/qbittorrent.proto",
     "../../proto/torrent/api/layout.proto",
+    "../../proto/ai_agent/api/provider.proto",
+    "../../proto/ai_agent/api/settings.proto",
+    "../../proto/ai_agent/api/skill.proto",
+    "../../proto/ai_agent/api/spend.proto",
+    "../../proto/ai_agent/api/run.proto",
 ];
 
 fn main() -> std::io::Result<()> {

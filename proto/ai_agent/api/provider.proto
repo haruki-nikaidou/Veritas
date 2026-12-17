@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package app.ai_agent.api;
+
+import "google/protobuf/timestamp.proto";
+
+// The LLM providers the operator holds accounts with, and the models members
+// may use through them. Every call needs `ai_agent.manage`. API keys are
+// write-only: no reply carries one.
+service ProviderService {
+  // The vendors a provider can be created for, sorted.
+  rpc ListVendors(ListVendorsRequest) returns (ListVendorsResponse);
+  // Every provider with its models, ordered by vendor.
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+  // `INVALID_ARGUMENT`: an unknown vendor or an empty key. `ALREADY_EXISTS`:
+  // the vendor has a provider already.
+  rpc CreateProvider(CreateProviderRequest) returns (Provider);
+  rpc UpdateProvider(UpdateProviderRequest) returns (Provider);
+  // Deletes its models too. Recorded usage stays.
+  rpc DeleteProvider(DeleteProviderRequest) returns (DeleteProviderResponse);
+  // `ALREADY_EXISTS`: the provider has this model already.
+  rpc CreateModel(CreateModelRequest) returns (Model);
+  rpc UpdateModel(UpdateModelRequest) returns (Model);
+  rpc DeleteModel(DeleteModelRequest) returns (DeleteModelResponse);
+}
+
+message Provider {
+  string id = 1;
+  string vendor = 2;
+  optional string base_url = 3; // unset: the vendor's own API URL
+  repeated Model models = 4; // ordered by display name
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+// Prices are micro-USD (1e-6 USD) per million tokens, never negative.
+message Model {
+  string id = 1;
+  string provider_id = 2;
+  string model = 3; // the vendor's model ID
+  string display_name = 4;
+  bool enabled = 5;
+  int64 input_price = 6; // input that is neither a cache read nor a cache write
+  int64 output_price = 7;
+  int64 cached_input_price = 8;
+  int64 cache_write_price = 9;
+}
+
+message ListVendorsRequest {}
+message ListVendorsResponse { repeated string vendors = 1; }
+
+message ListProvidersRequest {}
+message ListProvidersResponse { repeated Provider providers = 1; }
+
+message CreateProviderRequest {
+  string vendor = 1;
+  optional string base_url = 2;
+  string api_key = 3;
+}
+
+message UpdateProviderRequest {
+  string id = 1;
+  optional string base_url = 2; // unset: the vendor's own API URL
+  optional string api_key = 3; // unset: keeps the stored key
+}
+
+message DeleteProviderRequest { string id = 1; }
+message DeleteProviderResponse {}
+
+message CreateModelRequest {
+  string provider_id = 1;
+  string model = 2;
+  string display_name = 3;
+  bool enabled = 4;
+  int64 input_price = 5;
+  int64 output_price = 6;
+  int64 cached_input_price = 7;
+  int64 cache_write_price = 8;
+}
+
+message UpdateModelRequest {
+  string id = 1;
+  string display_name = 2;
+  bool enabled = 3;
+  int64 input_price = 4;
+  int64 output_price = 5;
+  int64 cached_input_price = 6;
+  int64 cache_write_price = 7;
+}
+
+message DeleteModelRequest { string id = 1; }
+message DeleteModelResponse {}

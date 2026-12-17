@@ -8,6 +8,7 @@ use base::services::config::ConfigEntry;
 use rebac::PermissionSpec;
 
 const CONFIGS: &[&[ConfigEntry]] = &[
+    ai_agent::config::CONFIGS,
     auth::config::CONFIGS,
     base::config::CONFIGS,
     connection::config::CONFIGS,
@@ -19,6 +20,7 @@ const CONFIGS: &[&[ConfigEntry]] = &[
 ];
 
 const TOPICS: &[&[TopicSpec]] = &[
+    ai_agent::events::TOPICS,
     auth::events::TOPICS,
     base::events::TOPICS,
     connection::events::TOPICS,
@@ -28,6 +30,7 @@ const TOPICS: &[&[TopicSpec]] = &[
 ];
 
 const PERMISSIONS: &[&[PermissionSpec]] = &[
+    ai_agent::permissions::PERMISSIONS,
     auth::permissions::PERMISSIONS,
     connection::permissions::PERMISSIONS,
     example::permissions::PERMISSIONS,

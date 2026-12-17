@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"ai_agent\".\"usage_receipt\" WHERE \"recorded_at\" < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f7bee7d646cf38a002e0d5791436febf0da1de71888dffba1a26c22c694367d4"
+}

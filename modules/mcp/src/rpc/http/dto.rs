@@ -25,7 +25,7 @@ use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
 /// An ID string.
-pub(super) fn id(text: &str) -> Result<Uuid, String> {
+pub fn id(text: &str) -> Result<Uuid, String> {
     Uuid::parse_str(text).map_err(|_| "invalid ID".to_owned())
 }
 
@@ -41,7 +41,7 @@ fn secs(value: i32) -> u32 {
 
 /// The signed-in member.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct Whoami {
+pub struct Whoami {
     pub member_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
@@ -73,7 +73,7 @@ impl From<MemberView> for Whoami {
 
 /// The caller's groups.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct MyGroups {
+pub struct MyGroups {
     /// The direct memberships, whatever their validity windows.
     pub groups: Vec<MyGroup>,
     /// Every group the caller counts as a member of now: those of the
@@ -83,7 +83,7 @@ pub(super) struct MyGroups {
 
 /// A direct membership of the caller.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct MyGroup {
+pub struct MyGroup {
     pub group_id: String,
     pub slug: String,
     pub name: String,
@@ -125,7 +125,7 @@ impl From<SubjectGroupsView> for MyGroups {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-pub(super) struct ListGroupMembersArgs {
+pub struct ListGroupMembersArgs {
     /// The ID of a group the caller is a member of.
     pub group_id: String,
     /// At most 200; unset: 50.
@@ -136,7 +136,7 @@ pub(super) struct ListGroupMembersArgs {
 
 /// A page of a group's direct memberships.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct GroupMembers {
+pub struct GroupMembers {
     pub members: Vec<GroupMember>,
     /// The `after` of the next page; unset on the last page.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -145,14 +145,14 @@ pub(super) struct GroupMembers {
 
 #[derive(Debug, Clone, Copy, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum SubjectKind {
+pub enum SubjectKind {
     Member,
     ServiceAccount,
 }
 
 /// A direct membership of a group.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct GroupMember {
+pub struct GroupMember {
     pub subject_kind: SubjectKind,
     pub subject_id: String,
     /// Unset while an invited member has not picked one.
@@ -200,7 +200,7 @@ impl From<Page<GroupMembershipView>> for GroupMembers {
 
 /// Where relying parties and reverse proxies find this provider.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct ProviderInfo {
+pub struct ProviderInfo {
     pub issuer: String,
     pub discovery_url: String,
     pub jwks_uri: String,
@@ -240,7 +240,7 @@ impl From<ProviderEndpoints> for ProviderInfo {
 /// Whether an OIDC client can keep a secret.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum ClientType {
+pub enum ClientType {
     /// Authenticates with a client secret.
     Confidential,
     /// A native or browser app, which cannot keep a secret.
@@ -268,7 +268,7 @@ impl From<oidc_client::ClientType> for ClientType {
 /// Whether members are asked to consent to the scopes a client requests.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum ConsentPolicy {
+pub enum ConsentPolicy {
     /// Members consent to every scope they have not consented to yet.
     #[default]
     Explicit,
@@ -296,7 +296,7 @@ impl From<oidc_client::ConsentPolicy> for ConsentPolicy {
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum NameIdFormat {
+pub enum NameIdFormat {
     #[default]
     Persistent,
     EmailAddress,
@@ -325,7 +325,7 @@ impl From<saml_service_provider::NameIdFormat> for NameIdFormat {
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum SloBinding {
+pub enum SloBinding {
     #[default]
     Redirect,
     Post,
@@ -351,7 +351,7 @@ impl From<saml_service_provider::SloBinding> for SloBinding {
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum AttributeNameFormat {
+pub enum AttributeNameFormat {
     #[default]
     Unspecified,
     Uri,
@@ -380,7 +380,7 @@ impl From<saml_attribute::AttributeNameFormat> for AttributeNameFormat {
 
 /// The settings of an OIDC client, as an administrator gives them.
 #[derive(Debug, Deserialize, JsonSchema)]
-pub(super) struct OidcSettings {
+pub struct OidcSettings {
     /// 1–20 URIs, compared byte for byte with a request's `redirect_uri`,
     /// except that `http` on `127.0.0.1` or `[::1]` matches on any port.
     pub redirect_uris: Vec<String>,
@@ -443,14 +443,14 @@ fn oidc_spec(oidc: OidcSettings) -> Result<OidcClientSpec, String> {
 
 /// The settings of an application a reverse proxy protects.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub(super) struct ProxySettings {
+pub struct ProxySettings {
     /// 1–20 hosts, as browsers send them in `Host`.
     pub hosts: Vec<String>,
 }
 
 /// The settings of a SAML 2.0 service provider.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub(super) struct SamlSettings {
+pub struct SamlSettings {
     /// The SP's entityID.
     pub entity_id: String,
     /// HTTP-POST assertion consumer service URLs; the first is the default.
@@ -473,7 +473,7 @@ pub(super) struct SamlSettings {
 
 /// An attribute released to a SAML service provider.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub(super) struct SamlAttribute {
+pub struct SamlAttribute {
     pub name: String,
     #[serde(default)]
     pub name_format: AttributeNameFormat,
@@ -502,7 +502,7 @@ fn saml_spec(saml: SamlSettings) -> SamlSpec {
 }
 
 /// The protocol settings a tool was given: exactly one of the three.
-pub(super) fn protocol(
+pub fn protocol(
     oidc: Option<OidcSettings>,
     proxy: Option<ProxySettings>,
     saml: Option<SamlSettings>,
@@ -516,13 +516,13 @@ pub(super) fn protocol(
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-pub(super) struct ApplicationIdArgs {
+pub struct ApplicationIdArgs {
     /// The application's ID.
     pub id: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-pub(super) struct CreateApplicationArgs {
+pub struct CreateApplicationArgs {
     /// 1–100 characters.
     pub name: String,
     /// An absolute `https` URL.
@@ -538,7 +538,7 @@ pub(super) struct CreateApplicationArgs {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-pub(super) struct UpdateApplicationArgs {
+pub struct UpdateApplicationArgs {
     /// The application's ID.
     pub id: String,
     /// 1–100 characters.
@@ -555,7 +555,7 @@ pub(super) struct UpdateApplicationArgs {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-pub(super) struct RotateClientSecretArgs {
+pub struct RotateClientSecretArgs {
     /// The ID of an application with a confidential OIDC client.
     pub application_id: String,
     /// How long the current secret stays valid, at most 7 days; unset: it
@@ -566,7 +566,7 @@ pub(super) struct RotateClientSecretArgs {
 
 /// A client secret, without its value.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct ClientSecret {
+pub struct ClientSecret {
     pub id: String,
     pub created_at: String,
     /// Unset: it does not expire.
@@ -586,7 +586,7 @@ impl From<ClientSecretEntity> for ClientSecret {
 
 /// An OIDC client, with its settings as stored.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct OidcClient {
+pub struct OidcClient {
     /// The application's ID.
     pub client_id: String,
     pub client_type: ClientType,
@@ -662,7 +662,7 @@ fn saml_settings(
 
 /// An application, with the settings of the one protocol it speaks.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct Application {
+pub struct Application {
     pub id: String,
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -711,13 +711,13 @@ impl From<ApplicationView> for Application {
 
 /// Every application.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct Applications {
+pub struct Applications {
     pub applications: Vec<Application>,
 }
 
 /// An application just registered.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct CreatedApplication {
+pub struct CreatedApplication {
     pub application: Application,
     /// The first client secret of a confidential OIDC client. Shown only
     /// here.
@@ -726,13 +726,13 @@ pub(super) struct CreatedApplication {
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct Deleted {
+pub struct Deleted {
     pub deleted: bool,
 }
 
 /// A client secret just issued.
 #[derive(Debug, Serialize, JsonSchema)]
-pub(super) struct RotatedClientSecret {
+pub struct RotatedClientSecret {
     pub secret: ClientSecret,
     /// The new secret's value. Shown only here.
     pub client_secret: String,

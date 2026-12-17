@@ -11,6 +11,7 @@ use sqlx::postgres::PgPoolOptions;
 use std::sync::Arc;
 use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::deps::meilisearch_sdk::client::Client as MeiliClient;
+use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::iggy::Publisher;
 
 /// Connections shared by every module. Cloning shares them.
@@ -25,6 +26,8 @@ pub struct Dependencies {
     pub has_read_replica: bool,
     /// Reconnects by itself after Redis restarts or drops the connection.
     pub redis: ConnectionManager,
+    /// Wakes the waits on Redis dynamic structures; one per process.
+    pub watch_hub: WatchHub,
     pub iggy: Arc<IggyClient>,
     /// Publishes to [`Settings::iggy_stream`].
     pub publisher: Publisher,
@@ -48,11 +51,15 @@ impl Dependencies {
             None => (pg.clone(), false),
         };
 
-        let redis = redis::Client::open(settings.redis_url.as_str())
-            .context("parsing REDIS_URL")?
+        let redis_client =
+            redis::Client::open(settings.redis_url.as_str()).context("parsing REDIS_URL")?;
+        let redis = redis_client
             .get_connection_manager()
             .await
             .context("connecting to Redis (REDIS_URL)")?;
+        let watch_hub = WatchHub::connect(redis_client)
+            .await
+            .context("connecting the Redis watch hub (REDIS_URL)")?;
 
         let iggy = Arc::new(
             IggyClient::from_connection_string(&settings.iggy_url).context("parsing IGGY_URL")?,
@@ -74,6 +81,7 @@ impl Dependencies {
             pg_read,
             has_read_replica,
             redis,
+            watch_hub,
             iggy,
             publisher,
             meili,

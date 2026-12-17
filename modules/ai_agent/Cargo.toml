@@ -1,0 +1,61 @@
+[package]
+name = "ai_agent"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Internal
+app_protobuf = { path = "../../lib/app_protobuf" }
+automation_script = { path = "../../lib/automation_script" }
+base = { path = "../base" }
+connection = { path = "../connection" }
+mcp = { path = "../mcp" }
+membership = { path = "../membership" }
+rebac = { path = "../../lib/rebac" }
+torrent = { path = "../torrent", features = ["server"] }
+type_safe_data = { path = "../../lib/type_safe_data" }
+
+# Framework
+wakuwaku = { workspace = true }
+kanau = { workspace = true }
+
+# Persistence
+sqlx = { workspace = true }
+redis = { workspace = true }
+
+# gRPC / transport
+tonic = { workspace = true }
+
+# Serialization
+rkyv = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+
+# Data types
+uuid = { workspace = true }
+time = { workspace = true }
+url = { workspace = true }
+
+# External tools
+reqwest = { workspace = true }
+rig = { workspace = true }
+
+# Runtime
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+tokio-util = { workspace = true }
+
+# Errors
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+
+# Tracing
+tracing = { workspace = true }
+
+[dev-dependencies]
+auth = { path = "../auth" }
+rig = { workspace = true, features = ["test-utils"] }
+tokio = { workspace = true }

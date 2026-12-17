@@ -54,6 +54,7 @@ export const ADMIN_SECTIONS = [
 	'upstream',
 	'webhooks',
 	'signing-keys',
+	'ai-agent',
 	// Organization
 	'members',
 	'groups',
@@ -101,6 +102,8 @@ export function canOpen(abilities: Abilities, section: AdminSection): boolean {
 			return can(abilities, 'connection.signing_keys.read');
 		case 'service-accounts':
 			return can(abilities, 'membership.service_accounts.read');
+		case 'ai-agent':
+			return can(abilities, 'ai_agent.manage') || can(abilities, 'ai_agent.spend_control');
 		case 'audit':
 			return can(abilities, 'auth.audit_log.read');
 	}

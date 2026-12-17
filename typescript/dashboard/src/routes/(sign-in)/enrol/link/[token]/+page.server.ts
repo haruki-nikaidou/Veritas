@@ -16,7 +16,7 @@ export const actions = {
 		try {
 			({ flow } = await locals.grpc
 				.edge(SignInServiceDefinition)
-				.startEnrolmentFromLink({ link: params.token, returnTo: '/account' }, wait.options));
+				.startEnrolmentFromLink({ link: params.token, returnTo: '/home' }, wait.options));
 		} catch (e) {
 			switch (statusOf(e)) {
 				case Status.NOT_FOUND:

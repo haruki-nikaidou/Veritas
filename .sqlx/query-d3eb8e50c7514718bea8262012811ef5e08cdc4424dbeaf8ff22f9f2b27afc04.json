@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"base_url\", \"api_key_encrypted\" AS \"api_key_encrypted: ApiKey\",\n                   \"bank_prefix\", \"updated_at\"\n               FROM \"ai_agent\".\"memory_backend\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "base_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.memory_backend",
+            "name": "base_url"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "api_key_encrypted: ApiKey",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.memory_backend",
+            "name": "api_key_encrypted"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "bank_prefix",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.memory_backend",
+            "name": "bank_prefix"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.memory_backend",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "d3eb8e50c7514718bea8262012811ef5e08cdc4424dbeaf8ff22f9f2b27afc04"
+}

@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"ai_agent\".\"provider\" SET \"base_url\" = $2, \"updated_at\" = $3\n                       WHERE \"id\" = $1\n                       RETURNING \"id\" AS \"id: ProviderId\", \"vendor\", \"base_url\",\n                           \"api_key_encrypted\" AS \"api_key_encrypted: ApiKey\",\n                           \"created_at\", \"updated_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ProviderId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.provider",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "vendor",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.provider",
+            "name": "vendor"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "base_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.provider",
+            "name": "base_url"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "api_key_encrypted: ApiKey",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.provider",
+            "name": "api_key_encrypted"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.provider",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.provider",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "90a0c7988b465653f6fdd4328022f70d083784ef764189cd7379bb832db9cdfe"
+}

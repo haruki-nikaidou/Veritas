@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"ai_agent\".\"memory_backend\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "043c298657ddeb0202fdabe863c3c759c82dd05d8fa887018a1128b8bb926f5d"
+}

@@ -24,12 +24,18 @@ with the same names as `app-server`'s: `DATABASE_URL`, `REDIS_URL`,
 | `search rebuild`                | `MEILISEARCH_URL`, `DATABASE_URL`       | Refills each search index from PostgreSQL in a copy, then swaps it in.                         |
 | `permissions sync`              | `DATABASE_URL`, `REDIS_URL`             | Stores every declared permission, deletes undeclared ones, resets the built-in roles' defaults.|
 | `admin create --username NAME`  | PostgreSQL, Redis and Iggy              | Creates the first administrator and prints a one-time link to enrol (see below).               |
+| `ai-agent seed-role`            | `DATABASE_URL`                          | Creates the custom role "Spend control" holding `ai_agent.spend_control`, unless it exists.     |
 
 A fresh deployment runs `migrate up`, `config seed`, `iggy provision`,
 `search provision` and `permissions sync` before `app-server` starts, then
 `admin create`. Config keys are `@<module>/<name>`, e.g. `@mailer/transport`.
 `config set` takes the whole value; fields with a `#[serde(default)]` may be
 left out.
+
+`ai-agent seed-role` is optional: it saves creating the role that manages AI
+budgets by hand. Run it after `permissions sync`, which stores the
+permission it attaches; it prints `created`, `permission attached` or
+`already present`.
 
 `iggy provision` creates each topic with the partition count its module
 declares, which bounds how many consumer replicas (`CONSUMER_SHARDS`) work on

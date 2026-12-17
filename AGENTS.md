@@ -30,9 +30,11 @@ conformance/      # the OpenID conformance suite against Airi, run by hand
 docs/             # the book (mdBook): running, building on, and developing Veritas
 lib/
   app_protobuf/   # generated gRPC/protobuf types + shared conversions (Rust)
+  automation_script/ # sandboxed JavaScript (boa) over host objects; the AI agent's script tool
 modules/          # business logic, one crate per feature; `base` is the template
   example/        # a worked example of a module of your own
   torrent/        # the torrent manager; cargo features `server` and `agent`
+  ai_agent/       # shared LLM access: providers, per-member budgets and usage, streamed runs
 proto/            # protobuf definitions, the single source of truth for the API
 migrations/       # SQLx migrations for every module
 scripts/          # checks CI runs (migrations)

@@ -4,9 +4,11 @@ members = [
     "bin/app-server",
     "bin/manage-tool",
     "lib/app_protobuf",
+    "lib/automation_script",
     "lib/bridge",
     "lib/rebac",
     "lib/type_safe_data",
+    "modules/ai_agent",
     "modules/auth",
     "modules/base",
     "modules/connection",
@@ -178,6 +180,12 @@ unicode-segmentation = "1.13"
 
 # Templates
 askama = "0.16"
+
+# AI
+# LLM providers, agents and streaming; its reqwest is 0.13, the workspace's.
+rig = { version = "0.47", default-features = false, features = ["agent", "derive", "reqwest", "rustls"] }
+# The JavaScript engine `automation_script` runs agent scripts in.
+boa_engine = { version = "0.22", default-features = false }
 
 [profile.dev.package.sqlx-macros]
 opt-level = 3

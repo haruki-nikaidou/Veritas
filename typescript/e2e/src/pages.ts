@@ -10,7 +10,7 @@ export async function hydrated(page: Page): Promise<void> {
 	await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
 
-/** Follow an enrolment link and set a password; ends on the account page. */
+/** Follow an enrolment link and set a password; ends on the home page. */
 export async function enrolWithPassword(page: Page, link: string, password: string): Promise<void> {
 	await page.goto(link);
 	await page.getByRole('button', { name: 'Continue' }).click();
@@ -18,7 +18,7 @@ export async function enrolWithPassword(page: Page, link: string, password: stri
 	await page.locator('#password').fill(password);
 	await page.locator('#confirm').fill(password);
 	await page.getByRole('button', { name: 'Set password' }).click();
-	await page.waitForURL('**/account');
+	await page.waitForURL('**/home');
 }
 
 /** Give the page a platform authenticator that answers every passkey ceremony. */
@@ -37,14 +37,14 @@ export async function addAuthenticator(page: Page): Promise<void> {
 	});
 }
 
-/** Accept an invitation and enrol a passkey; ends on the account page. */
+/** Accept an invitation and enrol a passkey; ends on the home page. */
 export async function enrolWithPasskey(page: Page, link: string): Promise<void> {
 	await page.goto(link);
 	await page.getByRole('button', { name: 'Accept' }).click();
 	await page.waitForURL('**/enrol');
 	await hydrated(page);
 	await page.getByRole('button', { name: 'Create a passkey' }).click();
-	await page.waitForURL('**/account');
+	await page.waitForURL('**/home');
 }
 
 /** On the sign-in page: sign in with the passkey. The caller waits for where it leads. */

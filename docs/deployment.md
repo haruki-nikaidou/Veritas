@@ -33,6 +33,10 @@ On the first deploy, set the web origin (`manage-tool config set
 in to a fresh deployment until it has made the first administrator
 ([the first administrator](https://github.com/suitsu31-club/Airi/blob/main/bin/manage-tool/README.md#the-first-administrator)).
 
+Optionally, also run `manage-tool ai-agent seed-role` after `permissions
+sync`: it creates the role "Spend control" for handing out
+[AI budgets](ai-agent.md#permissions).
+
 ## Network
 
 | Listener | Default | Exposure |

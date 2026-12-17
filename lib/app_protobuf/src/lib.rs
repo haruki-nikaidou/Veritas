@@ -115,3 +115,12 @@ pub mod torrent {
         tonic::include_proto!("app.torrent.api");
     }
 }
+
+/// The `ai_agent` module: `proto/ai_agent/`.
+pub mod ai_agent {
+    /// The `api` services: callable by any authenticated caller, each call
+    /// guarded by the permission proof.
+    pub mod api {
+        tonic::include_proto!("app.ai_agent.api");
+    }
+}

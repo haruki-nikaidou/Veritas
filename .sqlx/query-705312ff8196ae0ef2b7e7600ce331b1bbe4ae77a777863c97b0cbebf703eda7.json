@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- The members with a budget of their own or with usage from hour $1 on,\n-- the biggest spenders first.\nSELECT\n    COALESCE(b.\"member_id\", s.\"member_id\") AS \"member_id!\",\n    b.\"monthly_micro_usd\" AS \"monthly_micro_usd?\",\n    COALESCE(s.\"spent\", 0)::bigint AS \"spent_nano_usd!\"\nFROM \"ai_agent\".\"member_budget\" b\nFULL OUTER JOIN (\n    SELECT \"member_id\", sum(\"cost_nano_usd\") AS \"spent\"\n    FROM \"ai_agent\".\"usage_hourly\"\n    WHERE \"hour\" >= $1\n    GROUP BY \"member_id\"\n) s ON s.\"member_id\" = b.\"member_id\"\nORDER BY 3 DESC, 1\nLIMIT 500\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "monthly_micro_usd?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.member_budget",
+            "name": "monthly_micro_usd"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "spent_nano_usd!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "705312ff8196ae0ef2b7e7600ce331b1bbe4ae77a777863c97b0cbebf703eda7"
+}
