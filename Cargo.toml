@@ -85,22 +85,12 @@ tonic-health = "0.14"
 rkyv = { version = "0.8", features = ["uuid-1", "bytecheck"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-serde_repr = "0.1.19"
 bytes = "1.10"
 base64 = "0.22"
-fast32 = "1.0.3"
-bincode = { version = "2", features = ["serde"] }
-urlencoding = "2.1"
 
 # Data types
 uuid = { version = "1.10", features = ["serde", "v4", "v7"] }
 rust_decimal = { version = "1.37", features = ["rkyv"] }
-compact_str = { version = "0.10.0", features = [
-    "serde",
-    "sqlx-postgres",
-    "bytes",
-    "smallvec",
-] }
 time = { version = "0.3", features = ["serde", "serde-human-readable"] }
 url = { version = "2.5", features = ["serde"] }
 smallvec = { version = "1.14.0", features = [
@@ -129,8 +119,6 @@ lettre = { version = "0.11.24", default-features = false, features = [
 
 # Auth & Security
 rand = "0.10"
-validator = "0.21"
-jsonwebtoken = "11"
 sha2 = "0.11"
 blake3 = "1.8"
 zeroize = { version = "1.8", features = ["derive"] }
@@ -159,13 +147,6 @@ saml-rs = { version = "0.8", default-features = false, features = ["crypto-aws-l
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 # Checks SP certificates.
 x509-parser = "0.18"
-
-# OpenTelemetry
-opentelemetry = { version = "0.33", features = ["metrics", "trace"] }
-opentelemetry_sdk = { version = "0.33", features = ["metrics"] }
-opentelemetry-otlp = { version = "0.33", features = ["trace", "metrics", "logs", "grpc-tonic"] }
-tracing-opentelemetry = { version = "0.33", features = ["metrics"] }
-opentelemetry-appender-tracing = "0.33"
 
 # Tracing
 tracing = "0.1"

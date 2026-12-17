@@ -45,7 +45,6 @@ bytes = { workspace = true }
 uuid = { workspace = true }
 time = { workspace = true }
 rust_decimal = { workspace = true }
-compact_str = { workspace = true }
 smallvec = { workspace = true }
 
 # Tracing

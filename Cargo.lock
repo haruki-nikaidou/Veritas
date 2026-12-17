@@ -263,10 +263,6 @@ dependencies = [
  "mcp",
  "membership",
  "notification",
- "opentelemetry 0.33.0",
- "opentelemetry-appender-tracing",
- "opentelemetry-otlp",
- "opentelemetry_sdk",
  "redis",
  "serde",
  "serde_json",
@@ -278,7 +274,6 @@ dependencies = [
  "torrent",
  "tower",
  "tracing",
- "tracing-opentelemetry",
  "tracing-subscriber",
  "wakuwaku",
 ]
@@ -289,8 +284,6 @@ version = "0.1.0-alpha"
 dependencies = [
  "prost",
  "prost-types",
- "sqlx",
- "time",
  "tonic",
  "tonic-prost",
  "tonic-prost-build",
@@ -855,7 +848,6 @@ dependencies = [
  "base64 0.22.1",
  "blake3",
  "bytes",
- "compact_str 0.10.0",
  "itertools 0.15.0",
  "kanau",
  "membership",
@@ -1056,8 +1048,6 @@ dependencies = [
  "app_protobuf",
  "blake3",
  "bytes",
- "compact_str 0.10.0",
- "itertools 0.15.0",
  "kanau",
  "prost",
  "prost-types",
@@ -2003,23 +1993,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "compact_str"
-version = "0.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79fcda08c33bb58b97008b2cdada6622500e949e060f5913361763121abd2416"
-dependencies = [
- "bytes",
- "castaway",
- "cfg-if",
- "itoa",
- "serde",
- "smallvec",
- "sqlx",
- "static_assertions",
- "zmij",
-]
-
-[[package]]
 name = "compression-codecs"
 version = "0.4.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2061,7 +2034,6 @@ dependencies = [
  "base64 0.22.1",
  "blake3",
  "bytes",
- "compact_str 0.10.0",
  "itertools 0.15.0",
  "kanau",
  "membership",
@@ -6032,7 +6004,6 @@ dependencies = [
  "base64 0.22.1",
  "blake3",
  "bytes",
- "compact_str 0.10.0",
  "itertools 0.15.0",
  "kanau",
  "lettre",
@@ -6231,8 +6202,6 @@ dependencies = [
  "base64 0.22.1",
  "blake3",
  "bytes",
- "compact_str 0.10.0",
- "itertools 0.15.0",
  "kanau",
  "prost",
  "prost-types",
@@ -6505,7 +6474,6 @@ dependencies = [
  "base",
  "blake3",
  "bytes",
- "compact_str 0.10.0",
  "connection",
  "itertools 0.15.0",
  "kanau",
@@ -6746,107 +6714,6 @@ name = "openssl-probe"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7c87def4c32ab89d880effc9e097653c8da5d6ef28e6b539d313baaacfbafcbe"
-
-[[package]]
-name = "opentelemetry"
-version = "0.32.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0142c63252a9e054e68a4c61a5778f7b14f576274d593f8ce883d191a099682"
-dependencies = [
- "futures-core",
- "futures-sink",
- "js-sys",
- "pin-project-lite",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "opentelemetry"
-version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6cdb0b1b267eb9db3331b434ed9ddab10d50e280a9adf9d13e5233e2002b61b5"
-dependencies = [
- "futures-core",
- "futures-sink",
- "js-sys",
- "pin-project-lite",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "opentelemetry-appender-tracing"
-version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2b304e8d8f11326ba366a99ca5c7aaf7cd397b67268a332437175aeb42a40db"
-dependencies = [
- "opentelemetry 0.33.0",
- "tracing",
- "tracing-core",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "opentelemetry-http"
-version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee2c3625b8aa04209f7e01e513bc8044da9687fa38a9eacf59628ca5f3b87300"
-dependencies = [
- "async-trait",
- "bytes",
- "http",
- "opentelemetry 0.33.0",
- "reqwest 0.13.5",
-]
-
-[[package]]
-name = "opentelemetry-otlp"
-version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "699a67345e21962a231955b9059a157e428b219fa5df8efe11f08346fb23a344"
-dependencies = [
- "http",
- "httpdate",
- "opentelemetry 0.33.0",
- "opentelemetry-http",
- "opentelemetry-proto",
- "opentelemetry_sdk",
- "prost",
- "reqwest 0.13.5",
- "thiserror 2.0.21",
- "tokio",
- "tonic",
- "tonic-types",
-]
-
-[[package]]
-name = "opentelemetry-proto"
-version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25da1ac11a0aeccf38d7f77ee0348715adaf8340f65ad46c94a02c6b20e2f65d"
-dependencies = [
- "opentelemetry 0.33.0",
- "opentelemetry_sdk",
- "prost",
- "tonic",
- "tonic-prost",
-]
-
-[[package]]
-name = "opentelemetry_sdk"
-version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb39533d9d1c912123efd7d41d7e0c29d16917b60ce15b4c8d87cb1af7f67520"
-dependencies = [
- "futures-channel",
- "futures-executor",
- "futures-util",
- "opentelemetry 0.33.0",
- "percent-encoding",
- "portable-atomic",
- "rand 0.9.5",
- "thiserror 2.0.21",
-]
 
 [[package]]
 name = "option-ext"
@@ -8137,7 +8004,6 @@ dependencies = [
  "cookie",
  "cookie_store",
  "encoding_rs",
- "futures-channel",
  "futures-core",
  "futures-util",
  "h2",
@@ -10094,7 +9960,7 @@ checksum = "a620b996116a59e184c2fa2dfd8251ea34a36d0a514758c6f966386bd2e03476"
 dependencies = [
  "ahash 0.8.17",
  "aho-corasick",
- "compact_str 0.9.1",
+ "compact_str",
  "dary_heap",
  "derive_builder",
  "esaxx-rs",
@@ -10329,17 +10195,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tonic-types"
-version = "0.14.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73ab1b02061f83d519bba3caa167f88f261ef05720ab8ebc954ade70de3348e8"
-dependencies = [
- "prost",
- "prost-types",
- "tonic",
-]
-
-[[package]]
 name = "torrent"
 version = "0.1.0-alpha"
 dependencies = [
@@ -10507,22 +10362,6 @@ dependencies = [
  "log",
  "once_cell",
  "tracing-core",
-]
-
-[[package]]
-name = "tracing-opentelemetry"
-version = "0.33.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adbc64cba7137545b8044cb1fe9814f7aacf3c6b5f9b45be8bb5db538befdb26"
-dependencies = [
- "js-sys",
- "opentelemetry 0.32.0",
- "smallvec",
- "tracing",
- "tracing-core",
- "tracing-log",
- "tracing-subscriber",
- "web-time",
 ]
 
 [[package]]

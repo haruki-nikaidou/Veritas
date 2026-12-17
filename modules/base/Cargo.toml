@@ -39,13 +39,9 @@ bytes = { workspace = true }
 uuid = { workspace = true }
 time = { workspace = true }
 rust_decimal = { workspace = true }
-compact_str = { workspace = true }
 smallvec = { workspace = true }
 url = { workspace = true }
 blake3 = { workspace = true }
 
 # Tracing
 tracing = { workspace = true }
-
-# Algorithm
-itertools = { workspace = true }
