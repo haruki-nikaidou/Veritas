@@ -14,7 +14,6 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { formAction } from '#lib/form-action.js';
 	import { formatPrice, microToUsdInput } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -42,8 +41,6 @@
 					return m.ai_model_updated();
 				case 'model_deleted':
 					return m.ai_model_deleted();
-				case 'settings':
-					return m.ai_settings_saved();
 				case 'memory':
 					return m.ai_memory_saved();
 				case 'memory_deleted':
@@ -58,18 +55,6 @@
 		{ name: 'price_cached_input', key: 'cachedInputPrice', label: m.ai_model_price_cached_input },
 		{ name: 'price_cache_write', key: 'cacheWritePrice', label: m.ai_model_price_cache_write }
 	] as const;
-
-	/** The models a run may default to: the enabled ones, and the current default whatever its state. */
-	function modelChoices(providers: Provider[]): { value: string; label: string }[] {
-		return [
-			{ value: '', label: m.ai_settings_default_model_none() },
-			...providers.flatMap((provider) =>
-				provider.models
-					.filter((model) => model.enabled || model.id === data.settings.defaultModelId)
-					.map((model) => ({ value: model.id, label: `${model.displayName} (${provider.vendor})` }))
-			)
-		];
-	}
 </script>
 
 {#snippet providerFields(id: string, provider?: Provider)}
@@ -128,10 +113,15 @@
 {/snippet}
 
 <div class="flex flex-col gap-10">
+	<div class="flex flex-col gap-1">
+		<h1 class="text-2xl font-semibold">{m.ai_nav_providers()}</h1>
+		<p class="text-muted-foreground">{m.ai_providers_page_description()}</p>
+	</div>
+
 	<section class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-3">
 			<div class="flex flex-col gap-1">
-				<h2 class="text-xl font-semibold">{m.ai_nav_providers()}</h2>
+				<h2 class="text-xl font-semibold">{m.ai_providers_title()}</h2>
 				<p class="text-sm text-muted-foreground">{m.ai_providers_description()}</p>
 			</div>
 			<div class="ms-auto">
@@ -268,73 +258,6 @@
 						</Card.Root>
 					{/each}
 				{/if}
-			{/snippet}
-		</Deferred>
-	</section>
-
-	<section class="flex flex-col gap-4">
-		<h2 class="text-xl font-semibold">{m.ai_settings_title()}</h2>
-		<Deferred value={data.providers} rows={3}>
-			{#snippet children(providers)}
-				<form
-					method="POST"
-					action={formAction('settings')}
-					use:enhance={() =>
-						({ update }) =>
-							update({ reset: false })}
-				>
-					<Field.FieldGroup>
-						<Field.Field>
-							<Field.FieldLabel for="settings-system-prompt">{m.ai_settings_system_prompt()}</Field.FieldLabel>
-							<Textarea
-								id="settings-system-prompt"
-								name="system_prompt"
-								rows={8}
-								maxlength={16000}
-								value={data.settings.systemPrompt}
-							/>
-							<Field.FieldDescription>{m.ai_settings_system_prompt_hint()}</Field.FieldDescription>
-						</Field.Field>
-						<Field.Field>
-							<Field.FieldLabel for="settings-default-model">{m.ai_settings_default_model()}</Field.FieldLabel>
-							<FormSelect
-								id="settings-default-model"
-								name="default_model_id"
-								value={data.settings.defaultModelId ?? ''}
-								items={modelChoices(providers)}
-							/>
-						</Field.Field>
-						<div class="grid gap-4 sm:grid-cols-2">
-							<Field.Field>
-								<Field.FieldLabel for="settings-max-turns">{m.ai_settings_max_turns()}</Field.FieldLabel>
-								<Input
-									id="settings-max-turns"
-									name="max_turns"
-									type="number"
-									min={1}
-									max={32}
-									value={data.settings.maxTurns}
-									required
-								/>
-							</Field.Field>
-							<Field.Field>
-								<Field.FieldLabel for="settings-max-output-tokens">
-									{m.ai_settings_max_output_tokens()}
-								</Field.FieldLabel>
-								<Input
-									id="settings-max-output-tokens"
-									name="max_output_tokens"
-									type="number"
-									min={256}
-									max={32768}
-									value={data.settings.maxOutputTokens}
-									required
-								/>
-							</Field.Field>
-						</div>
-						<Button type="submit" class="self-start">{m.save()}</Button>
-					</Field.FieldGroup>
-				</form>
 			{/snippet}
 		</Deferred>
 	</section>

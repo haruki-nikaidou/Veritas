@@ -68,32 +68,38 @@ console like any other.
 2. Set `MAILER_SECRET_KEY` on `app-server`, the key every stored credential
    is encrypted with. Without it, provider and memory API keys can't be
    saved.
-3. In the dashboard, open **Connection → AI Agent** and add a provider: a
-   vendor from the list (one account per vendor), its API key, and a base
-   URL only when it differs from the vendor's own.
+3. In the dashboard, open **Service → AI Agent → Providers** and add a
+   provider: a vendor from the list (one account per vendor), its API key,
+   and a base URL only when it differs from the vendor's own.
 4. Add the provider's models: the vendor's model ID, a display name, and
    four prices in USD per million tokens (input, output, cached input and
    cache writes). Costs are computed from these prices, never from what the
    provider reports; a model with every price at 0 is free.
-5. Under *Agent settings*, pick the default model.
-6. Under **Spend**, set the default monthly budget, and grant `ai_agent.use`
+5. On **System**, pick the default model.
+6. On **Spend**, set the default monthly budget, and grant `ai_agent.use`
    to the members who should use AI.
 
 API keys are never shown again once saved; leave the field empty when
 editing to keep the stored one.
 
+The AI Agent pages are **Spend** (needs `ai_agent.spend_control`), and
+**Providers**, **Skills** and **System** (need `ai_agent.manage`); the
+sidebar lists those the member may open.
+
 ## Budgets
 
 A budget is an amount in US dollars per calendar month, in UTC. Every member
 holding `ai_agent.use` has the default budget unless they have one of their
-own, set on the **Spend** tab, by username or from the member list. The
+own, set on the **Spend** page, by username or from the member list. The
 default starts at $0, so granting `ai_agent.use` alone spends nothing.
 Clearing a member's own budget returns them to the default.
 
-The Spend tab lists the members with an own budget or with usage this month,
-the most spent first, with what each has spent.
+The Spend page lists the members with an own budget or with usage this
+month, the most spent first, with what each has spent.
 
 ## Agent settings
+
+Set on the **System** page:
 
 | Setting | Default | |
 |---|---|---|
@@ -112,16 +118,18 @@ A skill is a named set of instructions (a lowercase name with hyphens, such
 as `weekly-report`, a description and a body) that the agent can load when a
 task calls for it. An application that uses skills shows the agent each
 enabled skill's name and description; the agent loads the body itself.
-Skills are managed on the **Skills** tab.
+Skills are listed on the **Skills** page; each is written on a page of its
+own, its body in a Markdown editor with a preview.
 
 ## Memory
 
 With a [Hindsight](https://hindsight.vectorize.io) server, the agent
 remembers what it learns about each member between runs. Set its base URL,
 its API key (none for a server without authentication) and a bank prefix
-under *Memory*; each member gets the bank `<prefix>-<member ID>`. Without a
-memory backend, memory is off. A Hindsight that does not answer does not
-stop a run: it goes on without memory.
+under *Memory* on the **Providers** page; each member gets the bank
+`<prefix>-<member ID>`. Without a memory backend, memory is off. A
+Hindsight that does not answer does not stop a run: it goes on without
+memory.
 
 ## Scripting
 

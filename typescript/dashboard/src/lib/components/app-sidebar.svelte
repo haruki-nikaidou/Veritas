@@ -28,7 +28,7 @@
 		IconWebhook,
 		IconWorld
 	} from '@tabler/icons-svelte';
-	import { canOpen, type Abilities, type AdminSection } from '#lib/abilities.js';
+	import { can, canOpen, type Abilities, type AdminSection } from '#lib/abilities.js';
 	import NavUser from '#lib/components/nav-user.svelte';
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -54,6 +54,8 @@
 		icon: typeof IconUser;
 		/** A count to show beside the link, when above zero. */
 		badge?: number;
+		/** The pages under the link's, shown beneath it. */
+		pages?: { href: string; label: string }[];
 	}
 
 	const home = resolve('/(account)/home');
@@ -109,15 +111,33 @@
 				href: resolve('/(admin)/admin/signing-keys'),
 				label: m.admin_signing_keys(),
 				icon: IconKey
-			},
+			}
+		])
+	]);
+
+	/** Spend takes `ai_agent.spend_control`; the other AI agent pages take `ai_agent.manage`. */
+	const service: Link[] = $derived(
+		open([
 			{
 				section: 'ai-agent',
 				href: resolve('/(admin)/admin/ai-agent'),
 				label: m.admin_ai_agent(),
-				icon: IconSparkles
+				icon: IconSparkles,
+				pages: [
+					...(can(abilities, 'ai_agent.spend_control')
+						? [{ href: resolve('/(admin)/admin/ai-agent/spend'), label: m.ai_nav_spend() }]
+						: []),
+					...(can(abilities, 'ai_agent.manage')
+						? [
+								{ href: resolve('/(admin)/admin/ai-agent/providers'), label: m.ai_nav_providers() },
+								{ href: resolve('/(admin)/admin/ai-agent/skills'), label: m.ai_nav_skills() },
+								{ href: resolve('/(admin)/admin/ai-agent/system'), label: m.ai_nav_system() }
+							]
+						: [])
+				]
 			}
 		])
-	]);
+	);
 
 	const organization: Link[] = $derived(
 		open([
@@ -158,10 +178,12 @@
 {#snippet links(items: Link[])}
 	<Sidebar.Menu>
 		{#each items as link (link.href)}
+			<!-- A link with pages under it leads to the first of them, which shows as current instead. -->
+			{@const active = link.pages === undefined && current(link.href)}
 			<Sidebar.MenuItem>
-				<Sidebar.MenuButton isActive={current(link.href)}>
+				<Sidebar.MenuButton isActive={active}>
 					{#snippet child({ props })}
-						<a href={link.href} aria-current={current(link.href) ? 'page' : undefined} {...props}>
+						<a href={link.href} aria-current={active ? 'page' : undefined} {...props}>
 							<link.icon />
 							<span>{link.label}</span>
 						</a>
@@ -169,6 +191,21 @@
 				</Sidebar.MenuButton>
 				{#if link.badge}
 					<Sidebar.MenuBadge>{link.badge}</Sidebar.MenuBadge>
+				{/if}
+				{#if link.pages !== undefined && link.pages.length > 0}
+					<Sidebar.MenuSub>
+						{#each link.pages as sub (sub.href)}
+							<Sidebar.MenuSubItem>
+								<Sidebar.MenuSubButton
+									href={sub.href}
+									isActive={current(sub.href)}
+									aria-current={current(sub.href) ? 'page' : undefined}
+								>
+									<span>{sub.label}</span>
+								</Sidebar.MenuSubButton>
+							</Sidebar.MenuSubItem>
+						{/each}
+					</Sidebar.MenuSub>
 				{/if}
 			</Sidebar.MenuItem>
 		{/each}
@@ -194,6 +231,7 @@
 	<Sidebar.Content>
 		{@render group(m.nav_personal(), personal)}
 		{@render group(m.nav_connection(), connection)}
+		{@render group(m.nav_service(), service)}
 		{@render group(m.nav_organization(), organization)}
 		{@render group(m.nav_admin(), administration)}
 	</Sidebar.Content>

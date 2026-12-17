@@ -50,6 +50,11 @@
 {/snippet}
 
 <div class="flex flex-col gap-8">
+	<div class="flex flex-col gap-1">
+		<h1 class="text-2xl font-semibold">{m.ai_nav_spend()}</h1>
+		<p class="text-muted-foreground">{m.ai_spend_page_description()}</p>
+	</div>
+
 	<section class="flex flex-col gap-4">
 		<div class="flex flex-col gap-1">
 			<h2 class="text-xl font-semibold">{m.ai_spend_default_budget()}</h2>

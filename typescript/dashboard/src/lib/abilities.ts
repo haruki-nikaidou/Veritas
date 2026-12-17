@@ -54,6 +54,7 @@ export const ADMIN_SECTIONS = [
 	'upstream',
 	'webhooks',
 	'signing-keys',
+	// Service
 	'ai-agent',
 	// Organization
 	'members',
