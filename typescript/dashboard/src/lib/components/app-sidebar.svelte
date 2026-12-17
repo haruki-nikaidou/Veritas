@@ -11,7 +11,6 @@
 		IconHierarchy2,
 		IconHistory,
 		IconHome,
-		IconId,
 		IconKey,
 		IconListSearch,
 		IconLogin,
@@ -72,8 +71,7 @@
 			icon: IconBell,
 			badge: unread
 		},
-		{ href: resolve('/(account)/account/activity'), label: m.activity_title(), icon: IconHistory },
-		{ href: resolve('/(account)/account/member-number'), label: m.member_number_title(), icon: IconId }
+		{ href: resolve('/(account)/account/activity'), label: m.activity_title(), icon: IconHistory }
 	]);
 
 	type AdminLink = Link & { section: AdminSection };

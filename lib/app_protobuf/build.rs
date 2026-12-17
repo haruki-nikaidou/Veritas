@@ -41,7 +41,6 @@ const PROTOS: &[&str] = &[
     "../../proto/notification/api/inbox.proto",
     "../../proto/notification/api/preference.proto",
     "../../proto/notification/api/mail.proto",
-    "../../proto/example/api/member_number.proto",
     "../../proto/torrent/api/common.proto",
     "../../proto/torrent/api/agent.proto",
     "../../proto/torrent/api/torrent.proto",

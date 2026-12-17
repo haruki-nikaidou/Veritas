@@ -67,7 +67,6 @@ use connection::services::signing_key::SigningKeyService;
 use connection::services::token::TokenService;
 use connection::services::webhook::WebhookService;
 use connection::services::webhook::client::WebhookClient;
-use example::services::member_number::MemberNumberService;
 // The worker module above shadows the crate's name in this file.
 use ::mcp::services::access::McpAccessService;
 use mailer::services::delivery::MailDeliveryService;
@@ -184,8 +183,6 @@ pub type Services = registry![
     AgentHub,
     // mcp
     McpAccessService,
-    // example
-    MemberNumberService,
     // notification
     MailAdminService,
     InboxService,
@@ -686,10 +683,6 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<ConfigLoader, _>().clone(),
             s.provide::<ConfigUpdater, _>().clone(),
         )
-    })
-    // example
-    .compose_subservice(|s| {
-        MemberNumberService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone())
     })
     // mcp
     .compose_subservice(|s| {

@@ -32,7 +32,6 @@ lib/
   app_protobuf/   # generated gRPC/protobuf types + shared conversions (Rust)
   automation_script/ # sandboxed JavaScript (boa) over host objects; the AI agent's script tool
 modules/          # business logic, one crate per feature; `base` is the template
-  example/        # a worked example of a module of your own
   torrent/        # the torrent manager; cargo features `server` and `agent`
   ai_agent/       # shared LLM access: providers, per-member budgets and usage, streamed runs
 proto/            # protobuf definitions, the single source of truth for the API
@@ -80,7 +79,7 @@ when you add or change a table and its entity.
 
 - The core modules are changed upstream only: `base` and `mailer` (common),
   `notification`, `membership`, `auth` and `connection` (Airi). Code of your
-  own goes in new modules beside them, as `modules/example` does;
+  own goes in new modules beside them, as `modules/torrent` does;
   [`docs/add-a-module.md`](docs/add-a-module.md) has the steps, and
   [`docs/template.md`](docs/template.md) the upstream merge.
 - Dependencies, each arrow reading "depends on":

@@ -97,16 +97,6 @@ pub mod notification {
     }
 }
 
-/// The `example` module: `proto/example/`. A module of your own gets a
-/// block like this one.
-pub mod example {
-    /// The `api` services: callable by any authenticated caller, each call
-    /// guarded by the permission proof.
-    pub mod api {
-        tonic::include_proto!("app.example.api");
-    }
-}
-
 /// The `torrent` module: `proto/torrent/`.
 pub mod torrent {
     /// The `api` services: callable by any authenticated caller, each call

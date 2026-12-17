@@ -33,7 +33,6 @@ const PERMISSIONS: &[&[PermissionSpec]] = &[
     ai_agent::permissions::PERMISSIONS,
     auth::permissions::PERMISSIONS,
     connection::permissions::PERMISSIONS,
-    example::permissions::PERMISSIONS,
     membership::permissions::PERMISSIONS,
     notification::permissions::PERMISSIONS,
     torrent::permissions::PERMISSIONS,

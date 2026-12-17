@@ -257,7 +257,6 @@ dependencies = [
  "base",
  "clap",
  "connection",
- "example",
  "kanau",
  "mailer",
  "mcp",
@@ -3684,25 +3683,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "example"
-version = "0.1.0-alpha"
-dependencies = [
- "app_protobuf",
- "askama",
- "base",
- "kanau",
- "membership",
- "notification",
- "rebac",
- "sqlx",
- "time",
- "tonic",
- "tracing",
- "uuid",
- "wakuwaku",
-]
-
-[[package]]
 name = "exr"
 version = "1.74.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6039,7 +6019,6 @@ dependencies = [
  "base",
  "clap",
  "connection",
- "example",
  "kanau",
  "mailer",
  "mcp",
