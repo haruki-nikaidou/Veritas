@@ -20,6 +20,23 @@ connection → membership
 notification → connection
 ```
 
+## AI
+
+`ai/` holds the toolset `applications`
+([`ai_toolset`](../../lib/ai_toolset)), which `app-server` hands to the MCP
+endpoint and to agents' scripts. Each operation proves the rule of the
+service operation it calls, and the permission gate lists it for a caller
+who holds that permission now.
+
+| Operations | Calls | Listed for |
+| --- | --- | --- |
+| `provider_info`, `list`, `get` | `GetProviderInfo`, `ListApplications`, `GetApplication` | `connection.applications.read` |
+| `create`, `update`, `remove` | `CreateApplication`, `UpdateApplication`, `DeleteApplication` | `connection.applications.write` |
+| `rotate_secret` | `ClientSecretService`'s `RotateClientSecret` | `connection.applications.write` |
+
+`create` and `rotate_secret` return a client secret in their result, the
+only place it is shown.
+
 ## OpenID Connect
 
 `app-server`'s `http` worker serves the provider's endpoints

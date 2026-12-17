@@ -26,7 +26,8 @@ src/
 ├── services/     # business logic (stateful Processors)
 ├── events/       # Apache Iggy events: partition keys + event types
 ├── hooks/        # background reactors (Iggy event handlers, cron, loggers)
-└── rpc/          # gRPC service implementations: api/ and edge/
+├── rpc/          # gRPC service implementations: api/ and edge/
+└── ai/           # what AI may do: `ai_toolset::Toolset`s over the services
 ```
 
 | You are writing…                                   | Put it in…       |
@@ -37,6 +38,7 @@ src/
 | A message other modules react to                   | `events`         |
 | A reaction to an event / a cron job / an audit log | `hooks`          |
 | A gRPC endpoint implementation                     | `rpc`            |
+| An operation an AI assistant or agent may call     | `ai`             |
 | A typed setting an operator can change             | `config`         |
 | A pure helper with no runtime deps                 | `utils`          |
 
@@ -128,6 +130,33 @@ src/
 - Re-export each concrete service type from its class module
   (`rpc/api/mod.rs`, `rpc/edge/mod.rs`) so `app-server` can mount it on that
   class's listener. Never mount an `edge` service on the api listener.
+
+### `ai`
+
+- AI is a transport like gRPC: the MCP endpoint (`modules/mcp`) and agents'
+  scripts (`modules/ai_agent`) both run what a module's `ai` directory
+  offers. Never write a tool in those two crates.
+- One `ai_toolset::Toolset` per subject (`torrents`), re-exported from
+  `ai/mod.rs`; its arguments and results are `serde` + `schemars` types in
+  `ai/dto.rs`, with IDs as UUID strings and times as RFC 3339 strings
+  (`base::ai::id`, `base::ai::rfc3339`).
+- `namespace` is one lowercase word, unique in the workspace. An operation's
+  name is lowercase words joined by `_`; it takes one object or nothing.
+  The description is all a model knows about it: say what it does, what it
+  returns and what cannot be undone.
+- An operation is an adapter like a handler: `decode` the argument, prove
+  the rule with `base::rpc::guard` for the `Caller` it is given, call the
+  service, `encode` the result. `base::Error` converts into `ToolError`, so
+  `?` on a service call is enough; an error type of the module's own needs
+  its own conversion, which never shows an internal reason.
+- `permitted` is the permission gate: the operations the caller may use
+  now, asked with `base::ai::permits::<_, Rule>` for **the same rule the
+  operation proves**. An operation whose rule is about an object its
+  argument names is listed when the caller could satisfy it for some
+  object. Every operation is in some branch of `permitted`, or nobody is
+  ever shown it.
+- Add the toolset to the `Toolsets` `app-server` composes
+  (`bin/app-server/src/worker/mod.rs`).
 
 ### `config`
 

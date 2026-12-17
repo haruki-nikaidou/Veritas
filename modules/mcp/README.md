@@ -1,13 +1,16 @@
 # `mcp`
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server: an MCP
-client (an AI assistant) signs its user in through Veritas and then reads the
-user's groups and manages the application registry as that member.
+client (an AI assistant) signs its user in through Veritas and then calls
+what the modules offer AI, as that member.
 [`docs/mcp.md`](../../docs/mcp.md) says how to connect a client.
 
-It depends on `base`, `membership` and `connection`, and nothing depends on
-it. It has no table, event, permission or gRPC service of its own:
-`app-server`'s `mcp` worker serves its two HTTP endpoints.
+It is a transport and holds no tool: a module's operations live in its own
+`ai` directory as [`ai_toolset`](../../lib/ai_toolset) toolsets, and
+`app-server` hands them all to `McpHttp`. It depends on `base`, on
+`connection` (the tokens it admits) and on `ai_toolset`, and nothing
+depends on it. It has no table, event, permission or gRPC service of its
+own: `app-server`'s `mcp` worker serves its two HTTP endpoints.
 
 ## Authorization
 
@@ -45,22 +48,24 @@ pages of other sites cannot call it.
 
 ## Tools
 
-A tool runs as the member the token was issued for, behind the same
-permission proof as the gRPC operation it calls. A failure is a tool error
-with a short reason (`permission denied`, `not found`, `invalid input`,
-`this operation needs a recent sign-in`, `internal error`).
+Every operation of every toolset is the tool `<toolset>_<operation>`, with
+the operation's description, the schemas of its argument and result, and
+its effect as the read-only, destructive and idempotent hints. `app-server`
+passes `directory` and `permissions` (`membership`), `applications`
+(`connection`) and `torrents` (`torrent`); their READMEs list the
+operations.
 
-| Tool | Does | Needs |
-|---|---|---|
-| `whoami` | The member's ID, username, display name, locale, avatar URL and birthday. | nothing |
-| `list_my_groups` | The member's direct memberships, and every group it counts as a member of now. | nothing |
-| `list_group_members` | A page of a group's direct members. | to count as a member of the group now (`membership`'s `IsGroupMember`) |
-| `get_provider_info` | The issuer and endpoints applications are configured with. | `connection.applications.read` |
-| `list_applications`, `get_application` | The application registry, without secret values. | `connection.applications.read` |
-| `create_application` | Register an OIDC, proxy or SAML application. A confidential OIDC client's first secret is in the result, only there. | `connection.applications.write` |
-| `update_application` | Replace an application's settings. | `connection.applications.write` |
-| `delete_application` | Delete an application. | `connection.applications.write` |
-| `rotate_client_secret` | Issue a new client secret; its value is in the result, only there. | `connection.applications.write` |
+`tools/list` answers each caller with the tools its toolsets' permission
+gates let through now, so a client's model is told of no tool it would be
+refused. The list is the caller's own: clients that understand cache hints
+are told not to keep or share it.
+
+A tool runs as the member the token was issued for, and the operation
+proves the same permission as the gRPC operation it calls: a tool the list
+left out answers `permission denied` when called anyway. A failure is a
+tool error with a short reason (`permission denied`, `not found`, `invalid
+input`, `invalid arguments`, `this operation needs a recent sign-in`,
+`internal error`); an unknown tool is a protocol error.
 
 A service account cannot use the endpoint: its access tokens are bound to no
 session.
@@ -72,6 +77,5 @@ session.
 | `src/config.rs` | `@mcp/server` and the resource URI |
 | `src/services/access.rs` | `McpAccessService`: admits a request, and renders the metadata |
 | `src/rpc/http/mod.rs` | the router: the endpoint behind its admission, and the metadata |
-| `src/rpc/http/tools.rs` | the tools |
-| `src/rpc/http/dto.rs` | the tools' arguments and results |
-| `tests/http.rs` | the endpoint end to end |
+| `src/rpc/http/tools.rs` | the toolsets as an MCP server: the tools, their list per caller, a call |
+| `tests/http.rs` | the endpoint end to end, over `membership`'s and `connection`'s toolsets |

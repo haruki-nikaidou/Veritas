@@ -17,12 +17,13 @@ use crate::services::gateway::{ModelGateway, ResolveModel, ResolvedModel};
 use crate::services::memory::{MemoryService, Recall, Retain};
 use crate::services::skill::{SkillIndex, SkillService};
 use crate::services::spend::{Allowance, SpendService};
-use crate::services::tools::{HostFactory, LoadSkillTool, RunScript};
+use crate::services::tools::{LoadSkillTool, RunScript, globals};
 use crate::services::{OwnRunGuard, UseGuard, now};
 use crate::utils::cost::{Prices, Tokens, cost_nano_usd, within_budget};
 use crate::utils::period::hour_start_unix;
 use crate::utils::preamble::{Preamble, Slot};
-use automation_script::api_reference;
+use ai_toolset::Toolsets;
+use automation_script::api_index;
 use base::entities::redis::RedisDb;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -33,7 +34,6 @@ use rig::agent::{MultiTurnStreamItem, StreamingResult};
 use rig::completion::{PromptError, Usage};
 use rig::error::ErrorKind;
 use rig::streaming::{Item, StreamEvent};
-use std::sync::Arc;
 use time::OffsetDateTime;
 use tokio_stream::StreamExt;
 use uuid::Uuid;
@@ -62,8 +62,8 @@ pub struct AgentProfile {
     pub key: &'static str,
     /// The application's own instructions, after the operator's.
     pub instructions: &'static str,
-    /// Give it the `run_script` tool over the caller's
-    /// [`HostFactory`] objects.
+    /// Give it the `run_script` tool over the modules' AI toolsets, as far
+    /// as the caller may use them.
     pub scripting: bool,
     /// Give it the `load_skill` tool and the list of skills.
     pub skills: bool,
@@ -82,7 +82,7 @@ pub struct AgentService {
     spend: SpendService,
     skills: SkillService,
     memory: MemoryService,
-    hosts: Arc<dyn HostFactory>,
+    toolsets: Toolsets,
 }
 
 impl AgentService {
@@ -96,7 +96,7 @@ impl AgentService {
         spend: SpendService,
         skills: SkillService,
         memory: MemoryService,
-        hosts: Arc<dyn HostFactory>,
+        toolsets: Toolsets,
     ) -> Self {
         Self {
             redis,
@@ -107,7 +107,7 @@ impl AgentService {
             spend,
             skills,
             memory,
-            hosts,
+            toolsets,
         }
     }
 }
@@ -174,19 +174,25 @@ impl Processor<RunAgent> for AgentService {
         preamble.set(Slot::Site, config.system_prompt.as_str());
         preamble.set(Slot::Application, profile.instructions);
         let hosts = if profile.scripting {
-            let hosts = self.hosts.hosts(&caller);
+            globals(&self.toolsets, &caller).await.map_err(|error| {
+                base::Error::Io(anyhow::anyhow!("the toolsets' permission gate: {error}"))
+            })?
+        } else {
+            Vec::new()
+        };
+        if !hosts.is_empty() {
             preamble.set(
                 Slot::Scripting,
                 format!(
-                    "Use the `run_script` tool to call these objects. Calls are synchronous and \
-                     throw on failure.\n\n{}",
-                    api_reference(&hosts)
+                    "Use the `run_script` tool to call these objects. A method takes one \
+                     object (`args`) or nothing, is synchronous, and throws on failure. Only \
+                     the names are listed here: evaluate `describe(\"<object>\")` or \
+                     `describe(\"<object>.<method>\")` to read what a method does and the \
+                     schema of its `args` before you rely on either.\n\n{}",
+                    api_index(&hosts)
                 ),
             );
-            Some(hosts)
-        } else {
-            None
-        };
+        }
         if profile.skills {
             let index = self.skills.process(SkillIndex).await?;
             if !index.is_empty() {
@@ -223,7 +229,7 @@ impl Processor<RunAgent> for AgentService {
             .preamble(preamble.render())
             .default_max_turns(usize::try_from(config.max_turns).unwrap_or(usize::MAX))
             .max_tokens(config.max_output_tokens.into());
-        if let Some(hosts) = hosts {
+        if !hosts.is_empty() {
             builder = builder.tool(RunScript::new(hosts));
         }
         if profile.skills {

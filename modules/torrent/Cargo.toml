@@ -7,14 +7,16 @@ license.workspace = true
 
 [features]
 default = []
-# The backend: tables, search index, services, gRPC handlers. app-server and manage-tool.
+# The backend: tables, search index, services, gRPC handlers, AI toolset. app-server and manage-tool.
 server = [
+    "dep:ai_toolset",
     "dep:base",
     "dep:membership",
     "dep:rebac",
     "dep:wakuwaku",
     "dep:sqlx",
     "dep:serde",
+    "dep:schemars",
     "dep:serde_json",
     "dep:uuid",
     "dep:time",
@@ -55,12 +57,14 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 # server
+ai_toolset = { path = "../../lib/ai_toolset", optional = true }
 base = { path = "../base", optional = true }
 membership = { path = "../membership", optional = true }
 rebac = { path = "../../lib/rebac", optional = true }
 wakuwaku = { workspace = true, optional = true }
 sqlx = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 time = { workspace = true, optional = true }

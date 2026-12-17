@@ -10,8 +10,8 @@
 //!   ([`services::spend`]), counted from [`events::usage`] off the request
 //!   path ([`hooks::usage`]);
 //! - what every agent is given: the operator's system prompt, skills, the
-//!   JavaScript tool over Veritas' own services ([`rpc::script`]) and a
-//!   Hindsight memory ([`services::memory`]);
+//!   JavaScript tool over the modules' AI toolsets ([`services::tools`]) and
+//!   a Hindsight memory ([`services::memory`]);
 //! - the runs themselves ([`services::run`]), whose output streams through
 //!   Redis to `RunService.SubscribeRun`.
 //!

@@ -18,29 +18,24 @@
 //! path under it, so it is found at the URL the public resource URI implies
 //! whether or not a reverse proxy strips a prefix.
 
-pub mod dto;
 mod tools;
 
 pub use crate::config::RESOURCE_METADATA_PATH;
 
 use crate::services::access::{AdmitError, AdmitRequest, DescribeResource, McpAccessService};
+use ai_toolset::Toolsets;
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use connection::services::application::ApplicationService;
-use connection::services::client_secret::ClientSecretService;
 use kanau::processor::Processor;
-use membership::services::group::GroupService;
-use membership::services::member::MemberService;
-use membership::services::resolver::PermissionResolver;
 use rmcp::transport::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::tower::StreamableHttpService;
 use tokio_util::sync::CancellationToken;
-use tools::VeritasTools;
+use tools::ToolsetServer;
 use tower_http::cors::{Any, CorsLayer};
 
 /// The path of the MCP endpoint.
@@ -50,21 +45,16 @@ pub const MCP_PATH: &str = "/mcp";
 #[derive(Clone)]
 pub struct McpHttp {
     access: McpAccessService,
-    tools: VeritasTools,
+    tools: ToolsetServer,
 }
 
 impl McpHttp {
-    pub fn new(
-        access: McpAccessService,
-        members: MemberService,
-        groups: GroupService,
-        applications: ApplicationService,
-        secrets: ClientSecretService,
-        resolver: PermissionResolver,
-    ) -> Self {
+    /// The endpoint over `toolsets`: every operation of every module, as a
+    /// tool.
+    pub fn new(access: McpAccessService, toolsets: &Toolsets) -> Self {
         Self {
             access,
-            tools: VeritasTools::new(members, groups, applications, secrets, resolver),
+            tools: ToolsetServer::new(toolsets),
         }
     }
 

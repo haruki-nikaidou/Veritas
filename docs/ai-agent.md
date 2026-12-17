@@ -143,15 +143,25 @@ memory.
 ## Scripting
 
 An application can let the agent run JavaScript against Veritas's own API.
-The script sees four objects, and each call runs with the permissions of the
-member who started the run, never more:
+The script sees one object per area, the same operations the
+[MCP server](mcp.md#tools) offers as tools, and each call runs with the
+permissions of the member who started the run, never more:
 
 | Object | Offers |
 |---|---|
 | `directory` | the member, their groups, a group's members |
 | `permissions` | the member's own permissions |
-| `applications` | the applications signing in through Veritas: list, read, create, update, delete |
+| `applications` | the applications signing in through Veritas: where they find the provider, list, read, create, update, delete, rotate a client secret |
 | `torrents` | the [torrent manager](torrent-manager.md)'s list, adding from a link, starting, stopping, removing |
+
+The agent is told only about the operations its member may use when the run
+starts: a member without `torrents.base` gets no `torrents` object, and one
+who may not manage torrents gets `torrents` without starting, stopping and
+removing. It starts with the name of each object and of its operations, and
+looks up what an operation does and takes when it needs it, so what it
+carries on every model call stays short however much Veritas offers. A
+lookup is a script of its own and counts as one of the run's turns: raise
+*Max turns* if runs that touch several areas end before they finish.
 
 Scripts have no file, network or process access. Each script is bounded in
 loop iterations, recursion depth, calls (64, each up to 15 s), running time

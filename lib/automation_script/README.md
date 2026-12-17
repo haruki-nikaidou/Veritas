@@ -16,8 +16,14 @@ let out = session.eval("torrents.list().torrents.length".into()).await?; // out.
   `MethodSpec` (name, description, optional JSON Schema of the single
   argument). `call` gets the arguments as JSON and returns JSON or a
   `HostError`.
-- `api_reference(&hosts)` renders the objects as Markdown for a system
-  prompt.
+- `api_index(&hosts)` renders one line per object for a system prompt: its
+  description and its calls, `add(args)` or `list()`, without what a method
+  does or the schema of its argument.
+- A script reads those when it needs them: `describe("torrents")` returns
+  the object with every method, `describe("torrents.add")` one method, each
+  as `{ method, description, args }` with `args` the argument's JSON Schema
+  or `null`. A name nothing has is a catchable JS `Error`. It is no host
+  call, so it does not count against `host_calls_per_eval`.
 - A script calls methods synchronously; a `HostError` or a host-call timeout
   is a catchable JS `Error` with its message.
 - `console.log`/`info`/`warn`/`error` lines are returned in `logs`.
@@ -33,8 +39,15 @@ ends the thread. Native functions capture only indices and read the
 session's state from a thread-local: no traced captures, no `unsafe`. Host
 calls block that thread on the given Tokio runtime.
 
-Nothing but the host objects and `console` is registered: no `boa_runtime`,
-`fetch`, module loader, file or process access.
+Nothing but the host objects, `console` and `describe` is registered: no
+`boa_runtime`, `fetch`, module loader, file or process access. `console` and
+`describe` are registered last, so a host object of either name is replaced.
+
+A prompt that carried every method's description and schema would grow with
+the embedder's whole API and be paid on every model call. The index is one
+line per object, and `describe` moves the rest to the turn that needs it:
+the prompt grows with the number of objects, the conversation with the
+methods actually used.
 
 ## Limits
 
@@ -58,4 +71,5 @@ be busy, which is why the caller discards the session.
 Unit tests in `src/session.rs` (`cargo test -p automation_script`):
 globals persisting, JSON round trips, catchable host errors, an endless loop
 hitting the limit with the session still usable, no ambient capabilities,
-captured console lines, and the API reference.
+captured console lines, `describe` for an object, a method and an unknown
+name, and the index.

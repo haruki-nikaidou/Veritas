@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 # Internal
+ai_toolset = { path = "../../lib/ai_toolset" }
 app_protobuf = { path = "../../lib/app_protobuf" }
 base = { path = "../base" }
 rebac = { path = "../../lib/rebac" }
@@ -35,6 +36,7 @@ prost-types = { workspace = true }
 rkyv = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+schemars = { workspace = true }
 bytes = { workspace = true }
 
 # Data types

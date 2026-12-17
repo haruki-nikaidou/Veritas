@@ -12,6 +12,7 @@
 //! - [`services`]: the registry and the protocol logic, as `Processor`s.
 //! - [`rpc`]: the gRPC services (`api`) and the public HTTP endpoints an
 //!   external specification defines.
+//! - [`ai`]: the toolset AI reaches, `applications`.
 //! - [`events`]: what changed in the registry, for other modules.
 //! - [`hooks`]: background jobs.
 //! - [`config`]: the module's settings.
@@ -26,6 +27,7 @@
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
 
+pub mod ai;
 pub mod config;
 pub mod entities;
 pub mod events;

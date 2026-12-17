@@ -23,7 +23,6 @@ pub mod mcp;
 use crate::dependencies::Dependencies;
 use crate::health_check::HealthCheck;
 use crate::settings::Settings;
-use ai_agent::rpc::script::VeritasHosts;
 use ai_agent::services::gateway::ModelGateway;
 use ai_agent::services::memory::MemoryService;
 use ai_agent::services::provider::ProviderService;
@@ -31,6 +30,7 @@ use ai_agent::services::run::AgentService;
 use ai_agent::services::settings::SettingsService;
 use ai_agent::services::skill::SkillService;
 use ai_agent::services::spend::SpendService;
+use ai_toolset::Toolsets;
 use anyhow::{Context, anyhow};
 use auth::services::audit::AuditService;
 use auth::services::authenticate::Authenticator;
@@ -172,6 +172,8 @@ pub type Services = registry![
     SettingsService,
     ModelGateway,
     ProviderService,
+    // ai: every module's toolsets
+    Toolsets,
     // torrent
     LayoutService,
     QbittorrentService,
@@ -726,6 +728,35 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     })
     .compose_subservice(|s| QbittorrentService::new(s.provide::<AgentHub, _>().clone()))
     .compose_subservice(|s| LayoutService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()))
+    // ai: what the MCP endpoint and agents' scripts offer a model. A module's
+    // toolsets join here.
+    .compose_subservice(|s| {
+        let resolver = s.provide::<PermissionResolver, _>().clone();
+        Toolsets::new(vec![
+            // membership
+            Arc::new(membership::ai::Directory::new(
+                s.provide::<MemberService, _>().clone(),
+                s.provide::<GroupService, _>().clone(),
+                resolver.clone(),
+            )),
+            Arc::new(membership::ai::Permissions::new(
+                s.provide::<RoleService, _>().clone(),
+                resolver.clone(),
+            )),
+            // connection
+            Arc::new(connection::ai::Applications::new(
+                s.provide::<ApplicationService, _>().clone(),
+                s.provide::<ClientSecretService, _>().clone(),
+                resolver.clone(),
+            )),
+            // torrent
+            Arc::new(torrent::ai::Torrents::new(
+                s.provide::<TorrentService, _>().clone(),
+                s.provide::<SourceService, _>().clone(),
+                resolver,
+            )),
+        ])
+    })
     // ai_agent
     .compose_subservice(|s| {
         ProviderService::new(
@@ -769,15 +800,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<SpendService, _>().clone(),
             s.provide::<SkillService, _>().clone(),
             s.provide::<MemoryService, _>().clone(),
-            Arc::new(VeritasHosts::new(
-                s.provide::<MemberService, _>().clone(),
-                s.provide::<GroupService, _>().clone(),
-                s.provide::<RoleService, _>().clone(),
-                s.provide::<ApplicationService, _>().clone(),
-                s.provide::<TorrentService, _>().clone(),
-                s.provide::<SourceService, _>().clone(),
-                s.provide::<PermissionResolver, _>().clone(),
-            )),
+            s.provide::<Toolsets, _>().clone(),
         )
     });
     Ok(services)

@@ -40,6 +40,23 @@ handlers. Other crates call these:
 | `BootstrapService`       | `CreateAdministrator`, for `manage-tool admin create`.                                                                                                                                                                                  |
 | `PermissionSyncService`  | `SyncPermissions`, for `manage-tool permissions sync`: writes every module's `PERMISSIONS` to `membership.permission` and gives each to its default built-in roles.                                                                    |
 
+## AI
+
+`ai/` holds two toolsets ([`ai_toolset`](../../lib/ai_toolset)), which
+`app-server` hands to the MCP endpoint and to agents' scripts. Each operation
+proves the rule of the service operation it calls.
+
+| Toolset | Operations | Listed for |
+| --- | --- | --- |
+| `directory` | `me` (`GetMember` on the caller) | a member, not a service account |
+| | `my_groups` (`ListSubjectGroups` on the caller) | every caller |
+| | `group_members` (`ListFellowMembers`, behind `IsGroupMember`) | a caller who counts as a member of some group now |
+| `permissions` | `mine`, `has` (`GetEffectivePermissions` on the caller) | every caller |
+
+The rules here are about the caller itself or about the group an argument
+names, so the permission gate hides little: `group_members` for a group the
+caller is not in is listed and answers `permission denied`.
+
 ## Events
 
 One topic per thing whose events must stay in order. Services publish after

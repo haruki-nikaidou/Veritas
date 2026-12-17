@@ -33,6 +33,7 @@
 //!   [`ResourceAccessService`](services::access_rule::ResourceAccessService)
 //!   for the access rules of their resources.
 //! - [`rpc`] — the gRPC services.
+//! - [`ai`] — the toolsets AI reaches: `directory` and `permissions`.
 //! - [`events`] — what changed, for other modules.
 //! - [`hooks`] — the expiry, purge and join-request jobs.
 //! - [`config`] — the purge delay, invitations' enrolment window and
@@ -48,6 +49,7 @@
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
 
+pub mod ai;
 pub mod config;
 pub mod entities;
 pub mod events;

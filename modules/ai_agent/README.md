@@ -6,15 +6,17 @@ through Redis. The chapter [`docs/ai-agent.md`](../../docs/ai-agent.md) says
 how to run it; this is the crate's reference.
 
 It also holds the scaffolding applications build on: the system-prompt slots
-(`utils/preamble.rs`), skills, Hindsight memory, and the `run_script` tool
-over [`automation_script`](../../lib/automation_script). No application
+(`utils/preamble.rs`), skills, Hindsight memory, and the `run_script` tool,
+which runs [`automation_script`](../../lib/automation_script) over the
+modules' [`ai_toolset`](../../lib/ai_toolset) toolsets. No application
 ships: `AgentService`'s `RunAgent` is the entry point one calls, with its own
 `AgentProfile`.
 
-Depends on `base`, `membership`, `connection`, `mcp` (its JSON DTOs),
-`torrent` (`server`), `rebac`, `type_safe_data` and `automation_script`;
-nothing depends on it but the binaries. Models are called through
-[Rig](https://rig.rs) 0.47, connected by catalog reference `vendor/model`.
+Depends on `base`, `membership`, `rebac`, `type_safe_data`, `ai_toolset` and
+`automation_script`, and on no module that has a toolset: `app-server` hands
+it the `Toolsets`. Nothing depends on it but the binaries. Models are called
+through [Rig](https://rig.rs) 0.47, connected by catalog reference
+`vendor/model`.
 
 ## Permissions
 
@@ -85,8 +87,8 @@ connection refused (`UNAVAILABLE`), a taken name (`ALREADY_EXISTS`), and
 
 `RunAgent` resolves the model (the input's, else `default_model`), checks
 the allowance, builds the preamble — slots `Site` (the system prompt),
-`Application` (the profile's instructions), `Scripting` (the host objects'
-API reference), `Skills` (the index) and `Memory` (a recall on the prompt),
+`Application` (the profile's instructions), `Scripting` (the index of the
+script globals), `Skills` (the index) and `Memory` (a recall on the prompt),
 in that order, blank ones skipped — records the owner, and spawns the run on
 the current process. The task maps Rig's multi-turn stream to `RunChunk`s:
 text, reasoning, tool call, tool result, `TurnRetried` (drop the text since
@@ -102,11 +104,27 @@ cost is seen only once recorded. A completed run with memory retains the
 exchange as the document named by the run ID.
 
 Tools: `run_script` (one `ScriptSession` per run, started on first use;
-a timeout drops it, so the next call starts clean) and `load_skill`. The
-host objects come from a `HostFactory`; the server's is `VeritasHosts`
-(`rpc/script/`): `directory`, `permissions`, `applications` and `torrents`,
-each method proving the same rule as the matching MCP tool or gRPC handler
-under the run's caller.
+a timeout drops it, so the next call starts clean) and `load_skill`.
+
+A script's globals are the toolsets `AgentService` was given
+(`services/tools.rs`, `globals`): `app-server` passes `directory`,
+`permissions`, `applications` and `torrents`. When the run starts, each
+toolset's permission gate is asked what the caller may use; a global has
+only those operations as methods, and a toolset with none is no global, so
+the `Scripting` slot never describes what the caller would be refused. A
+method takes the script's first argument and runs the operation as the run's
+caller, which proves the same rule as the matching MCP tool or gRPC handler.
+The gate is asked once per run: a permission granted meanwhile shows in the
+next run, and one revoked meanwhile is refused by the operation.
+
+The `Scripting` slot is an index, like the `Skills` slot: one line per
+global with its description and its calls (`add(args)`, `list()`). What an
+operation does and the schema of its argument are not in the prompt; the
+agent evaluates `describe("torrents")` or `describe("torrents.add")` in a
+script when it needs them. The prompt therefore grows by a line per toolset
+and a few characters per operation, and a schema costs tokens only in the
+runs that read it. A `describe` is a `run_script` call, so it takes one of
+the run's `max_turns`.
 
 ## Events and jobs
 
@@ -132,7 +150,7 @@ key is stored. Recall failures are logged and the run goes on.
 
 | File | Needs | Checks |
 |---|---|---|
-| unit tests | nothing | costs, periods, preamble order, event folding, call de-duplication, chunk and usage mapping, bank IDs |
+| unit tests | nothing | costs, periods, preamble order, event folding, call de-duplication, chunk and usage mapping, bank IDs, script globals following the permission gate |
 | `tests/usage.rs` | PostgreSQL | a call counted once, hour rows summed, providers kept apart, no zero rows, month sums, member spend listing |
-| `tests/run.rs` | PostgreSQL, Redis, Iggy | streaming to completion, refusal and stop on budget, a script reaching a host object, another member refused, with Rig's mock model |
+| `tests/run.rs` | PostgreSQL, Redis, Iggy | streaming to completion, refusal and stop on budget, a script reaching a toolset, another member refused, with Rig's mock model |
 | `tests/seed.rs` | PostgreSQL | seeding twice creates one role |

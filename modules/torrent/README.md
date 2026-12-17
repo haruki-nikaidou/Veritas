@@ -8,13 +8,14 @@ One crate, two halves, chosen by cargo feature:
 
 | Feature | Used by | Holds |
 |---|---|---|
-| `server` | `app-server`, `manage-tool` | tables, search index, services, gRPC handlers |
+| `server` | `app-server`, `manage-tool` | tables, search index, services, gRPC handlers, the AI toolset |
 | `agent` | `bin/torrent-agent` | the qBittorrent client and the uplink |
 | (none) | both | `model`: the domain types of the link, and their protobuf conversions |
 
 The agent build pulls in neither the database nor another module
 (`cargo tree -p torrent-agent -i base` finds nothing). `server` depends on
-`base` and `membership`; nothing depends on this crate but the binaries.
+`base`, `membership` and `ai_toolset`; nothing depends on this crate but the
+binaries.
 
 ## The link
 
@@ -86,6 +87,23 @@ Errors are the module's own (`error.rs`): agent offline (`UNAVAILABLE`),
 agent timeout (`DEADLINE_EXCEEDED`), qBittorrent's refusal with its own
 words (`FAILED_PRECONDITION`), a taken category name (`ALREADY_EXISTS`), and
 `base::Error` for the rest.
+
+## AI
+
+`ai/` holds the toolset `torrents` ([`ai_toolset`](../../lib/ai_toolset)),
+which `app-server` hands to the MCP endpoint and to agents' scripts. Each
+operation proves the rule of the service operation it calls; the permission
+gate lists an operation for a caller who satisfies that rule now.
+
+| Operation | Calls | Listed for |
+|---|---|---|
+| `list` | `ListTorrents` | `torrents.base` |
+| `add` | `Classify`, then `AddKnown` or `AddArbitrary` | + `torrents.add` or `torrents.add_arbitrary` |
+| `start`, `stop`, `remove` | `Manage` | + `torrents.manage` |
+
+`add` takes a URL or a magnet link, never a file. Whether a URL is on a
+known source is known only once it is given, so a caller holding only
+`torrents.add` is listed `add` and refused an arbitrary URL.
 
 ## The agent
 

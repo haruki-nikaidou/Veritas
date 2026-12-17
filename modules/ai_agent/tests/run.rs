@@ -1,5 +1,5 @@
 //! Runs, end to end on a scripted model: their output reaches the Redis
-//! stream buffer, the budget stops them, scripts reach the host objects,
+//! stream buffer, the budget stops them, scripts reach the toolsets,
 //! and only the run's member may follow it.
 
 mod common;
@@ -12,10 +12,9 @@ use ai_agent::services::memory::MemoryService;
 use ai_agent::services::run::{AgentProfile, AgentService, RunAgent, RunId, SubscribeRun};
 use ai_agent::services::skill::SkillService;
 use ai_agent::services::spend::SpendService;
-use ai_agent::services::tools::HostFactory;
 use ai_agent::services::{OwnRunGuard, UseGuard, UseRule};
 use ai_agent::utils::cost::Prices;
-use automation_script::{HostFuture, HostObject, MethodSpec};
+use ai_toolset::{Effect, OpSpec, ToolFuture, Toolset, Toolsets};
 use base::services::config::{ConfigLoader, ConfigUpdater};
 use common::{caller, make_root, member, pg, publisher, redis, redis_url, sync_permissions};
 use kanau::processor::Processor;
@@ -23,7 +22,7 @@ use membership::entities::db::member::MemberId;
 use membership::services::access::MemberObject;
 use membership::services::query::MembershipQueryService;
 use membership::services::resolver::PermissionResolver;
-use rebac::{Action, IsSelf, Organization};
+use rebac::{Action, Caller, IsSelf, Organization};
 use rig::completion::Usage;
 use rig::test_utils::{MockCompletionModel, MockStreamEvent};
 use serde_json::{Value, json};
@@ -37,45 +36,34 @@ use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly};
 use wakuwaku::proof::{CheckOrder, prove};
 
-/// An object counting its `ping`s.
+/// A toolset counting its `ping`s.
 struct Fake {
     pings: Arc<AtomicUsize>,
+    ops: Vec<OpSpec>,
 }
 
-impl HostObject for Fake {
-    fn name(&self) -> &'static str {
+impl Toolset for Fake {
+    fn namespace(&self) -> &'static str {
         "fake"
     }
 
     fn description(&self) -> &'static str {
-        "A test object."
+        "A test toolset."
     }
 
-    fn methods(&self) -> Vec<MethodSpec> {
-        vec![MethodSpec {
-            name: "ping",
-            description: "Count a ping.",
-            params: None,
-        }]
+    fn ops(&self) -> &[OpSpec] {
+        &self.ops
     }
 
-    fn call<'a>(&'a self, _: &'a str, _: Vec<Value>) -> HostFuture<'a> {
+    fn permitted<'a>(&'a self, _: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
+        Box::pin(async { Ok(vec!["ping"]) })
+    }
+
+    fn call<'a>(&'a self, _: &'a Caller, _: &'a str, _: Value) -> ToolFuture<'a, Value> {
         Box::pin(async move {
             self.pings.fetch_add(1, Ordering::SeqCst);
             Ok(json!("pong"))
         })
-    }
-}
-
-struct FakeHosts {
-    pings: Arc<AtomicUsize>,
-}
-
-impl HostFactory for FakeHosts {
-    fn hosts(&self, _: &rebac::Caller) -> Vec<Arc<dyn HostObject>> {
-        vec![Arc::new(Fake {
-            pings: self.pings.clone(),
-        })]
     }
 }
 
@@ -128,9 +116,10 @@ async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>, prices: Prices) -> 
         ),
         SkillService::new(pg(&pool)),
         MemoryService::new(read_only(), None),
-        Arc::new(FakeHosts {
+        Toolsets::new(vec![Arc::new(Fake {
             pings: pings.clone(),
-        }),
+            ops: vec![OpSpec::new("ping", "Count a ping.", Effect::Read)],
+        })]),
     );
     let resolver = PermissionResolver::new(read_only(), redis);
     let root = member(&pool, "root").await;

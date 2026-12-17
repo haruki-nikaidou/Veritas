@@ -18,6 +18,9 @@
 //!   orchestrate entities to fulfil a use case.
 //! - [`rpc`] — the transport edge. gRPC service implementations that translate
 //!   protobuf requests into service/entity calls and back.
+//! - [`ai`] — the other transport edge: what every module's `ai` directory
+//!   shares. A module's `ai` holds its `ai_toolset::Toolset`s, the operations
+//!   AI reaches through the MCP endpoint and agents' scripts.
 //! - [`events`] — Apache Iggy events this module publishes or consumes: the
 //!   partition keys (topic) and the event types (type tag, ordering, algebra).
 //! - [`hooks`] — background reactors: Iggy event handlers, cron jobs, and
@@ -41,6 +44,7 @@
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
 
+pub mod ai;
 pub mod config;
 pub mod entities;
 pub mod error;

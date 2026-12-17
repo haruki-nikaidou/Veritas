@@ -3,8 +3,9 @@
 //! A web UI's backend for one qBittorrent instance, in two halves that share
 //! this crate:
 //!
-//! - feature `server`: the tables, the search index, the services and the
-//!   gRPC handlers `app-server` runs (and `manage-tool` provisions);
+//! - feature `server`: the tables, the search index, the services, the gRPC
+//!   handlers and the AI toolset `app-server` runs (and `manage-tool`
+//!   provisions);
 //! - feature `agent`: the program beside qBittorrent (`bin/torrent-agent`),
 //!   which polls it and holds one bidirectional stream to `app-server`.
 //!
@@ -21,6 +22,8 @@ pub mod model;
 #[cfg(feature = "agent")]
 pub mod agent;
 
+#[cfg(feature = "server")]
+pub mod ai;
 #[cfg(feature = "server")]
 pub mod config;
 #[cfg(feature = "server")]

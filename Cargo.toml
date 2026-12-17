@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "bin/app-server",
     "bin/manage-tool",
+    "lib/ai_toolset",
     "lib/app_protobuf",
     "lib/automation_script",
     "lib/bridge",

@@ -1,30 +1,10 @@
-//! The arguments and results of the script objects that `mcp`'s DTOs don't
-//! cover.
+//! The arguments and results of the operations.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// What the caller may do now.
-#[derive(Debug, Serialize)]
-pub struct Permissions {
-    /// Root passes every check.
-    pub root: bool,
-    /// Secret passes every read check.
-    pub secret: bool,
-    /// Organization-wide permission names, sorted.
-    pub organization: Vec<String>,
-    pub groups: Vec<GroupPermissions>,
-}
-
-/// The permissions held in a group and the groups under it.
-#[derive(Debug, Serialize)]
-pub struct GroupPermissions {
-    pub group_id: String,
-    pub permissions: Vec<String>,
-}
-
 /// The torrents.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct Torrents {
     /// `false`: the list is the last one the agent reported.
     pub agent_connected: bool,
@@ -32,7 +12,7 @@ pub struct Torrents {
     pub torrents: Vec<Torrent>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct Torrent {
     pub info_hash: String,
     pub name: String,
@@ -74,12 +54,12 @@ pub struct RemoveTorrentsArgs {
     pub delete_files: Option<bool>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct Added {
     pub added: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct Done {
     pub ok: bool,
 }

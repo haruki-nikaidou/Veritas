@@ -3,14 +3,10 @@
 
 use super::Services;
 use crate::settings::Settings;
+use ai_toolset::Toolsets;
 use anyhow::Context;
-use connection::services::application::ApplicationService;
-use connection::services::client_secret::ClientSecretService;
 use mcp::rpc::http::McpHttp;
 use mcp::services::access::McpAccessService;
-use membership::services::group::GroupService;
-use membership::services::member::MemberService;
-use membership::services::resolver::PermissionResolver;
 use tokio_util::sync::CancellationToken;
 
 /// Bind the listener; the future serves on it until `shutdown` is
@@ -39,11 +35,7 @@ pub async fn serve(
 fn router(services: &Services, shutdown: CancellationToken) -> axum::Router {
     McpHttp::new(
         services.provide::<McpAccessService, _>().clone(),
-        services.provide::<MemberService, _>().clone(),
-        services.provide::<GroupService, _>().clone(),
-        services.provide::<ApplicationService, _>().clone(),
-        services.provide::<ClientSecretService, _>().clone(),
-        services.provide::<PermissionResolver, _>().clone(),
+        services.provide::<Toolsets, _>(),
     )
     .router(shutdown)
 }

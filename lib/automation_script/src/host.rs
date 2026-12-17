@@ -46,23 +46,62 @@ pub trait HostObject: Send + Sync + 'static {
     fn call<'a>(&'a self, method: &'a str, args: Vec<serde_json::Value>) -> HostFuture<'a>;
 }
 
-/// Markdown reference of `hosts` for a system prompt.
-pub fn api_reference(hosts: &[Arc<dyn HostObject>]) -> String {
+/// The call a script writes for `method`, without its object: `add(args)`,
+/// or `list()` for a method that takes nothing.
+fn signature(method: &MethodSpec) -> String {
+    let args = if method.params.is_some() { "args" } else { "" };
+    format!("{}({args})", method.name)
+}
+
+/// One line per object of `hosts`, for a system prompt: what the object is
+/// and the calls it takes. What a method does and the schema of its argument
+/// are not in it: a script reads them with `describe`, when it needs them.
+pub fn api_index(hosts: &[Arc<dyn HostObject>]) -> String {
     let mut out = String::new();
     for host in hosts {
-        let name = host.name();
-        let _ = writeln!(out, "## {name} — {}", host.description());
-        for method in host.methods() {
-            let args = if method.params.is_some() { "args" } else { "" };
-            let _ = writeln!(
-                out,
-                "- {name}.{}({args}): {}",
-                method.name, method.description
-            );
-            if let Some(params) = &method.params {
-                let _ = writeln!(out, "  args schema: {params}");
-            }
-        }
+        let methods = host
+            .methods()
+            .iter()
+            .map(signature)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let _ = writeln!(
+            out,
+            "- {}: {} Methods: {methods}",
+            host.name(),
+            host.description()
+        );
     }
     out
+}
+
+/// What a script's `describe(name)` answers: the object `name` with every
+/// method, or the one method `object.method`; `None` when nothing has the
+/// name. `args` is the JSON Schema of a method's argument, `null` when it
+/// takes none.
+pub(crate) fn describe(hosts: &[Arc<dyn HostObject>], name: &str) -> Option<serde_json::Value> {
+    let (object, method) = match name.split_once('.') {
+        Some((object, method)) => (object, Some(method)),
+        None => (name, None),
+    };
+    let host = hosts.iter().find(|host| host.name() == object)?;
+    let reference = |spec: &MethodSpec| {
+        serde_json::json!({
+            "method": format!("{object}.{}", spec.name),
+            "description": spec.description,
+            "args": spec.params,
+        })
+    };
+    let methods = host.methods();
+    match method {
+        Some(method) => methods
+            .iter()
+            .find(|spec| spec.name == method)
+            .map(reference),
+        None => Some(serde_json::json!({
+            "object": object,
+            "description": host.description(),
+            "methods": methods.iter().map(reference).collect::<Vec<_>>(),
+        })),
+    }
 }

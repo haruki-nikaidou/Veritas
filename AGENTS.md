@@ -29,11 +29,13 @@ bin/              # Rust binaries: wiring only, no business logic
 conformance/      # the OpenID conformance suite against Airi, run by hand
 docs/             # the book (mdBook): running, building on, and developing Veritas
 lib/
+  ai_toolset/     # the contract for what modules offer AI: toolsets, operations, the permission gate
   app_protobuf/   # generated gRPC/protobuf types + shared conversions (Rust)
   automation_script/ # sandboxed JavaScript (boa) over host objects; the AI agent's script tool
 modules/          # business logic, one crate per feature; `base` is the template
   torrent/        # the torrent manager; cargo features `server` and `agent`
   ai_agent/       # shared LLM access: providers, per-member budgets and usage, streamed runs
+  mcp/            # the MCP endpoint: OAuth admission, and every module's toolsets as tools
 proto/            # protobuf definitions, the single source of truth for the API
 migrations/       # SQLx migrations for every module
 scripts/          # checks CI runs (migrations)
@@ -46,7 +48,7 @@ typescript/       # Bun workspace: all TypeScript packages
 ```
 
 - Binary crates live under `bin/`, never at the repository root.
-- Inside a module: `rpc → services → entities/events/config`.
+- Inside a module: `rpc`, `ai` → `services` → `entities`/`events`/`config`.
 - Across modules, a layer uses only the **same layer** of another module
   (`services` ↔ `services`, `entities/db` ↔ `entities/db`, cross-module
   foreign keys allowed). Calls between two modules go one way only: if module
@@ -67,6 +69,17 @@ typescript/       # Bun workspace: all TypeScript packages
   by the permission proof, and `edge` (`proto/<module>/edge/`, `rpc::edge`)
   for the web server only, which presents `EDGE_SECRET`
   (`base::rpc::edge`). Never mount an `edge` service on the api listener.
+- AI is a transport like gRPC. What a module offers AI lives in its `ai`
+  directory as `ai_toolset::Toolset`s: operations that are adapters like
+  `rpc` handlers (take the `Caller`, prove the rule, call the service), and
+  the permission gate (`Toolset::permitted`) naming the operations a caller
+  may use now. `app-server` collects every toolset into one `Toolsets`;
+  `mcp` serves each operation as the tool `<toolset>_<operation>` and
+  `ai_agent` gives agents' scripts each toolset as a global, both showing a
+  caller only what its gate lets through. Never write a tool in `mcp` or
+  `ai_agent`, and never make either depend on a feature module. `ai_agent`
+  calls the toolsets, so a module with a toolset never calls `ai_agent`: an
+  AI application is a module of its own.
 - Never hand-edit generated code. After changing `proto/`, register new files
   in `app_protobuf`'s `build.rs` and run `bun run generate:proto`.
 
@@ -104,7 +117,9 @@ when you add or change a table and its entity.
   - tables of your own keyed by member ID, with a foreign key to
     `membership.member`;
   - dashboard pages in the route groups `(account)`, `(admin)` and
-    `(sign-in)`.
+    `(sign-in)`;
+  - an AI toolset of your own in the module's `ai` directory, added to
+    `app-server`'s `Toolsets`.
 - Migrations: one `migrations/` directory, four-digit versions. Upstream
   uses `0001`–`4999`, your own modules `5001`–`8999`, the example `9001`
   onwards. Up is lossless, down may be lossy; a merged migration is never

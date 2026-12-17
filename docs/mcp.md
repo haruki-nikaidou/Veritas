@@ -62,24 +62,33 @@ browser tab.
 ## Tools
 
 A tool does what you could do in the dashboard, and nothing more: it checks
-the same permission.
+the same permission. The client is listed only the tools you may use now, so
+an assistant is not told about what it would be refused; the list follows
+your roles the next time the client asks for it.
 
-| Tool | Does | Needs |
+| Tool | Does | Listed when you |
 | --- | --- | --- |
-| `whoami` | Your member ID, username, display name, locale, avatar URL and birthday. | |
-| `list_my_groups` | Your group memberships, and every group you count as a member of now. | |
-| `list_group_members` | The members of a group. | To be a member of the group, or of a group under it. |
-| `get_provider_info` | The issuer and endpoints applications are configured with. | `connection.applications.read` |
-| `list_applications`, `get_application` | The applications that sign in through Veritas, with their settings. | `connection.applications.read` |
-| `create_application` | Register an OIDC, forward-auth or SAML application. | `connection.applications.write` |
-| `update_application` | Replace an application's settings. | `connection.applications.write` |
-| `delete_application` | Delete an application. | `connection.applications.write` |
-| `rotate_client_secret` | Issue a new client secret to a confidential OIDC client. | `connection.applications.write` |
+| `directory_me` | Your member ID, username, display name, locale, avatar URL and birthday. | are signed in |
+| `directory_my_groups` | Your group memberships, and every group you count as a member of now. | are signed in |
+| `directory_group_members` | The members of a group you are a member of, or of a group above it. | are a member of some group |
+| `permissions_mine`, `permissions_has` | Your own permissions, and whether you hold one by name. | are signed in |
+| `applications_provider_info` | The issuer and endpoints applications are configured with. | hold `connection.applications.read` |
+| `applications_list`, `applications_get` | The applications that sign in through Veritas, with their settings. | hold `connection.applications.read` |
+| `applications_create` | Register an OIDC, forward-auth or SAML application. | hold `connection.applications.write` |
+| `applications_update` | Replace an application's settings. | hold `connection.applications.write` |
+| `applications_remove` | Delete an application. | hold `connection.applications.write` |
+| `applications_rotate_secret` | Issue a new client secret to a confidential OIDC client. | hold `connection.applications.write` |
+| `torrents_list` | The [torrent manager](torrent-manager.md)'s torrents. | hold `torrents.base` |
+| `torrents_add` | Add a torrent from a `.torrent` URL or a magnet link. | also hold `torrents.add` or `torrents.add_arbitrary` |
+| `torrents_start`, `torrents_stop`, `torrents_remove` | Start, stop or remove torrents. | also hold `torrents.manage` |
 
-`create_application` and `rotate_client_secret` return a client secret in
-their result, the only time it is shown: it passes through the assistant and
-its provider. Create confidential clients in the dashboard when that is not
-acceptable.
+`torrents_add` takes a link from a known source with `torrents.add`, and any
+other link only with `torrents.add_arbitrary`.
+
+`applications_create` and `applications_rotate_secret` return a client
+secret in their result, the only time it is shown: it passes through the
+assistant and its provider. Create confidential clients in the dashboard
+when that is not acceptable.
 
 ## Connecting a client
 

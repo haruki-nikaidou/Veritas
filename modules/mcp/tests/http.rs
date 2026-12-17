@@ -1,6 +1,7 @@
 //! The MCP endpoint end to end: the challenge without a token, the protected
 //! resource metadata, the origin check, the list of applications whose
-//! tokens are accepted, and tools running as the token's member.
+//! tokens are accepted, the tools a member is listed, and tools running as
+//! the token's member.
 //!
 //! Needs PostgreSQL (`DATABASE_URL`; the test gets a fresh database), Redis
 //! (`REDIS_URL`, default `redis://127.0.0.1:6379`) and Iggy (`IGGY_URL`,
@@ -10,6 +11,7 @@
 //! One test function only: configuration is cached in the Redis every test
 //! database shares, so only one test may write `@mcp/server`.
 
+use ai_toolset::Toolsets;
 use auth::services::authenticate::Authenticator;
 use auth::services::secret::ServiceAccountSecretService;
 use auth::services::session::{CreateSession, SessionService};
@@ -96,7 +98,11 @@ async fn env(pool: PgPool) -> Env {
     let db = membership_db(Db::new(PgSource::new(pool.clone())), redis.clone());
     PermissionSyncService::new(db.clone())
         .process(SyncPermissions {
-            specs: membership::permissions::PERMISSIONS.to_vec(),
+            specs: membership::permissions::PERMISSIONS
+                .iter()
+                .chain(connection::permissions::PERMISSIONS)
+                .copied()
+                .collect(),
         })
         .await
         .unwrap();
@@ -128,17 +134,25 @@ async fn env(pool: PgPool) -> Env {
         access.clone(),
         claims,
     );
+    let toolsets = Toolsets::new(vec![
+        Arc::new(membership::ai::Directory::new(
+            MemberService::new(db.clone(), publisher.clone(), config.clone()),
+            GroupService::new(db, publisher.clone(), resolver.clone()),
+            resolver.clone(),
+        )),
+        Arc::new(connection::ai::Applications::new(
+            ApplicationService::new(pg(), publisher, config.clone(), access.clone()),
+            secrets,
+            resolver,
+        )),
+    ]);
     let router = McpHttp::new(
         McpAccessService::new(
             config.clone(),
             tokens.clone(),
-            OidcMetadataService::new(config.clone(), redis.clone(), keys),
+            OidcMetadataService::new(config, redis.clone(), keys),
         ),
-        MemberService::new(db.clone(), publisher.clone(), config.clone()),
-        GroupService::new(db, publisher.clone(), resolver.clone()),
-        ApplicationService::new(pg(), publisher, config, access.clone()),
-        secrets,
-        resolver,
+        &toolsets,
     )
     .router(CancellationToken::new());
     Env {
@@ -170,6 +184,21 @@ async fn member(pool: &PgPool, username: &str) -> MemberId {
     .await
     .unwrap();
     MemberId(id)
+}
+
+/// Make `member` root.
+async fn make_root(pool: &PgPool, member: MemberId) {
+    sqlx::query(
+        r#"INSERT INTO "membership"."organization_role_grant"
+               ("id", "role_id", "role_kind", "subject_id", "subject_kind")
+           SELECT $1, "id", "kind", $3, 'member' FROM "membership"."role" WHERE "id" = $2::uuid"#,
+    )
+    .bind(Uuid::now_v7())
+    .bind("00000000-0000-7000-8000-000000000001")
+    .bind(member.0)
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 /// A public OIDC client, as an administrator registers one for an MCP
@@ -339,17 +368,21 @@ async fn the_endpoint_admits_tokens_of_listed_applications_only(pool: PgPool) {
     let env = env(pool).await;
     let alice = member(&env.pool, "alice").await;
     let bob = member(&env.pool, "bob").await;
+    let admin = member(&env.pool, "admin").await;
     // Before anything asks the resolver about them: it caches what it loads.
+    make_root(&env.pool, admin).await;
     let family = group(&env.pool, "family", &[alice, bob]).await;
     let others = group(&env.pool, "others", &[bob]).await;
     let listed = application(&env, alice).await;
     let unlisted = application(&env, alice).await;
+    let admins = application(&env, admin).await;
     let listed_token = access_token(&env, listed, alice).await;
     let unlisted_token = access_token(&env, unlisted, alice).await;
+    let admin_token = access_token(&env, admins, admin).await;
     env.config
         .process(UpdateConfig {
             value: McpServerConfig {
-                clients: vec![listed.0],
+                clients: vec![listed.0, admins.0],
                 ..McpServerConfig::default()
             },
             by: None,
@@ -392,15 +425,26 @@ async fn the_endpoint_admits_tokens_of_listed_applications_only(pool: PgPool) {
     assert!(challenge(&response).contains(r#"error="invalid_token""#));
     assert!(challenge(&response).contains(METADATA_URL));
 
-    // A token of a listed one reaches the tools.
+    // A token of a listed one reaches the tools its member may use: alice
+    // holds no permission on the registry, so none of its tools.
     let response = post(&env, Some(&listed_token), &list).await;
     assert_eq!(response.status(), StatusCode::OK);
     let tools = text(response).await;
-    assert!(tools.contains(r#""list_applications""#), "{tools}");
-    assert!(tools.contains(r#""list_group_members""#), "{tools}");
+    assert!(tools.contains(r#""directory_group_members""#), "{tools}");
+    assert!(!tools.contains(r#""applications_"#), "{tools}");
+
+    // Root is listed the registry's tools, and no tool about the members of
+    // its groups: it is in none.
+    let tools = text(post(&env, Some(&admin_token), &list).await).await;
+    assert!(tools.contains(r#""applications_list""#), "{tools}");
+    assert!(tools.contains(r#""applications_rotate_secret""#), "{tools}");
+    assert!(!tools.contains(r#""directory_group_members""#), "{tools}");
+    let registry = call(&env, &admin_token, "applications_list", json!({})).await;
+    let applications = registry["structuredContent"]["applications"].as_array();
+    assert_eq!(applications.map(Vec::len), Some(3), "{registry}");
 
     // And they run as its member.
-    let whoami = call(&env, &listed_token, "whoami", json!({})).await;
+    let whoami = call(&env, &listed_token, "directory_me", json!({})).await;
     assert_eq!(
         whoami["structuredContent"],
         json!({
@@ -413,7 +457,7 @@ async fn the_endpoint_admits_tokens_of_listed_applications_only(pool: PgPool) {
 
     // A member sees the members of its own groups, and of no other.
     let arguments = json!({"group_id": family.to_string()});
-    let members = call(&env, &listed_token, "list_group_members", arguments).await;
+    let members = call(&env, &listed_token, "directory_group_members", arguments).await;
     let mut usernames: Vec<&str> = members["structuredContent"]["members"]
         .as_array()
         .unwrap()
@@ -423,12 +467,12 @@ async fn the_endpoint_admits_tokens_of_listed_applications_only(pool: PgPool) {
     usernames.sort_unstable();
     assert_eq!(usernames, ["alice", "bob"], "{members}");
     let arguments = json!({"group_id": others.to_string()});
-    let denied = call(&env, &listed_token, "list_group_members", arguments).await;
+    let denied = call(&env, &listed_token, "directory_group_members", arguments).await;
     assert_eq!(denied["isError"], true, "{denied}");
     assert_eq!(denied["content"][0]["text"], "permission denied");
 
-    // Without the permission, the registry is closed to it.
-    let denied = call(&env, &listed_token, "list_applications", json!({})).await;
+    // A tool the list left out is still refused by its own permission proof.
+    let denied = call(&env, &listed_token, "applications_list", json!({})).await;
     assert_eq!(denied["isError"], true, "{denied}");
     assert_eq!(denied["content"][0]["text"], "permission denied");
 }

@@ -1,201 +1,25 @@
-//! The arguments and results of the tools, and their conversions from and
-//! to the domain types of the services. They mirror the wire types of the
-//! gRPC API field for field; IDs are UUID strings and times RFC 3339 UTC
+//! The arguments and results of the operations, and their conversions from
+//! and to the domain types of the services. They mirror the wire types of
+//! the gRPC API field for field; IDs are UUID strings and times RFC 3339 UTC
 //! strings.
 
+use crate::entities::db::client_secret::ClientSecretEntity;
+use crate::entities::db::oidc_client::{self, OidcClientEntity};
+use crate::entities::db::saml_attribute::{self, SamlAttributeEntity};
+use crate::entities::db::saml_service_provider::{self, SamlServiceProviderEntity};
+use crate::services::application::{ApplicationView, ProtocolView};
+use crate::services::oidc_metadata::ProviderEndpoints;
+use crate::services::spec::{OidcClientSpec, ProtocolSpec, ProxySpec, SamlAttributeSpec, SamlSpec};
+use ai_toolset::ToolError;
+use base::ai::{id, rfc3339};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use connection::entities::db::client_secret::ClientSecretEntity;
-use connection::entities::db::oidc_client::{self, OidcClientEntity};
-use connection::entities::db::saml_attribute::{self, SamlAttributeEntity};
-use connection::entities::db::saml_service_provider::{self, SamlServiceProviderEntity};
-use connection::services::application::{ApplicationView, ProtocolView};
-use connection::services::oidc_metadata::ProviderEndpoints;
-use connection::services::spec::{
-    OidcClientSpec, ProtocolSpec, ProxySpec, SamlAttributeSpec, SamlSpec,
-};
-use membership::services::group::{GroupMembershipView, SubjectGroupsView};
-use membership::services::member::MemberView;
-use membership::services::page::Page;
-use rebac::Subject;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use time::PrimitiveDateTime;
-use time::format_description::well_known::Rfc3339;
-use uuid::Uuid;
-
-/// An ID string.
-pub fn id(text: &str) -> Result<Uuid, String> {
-    Uuid::parse_str(text).map_err(|_| "invalid ID".to_owned())
-}
-
-/// A stored UTC time, as the results carry it.
-fn rfc3339(at: PrimitiveDateTime) -> String {
-    at.assume_utc().format(&Rfc3339).unwrap_or_default()
-}
 
 /// A stored lifetime as the results carry it; lifetimes are positive.
 fn secs(value: i32) -> u32 {
     u32::try_from(value).unwrap_or(0)
-}
-
-/// The signed-in member.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct Whoami {
-    pub member_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub username: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub display_name: Option<String>,
-    /// Unset: the site default.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub locale: Option<String>,
-    /// An absolute `https` URL of the member's picture.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub avatar_url: Option<String>,
-    /// `YYYY-MM-DD`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub birthday: Option<String>,
-}
-
-impl From<MemberView> for Whoami {
-    fn from(member: MemberView) -> Self {
-        Self {
-            member_id: member.id.0.to_string(),
-            username: member.username,
-            display_name: member.display_name,
-            locale: member.locale,
-            avatar_url: member.avatar_url,
-            birthday: member.birthday.map(|birthday| birthday.to_string()),
-        }
-    }
-}
-
-/// The caller's groups.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct MyGroups {
-    /// The direct memberships, whatever their validity windows.
-    pub groups: Vec<MyGroup>,
-    /// Every group the caller counts as a member of now: those of the
-    /// memberships open now, and every group above them.
-    pub effective_group_ids: Vec<String>,
-}
-
-/// A direct membership of the caller.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct MyGroup {
-    pub group_id: String,
-    pub slug: String,
-    pub name: String,
-    /// When the membership starts to count; unset: it always has.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub valid_from: Option<String>,
-    /// When the membership stops counting; unset: never.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub valid_until: Option<String>,
-}
-
-impl From<SubjectGroupsView> for MyGroups {
-    fn from(view: SubjectGroupsView) -> Self {
-        Self {
-            groups: view
-                .direct
-                .into_iter()
-                .map(|membership| {
-                    let (slug, name) = membership
-                        .names
-                        .map(|names| (names.group_slug, names.group_name))
-                        .unwrap_or_default();
-                    MyGroup {
-                        group_id: membership.group_id.0.to_string(),
-                        slug,
-                        name,
-                        valid_from: membership.window.from.map(rfc3339),
-                        valid_until: membership.window.until.map(rfc3339),
-                    }
-                })
-                .collect(),
-            effective_group_ids: view
-                .effective
-                .into_iter()
-                .map(|group| group.0.to_string())
-                .collect(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
-pub struct ListGroupMembersArgs {
-    /// The ID of a group the caller is a member of.
-    pub group_id: String,
-    /// At most 200; unset: 50.
-    pub page_size: Option<u32>,
-    /// The `next` of the previous page; unset: the first page.
-    pub after: Option<String>,
-}
-
-/// A page of a group's direct memberships.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct GroupMembers {
-    pub members: Vec<GroupMember>,
-    /// The `after` of the next page; unset on the last page.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub next: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum SubjectKind {
-    Member,
-    ServiceAccount,
-}
-
-/// A direct membership of a group.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct GroupMember {
-    pub subject_kind: SubjectKind,
-    pub subject_id: String,
-    /// Unset while an invited member has not picked one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub username: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub display_name: Option<String>,
-    /// When the membership starts to count; unset: it always has.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub valid_from: Option<String>,
-    /// When the membership stops counting; unset: never.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub valid_until: Option<String>,
-}
-
-impl From<Page<GroupMembershipView>> for GroupMembers {
-    fn from(page: Page<GroupMembershipView>) -> Self {
-        Self {
-            next: page.next.map(|id| id.to_string()),
-            members: page
-                .items
-                .into_iter()
-                .map(|membership| {
-                    let (subject_kind, subject_id) = match membership.subject {
-                        Subject::Member(id) => (SubjectKind::Member, id),
-                        Subject::ServiceAccount(id) => (SubjectKind::ServiceAccount, id),
-                    };
-                    let (username, display_name) = membership
-                        .names
-                        .map(|names| (names.username, names.display_name))
-                        .unwrap_or_default();
-                    GroupMember {
-                        subject_kind,
-                        subject_id: subject_id.to_string(),
-                        username,
-                        display_name,
-                        valid_from: membership.window.from.map(rfc3339),
-                        valid_until: membership.window.until.map(rfc3339),
-                    }
-                })
-                .collect(),
-        }
-    }
 }
 
 /// Where relying parties and reverse proxies find this provider.
@@ -417,7 +241,7 @@ pub struct OidcSettings {
     pub jwt_access_tokens: bool,
 }
 
-fn oidc_spec(oidc: OidcSettings) -> Result<OidcClientSpec, String> {
+fn oidc_spec(oidc: OidcSettings) -> Result<OidcClientSpec, ToolError> {
     let group_filter = oidc
         .group_filter
         .iter()
@@ -506,12 +330,12 @@ pub fn protocol(
     oidc: Option<OidcSettings>,
     proxy: Option<ProxySettings>,
     saml: Option<SamlSettings>,
-) -> Result<ProtocolSpec, String> {
+) -> Result<ProtocolSpec, ToolError> {
     match (oidc, proxy, saml) {
         (Some(oidc), None, None) => Ok(ProtocolSpec::Oidc(oidc_spec(oidc)?)),
         (None, Some(proxy), None) => Ok(ProtocolSpec::Proxy(ProxySpec { hosts: proxy.hosts })),
         (None, None, Some(saml)) => Ok(ProtocolSpec::Saml(saml_spec(saml))),
-        _ => Err("give exactly one of oidc, proxy and saml".to_owned()),
+        _ => Err(ToolError::new("give exactly one of oidc, proxy and saml")),
     }
 }
 

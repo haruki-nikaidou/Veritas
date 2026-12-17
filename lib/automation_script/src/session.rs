@@ -11,7 +11,7 @@ use boa_engine::{
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use crate::host::HostObject;
+use crate::host::{HostObject, describe};
 
 /// What one session may use.
 #[derive(Debug, Clone, Copy)]
@@ -194,6 +194,11 @@ fn register(context: &mut Context, hosts: &[Arc<dyn HostObject>]) -> JsResult<()
     }
     let console = console.build();
     context.register_global_property(JsString::from("console"), console, Attribute::all())?;
+    context.register_global_builtin_callable(
+        JsString::from("describe"),
+        1,
+        NativeFunction::from_copy_closure(describe_global),
+    )?;
     Ok(())
 }
 
@@ -238,6 +243,27 @@ fn call_host(
 
 fn js_error(message: impl Into<std::borrow::Cow<'static, str>>) -> JsError {
     JsNativeError::error().with_message(message).into()
+}
+
+/// `describe(name)`: the reference of the host object `name`, or of its
+/// method `object.method`. It reads what the objects say about themselves,
+/// so it is no host call.
+fn describe_global(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    let Some(name) = args.first().and_then(JsValue::as_string) else {
+        return Err(js_error(
+            "describe takes the name of an object or of one of its methods",
+        ));
+    };
+    let name = name.to_std_string_escaped();
+    let reference = STATE.with_borrow(|state| {
+        state
+            .as_ref()
+            .and_then(|state| describe(&state.hosts, &name))
+    });
+    match reference {
+        Some(reference) => JsValue::from_json(&reference, context),
+        None => Err(js_error(format!("nothing is named `{name}`"))),
+    }
 }
 
 fn console_line(_: &JsValue, args: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
@@ -308,7 +334,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::host::{HostError, HostFuture, MethodSpec, api_reference};
+    use crate::host::{HostError, HostFuture, MethodSpec, api_index};
 
     struct Echo;
 
@@ -422,15 +448,55 @@ mod tests {
         assert_eq!(output.value, json!(3));
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn describe_documents_an_object_or_one_method() {
+        let session = session();
+        assert_eq!(
+            value(&session, "describe('echo.say')").await,
+            json!({
+                "method": "echo.say",
+                "description": "Says x",
+                "args": {"type": "object"},
+            })
+        );
+        assert_eq!(
+            value(&session, "describe('echo')").await,
+            json!({
+                "object": "echo",
+                "description": "Echoes",
+                "methods": [
+                    {"method": "echo.say", "description": "Says x", "args": {"type": "object"}},
+                    {"method": "echo.fail", "description": "Fails", "args": null},
+                ],
+            })
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn describe_throws_for_a_name_nothing_has() {
+        let session = session();
+        assert_eq!(
+            value(
+                &session,
+                "['echo.nope', 'nope', undefined].map(name => { \
+                     try { describe(name) } catch (e) { return e.message } \
+                 })"
+            )
+            .await,
+            json!([
+                "nothing is named `echo.nope`",
+                "nothing is named `nope`",
+                "describe takes the name of an object or of one of its methods",
+            ])
+        );
+    }
+
     #[test]
-    fn api_reference_lists_methods() {
+    fn the_index_names_each_objects_calls_without_their_schemas() {
         let hosts: Vec<Arc<dyn HostObject>> = vec![Arc::new(Echo)];
         assert_eq!(
-            api_reference(&hosts),
-            "## echo — Echoes\n\
-             - echo.say(args): Says x\n  \
-             args schema: {\"type\":\"object\"}\n\
-             - echo.fail(): Fails\n"
+            api_index(&hosts),
+            "- echo: Echoes Methods: say(args), fail()\n"
         );
     }
 }
