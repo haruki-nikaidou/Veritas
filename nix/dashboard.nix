@@ -61,7 +61,7 @@ let
     dontFixup = true;
 
     outputHashMode = "recursive";
-    outputHash = "sha256-e1z7+JuLj6mDsIsW3JT+04CSZktR4McHYpJIL68qdC4=";
+    outputHash = "sha256-gLiTurLosxS/yDWhtFnW0ceK239TGsbYE9MA/VeCto8=";
   };
 
   # project.inlang/settings.json loads inlang's plugins from jsDelivr, which
