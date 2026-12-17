@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { IconSparkles } from '@tabler/icons-svelte';
 	import { formatDate } from '#lib/admin.js';
+	import AiModelImport from '#lib/components/ai-model-import.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
@@ -41,6 +42,8 @@
 					return m.ai_model_updated();
 				case 'model_deleted':
 					return m.ai_model_deleted();
+				case 'models_imported':
+					return m.ai_models_imported({ count: result.count });
 				case 'memory':
 					return m.ai_memory_saved();
 				case 'memory_deleted':
@@ -168,6 +171,7 @@
 									{/if}
 								</Card.Description>
 								<Card.Action class="flex flex-wrap justify-end gap-2">
+									<AiModelImport providerId={provider.id} vendor={provider.vendor} />
 									<FormDialog
 										action="?/create_model"
 										label={m.ai_model_create()}

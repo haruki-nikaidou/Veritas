@@ -22,6 +22,17 @@ service ProviderService {
   rpc CreateModel(CreateModelRequest) returns (Model);
   rpc UpdateModel(UpdateModelRequest) returns (Model);
   rpc DeleteModel(DeleteModelRequest) returns (DeleteModelResponse);
+  // The models the provider lists that can call tools, by model ID, with
+  // what rig's model catalog knows of them. Adds nothing. `UNAVAILABLE`: the
+  // provider can't be reached or refuses its key.
+  rpc ScanModels(ScanModelsRequest) returns (ScanModelsResponse);
+  // Adds the scanned models `models` names, at the catalog's prices, each
+  // named `display_name_prefix` followed by its scanned name. A model the
+  // catalog doesn't price is added disabled, at price 0; one the provider
+  // has already is skipped. `INVALID_ARGUMENT`: no model, one the scan
+  // doesn't list, or a name over 128 characters. `UNAVAILABLE` as
+  // `ScanModels`.
+  rpc ImportModels(ImportModelsRequest) returns (ImportModelsResponse);
 }
 
 message Provider {
@@ -90,3 +101,31 @@ message UpdateModelRequest {
 
 message DeleteModelRequest { string id = 1; }
 message DeleteModelResponse {}
+
+message ScanModelsRequest { string provider_id = 1; }
+message ScanModelsResponse { repeated ModelCandidate models = 1; } // by model ID
+
+// A model the provider lists, as an import offers it.
+message ModelCandidate {
+  string model = 1; // the vendor's model ID
+  string display_name = 2; // the catalog's name, else the provider's, else the model ID
+  ModelPrices prices = 3; // unset: the catalog doesn't price it
+  bool deprecated = 4; // the catalog marks it deprecated
+  bool added = 5; // the provider has it already
+}
+
+// Micro-USD (1e-6 USD) per million tokens, never negative.
+message ModelPrices {
+  int64 input_price = 1;
+  int64 output_price = 2;
+  int64 cached_input_price = 3;
+  int64 cache_write_price = 4;
+}
+
+message ImportModelsRequest {
+  string provider_id = 1;
+  repeated string models = 2; // model IDs from ScanModels
+  string display_name_prefix = 3; // tells apart models of the same name from other providers
+  bool enabled = 4;
+}
+message ImportModelsResponse { repeated Model models = 1; } // the models added, by model ID

@@ -2,10 +2,10 @@
 //! rig with the provider's own key.
 
 use crate::entities::db::model::FindModel;
-use crate::entities::db::provider::{FindProvider, ProviderEntity};
+use crate::entities::db::provider::FindProvider;
 use crate::error::Error;
+use crate::services::provider_api_key;
 use crate::utils::cost::Prices;
-use anyhow::anyhow;
 use kanau::processor::Processor;
 use rig::DynModel;
 use rig::catalog::Catalog;
@@ -61,26 +61,6 @@ impl ModelGateway {
     }
 }
 
-/// The key of `provider`, decrypted with `key`; a missing key or a
-/// ciphertext under another key is a configuration error.
-fn api_key(key: Option<&Key256>, provider: &ProviderEntity) -> Result<String, Error> {
-    let key = key.ok_or_else(|| {
-        base::Error::BusinessPanic(anyhow!(
-            "MAILER_SECRET_KEY is unset; it is needed to decrypt AI provider API keys"
-        ))
-    })?;
-    let plain = provider
-        .api_key_encrypted
-        .decrypt(key, &provider.id.api_key_associated_data())
-        .map_err(|error| {
-            base::Error::BusinessPanic(anyhow!(
-                "the API key of AI provider {} does not decrypt: {error}",
-                provider.id.0
-            ))
-        })?;
-    Ok(plain.as_str().to_owned())
-}
-
 /// Model `model` connected, or [`Error::NoModel`] when it is `None`, gone
 /// or disabled.
 pub struct ResolveModel {
@@ -109,7 +89,8 @@ impl Processor<ResolveModel> for ModelGateway {
             })
             .await?
             .ok_or(Error::NoModel)?;
-        let mut options = ConnectOptions::new().api_key(api_key(secret_key.as_deref(), &provider)?);
+        let mut options =
+            ConnectOptions::new().api_key(provider_api_key(secret_key.as_deref(), &provider)?);
         if let Some(url) = &provider.base_url {
             options = options.base_url(url.as_str());
         }

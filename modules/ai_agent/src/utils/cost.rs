@@ -4,6 +4,7 @@
 //! price `p` costs `p` pico-USD, and `p / 1000` nano-USD. Costs are kept in
 //! nano-USD (1e-9 USD), budgets in micro-USD.
 
+use rig::catalog::Pricing;
 use rig::completion::Usage;
 
 /// A model's prices, in micro-USD per million tokens.
@@ -76,6 +77,28 @@ pub fn within_budget(spent_nano_usd: u64, budget_micro_usd: u64) -> bool {
     spent_nano_usd < budget_micro_usd.saturating_mul(1000)
 }
 
+/// `pricing`, rig's catalog prices in USD per million tokens, as
+/// [`Prices`]. A cache price the catalog doesn't know is the input price.
+/// `None` when a price is negative, not a number, or beyond what the table
+/// stores.
+pub fn catalog_prices(pricing: &Pricing) -> Option<Prices> {
+    let input = micro_usd(pricing.input)?;
+    Some(Prices {
+        input,
+        output: micro_usd(pricing.output)?,
+        cached_input: pricing.cache_read.map_or(Some(input), micro_usd)?,
+        cache_write: pricing.cache_write.map_or(Some(input), micro_usd)?,
+    })
+}
+
+/// `usd` in micro-USD, rounded; `None` outside 0 to `i64::MAX`.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn micro_usd(usd: f64) -> Option<u64> {
+    let micro = (usd * 1_000_000.0).round();
+    // `i64::MAX as f64` is 2^63, one past the range, so `<` keeps it out.
+    (micro >= 0.0 && micro < i64::MAX as f64).then_some(micro as u64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,5 +161,40 @@ mod tests {
         };
         assert_eq!(cost_nano_usd(&tokens, &prices), u64::MAX);
         assert!(within_budget(u64::MAX - 1, u64::MAX));
+    }
+
+    #[test]
+    fn catalog_prices_are_micro_usd_with_input_for_unknown_cache_prices() {
+        let pricing = Pricing::new(1.25, 10.0).with_cache_read(0.125);
+        assert_eq!(
+            catalog_prices(&pricing),
+            Some(Prices {
+                input: 1_250_000,
+                output: 10_000_000,
+                cached_input: 125_000,
+                cache_write: 1_250_000,
+            })
+        );
+    }
+
+    #[test]
+    fn catalog_prices_round_to_the_micro_usd() {
+        let pricing = Pricing::new(0.000_000_4, 0.000_000_6);
+        assert_eq!(
+            catalog_prices(&pricing).map(|prices| (prices.input, prices.output)),
+            Some((0, 1))
+        );
+    }
+
+    #[test]
+    fn catalog_prices_the_table_cannot_store_are_none() {
+        assert_eq!(catalog_prices(&Pricing::new(-1.0, 1.0)), None);
+        assert_eq!(catalog_prices(&Pricing::new(1.0, f64::NAN)), None);
+        assert_eq!(catalog_prices(&Pricing::new(1.0, f64::INFINITY)), None);
+        assert_eq!(catalog_prices(&Pricing::new(1.0, 1e13)), None);
+        assert_eq!(
+            catalog_prices(&Pricing::new(1.0, 1.0).with_cache_write(-0.5)),
+            None
+        );
     }
 }

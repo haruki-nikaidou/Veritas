@@ -76,6 +76,14 @@ console like any other.
    four prices in USD per million tokens (input, output, cached input and
    cache writes). Costs are computed from these prices, never from what the
    provider reports; a model with every price at 0 is free.
+
+   **Import models** saves the typing: it asks the provider for the models
+   it offers that can call tools, and adds the checked ones with their
+   prices from rig's model catalog. Each name gets a prefix, the vendor's
+   by default, so the same model from two providers can be told apart. A
+   model the catalog has no price for is added disabled at $0: set its
+   prices before enabling it. A catalog price for cached input or cache
+   writes that is unknown is the input price.
 5. On **System**, pick the default model.
 6. On **Spend**, set the default monthly budget, and grant `ai_agent.use`
    to the members who should use AI.

@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { ProviderServiceDefinition } from 'app-protobuf/ai_agent/api/provider';
 import { SettingsServiceDefinition } from 'app-protobuf/ai_agent/api/settings';
+import { ClientError, Status } from 'grpc-client';
 import { can } from '#lib/abilities.js';
 import type { FormError } from '#lib/form-error.js';
 import { usdInputToMicro } from '#lib/money.js';
@@ -145,6 +146,28 @@ export const actions = {
 			await locals.grpc.api(ProviderServiceDefinition).deleteModel({ id });
 			return { done: 'model_deleted' as const };
 		});
+	},
+	/**
+	 * Add the checked models a provider lists, each named the prefix (kept
+	 * as entered) followed by its name; one rig's catalog doesn't price is
+	 * added disabled.
+	 */
+	import_models: async ({ locals, request }) => {
+		const data = await request.formData();
+		try {
+			const { models } = await locals.grpc.api(ProviderServiceDefinition).importModels({
+				providerId: field(data, 'provider_id'),
+				models: data.getAll('model').filter((model) => typeof model === 'string'),
+				displayNamePrefix: field(data, 'display_name_prefix'),
+				enabled: data.has('enabled')
+			});
+			return { done: 'models_imported' as const, count: models.length };
+		} catch (e) {
+			if (e instanceof ClientError && e.code === Status.UNAVAILABLE) {
+				return fail(502, { error: 'unavailable' } satisfies FormError);
+			}
+			return refusedForm(e);
+		}
 	},
 	/** Point memory at a Hindsight server; an empty API key keeps the current one. */
 	memory: async ({ locals, request }) => {

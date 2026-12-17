@@ -5,8 +5,9 @@ use crate::entities::db::model::ModelEntity;
 use crate::entities::db::provider::ProviderId;
 use crate::services::ManageRule;
 use crate::services::provider::{
-    CreateModel, CreateProvider, DeleteModel, DeleteProvider, ListProviders, ListVendors,
-    ProviderService, ProviderView, UpdateModel, UpdateProvider,
+    CreateModel, CreateProvider, DeleteModel, DeleteProvider, ImportModels, ListProviders,
+    ListVendors, ModelCandidate, ProviderService, ProviderView, ScanModels, UpdateModel,
+    UpdateProvider,
 };
 use crate::utils::cost::Prices;
 use app_protobuf::ai_agent::api as pb;
@@ -58,6 +59,26 @@ fn provider(view: ProviderView) -> pb::Provider {
         models: view.models.into_iter().map(model).collect(),
         created_at: Some(timestamp(view.created_at)),
         updated_at: Some(timestamp(view.updated_at)),
+    }
+}
+
+/// A price as the API carries it; prices over `i64::MAX` don't occur.
+fn price(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+fn candidate(candidate: ModelCandidate) -> pb::ModelCandidate {
+    pb::ModelCandidate {
+        model: candidate.model,
+        display_name: candidate.display_name,
+        prices: candidate.prices.map(|prices| pb::ModelPrices {
+            input_price: price(prices.input),
+            output_price: price(prices.output),
+            cached_input_price: price(prices.cached_input),
+            cache_write_price: price(prices.cache_write),
+        }),
+        deprecated: candidate.deprecated,
+        added: candidate.added,
     }
 }
 
@@ -230,5 +251,46 @@ impl ProviderApi for ProviderRpc {
         let guard = guard::<_, ManageRule>(&self.resolver, caller, Organization).await?;
         self.providers.process(DeleteModel { guard, id }).await?;
         Ok(Response::new(pb::DeleteModelResponse {}))
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn scan_models(
+        &self,
+        request: Request<pb::ScanModelsRequest>,
+    ) -> Result<Response<pb::ScanModelsResponse>, Status> {
+        let caller = base::rpc::caller(&request)?;
+        let provider = ProviderId(uuid(&request.get_ref().provider_id)?);
+        let guard = guard::<_, ManageRule>(&self.resolver, caller, Organization).await?;
+        let models = self
+            .providers
+            .process(ScanModels { guard, provider })
+            .await?;
+        Ok(Response::new(pb::ScanModelsResponse {
+            models: models.into_iter().map(candidate).collect(),
+        }))
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn import_models(
+        &self,
+        request: Request<pb::ImportModelsRequest>,
+    ) -> Result<Response<pb::ImportModelsResponse>, Status> {
+        let caller = base::rpc::caller(&request)?;
+        let body = request.into_inner();
+        let provider = ProviderId(uuid(&body.provider_id)?);
+        let guard = guard::<_, ManageRule>(&self.resolver, caller, Organization).await?;
+        let models = self
+            .providers
+            .process(ImportModels {
+                guard,
+                provider,
+                models: body.models,
+                display_name_prefix: body.display_name_prefix,
+                enabled: body.enabled,
+            })
+            .await?;
+        Ok(Response::new(pb::ImportModelsResponse {
+            models: models.into_iter().map(model).collect(),
+        }))
     }
 }

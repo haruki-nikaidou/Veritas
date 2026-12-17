@@ -104,6 +104,51 @@ export interface DeleteModelRequest {
 export interface DeleteModelResponse {
 }
 
+export interface ScanModelsRequest {
+  providerId: string;
+}
+
+export interface ScanModelsResponse {
+  models: ModelCandidate[];
+}
+
+/** A model the provider lists, as an import offers it. */
+export interface ModelCandidate {
+  /** the vendor's model ID */
+  model: string;
+  /** the catalog's name, else the provider's, else the model ID */
+  displayName: string;
+  /** unset: the catalog doesn't price it */
+  prices:
+    | ModelPrices
+    | undefined;
+  /** the catalog marks it deprecated */
+  deprecated: boolean;
+  /** the provider has it already */
+  added: boolean;
+}
+
+/** Micro-USD (1e-6 USD) per million tokens, never negative. */
+export interface ModelPrices {
+  inputPrice: bigint;
+  outputPrice: bigint;
+  cachedInputPrice: bigint;
+  cacheWritePrice: bigint;
+}
+
+export interface ImportModelsRequest {
+  providerId: string;
+  /** model IDs from ScanModels */
+  models: string[];
+  /** tells apart models of the same name from other providers */
+  displayNamePrefix: string;
+  enabled: boolean;
+}
+
+export interface ImportModelsResponse {
+  models: Model[];
+}
+
 function createBaseProvider(): Provider {
   return { id: "", vendor: "", baseUrl: undefined, models: [], createdAt: undefined, updatedAt: undefined };
 }
@@ -1537,6 +1582,578 @@ export const DeleteModelResponse: MessageFns<DeleteModelResponse> = {
   },
 };
 
+function createBaseScanModelsRequest(): ScanModelsRequest {
+  return { providerId: "" };
+}
+
+export const ScanModelsRequest: MessageFns<ScanModelsRequest> = {
+  encode(message: ScanModelsRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.providerId !== "") {
+      writer.uint32(10).string(message.providerId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ScanModelsRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseScanModelsRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ScanModelsRequest {
+    return {
+      providerId: isSet(object.providerId)
+        ? globalThis.String(object.providerId)
+        : isSet(object.provider_id)
+        ? globalThis.String(object.provider_id)
+        : "",
+    };
+  },
+
+  toJSON(message: ScanModelsRequest): unknown {
+    const obj: any = {};
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ScanModelsRequest>): ScanModelsRequest {
+    return ScanModelsRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ScanModelsRequest>): ScanModelsRequest {
+    const message = createBaseScanModelsRequest();
+    message.providerId = object.providerId ?? "";
+    return message;
+  },
+};
+
+function createBaseScanModelsResponse(): ScanModelsResponse {
+  return { models: [] };
+}
+
+export const ScanModelsResponse: MessageFns<ScanModelsResponse> = {
+  encode(message: ScanModelsResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    for (const v of message.models) {
+      ModelCandidate.encode(v!, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ScanModelsResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseScanModelsResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.models.push(ModelCandidate.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ScanModelsResponse {
+    return {
+      models: globalThis.Array.isArray(object?.models) ? object.models.map((e: any) => ModelCandidate.fromJSON(e)) : [],
+    };
+  },
+
+  toJSON(message: ScanModelsResponse): unknown {
+    const obj: any = {};
+    if (message.models?.length) {
+      obj.models = message.models.map((e) => ModelCandidate.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ScanModelsResponse>): ScanModelsResponse {
+    return ScanModelsResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ScanModelsResponse>): ScanModelsResponse {
+    const message = createBaseScanModelsResponse();
+    message.models = object.models?.map((e) => ModelCandidate.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseModelCandidate(): ModelCandidate {
+  return { model: "", displayName: "", prices: undefined, deprecated: false, added: false };
+}
+
+export const ModelCandidate: MessageFns<ModelCandidate> = {
+  encode(message: ModelCandidate, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.model !== "") {
+      writer.uint32(10).string(message.model);
+    }
+    if (message.displayName !== "") {
+      writer.uint32(18).string(message.displayName);
+    }
+    if (message.prices !== undefined) {
+      ModelPrices.encode(message.prices, writer.uint32(26).fork()).join();
+    }
+    if (message.deprecated !== false) {
+      writer.uint32(32).bool(message.deprecated);
+    }
+    if (message.added !== false) {
+      writer.uint32(40).bool(message.added);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ModelCandidate {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseModelCandidate();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.model = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.displayName = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.prices = ModelPrices.decode(reader, reader.uint32());
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.deprecated = reader.bool();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.added = reader.bool();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ModelCandidate {
+    return {
+      model: isSet(object.model) ? globalThis.String(object.model) : "",
+      displayName: isSet(object.displayName)
+        ? globalThis.String(object.displayName)
+        : isSet(object.display_name)
+        ? globalThis.String(object.display_name)
+        : "",
+      prices: isSet(object.prices) ? ModelPrices.fromJSON(object.prices) : undefined,
+      deprecated: isSet(object.deprecated) ? globalThis.Boolean(object.deprecated) : false,
+      added: isSet(object.added) ? globalThis.Boolean(object.added) : false,
+    };
+  },
+
+  toJSON(message: ModelCandidate): unknown {
+    const obj: any = {};
+    if (message.model !== "") {
+      obj.model = message.model;
+    }
+    if (message.displayName !== "") {
+      obj.displayName = message.displayName;
+    }
+    if (message.prices !== undefined) {
+      obj.prices = ModelPrices.toJSON(message.prices);
+    }
+    if (message.deprecated !== false) {
+      obj.deprecated = message.deprecated;
+    }
+    if (message.added !== false) {
+      obj.added = message.added;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ModelCandidate>): ModelCandidate {
+    return ModelCandidate.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ModelCandidate>): ModelCandidate {
+    const message = createBaseModelCandidate();
+    message.model = object.model ?? "";
+    message.displayName = object.displayName ?? "";
+    message.prices = (object.prices !== undefined && object.prices !== null)
+      ? ModelPrices.fromPartial(object.prices)
+      : undefined;
+    message.deprecated = object.deprecated ?? false;
+    message.added = object.added ?? false;
+    return message;
+  },
+};
+
+function createBaseModelPrices(): ModelPrices {
+  return { inputPrice: 0n, outputPrice: 0n, cachedInputPrice: 0n, cacheWritePrice: 0n };
+}
+
+export const ModelPrices: MessageFns<ModelPrices> = {
+  encode(message: ModelPrices, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.inputPrice !== 0n) {
+      if (BigInt.asIntN(64, message.inputPrice) !== message.inputPrice) {
+        throw new globalThis.Error("value provided for field message.inputPrice of type int64 too large");
+      }
+      writer.uint32(8).int64(message.inputPrice);
+    }
+    if (message.outputPrice !== 0n) {
+      if (BigInt.asIntN(64, message.outputPrice) !== message.outputPrice) {
+        throw new globalThis.Error("value provided for field message.outputPrice of type int64 too large");
+      }
+      writer.uint32(16).int64(message.outputPrice);
+    }
+    if (message.cachedInputPrice !== 0n) {
+      if (BigInt.asIntN(64, message.cachedInputPrice) !== message.cachedInputPrice) {
+        throw new globalThis.Error("value provided for field message.cachedInputPrice of type int64 too large");
+      }
+      writer.uint32(24).int64(message.cachedInputPrice);
+    }
+    if (message.cacheWritePrice !== 0n) {
+      if (BigInt.asIntN(64, message.cacheWritePrice) !== message.cacheWritePrice) {
+        throw new globalThis.Error("value provided for field message.cacheWritePrice of type int64 too large");
+      }
+      writer.uint32(32).int64(message.cacheWritePrice);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ModelPrices {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseModelPrices();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.inputPrice = reader.int64() as bigint;
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.outputPrice = reader.int64() as bigint;
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.cachedInputPrice = reader.int64() as bigint;
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.cacheWritePrice = reader.int64() as bigint;
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ModelPrices {
+    return {
+      inputPrice: isSet(object.inputPrice)
+        ? BigInt(object.inputPrice)
+        : isSet(object.input_price)
+        ? BigInt(object.input_price)
+        : 0n,
+      outputPrice: isSet(object.outputPrice)
+        ? BigInt(object.outputPrice)
+        : isSet(object.output_price)
+        ? BigInt(object.output_price)
+        : 0n,
+      cachedInputPrice: isSet(object.cachedInputPrice)
+        ? BigInt(object.cachedInputPrice)
+        : isSet(object.cached_input_price)
+        ? BigInt(object.cached_input_price)
+        : 0n,
+      cacheWritePrice: isSet(object.cacheWritePrice)
+        ? BigInt(object.cacheWritePrice)
+        : isSet(object.cache_write_price)
+        ? BigInt(object.cache_write_price)
+        : 0n,
+    };
+  },
+
+  toJSON(message: ModelPrices): unknown {
+    const obj: any = {};
+    if (message.inputPrice !== 0n) {
+      obj.inputPrice = message.inputPrice.toString();
+    }
+    if (message.outputPrice !== 0n) {
+      obj.outputPrice = message.outputPrice.toString();
+    }
+    if (message.cachedInputPrice !== 0n) {
+      obj.cachedInputPrice = message.cachedInputPrice.toString();
+    }
+    if (message.cacheWritePrice !== 0n) {
+      obj.cacheWritePrice = message.cacheWritePrice.toString();
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ModelPrices>): ModelPrices {
+    return ModelPrices.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ModelPrices>): ModelPrices {
+    const message = createBaseModelPrices();
+    message.inputPrice = (object.inputPrice !== undefined && object.inputPrice !== null)
+      ? BigInt(object.inputPrice)
+      : 0n;
+    message.outputPrice = (object.outputPrice !== undefined && object.outputPrice !== null)
+      ? BigInt(object.outputPrice)
+      : 0n;
+    message.cachedInputPrice = (object.cachedInputPrice !== undefined && object.cachedInputPrice !== null)
+      ? BigInt(object.cachedInputPrice)
+      : 0n;
+    message.cacheWritePrice = (object.cacheWritePrice !== undefined && object.cacheWritePrice !== null)
+      ? BigInt(object.cacheWritePrice)
+      : 0n;
+    return message;
+  },
+};
+
+function createBaseImportModelsRequest(): ImportModelsRequest {
+  return { providerId: "", models: [], displayNamePrefix: "", enabled: false };
+}
+
+export const ImportModelsRequest: MessageFns<ImportModelsRequest> = {
+  encode(message: ImportModelsRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.providerId !== "") {
+      writer.uint32(10).string(message.providerId);
+    }
+    for (const v of message.models) {
+      writer.uint32(18).string(v!);
+    }
+    if (message.displayNamePrefix !== "") {
+      writer.uint32(26).string(message.displayNamePrefix);
+    }
+    if (message.enabled !== false) {
+      writer.uint32(32).bool(message.enabled);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ImportModelsRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseImportModelsRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.models.push(reader.string());
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.displayNamePrefix = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.enabled = reader.bool();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ImportModelsRequest {
+    return {
+      providerId: isSet(object.providerId)
+        ? globalThis.String(object.providerId)
+        : isSet(object.provider_id)
+        ? globalThis.String(object.provider_id)
+        : "",
+      models: globalThis.Array.isArray(object?.models) ? object.models.map((e: any) => globalThis.String(e)) : [],
+      displayNamePrefix: isSet(object.displayNamePrefix)
+        ? globalThis.String(object.displayNamePrefix)
+        : isSet(object.display_name_prefix)
+        ? globalThis.String(object.display_name_prefix)
+        : "",
+      enabled: isSet(object.enabled) ? globalThis.Boolean(object.enabled) : false,
+    };
+  },
+
+  toJSON(message: ImportModelsRequest): unknown {
+    const obj: any = {};
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    if (message.models?.length) {
+      obj.models = message.models;
+    }
+    if (message.displayNamePrefix !== "") {
+      obj.displayNamePrefix = message.displayNamePrefix;
+    }
+    if (message.enabled !== false) {
+      obj.enabled = message.enabled;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ImportModelsRequest>): ImportModelsRequest {
+    return ImportModelsRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ImportModelsRequest>): ImportModelsRequest {
+    const message = createBaseImportModelsRequest();
+    message.providerId = object.providerId ?? "";
+    message.models = object.models?.map((e) => e) || [];
+    message.displayNamePrefix = object.displayNamePrefix ?? "";
+    message.enabled = object.enabled ?? false;
+    return message;
+  },
+};
+
+function createBaseImportModelsResponse(): ImportModelsResponse {
+  return { models: [] };
+}
+
+export const ImportModelsResponse: MessageFns<ImportModelsResponse> = {
+  encode(message: ImportModelsResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    for (const v of message.models) {
+      Model.encode(v!, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ImportModelsResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseImportModelsResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.models.push(Model.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ImportModelsResponse {
+    return { models: globalThis.Array.isArray(object?.models) ? object.models.map((e: any) => Model.fromJSON(e)) : [] };
+  },
+
+  toJSON(message: ImportModelsResponse): unknown {
+    const obj: any = {};
+    if (message.models?.length) {
+      obj.models = message.models.map((e) => Model.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ImportModelsResponse>): ImportModelsResponse {
+    return ImportModelsResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ImportModelsResponse>): ImportModelsResponse {
+    const message = createBaseImportModelsResponse();
+    message.models = object.models?.map((e) => Model.fromPartial(e)) || [];
+    return message;
+  },
+};
+
 /**
  * The LLM providers the operator holds accounts with, and the models members
  * may use through them. Every call needs `ai_agent.manage`. API keys are
@@ -1619,6 +2236,35 @@ export const ProviderServiceDefinition = {
       responseStream: false,
       options: {},
     },
+    /**
+     * The models the provider lists that can call tools, by model ID, with
+     * what rig's model catalog knows of them. Adds nothing. `UNAVAILABLE`: the
+     * provider can't be reached or refuses its key.
+     */
+    scanModels: {
+      name: "ScanModels",
+      requestType: ScanModelsRequest as typeof ScanModelsRequest,
+      requestStream: false,
+      responseType: ScanModelsResponse as typeof ScanModelsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * Adds the scanned models `models` names, at the catalog's prices, each
+     * named `display_name_prefix` followed by its scanned name. A model the
+     * catalog doesn't price is added disabled, at price 0; one the provider
+     * has already is skipped. `INVALID_ARGUMENT`: no model, one the scan
+     * doesn't list, or a name over 128 characters. `UNAVAILABLE` as
+     * `ScanModels`.
+     */
+    importModels: {
+      name: "ImportModels",
+      requestType: ImportModelsRequest as typeof ImportModelsRequest,
+      requestStream: false,
+      responseType: ImportModelsResponse as typeof ImportModelsResponse,
+      responseStream: false,
+      options: {},
+    },
   },
 } as const;
 
@@ -1651,6 +2297,27 @@ export interface ProviderServiceImplementation<CallContextExt = {}> {
     request: DeleteModelRequest,
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<DeleteModelResponse>>;
+  /**
+   * The models the provider lists that can call tools, by model ID, with
+   * what rig's model catalog knows of them. Adds nothing. `UNAVAILABLE`: the
+   * provider can't be reached or refuses its key.
+   */
+  scanModels(
+    request: ScanModelsRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<ScanModelsResponse>>;
+  /**
+   * Adds the scanned models `models` names, at the catalog's prices, each
+   * named `display_name_prefix` followed by its scanned name. A model the
+   * catalog doesn't price is added disabled, at price 0; one the provider
+   * has already is skipped. `INVALID_ARGUMENT`: no model, one the scan
+   * doesn't list, or a name over 128 characters. `UNAVAILABLE` as
+   * `ScanModels`.
+   */
+  importModels(
+    request: ImportModelsRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<ImportModelsResponse>>;
 }
 
 export interface ProviderServiceClient<CallOptionsExt = {}> {
@@ -1688,6 +2355,27 @@ export interface ProviderServiceClient<CallOptionsExt = {}> {
     request: DeepPartial<DeleteModelRequest>,
     options?: CallOptions & CallOptionsExt,
   ): Promise<DeleteModelResponse>;
+  /**
+   * The models the provider lists that can call tools, by model ID, with
+   * what rig's model catalog knows of them. Adds nothing. `UNAVAILABLE`: the
+   * provider can't be reached or refuses its key.
+   */
+  scanModels(
+    request: DeepPartial<ScanModelsRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<ScanModelsResponse>;
+  /**
+   * Adds the scanned models `models` names, at the catalog's prices, each
+   * named `display_name_prefix` followed by its scanned name. A model the
+   * catalog doesn't price is added disabled, at price 0; one the provider
+   * has already is skipped. `INVALID_ARGUMENT`: no model, one the scan
+   * doesn't list, or a name over 128 characters. `UNAVAILABLE` as
+   * `ScanModels`.
+   */
+  importModels(
+    request: DeepPartial<ImportModelsRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<ImportModelsResponse>;
 }
 
 type Builtin = Date | Function | Uint8Array | string | number | boolean | bigint | undefined;
