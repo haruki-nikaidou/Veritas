@@ -114,14 +114,14 @@
 
 <div class="flex flex-col gap-10">
 	<div class="flex flex-col gap-1">
-		<h1 class="text-2xl font-semibold">{m.ai_nav_providers()}</h1>
+		<h2 class="text-xl font-semibold">{m.ai_nav_providers()}</h2>
 		<p class="text-muted-foreground">{m.ai_providers_page_description()}</p>
 	</div>
 
 	<section class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-3">
 			<div class="flex flex-col gap-1">
-				<h2 class="text-xl font-semibold">{m.ai_providers_title()}</h2>
+				<h3 class="text-lg font-semibold">{m.ai_providers_title()}</h3>
 				<p class="text-sm text-muted-foreground">{m.ai_providers_description()}</p>
 			</div>
 			<div class="ms-auto">
@@ -160,7 +160,7 @@
 					{#each providers as provider (provider.id)}
 						<Card.Root>
 							<Card.Header>
-								<Card.Title><h3>{provider.vendor}</h3></Card.Title>
+								<Card.Title><h4>{provider.vendor}</h4></Card.Title>
 								<Card.Description>
 									{provider.baseUrl ?? m.ai_provider_default_url()}
 									{#if provider.createdAt}
@@ -265,7 +265,7 @@
 	<section class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-3">
 			<div class="flex flex-col gap-1">
-				<h2 class="text-xl font-semibold">{m.ai_memory_title()}</h2>
+				<h3 class="text-lg font-semibold">{m.ai_memory_title()}</h3>
 				<p class="text-sm text-muted-foreground">{m.ai_memory_hint()}</p>
 			</div>
 			{#if data.memory.configured}

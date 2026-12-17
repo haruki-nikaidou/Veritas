@@ -51,13 +51,13 @@
 
 <div class="flex flex-col gap-8">
 	<div class="flex flex-col gap-1">
-		<h1 class="text-2xl font-semibold">{m.ai_nav_spend()}</h1>
+		<h2 class="text-xl font-semibold">{m.ai_nav_spend()}</h2>
 		<p class="text-muted-foreground">{m.ai_spend_page_description()}</p>
 	</div>
 
 	<section class="flex flex-col gap-4">
 		<div class="flex flex-col gap-1">
-			<h2 class="text-xl font-semibold">{m.ai_spend_default_budget()}</h2>
+			<h3 class="text-lg font-semibold">{m.ai_spend_default_budget()}</h3>
 			<p class="text-sm text-muted-foreground">{m.ai_spend_description()}</p>
 		</div>
 		<form
@@ -86,7 +86,7 @@
 
 	<section class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-3">
-			<h2 class="text-xl font-semibold">{m.ai_spend_members()}</h2>
+			<h3 class="text-lg font-semibold">{m.ai_spend_members()}</h3>
 			<div class="ms-auto">
 				<FormDialog
 					action="?/set_budget_for"

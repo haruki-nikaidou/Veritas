@@ -21,7 +21,7 @@
 
 <div class="flex flex-col gap-6">
 	<div class="flex flex-col gap-1">
-		<h1 class="text-2xl font-semibold">{m.ai_nav_system()}</h1>
+		<h2 class="text-xl font-semibold">{m.ai_nav_system()}</h2>
 		<p class="text-muted-foreground">{m.ai_system_description()}</p>
 	</div>
 

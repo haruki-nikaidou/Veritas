@@ -32,7 +32,7 @@
 		</Breadcrumb.List>
 	</Breadcrumb.Root>
 
-	<h1 class="text-2xl font-semibold">{m.ai_skill_new()}</h1>
+	<h2 class="text-xl font-semibold">{m.ai_skill_new()}</h2>
 
 	<form method="POST" action={formAction('create')} use:enhance={() => ({ update }) => update({ reset: false })}>
 		<Field.FieldGroup>

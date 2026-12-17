@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { linkPath } from '#lib/link-path.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
@@ -43,11 +44,12 @@
 
 	<nav class="flex gap-1 border-b pb-2">
 		{#each tabs as tab (tab.href)}
+			{@const active = page.url.pathname === linkPath(tab.href)}
 			<Button
 				href={tab.href}
-				variant={page.url.pathname === tab.href ? 'secondary' : 'ghost'}
+				variant={active ? 'secondary' : 'ghost'}
 				size="sm"
-				aria-current={page.url.pathname === tab.href ? 'page' : undefined}
+				aria-current={active ? 'page' : undefined}
 			>
 				{tab.label}
 			</Button>

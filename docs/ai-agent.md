@@ -68,9 +68,10 @@ console like any other.
 2. Set `MAILER_SECRET_KEY` on `app-server`, the key every stored credential
    is encrypted with. Without it, provider and memory API keys can't be
    saved.
-3. In the dashboard, open **Service → AI Agent → Providers** and add a
-   provider: a vendor from the list (one account per vendor), its API key,
-   and a base URL only when it differs from the vendor's own.
+3. In the dashboard, open **Service → AI Agent**, then the **Providers**
+   tab, and add a provider: a vendor from the list (one account per
+   vendor), its API key, and a base URL only when it differs from the
+   vendor's own.
 4. Add the provider's models: the vendor's model ID, a display name, and
    four prices in USD per million tokens (input, output, cached input and
    cache writes). Costs are computed from these prices, never from what the
@@ -82,9 +83,9 @@ console like any other.
 API keys are never shown again once saved; leave the field empty when
 editing to keep the stored one.
 
-The AI Agent pages are **Spend** (needs `ai_agent.spend_control`), and
-**Providers**, **Skills** and **System** (need `ai_agent.manage`); the
-sidebar lists those the member may open.
+The AI Agent page has a tab for each of its pages: **Spend** (needs
+`ai_agent.spend_control`), and **Providers**, **Skills** and **System**
+(need `ai_agent.manage`); it shows those the member may open.
 
 ## Budgets
 

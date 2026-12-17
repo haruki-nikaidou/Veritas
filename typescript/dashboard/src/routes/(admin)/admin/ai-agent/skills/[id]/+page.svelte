@@ -37,7 +37,7 @@
 
 	<div class="flex flex-wrap items-center gap-3">
 		<div class="flex flex-col gap-1">
-			<h1 class="font-mono text-2xl font-semibold">{skill.name}</h1>
+			<h2 class="font-mono text-xl font-semibold">{skill.name}</h2>
 			{#if skill.updatedAt}
 				<p class="text-sm text-muted-foreground">{m.ai_skill_updated_on({ date: formatDate(skill.updatedAt) })}</p>
 			{/if}

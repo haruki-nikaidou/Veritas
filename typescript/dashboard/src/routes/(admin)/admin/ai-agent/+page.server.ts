@@ -3,7 +3,7 @@ import { can } from '#lib/abilities.js';
 import type { PageServerLoad } from './$types';
 
 /**
- * The first AI agent page the member may open, in the sidebar's order:
+ * The first AI agent page the member may open, in the tabs' order:
  * spending, unless they may only manage the agent.
  */
 export const load: PageServerLoad = async ({ parent }) => {
