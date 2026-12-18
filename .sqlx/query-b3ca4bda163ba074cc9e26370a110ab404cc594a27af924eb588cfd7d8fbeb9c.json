@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \"id\", \"token\", \"account_id\" AS \"account_id: AccountId\",\n                   \"transaction_id\" AS \"transaction_id: TransactionId\",\n                   \"created_by\" AS \"created_by: MemberId\", \"expires_at\", \"created_at\"\n            FROM \"bookkeeping\".\"share_link\" WHERE \"account_id\" = $1\n            ORDER BY \"id\" DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.share_link",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "token",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.share_link",
+            "name": "token"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "account_id: AccountId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.share_link",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "transaction_id: TransactionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.share_link",
+            "name": "transaction_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_by: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.share_link",
+            "name": "created_by"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "expires_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.share_link",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.share_link",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "b3ca4bda163ba074cc9e26370a110ab404cc594a27af924eb588cfd7d8fbeb9c"
+}

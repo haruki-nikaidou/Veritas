@@ -35,6 +35,7 @@ lib/
 modules/          # business logic, one crate per feature; `base` is the template
   torrent/        # the torrent manager; cargo features `server` and `agent`
   ai_agent/       # shared LLM access: providers, per-member budgets and usage, streamed runs
+  bookkeeping/    # the family's books: accounts, transactions, recurring payments, statistics
   mcp/            # the MCP endpoint: OAuth admission, and every module's toolsets as tools
 proto/            # protobuf definitions, the single source of truth for the API
 migrations/       # SQLx migrations for every module
@@ -43,6 +44,7 @@ typescript/       # Bun workspace: all TypeScript packages
   app-protobuf/   # generated gRPC/protobuf TypeScript code (shared)
   dashboard/      # the SvelteKit web app
   torrent-manager/ # the torrent manager's SvelteKit web app, on its own host
+  bookkeeping/    # Veritas Bookkeeping's SvelteKit web app, on its own host
   grpc-client/    # the web server's gRPC connection to app-server
   e2e/            # browser tests (Playwright) against a real stack
 ```

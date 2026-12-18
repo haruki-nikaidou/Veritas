@@ -1,0 +1,233 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \"id\" AS \"id: RecurringPaymentId\", \"owner_id\" AS \"owner_id: MemberId\",\n                   \"account_id\" AS \"account_id: AccountId\", \"kind\" AS \"kind: RecurringKind\",\n                   \"name\", \"platform\", \"amount\",\n                   \"transfer_account_id\" AS \"transfer_account_id: AccountId\",\n                   \"category_id\" AS \"category_id: CategoryId\", \"public\", \"auto_record\",\n                   \"interval_unit\" AS \"interval_unit: IntervalUnit\", \"interval_count\",\n                   \"start_on\", \"end_on\", \"next_due_on\", \"note\", \"created_at\"\n            FROM \"bookkeeping\".\"recurring_payment\"\n            WHERE \"auto_record\" AND \"next_due_on\" <= $1\n            ORDER BY \"next_due_on\" LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: RecurringPaymentId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "account_id: AccountId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind: RecurringKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "platform",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "amount",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "transfer_account_id: AccountId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "transfer_account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "category_id: CategoryId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "public",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "public"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "auto_record",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "auto_record"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "interval_unit: IntervalUnit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "interval_unit"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "interval_count",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "interval_count"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "start_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "start_on"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "end_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "end_on"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "next_due_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "next_due_on"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "d0b15e2c4c65012020ea9b19635abe8c9edb55c34924a98dd02a9a5ce7ef1f90"
+}

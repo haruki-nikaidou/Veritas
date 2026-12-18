@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO \"bookkeeping\".\"transaction\"\n                (\"id\", \"owner_id\", \"account_id\", \"kind\", \"amount\", \"transfer_account_id\",\n                 \"transfer_amount\", \"category_id\", \"occurred_on\", \"payee\", \"note\", \"public\",\n                 \"created_by\")\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int8",
+        "Uuid",
+        "Int8",
+        "Uuid",
+        "Date",
+        "Text",
+        "Text",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "94ff153eb87d74bd969a66d816bb1ac054d5b586e107e66ab55d53060ebd7bd8"
+}

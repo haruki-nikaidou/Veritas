@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE \"bookkeeping\".\"recurring_payment\" SET \"next_due_on\" = $3\n            WHERE \"id\" = $1 AND \"next_due_on\" = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bfcb858adaecec1b8de956caea4802f56d9a444438510a0d87a5e5151295eb03"
+}

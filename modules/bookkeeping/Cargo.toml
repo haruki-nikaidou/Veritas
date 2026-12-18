@@ -1,0 +1,46 @@
+[package]
+name = "bookkeeping"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Internal
+ai_toolset = { path = "../../lib/ai_toolset" }
+app_protobuf = { path = "../../lib/app_protobuf" }
+base = { path = "../base" }
+membership = { path = "../membership" }
+rebac = { path = "../../lib/rebac" }
+
+# Framework
+wakuwaku = { workspace = true }
+kanau = { workspace = true }
+
+# Persistence
+sqlx = { workspace = true }
+
+# gRPC / transport
+tonic = { workspace = true }
+prost-types = { workspace = true }
+
+# Serialization
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+
+# Data types
+uuid = { workspace = true }
+time = { workspace = true }
+rust_decimal = { workspace = true }
+
+# Errors
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+
+# Tracing
+tracing = { workspace = true }
+
+[dev-dependencies]
+redis = { workspace = true }
+tokio = { workspace = true }

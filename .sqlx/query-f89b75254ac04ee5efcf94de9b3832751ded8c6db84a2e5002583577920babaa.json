@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"bookkeeping\".\"account\" a\nWHERE a.\"id\" = $1\n  AND NOT EXISTS (\n      SELECT 1 FROM \"bookkeeping\".\"transaction\" t\n      WHERE t.\"account_id\" = a.\"id\" OR t.\"transfer_account_id\" = a.\"id\"\n  )\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f89b75254ac04ee5efcf94de9b3832751ded8c6db84a2e5002583577920babaa"
+}

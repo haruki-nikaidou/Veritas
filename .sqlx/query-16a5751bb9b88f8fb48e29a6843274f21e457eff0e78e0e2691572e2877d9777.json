@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE \"bookkeeping\".\"currency\" SET \"rate\" = $2, \"updated_at\" = $3\n            WHERE \"code\" = $1 AND NOT \"is_base\"\n            RETURNING \"code\" AS \"code: CurrencyCode\", \"exponent\", \"rate\", \"is_base\", \"updated_at\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code: CurrencyCode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "exponent",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "exponent"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "rate",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "rate"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "is_base",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "is_base"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Numeric",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "16a5751bb9b88f8fb48e29a6843274f21e457eff0e78e0e2691572e2877d9777"
+}

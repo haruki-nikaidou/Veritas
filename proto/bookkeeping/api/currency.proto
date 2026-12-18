@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+// The currencies accounts are held in, and their rates to the base currency
+// that converted totals are shown in.
+service CurrencyService {
+  // Every currency, the base first, then by code. `bookkeeping.base`.
+  rpc ListCurrencies(ListCurrenciesRequest) returns (ListCurrenciesResponse);
+  // `bookkeeping.spend_control`. The first currency becomes the base and its
+  // `rate` is ignored. `ALREADY_EXISTS`: the code is taken.
+  rpc CreateCurrency(CreateCurrencyRequest) returns (Currency);
+  // `bookkeeping.spend_control`. `INVALID_ARGUMENT` for the base currency.
+  rpc SetCurrencyRate(SetCurrencyRateRequest) returns (Currency);
+  // `bookkeeping.spend_control`. Every rate is divided by the new base's, so
+  // converted totals keep their meaning.
+  rpc SetBaseCurrency(SetBaseCurrencyRequest) returns (ListCurrenciesResponse);
+  // `bookkeeping.spend_control`. `FAILED_PRECONDITION` `currency in use`: an
+  // account is held in it, or it is the base while others exist.
+  rpc DeleteCurrency(DeleteCurrencyRequest) returns (DeleteCurrencyResponse);
+}
+
+message Currency {
+  string code = 1; // ISO 4217
+  uint32 exponent = 2; // decimal places of the minor unit, 0 to 4
+  string rate = 3; // one unit in base-currency units; "1" for the base
+  bool is_base = 4;
+}
+
+message ListCurrenciesRequest {}
+message ListCurrenciesResponse { repeated Currency currencies = 1; }
+
+message CreateCurrencyRequest {
+  string code = 1;
+  uint32 exponent = 2;
+  string rate = 3;
+}
+
+message SetCurrencyRateRequest {
+  string code = 1;
+  string rate = 2;
+}
+
+message SetBaseCurrencyRequest { string code = 1; }
+
+message DeleteCurrencyRequest { string code = 1; }
+message DeleteCurrencyResponse {}

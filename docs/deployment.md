@@ -11,6 +11,7 @@ Meilisearch:
 
 The [torrent manager](torrent-manager.md) adds two more, a second web app
 and the agent beside qBittorrent; its chapter has their setup.
+[Bookkeeping](bookkeeping.md) adds a third web app.
 
 ## On every deploy
 
@@ -33,9 +34,10 @@ On the first deploy, set the web origin (`manage-tool config set
 in to a fresh deployment until it has made the first administrator
 ([the first administrator](https://github.com/suitsu31-club/Airi/blob/main/bin/manage-tool/README.md#the-first-administrator)).
 
-Optionally, also run `manage-tool ai-agent seed-role` after `permissions
-sync`: it creates the role "Spend control" for handing out
-[AI budgets](ai-agent.md#permissions).
+Optionally, also run `manage-tool ai-agent seed-role` and `manage-tool
+bookkeeping seed-role` after `permissions sync`: they create the role "Spend
+control" for handing out [AI budgets](ai-agent.md#permissions) and control
+over everyone's books.
 
 ## Network
 

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH due AS (\n    SELECT r.\"id\", r.\"owner_id\", r.\"account_id\", r.\"transfer_account_id\", r.\"category_id\",\n           r.\"name\", r.\"public\"\n    FROM \"bookkeeping\".\"recurring_payment\" r\n    WHERE r.\"id\" = $1 AND r.\"next_due_on\" = $2\n    FOR UPDATE\n), advanced AS (\n    UPDATE \"bookkeeping\".\"recurring_payment\" r SET \"next_due_on\" = $3\n    FROM due WHERE r.\"id\" = due.\"id\"\n)\nINSERT INTO \"bookkeeping\".\"transaction\"\n    (\"id\", \"owner_id\", \"account_id\", \"kind\", \"amount\", \"transfer_account_id\", \"transfer_amount\",\n     \"category_id\", \"occurred_on\", \"payee\", \"public\", \"recurring_payment_id\", \"created_by\")\nSELECT $4, due.\"owner_id\", due.\"account_id\",\n       CASE WHEN due.\"transfer_account_id\" IS NULL THEN 'expense' ELSE 'transfer' END,\n       $5::bigint, due.\"transfer_account_id\",\n       CASE WHEN due.\"transfer_account_id\" IS NULL THEN NULL ELSE $5::bigint END,\n       due.\"category_id\", $6, due.\"name\", due.\"public\", due.\"id\", $7\nFROM due\nRETURNING \"id\" AS \"id: TransactionId\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TransactionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.transaction",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Date",
+        "Uuid",
+        "Int8",
+        "Date",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f33c883bb8d7d70122c6098dd79a661bc4d9089696d0d10aeef6c699ff47ba66"
+}

@@ -10,6 +10,7 @@ members = [
     "lib/rebac",
     "lib/type_safe_data",
     "modules/ai_agent",
+    "modules/bookkeeping",
     "modules/auth",
     "modules/base",
     "modules/connection",

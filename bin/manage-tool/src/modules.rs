@@ -32,6 +32,7 @@ const TOPICS: &[&[TopicSpec]] = &[
 const PERMISSIONS: &[&[PermissionSpec]] = &[
     ai_agent::permissions::PERMISSIONS,
     auth::permissions::PERMISSIONS,
+    bookkeeping::permissions::PERMISSIONS,
     connection::permissions::PERMISSIONS,
     membership::permissions::PERMISSIONS,
     notification::permissions::PERMISSIONS,

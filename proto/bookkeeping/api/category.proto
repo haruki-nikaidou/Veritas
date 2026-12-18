@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+import "bookkeeping/api/common.proto";
+
+// The family's categories: two levels, an expense tree and an income tree.
+service CategoryService {
+  // Both trees: by kind, parents before their children, then by name.
+  // `bookkeeping.base`.
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
+  // `bookkeeping.base`. With `parent_id`, `kind` is ignored and the parent's
+  // is used. `ALREADY_EXISTS`: a sibling has the name, whatever its case.
+  // `INVALID_ARGUMENT`: the parent is itself a child.
+  rpc CreateCategory(CreateCategoryRequest) returns (Category);
+  // `bookkeeping.base`. `ALREADY_EXISTS` as above.
+  rpc UpdateCategory(UpdateCategoryRequest) returns (Category);
+  // `bookkeeping.spend_control`. Its transactions become uncategorized.
+  // `FAILED_PRECONDITION` `category has subcategories`.
+  rpc DeleteCategory(DeleteCategoryRequest) returns (DeleteCategoryResponse);
+}
+
+message Category {
+  string id = 1;
+  CategoryKind kind = 2;
+  optional string parent_id = 3; // unset: top-level
+  string name = 4; // trimmed, 1 to 64 characters
+  string icon = 5; // an Iconify icon name, `prefix:name`
+}
+
+message ListCategoriesRequest {}
+message ListCategoriesResponse { repeated Category categories = 1; }
+
+message CreateCategoryRequest {
+  CategoryKind kind = 1;
+  optional string parent_id = 2;
+  string name = 3;
+  string icon = 4;
+}
+
+message UpdateCategoryRequest {
+  string id = 1;
+  string name = 2;
+  string icon = 3;
+}
+
+message DeleteCategoryRequest { string id = 1; }
+message DeleteCategoryResponse {}

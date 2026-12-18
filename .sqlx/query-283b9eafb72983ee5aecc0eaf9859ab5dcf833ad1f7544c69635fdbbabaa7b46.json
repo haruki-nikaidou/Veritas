@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"bookkeeping\".\"currency\" (\"code\", \"exponent\", \"rate\", \"is_base\")\nSELECT $1, $2, CASE WHEN f.\"first\" THEN 1 ELSE $3::numeric END, f.\"first\"\nFROM (SELECT NOT EXISTS (SELECT 1 FROM \"bookkeeping\".\"currency\") AS \"first\") f\nRETURNING \"code\" AS \"code: CurrencyCode\", \"exponent\", \"rate\", \"is_base\", \"updated_at\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code: CurrencyCode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "exponent",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "exponent"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "rate",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "rate"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "is_base",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "is_base"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int2",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "283b9eafb72983ee5aecc0eaf9859ab5dcf833ad1f7544c69635fdbbabaa7b46"
+}

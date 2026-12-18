@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE \"bookkeeping\".\"recurring_payment\"\n            SET \"account_id\" = $3, \"kind\" = $4, \"name\" = $5, \"platform\" = $6, \"amount\" = $7,\n                \"transfer_account_id\" = $8, \"category_id\" = $9, \"public\" = $10,\n                \"auto_record\" = $11, \"interval_unit\" = $12, \"interval_count\" = $13,\n                \"start_on\" = $14, \"end_on\" = $15, \"next_due_on\" = $16, \"note\" = $17\n            WHERE \"id\" = $1 AND \"owner_id\" = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Text",
+        "Int2",
+        "Date",
+        "Date",
+        "Date",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dd1bec00fb040663fbbcf9eb1ac09e56c893a94bd2bafa4b915fa39553c2af55"
+}

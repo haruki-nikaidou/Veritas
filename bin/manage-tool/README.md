@@ -25,6 +25,7 @@ with the same names as `app-server`'s: `DATABASE_URL`, `REDIS_URL`,
 | `permissions sync`              | `DATABASE_URL`, `REDIS_URL`             | Stores every declared permission, deletes undeclared ones, resets the built-in roles' defaults.|
 | `admin create --username NAME`  | PostgreSQL, Redis and Iggy              | Creates the first administrator and prints a one-time link to enrol (see below).               |
 | `ai-agent seed-role`            | `DATABASE_URL`                          | Creates the custom role "Spend control" holding `ai_agent.spend_control`, unless it exists.     |
+| `bookkeeping seed-role`         | `DATABASE_URL`                          | Gives the custom role "Spend control" `bookkeeping.spend_control`, creating the role if needed.|
 
 A fresh deployment runs `migrate up`, `config seed`, `iggy provision`,
 `search provision` and `permissions sync` before `app-server` starts, then
@@ -32,10 +33,11 @@ A fresh deployment runs `migrate up`, `config seed`, `iggy provision`,
 `config set` takes the whole value; fields with a `#[serde(default)]` may be
 left out.
 
-`ai-agent seed-role` is optional: it saves creating the role that manages AI
-budgets by hand. Run it after `permissions sync`, which stores the
-permission it attaches; it prints `created`, `permission attached` or
-`already present`.
+`ai-agent seed-role` and `bookkeeping seed-role` are optional: they save
+creating the role that manages members' spending (AI budgets, and everyone's
+books) by hand. Both converge on the one role "Spend control". Run them after
+`permissions sync`, which stores the permissions they attach; each prints
+`created`, `permission attached` or `already present`.
 
 `iggy provision` creates each topic with the partition count its module
 declares, which bounds how many consumer replicas (`CONSUMER_SHARDS`) work on

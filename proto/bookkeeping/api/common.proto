@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+import "google/protobuf/timestamp.proto";
+
+// Messages the bookkeeping services share.
+//
+// Wire conventions: IDs are UUID strings. A date is a calendar day,
+// `YYYY-MM-DD`. An amount is an `int64` in the minor unit of its currency
+// (`Currency.exponent` decimal places: 1234 is 12.34 USD, or 1234 JPY),
+// positive unless the field says otherwise. A rate is a decimal string.
+
+enum TransactionKind {
+  TRANSACTION_KIND_UNSPECIFIED = 0;
+  TRANSACTION_KIND_EXPENSE = 1;
+  TRANSACTION_KIND_INCOME = 2;
+  // Money moved between two accounts of one owner.
+  TRANSACTION_KIND_TRANSFER = 3;
+}
+
+enum CategoryKind {
+  CATEGORY_KIND_UNSPECIFIED = 0;
+  CATEGORY_KIND_EXPENSE = 1;
+  CATEGORY_KIND_INCOME = 2;
+}
+
+enum AccountKind {
+  ACCOUNT_KIND_UNSPECIFIED = 0;
+  ACCOUNT_KIND_CASH = 1;
+  ACCOUNT_KIND_BANK = 2;
+  ACCOUNT_KIND_CREDIT_CARD = 3;
+  ACCOUNT_KIND_E_MONEY = 4;
+  ACCOUNT_KIND_INVESTMENT = 5;
+  ACCOUNT_KIND_OTHER = 6;
+}
+
+// A member's account, with its balance.
+message Account {
+  string id = 1;
+  string owner_id = 2;
+  string owner_name = 3; // display name, else username, else empty
+  string name = 4; // trimmed, 1 to 64 characters
+  AccountKind kind = 5;
+  string currency = 6;
+  int64 opening_balance = 7; // may be negative
+  int64 balance = 8; // may be negative
+  int64 base_balance = 9; // `balance` in the base currency's minor unit
+  string note = 10;
+  bool archived = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+// An expense, income or transfer.
+message Transaction {
+  string id = 1;
+  string owner_id = 2;
+  string owner_name = 3;
+  optional string account_id = 4; // unset: someone else's public transaction
+  TransactionKind kind = 5;
+  int64 amount = 6; // in the account's currency
+  string currency = 7;
+  optional string transfer_account_id = 8; // transfers the caller reaches
+  optional int64 transfer_amount = 9; // what arrives, in `transfer_currency`
+  optional string transfer_currency = 10;
+  optional string category_id = 11; // unset: uncategorized
+  string occurred_on = 12;
+  string payee = 13;
+  string note = 14;
+  bool public = 15;
+  optional string recurring_payment_id = 16; // unset with `account_id`
+  google.protobuf.Timestamp created_at = 17;
+  bool editable = 18; // the caller owns it or holds `bookkeeping.spend_control`
+}

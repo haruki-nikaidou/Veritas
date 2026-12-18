@@ -10,6 +10,7 @@
 - [SAML 2.0](saml.md)
 - [MCP server](mcp.md)
 - [Torrent manager](torrent-manager.md)
+- [Bookkeeping](bookkeeping.md)
 - [AI agent](ai-agent.md)
 
 # Building on Veritas

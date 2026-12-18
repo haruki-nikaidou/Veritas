@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+import "bookkeeping/api/common.proto";
+import "google/protobuf/timestamp.proto";
+import "membership/api/common.proto";
+
+// Links that show one account or one transaction to any signed-in member
+// holding `bookkeeping.base`. Every rpc needs `bookkeeping.base`. In shared
+// views `Transaction.account_id` is set, the transfer and recurring fields
+// are unset and `editable` is false.
+service ShareService {
+  // The caller reaches the target (the owner, or `bookkeeping.spend_control`;
+  // `NOT_FOUND` otherwise).
+  rpc CreateShareLink(CreateShareLinkRequest) returns (ShareLink);
+  // The target's links, newest first, expired ones included. `NOT_FOUND` as
+  // above.
+  rpc ListShareLinks(ListShareLinksRequest) returns (ListShareLinksResponse);
+  // `NOT_FOUND` as above.
+  rpc RevokeShareLink(RevokeShareLinkRequest) returns (RevokeShareLinkResponse);
+  // `NOT_FOUND`: unknown, revoked or expired.
+  rpc OpenShareLink(OpenShareLinkRequest) returns (OpenShareLinkResponse);
+  // The transactions of a shared account, newest first. `NOT_FOUND` as
+  // above, or the link shares a transaction.
+  rpc ListSharedTransactions(ListSharedTransactionsRequest) returns (ListSharedTransactionsResponse);
+}
+
+message ShareLink {
+  string id = 1;
+  string token = 2; // the link is `/s/<token>`
+  oneof target {
+    string account_id = 3;
+    string transaction_id = 4;
+  }
+  optional google.protobuf.Timestamp expires_at = 5; // unset: never
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message CreateShareLinkRequest {
+  oneof target {
+    string account_id = 1;
+    string transaction_id = 2;
+  }
+  optional google.protobuf.Timestamp expires_at = 3; // unset: never
+}
+
+message ListShareLinksRequest {
+  oneof target {
+    string account_id = 1;
+    string transaction_id = 2;
+  }
+}
+
+message ListShareLinksResponse { repeated ShareLink links = 1; }
+
+message RevokeShareLinkRequest { string id = 1; }
+message RevokeShareLinkResponse {}
+
+message OpenShareLinkRequest { string token = 1; }
+
+message SharedTransaction {
+  Transaction transaction = 1;
+  string account_name = 2;
+}
+
+message OpenShareLinkResponse {
+  oneof shared {
+    Account account = 1;
+    SharedTransaction transaction = 2;
+  }
+}
+
+message ListSharedTransactionsRequest {
+  string token = 1;
+  // `page_token`: `<YYYY-MM-DD>.<uuid>` of the last row.
+  app.membership.api.PageRequest page = 2;
+}
+
+message ListSharedTransactionsResponse {
+  repeated Transaction transactions = 1;
+  string next_page_token = 2; // empty: the last page
+}

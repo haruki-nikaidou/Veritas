@@ -53,6 +53,14 @@ const PROTOS: &[&str] = &[
     "../../proto/ai_agent/api/skill.proto",
     "../../proto/ai_agent/api/spend.proto",
     "../../proto/ai_agent/api/run.proto",
+    "../../proto/bookkeeping/api/common.proto",
+    "../../proto/bookkeeping/api/currency.proto",
+    "../../proto/bookkeeping/api/category.proto",
+    "../../proto/bookkeeping/api/account.proto",
+    "../../proto/bookkeeping/api/transaction.proto",
+    "../../proto/bookkeeping/api/recurring.proto",
+    "../../proto/bookkeeping/api/share.proto",
+    "../../proto/bookkeeping/api/statistics.proto",
 ];
 
 fn main() -> std::io::Result<()> {

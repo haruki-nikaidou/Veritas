@@ -43,6 +43,7 @@
           torrent-manager = pkgs.callPackage ./nix/torrent-manager.nix {
             inherit (dashboard) bunDeps;
           };
+          bookkeeping = pkgs.callPackage ./nix/bookkeeping.nix { inherit (dashboard) bunDeps; };
           # Runs beside qBittorrent, not with the rest: not part of `default`.
           torrent-agent = pkgs.callPackage ./nix/torrent-agent.nix { inherit rustToolchain; };
         in
@@ -51,6 +52,7 @@
             app-server
             dashboard
             torrent-manager
+            bookkeeping
             torrent-agent
             ;
           default = pkgs.symlinkJoin {
@@ -59,6 +61,7 @@
               app-server
               dashboard
               torrent-manager
+              bookkeeping
             ];
           };
         }

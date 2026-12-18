@@ -266,6 +266,7 @@ dependencies = [
  "auth",
  "axum",
  "base",
+ "bookkeeping",
  "clap",
  "connection",
  "kanau",
@@ -1594,6 +1595,33 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "bookkeeping"
+version = "0.1.0-alpha"
+dependencies = [
+ "ai_toolset",
+ "anyhow",
+ "app_protobuf",
+ "base",
+ "kanau",
+ "membership",
+ "prost-types",
+ "rebac",
+ "redis",
+ "rust_decimal",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tonic",
+ "tracing",
+ "uuid",
+ "wakuwaku",
 ]
 
 [[package]]
@@ -6031,6 +6059,7 @@ dependencies = [
  "anyhow",
  "auth",
  "base",
+ "bookkeeping",
  "clap",
  "connection",
  "kanau",

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"bookkeeping\".\"currency\" WHERE \"code\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "57b4a4a23c6fe7028953a05b848ef212ccd8e19ada7c164843bdcd87846503b1"
+}

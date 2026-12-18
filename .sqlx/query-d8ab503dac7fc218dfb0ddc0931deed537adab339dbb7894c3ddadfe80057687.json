@@ -1,0 +1,157 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.\"id\" AS \"id: AccountId\", a.\"owner_id\" AS \"owner_id: MemberId\", a.\"name\",\n       a.\"kind\" AS \"kind: AccountKind\", a.\"currency\" AS \"currency: CurrencyCode\",\n       a.\"opening_balance\", a.\"note\", a.\"archived_at\", a.\"created_at\",\n       (a.\"opening_balance\"\n        + COALESCE((SELECT sum(CASE t.\"kind\" WHEN 'income' THEN t.\"amount\" ELSE -t.\"amount\" END)\n                    FROM \"bookkeeping\".\"transaction\" t WHERE t.\"account_id\" = a.\"id\"), 0)\n        + COALESCE((SELECT sum(t.\"transfer_amount\")\n                    FROM \"bookkeeping\".\"transaction\" t WHERE t.\"transfer_account_id\" = a.\"id\"), 0)\n       )::bigint AS \"balance!\",\n       c.\"exponent\", c.\"rate\"\nFROM \"bookkeeping\".\"account\" a\nJOIN \"bookkeeping\".\"currency\" c ON c.\"code\" = a.\"currency\"\nWHERE ($1::uuid IS NULL OR a.\"id\" = $1)\n  AND ($2::uuid IS NULL OR a.\"owner_id\" = $2)\n  AND ($3 OR a.\"archived_at\" IS NULL)\nORDER BY a.\"owner_id\", lower(a.\"name\")\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: AccountId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind: AccountKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "currency: CurrencyCode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "opening_balance",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "opening_balance"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "archived_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "archived_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "balance!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "exponent",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "exponent"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "rate",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.currency",
+            "name": "rate"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "d8ab503dac7fc218dfb0ddc0931deed537adab339dbb7894c3ddadfe80057687"
+}

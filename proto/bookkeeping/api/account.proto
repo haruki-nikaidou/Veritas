@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+import "bookkeeping/api/common.proto";
+
+// Members' accounts. Every rpc needs `bookkeeping.base`. An account is within
+// reach when the caller owns it or holds `bookkeeping.spend_control`; one out
+// of reach is `NOT_FOUND`.
+service AccountService {
+  // The caller's accounts by name; with `all` (needs
+  // `bookkeeping.spend_control`) everyone's, by owner then name.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  rpc GetAccount(GetAccountRequest) returns (Account);
+  // `owner_username` set: for that member, needs `bookkeeping.spend_control`;
+  // `NOT_FOUND`: no active member has it. `ALREADY_EXISTS`: the owner has an
+  // account of the name. `INVALID_ARGUMENT`: unknown currency.
+  rpc CreateAccount(CreateAccountRequest) returns (Account);
+  // `ALREADY_EXISTS` as above.
+  rpc UpdateAccount(UpdateAccountRequest) returns (Account);
+  // `FAILED_PRECONDITION` `account has transactions`: archive it instead. Its
+  // recurring payments go with it.
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+}
+
+message ListAccountsRequest {
+  bool all = 1;
+  bool include_archived = 2;
+}
+
+message ListAccountsResponse { repeated Account accounts = 1; }
+
+message GetAccountRequest { string id = 1; }
+
+message CreateAccountRequest {
+  optional string owner_username = 1; // unset: the caller
+  string name = 2;
+  AccountKind kind = 3;
+  string currency = 4; // fixed for the account's life
+  int64 opening_balance = 5; // may be negative
+  string note = 6; // at most 2000 characters
+}
+
+message UpdateAccountRequest {
+  string id = 1;
+  string name = 2;
+  AccountKind kind = 3;
+  int64 opening_balance = 4;
+  string note = 5;
+  bool archived = 6;
+}
+
+message DeleteAccountRequest { string id = 1; }
+message DeleteAccountResponse {}

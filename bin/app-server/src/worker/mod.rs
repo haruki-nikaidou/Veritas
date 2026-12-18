@@ -48,6 +48,13 @@ use auth::services::upstream::protocol::ProviderClient;
 use auth::services::upstream::provider::UpstreamProviderService;
 use base::entities::redis::RedisDb;
 use base::services::config::{ConfigLoader, ConfigUpdater};
+use bookkeeping::services::account::AccountService;
+use bookkeeping::services::category::CategoryService as BookCategoryService;
+use bookkeeping::services::currency::CurrencyService;
+use bookkeeping::services::recurring::RecurringService;
+use bookkeeping::services::share::ShareService;
+use bookkeeping::services::statistics::StatisticsService;
+use bookkeeping::services::transaction::TransactionService;
 use clap::ValueEnum;
 use connection::services::application::ApplicationService;
 use connection::services::authorization::AuthorizationService;
@@ -174,6 +181,14 @@ pub type Services = registry![
     ProviderService,
     // ai: every module's toolsets
     Toolsets,
+    // bookkeeping
+    StatisticsService,
+    ShareService,
+    RecurringService,
+    TransactionService,
+    AccountService,
+    BookCategoryService,
+    CurrencyService,
     // torrent
     LayoutService,
     QbittorrentService,
@@ -728,6 +743,40 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     })
     .compose_subservice(|s| QbittorrentService::new(s.provide::<AgentHub, _>().clone()))
     .compose_subservice(|s| LayoutService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()))
+    // bookkeeping
+    .compose_subservice(|s| CurrencyService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()))
+    .compose_subservice(|s| {
+        BookCategoryService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone())
+    })
+    .compose_subservice(|s| {
+        AccountService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<MembershipQueryService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        TransactionService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<MembershipQueryService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        RecurringService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<MembershipQueryService, _>().clone(),
+            s.provide::<TransactionService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        ShareService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<AccountService, _>().clone(),
+            s.provide::<TransactionService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        StatisticsService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone())
+    })
     // ai: what the MCP endpoint and agents' scripts offer a model. A module's
     // toolsets join here.
     .compose_subservice(|s| {
@@ -753,6 +802,15 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             Arc::new(torrent::ai::Torrents::new(
                 s.provide::<TorrentService, _>().clone(),
                 s.provide::<SourceService, _>().clone(),
+                resolver.clone(),
+            )),
+            // bookkeeping
+            Arc::new(bookkeeping::ai::Books::new(
+                s.provide::<AccountService, _>().clone(),
+                s.provide::<BookCategoryService, _>().clone(),
+                s.provide::<CurrencyService, _>().clone(),
+                s.provide::<TransactionService, _>().clone(),
+                s.provide::<RecurringService, _>().clone(),
                 resolver,
             )),
         ])

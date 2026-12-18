@@ -10,6 +10,7 @@ license.workspace = true
 ai_toolset = { path = "../../lib/ai_toolset" }
 ai_agent = { path = "../../modules/ai_agent" }
 auth = { path = "../../modules/auth" }
+bookkeeping = { path = "../../modules/bookkeeping" }
 base = { path = "../../modules/base" }
 connection = { path = "../../modules/connection" }
 mailer = { path = "../../modules/mailer", features = ["delivery"] }

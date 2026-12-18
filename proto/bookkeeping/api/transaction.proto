@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+import "bookkeeping/api/common.proto";
+import "membership/api/common.proto";
+
+// Expenses, incomes and transfers. Every rpc needs `bookkeeping.base`. A
+// transaction is within reach when the caller owns it or holds
+// `bookkeeping.spend_control`; one out of reach is `NOT_FOUND`.
+service TransactionService {
+  // Newest first (day, then ID). Without `all`: the caller's own and
+  // everyone's public ones. With `all` (needs `bookkeeping.spend_control`):
+  // everyone's. `account_id` must be within reach (`NOT_FOUND`).
+  // `category_id` of a top-level category also matches its children.
+  rpc ListTransactions(ListTransactionsRequest) returns (ListTransactionsResponse);
+  // One the caller reaches, or a public one. `NOT_FOUND` otherwise.
+  rpc GetTransaction(GetTransactionRequest) returns (Transaction);
+  // `INVALID_ARGUMENT`: a category of another kind, a public or categorized
+  // transfer, accounts of two owners, or a transfer between currencies
+  // without `transfer_amount`.
+  rpc CreateTransaction(CreateTransactionRequest) returns (Transaction);
+  // Replaces every field. The new account must have the same owner.
+  // `INVALID_ARGUMENT` as above.
+  rpc UpdateTransaction(UpdateTransactionRequest) returns (Transaction);
+  rpc DeleteTransaction(DeleteTransactionRequest) returns (DeleteTransactionResponse);
+}
+
+message ListTransactionsRequest {
+  bool all = 1;
+  optional string owner_id = 2;
+  optional string account_id = 3; // as the source or the transfer target
+  optional string category_id = 4;
+  TransactionKind kind = 5; // unspecified: any
+  optional string from = 6; // inclusive
+  optional string to = 7; // inclusive
+  bool public_only = 8;
+  // `page_token`: `<YYYY-MM-DD>.<uuid>` of the last row.
+  app.membership.api.PageRequest page = 9;
+}
+
+message ListTransactionsResponse {
+  repeated Transaction transactions = 1;
+  string next_page_token = 2; // empty: the last page
+}
+
+message GetTransactionRequest { string id = 1; }
+
+message TransactionInput {
+  string account_id = 1;
+  TransactionKind kind = 2;
+  int64 amount = 3;
+  optional string transfer_account_id = 4; // transfers only
+  // Transfers only. Unset between accounts of one currency: equals `amount`.
+  optional int64 transfer_amount = 5;
+  optional string category_id = 6; // never on a transfer
+  string occurred_on = 7;
+  string payee = 8; // trimmed, at most 128 characters
+  string note = 9; // at most 2000 characters
+  bool public = 10; // never on a transfer
+}
+
+message CreateTransactionRequest { TransactionInput transaction = 1; }
+
+message UpdateTransactionRequest {
+  string id = 1;
+  TransactionInput transaction = 2;
+}
+
+message DeleteTransactionRequest { string id = 1; }
+message DeleteTransactionResponse {}

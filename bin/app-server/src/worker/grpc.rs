@@ -50,6 +50,13 @@ use app_protobuf::auth::edge::sign_in_service_server::SignInServiceServer;
 use app_protobuf::auth::edge::totp_sign_in_service_server::TotpSignInServiceServer;
 use app_protobuf::auth::edge::upstream_sign_in_service_server::UpstreamSignInServiceServer;
 use app_protobuf::base::edge::site_service_server::SiteServiceServer;
+use app_protobuf::bookkeeping::api::account_service_server::AccountServiceServer;
+use app_protobuf::bookkeeping::api::category_service_server::CategoryServiceServer as BookCategoryServiceServer;
+use app_protobuf::bookkeeping::api::currency_service_server::CurrencyServiceServer;
+use app_protobuf::bookkeeping::api::recurring_service_server::RecurringServiceServer;
+use app_protobuf::bookkeeping::api::share_service_server::ShareServiceServer;
+use app_protobuf::bookkeeping::api::statistics_service_server::StatisticsServiceServer;
+use app_protobuf::bookkeeping::api::transaction_service_server::TransactionServiceServer;
 use app_protobuf::connection::api::application_service_server::ApplicationServiceServer;
 use app_protobuf::connection::api::portal_service_server::PortalServiceServer;
 use app_protobuf::connection::api::saml_certificate_service_server::SamlCertificateServiceServer;
@@ -100,6 +107,17 @@ use auth::services::upstream::UpstreamService;
 use auth::services::upstream::provider::UpstreamProviderService;
 use base::rpc::edge::{EdgeAuth, SiteRpc};
 use base::services::config::ConfigLoader;
+use bookkeeping::rpc::api::{
+    AccountRpc, CategoryRpc as BookCategoryRpc, CurrencyRpc, RecurringRpc, ShareRpc, StatisticsRpc,
+    TransactionRpc,
+};
+use bookkeeping::services::account::AccountService;
+use bookkeeping::services::category::CategoryService as BookCategoryService;
+use bookkeeping::services::currency::CurrencyService;
+use bookkeeping::services::recurring::RecurringService;
+use bookkeeping::services::share::ShareService;
+use bookkeeping::services::statistics::StatisticsService;
+use bookkeeping::services::transaction::TransactionService;
 use connection::rpc::api::{
     ApplicationRpc, PortalRpc, SamlCertificateRpc, SigningKeyRpc, WebhookRpc,
 };
@@ -415,6 +433,49 @@ fn api_router(
         .compose_grpc_service(|s| {
             LayoutServiceServer::new(LayoutRpc::new(
                 s.provide::<LayoutService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        // bookkeeping
+        .compose_grpc_service(|s| {
+            CurrencyServiceServer::new(CurrencyRpc::new(
+                s.provide::<CurrencyService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            BookCategoryServiceServer::new(BookCategoryRpc::new(
+                s.provide::<BookCategoryService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            AccountServiceServer::new(AccountRpc::new(
+                s.provide::<AccountService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            TransactionServiceServer::new(TransactionRpc::new(
+                s.provide::<TransactionService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            RecurringServiceServer::new(RecurringRpc::new(
+                s.provide::<RecurringService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            ShareServiceServer::new(ShareRpc::new(
+                s.provide::<ShareService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            StatisticsServiceServer::new(StatisticsRpc::new(
+                s.provide::<StatisticsService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })

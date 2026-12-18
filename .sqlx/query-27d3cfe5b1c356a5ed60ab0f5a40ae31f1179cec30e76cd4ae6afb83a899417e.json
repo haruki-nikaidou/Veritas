@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE \"bookkeeping\".\"transaction\"\n            SET \"account_id\" = $3, \"kind\" = $4, \"amount\" = $5, \"transfer_account_id\" = $6,\n                \"transfer_amount\" = $7, \"category_id\" = $8, \"occurred_on\" = $9, \"payee\" = $10,\n                \"note\" = $11, \"public\" = $12\n            WHERE \"id\" = $1 AND \"owner_id\" = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int8",
+        "Uuid",
+        "Int8",
+        "Uuid",
+        "Date",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "27d3cfe5b1c356a5ed60ab0f5a40ae31f1179cec30e76cd4ae6afb83a899417e"
+}

@@ -9,6 +9,7 @@ license.workspace = true
 # Internal
 ai_agent = { path = "../../modules/ai_agent" }
 auth = { path = "../../modules/auth" }
+bookkeeping = { path = "../../modules/bookkeeping" }
 base = { path = "../../modules/base" }
 connection = { path = "../../modules/connection" }
 mailer = { path = "../../modules/mailer" }

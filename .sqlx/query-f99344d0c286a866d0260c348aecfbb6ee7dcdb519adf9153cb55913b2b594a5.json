@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"bookkeeping\".\"currency\" SET \"is_base\" = false WHERE \"is_base\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "f99344d0c286a866d0260c348aecfbb6ee7dcdb519adf9153cb55913b2b594a5"
+}

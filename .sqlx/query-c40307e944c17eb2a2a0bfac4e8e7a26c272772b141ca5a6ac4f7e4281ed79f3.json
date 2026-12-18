@@ -1,0 +1,246 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.\"id\" AS \"id: RecurringPaymentId\", r.\"owner_id\" AS \"owner_id: MemberId\",\n       r.\"account_id\" AS \"account_id: AccountId\", r.\"kind\" AS \"kind: RecurringKind\",\n       r.\"name\", r.\"platform\", r.\"amount\",\n       r.\"transfer_account_id\" AS \"transfer_account_id: AccountId\",\n       r.\"category_id\" AS \"category_id: CategoryId\", r.\"public\", r.\"auto_record\",\n       r.\"interval_unit\" AS \"interval_unit: IntervalUnit\", r.\"interval_count\",\n       r.\"start_on\", r.\"end_on\", r.\"next_due_on\", r.\"note\", r.\"created_at\",\n       a.\"currency\" AS \"currency: CurrencyCode\"\nFROM \"bookkeeping\".\"recurring_payment\" r\nJOIN \"bookkeeping\".\"account\" a ON a.\"id\" = r.\"account_id\"\nWHERE ($1::uuid IS NULL OR r.\"owner_id\" = $1 OR ($2 AND r.\"public\"))\n  AND ($3::date IS NULL OR r.\"next_due_on\" <= $3)\nORDER BY r.\"next_due_on\" NULLS LAST, lower(r.\"name\")\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: RecurringPaymentId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "account_id: AccountId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind: RecurringKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "platform",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "amount",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "transfer_account_id: AccountId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "transfer_account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "category_id: CategoryId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "public",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "public"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "auto_record",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "auto_record"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "interval_unit: IntervalUnit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "interval_unit"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "interval_count",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "interval_count"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "start_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "start_on"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "end_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "end_on"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "next_due_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "next_due_on"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.recurring_payment",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "currency: CurrencyCode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.account",
+            "name": "currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c40307e944c17eb2a2a0bfac4e8e7a26c272772b141ca5a6ac4f7e4281ed79f3"
+}

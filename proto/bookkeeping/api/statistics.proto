@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+import "bookkeeping/api/common.proto";
+
+// Sums over the books.
+service StatisticsService {
+  // Expense and income sums by month, category and currency, transfers left
+  // out. `bookkeeping.base`: the caller's own books; with `all` (needs
+  // `bookkeeping.spend_control`) everyone's, or `owner_id`'s.
+  // `INVALID_ARGUMENT`: `owner_id` without `all`, `to` before `from`, or a
+  // span over 36 months.
+  rpc GetStatistics(GetStatisticsRequest) returns (GetStatisticsResponse);
+}
+
+message GetStatisticsRequest {
+  bool all = 1;
+  optional string owner_id = 2;
+  string from = 3; // inclusive
+  string to = 4; // inclusive
+}
+
+message MonthlyTotal {
+  string month = 1; // YYYY-MM
+  CategoryKind kind = 2;
+  optional string category_id = 3; // unset: uncategorized
+  string currency = 4;
+  int64 amount = 5;
+  int64 base_amount = 6; // in the base currency, at today's rate
+}
+
+message GetStatisticsResponse {
+  string base_currency = 1; // empty: no currency yet
+  repeated MonthlyTotal totals = 2;
+}

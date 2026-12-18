@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+import "bookkeeping/api/common.proto";
+
+// Bills and subscriptions that come due on a schedule. Every rpc needs
+// `bookkeeping.base`. A payment is within reach when the caller owns it or
+// holds `bookkeeping.spend_control`; one out of reach is `NOT_FOUND`.
+service RecurringService {
+  // The caller's, or with `all` (needs `bookkeeping.spend_control`)
+  // everyone's; next due first, ended last, then by name.
+  rpc ListRecurringPayments(ListRecurringPaymentsRequest) returns (ListRecurringPaymentsResponse);
+  // Those due on or before `until`, overdue included: the caller's own and
+  // everyone's public ones; by due date, then name.
+  rpc ListUpcomingPayments(ListUpcomingPaymentsRequest) returns (ListRecurringPaymentsResponse);
+  // `INVALID_ARGUMENT`: `auto_record` without `amount`; a transfer target of
+  // another owner or currency, or one that is public or categorized; an
+  // income category; `platform` on a bill.
+  rpc CreateRecurringPayment(CreateRecurringPaymentRequest) returns (RecurringPayment);
+  // Replaces every field. `INVALID_ARGUMENT` as above.
+  rpc UpdateRecurringPayment(UpdateRecurringPaymentRequest) returns (RecurringPayment);
+  // Its recorded transactions stay.
+  rpc DeleteRecurringPayment(DeleteRecurringPaymentRequest) returns (DeleteRecurringPaymentResponse);
+  // Records the occurrence due on `due_on` as a transaction and moves to the
+  // next due date. `FAILED_PRECONDITION` `payment not due`: `due_on` is not
+  // its next due date (already recorded or skipped). `INVALID_ARGUMENT`: no
+  // `amount` for a payment whose amount varies.
+  rpc RecordPayment(RecordPaymentRequest) returns (Transaction);
+  // Moves to the next due date without a transaction. `FAILED_PRECONDITION`
+  // as above.
+  rpc SkipPayment(SkipPaymentRequest) returns (RecurringPayment);
+}
+
+enum RecurringKind {
+  RECURRING_KIND_UNSPECIFIED = 0;
+  RECURRING_KIND_BILL = 1;
+  RECURRING_KIND_SUBSCRIPTION = 2;
+}
+
+enum IntervalUnit {
+  INTERVAL_UNIT_UNSPECIFIED = 0;
+  INTERVAL_UNIT_DAY = 1;
+  INTERVAL_UNIT_WEEK = 2;
+  INTERVAL_UNIT_MONTH = 3;
+  INTERVAL_UNIT_YEAR = 4;
+}
+
+message RecurringPayment {
+  string id = 1;
+  string owner_id = 2;
+  string owner_name = 3;
+  optional string account_id = 4; // unset: someone else's public payment
+  RecurringKind kind = 5;
+  string name = 6;
+  optional string platform = 7; // subscriptions: a key of the web app's platform list
+  optional int64 amount = 8; // unset: varies
+  string currency = 9;
+  optional string transfer_account_id = 10; // set: paying it is a transfer there
+  optional string category_id = 11;
+  bool public = 12;
+  bool auto_record = 13;
+  IntervalUnit interval_unit = 14;
+  uint32 interval_count = 15; // 1 to 366
+  optional string next_due_on = 16; // unset: ended
+  optional string end_on = 17;
+  string note = 18;
+  bool editable = 19;
+}
+
+message RecurringPaymentInput {
+  string account_id = 1;
+  RecurringKind kind = 2;
+  string name = 3; // trimmed, 1 to 64 characters
+  optional string platform = 4; // subscriptions only
+  optional int64 amount = 5; // unset: varies
+  optional string transfer_account_id = 6;
+  optional string category_id = 7; // an expense category
+  bool public = 8;
+  bool auto_record = 9; // needs `amount`
+  IntervalUnit interval_unit = 10;
+  uint32 interval_count = 11;
+  optional string next_due_on = 12; // required on create; unset on update: ended
+  optional string end_on = 13;
+  string note = 14; // at most 2000 characters
+}
+
+message ListRecurringPaymentsRequest { bool all = 1; }
+
+message ListUpcomingPaymentsRequest { string until = 1; }
+
+message ListRecurringPaymentsResponse { repeated RecurringPayment payments = 1; }
+
+message CreateRecurringPaymentRequest { RecurringPaymentInput payment = 1; }
+
+message UpdateRecurringPaymentRequest {
+  string id = 1;
+  RecurringPaymentInput payment = 2;
+}
+
+message DeleteRecurringPaymentRequest { string id = 1; }
+message DeleteRecurringPaymentResponse {}
+
+message RecordPaymentRequest {
+  string id = 1;
+  string due_on = 2;
+  optional int64 amount = 3; // unset: the payment's fixed amount
+  string occurred_on = 4;
+}
+
+message SkipPaymentRequest {
+  string id = 1;
+  string due_on = 2;
+}
