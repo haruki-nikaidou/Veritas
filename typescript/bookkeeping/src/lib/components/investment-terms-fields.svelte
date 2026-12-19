@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -48,7 +49,7 @@
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="inv-opened">{m.investment_opened_on()}</Field.FieldLabel>
-		<Input id="inv-opened" name="opened_on" type="date" bind:value={openedOn} required />
+		<DatePicker id="inv-opened" name="opened_on" bind:value={openedOn} required />
 	</Field.Field>
 	{#if kind === 'notice_deposit'}
 		<Field.Field>
@@ -62,7 +63,7 @@
 	{:else}
 		<Field.Field>
 			<Field.FieldLabel for="inv-matures">{m.investment_matures_on()}</Field.FieldLabel>
-			<Input id="inv-matures" name="matures_on" type="date" bind:value={maturesOn} min={openedOn} required />
+			<DatePicker id="inv-matures" name="matures_on" bind:value={maturesOn} min={openedOn} required />
 		</Field.Field>
 	{/if}
 </div>

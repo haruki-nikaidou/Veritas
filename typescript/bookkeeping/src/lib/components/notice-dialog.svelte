@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -33,7 +34,7 @@
 >
 	<Field.Field>
 		<Field.FieldLabel for="notice-on">{m.investment_notice_on()}</Field.FieldLabel>
-		<Input id="notice-on" name="notice_on" type="date" bind:value={noticeOn} required />
+		<DatePicker id="notice-on" name="notice_on" bind:value={noticeOn} required />
 		{#if withdrawal !== null}
 			<Field.FieldDescription>{m.investment_notice_withdrawal({ day: withdrawal })}</Field.FieldDescription>
 		{/if}

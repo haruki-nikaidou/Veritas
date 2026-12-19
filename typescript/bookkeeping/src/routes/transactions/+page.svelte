@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import ShareDialog from '#lib/components/share-dialog.svelte';
@@ -8,7 +9,6 @@
 	import TransactionTable from '#lib/components/transaction-table.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { accountLabel, type TransactionView } from '#lib/books.js';
 	import { doneMessage } from '#lib/done.js';
@@ -101,13 +101,13 @@
 					bind:value={kind}
 				/>
 			</Field.Field>
-			<Field.Field class="w-40">
+			<Field.Field class="w-48">
 				<Field.FieldLabel for="filter-from">{m.tx_from()}</Field.FieldLabel>
-				<Input id="filter-from" name="from" type="date" value={data.filter.from} />
+				<DatePicker id="filter-from" name="from" value={data.filter.from} />
 			</Field.Field>
-			<Field.Field class="w-40">
+			<Field.Field class="w-48">
 				<Field.FieldLabel for="filter-to">{m.tx_to()}</Field.FieldLabel>
-				<Input id="filter-to" name="to" type="date" value={data.filter.to} />
+				<DatePicker id="filter-to" name="to" value={data.filter.to} />
 			</Field.Field>
 			<Field.Field orientation="horizontal" class="w-auto">
 				<Switch id="filter-public" bind:checked={publicOnly} />

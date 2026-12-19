@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -219,17 +220,16 @@
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="rp-next">{m.recurring_next_due()}</Field.FieldLabel>
-						<Input
+						<DatePicker
 							id="rp-next"
 							name="next_due_on"
-							type="date"
 							value={payment === null ? localToday() : (payment.nextDueOn ?? '')}
 							required={payment === null}
 						/>
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="rp-end">{m.recurring_end()}</Field.FieldLabel>
-						<Input id="rp-end" name="end_on" type="date" value={payment?.endOn ?? ''} />
+						<DatePicker id="rp-end" name="end_on" value={payment?.endOn ?? ''} />
 					</Field.Field>
 				</div>
 				<Field.Field>

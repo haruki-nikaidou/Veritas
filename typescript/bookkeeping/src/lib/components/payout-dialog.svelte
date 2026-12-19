@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -69,7 +70,7 @@
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="payout-date">{m.tx_date()}</Field.FieldLabel>
-		<Input id="payout-date" name="occurred_on" type="date" value={occurredOn} required />
+		<DatePicker id="payout-date" name="occurred_on" value={occurredOn} required />
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="payout-account">{m.investment_payout_account()}</Field.FieldLabel>

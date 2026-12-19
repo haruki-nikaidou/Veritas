@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -116,7 +117,7 @@
 		</Field.Field>
 		<Field.Field>
 			<Field.FieldLabel for="tx-date">{m.tx_date()}</Field.FieldLabel>
-			<Input id="tx-date" name="occurred_on" type="date" value={transaction?.occurredOn ?? localToday()} required />
+			<DatePicker id="tx-date" name="occurred_on" value={transaction?.occurredOn ?? localToday()} required />
 		</Field.Field>
 	</div>
 	{#if kind === 'transfer'}

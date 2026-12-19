@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -32,6 +33,6 @@
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="record-date">{m.tx_date()}</Field.FieldLabel>
-		<Input id="record-date" name="occurred_on" type="date" value={payment.nextDueOn ?? ''} required />
+		<DatePicker id="record-date" name="occurred_on" value={payment.nextDueOn ?? ''} required />
 	</Field.Field>
 </FormDialog>

@@ -295,5 +295,7 @@
 	"share_expired": "期限切れ",
 	"share_not_found": "このリンクは存在しないか、取り消されたか、期限切れです。",
 	"share_shared_view": "共有されたページです（閲覧のみ）。",
-	"share_transaction": "取引"
+	"share_transaction": "取引",
+	"date_picker_placeholder": "日付を選択",
+	"date_picker_clear": "日付を消去"
 }
