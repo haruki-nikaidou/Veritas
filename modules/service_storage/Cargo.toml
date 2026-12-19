@@ -1,0 +1,52 @@
+[package]
+name = "service_storage"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Internal
+app_protobuf = { path = "../../lib/app_protobuf" }
+base = { path = "../base" }
+membership = { path = "../membership" }
+rebac = { path = "../../lib/rebac" }
+type_safe_data = { path = "../../lib/type_safe_data" }
+
+# Framework
+wakuwaku = { workspace = true }
+kanau = { workspace = true }
+
+# Persistence
+sqlx = { workspace = true }
+
+# gRPC / transport
+tonic = { workspace = true }
+
+# Serialization
+serde = { workspace = true }
+bytes = { workspace = true }
+
+# Data types
+uuid = { workspace = true }
+time = { workspace = true }
+url = { workspace = true }
+
+# External tools
+object_store = { workspace = true }
+
+# Runtime
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+
+# Errors
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+
+# Tracing
+tracing = { workspace = true }
+
+[dev-dependencies]
+async-trait = { workspace = true }
+redis = { workspace = true }
+tokio = { workspace = true }

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- The members with a limit of their own or with bytes stored, the biggest first.\nSELECT\n    COALESCE(q.\"member_id\", u.\"member_id\") AS \"member_id!\",\n    q.\"limit_bytes\" AS \"limit_bytes?\",\n    COALESCE(u.\"bytes\", 0)::bigint AS \"used_bytes!\"\nFROM \"service_storage\".\"member_quota\" q\nFULL OUTER JOIN \"service_storage\".\"member_usage\" u ON u.\"member_id\" = q.\"member_id\"\nWHERE q.\"member_id\" IS NOT NULL OR u.\"bytes\" > 0\nORDER BY 3 DESC, 1\nLIMIT 500\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "limit_bytes?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "service_storage.member_quota",
+            "name": "limit_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "used_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "981e71f91faf0cfa3794bb7e0991b60f42ee774c5b45a66e75416680c2266936"
+}

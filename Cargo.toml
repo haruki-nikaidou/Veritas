@@ -17,6 +17,7 @@ members = [
     "modules/mailer",
     "modules/membership",
     "modules/notification",
+    "modules/service_storage",
     "modules/mcp",
     "modules/torrent",
     "bin/torrent-agent"
@@ -33,6 +34,8 @@ license = "MIT"
 tokio = { version = "1.53", features = ["full"] }
 tokio-util = "0.7"
 tokio-stream = "0.1"
+# The macro object_store's ObjectStore trait is written with; tests implement it.
+async-trait = "0.1"
 
 # Framework
 # PostgreSQL stays the default database (`sqlx-pg`); events go through Apache Iggy.
@@ -117,6 +120,9 @@ lettre = { version = "0.11.24", default-features = false, features = [
     "aws-lc-rs",
     "rustls-platform-verifier",
 ] }
+# S3-compatible object storage. Its HTTP client is reqwest 0.12 on rustls
+# (ring), the copy Meilisearch's client already builds; no OpenSSL.
+object_store = { version = "0.13.2", default-features = false, features = ["aws"] }
 
 # Auth & Security
 rand = "0.10"

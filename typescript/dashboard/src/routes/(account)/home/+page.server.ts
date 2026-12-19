@@ -1,15 +1,17 @@
 import { error } from '@sveltejs/kit';
 import { SpendServiceDefinition } from 'app-protobuf/ai_agent/api/spend';
 import { PortalServiceDefinition } from 'app-protobuf/connection/api/portal';
+import { QuotaServiceDefinition } from 'app-protobuf/service_storage/api/quota';
 import { can } from '#lib/abilities.js';
 import { allowed, required } from '#lib/server/admin.js';
 import type { PageServerLoad } from './$types';
 
 /**
- * The home page: the applications the member may open and, for a member
- * who may use AI applications, this month's AI usage (`null` otherwise).
- * Both stream in after the page; amounts are decimal strings of app-server's
- * integers.
+ * The home page: the applications the member may open; for a member who
+ * may use AI applications, this month's AI usage (`null` otherwise); and the
+ * member's storage, `null` unless it has a limit above zero or something
+ * stored. All stream in after the page; amounts are decimal strings of
+ * app-server's integers.
  */
 export const load: PageServerLoad = async ({ locals, parent }) => {
 	if (locals.member === null) error(401, 'Not signed in');
@@ -37,6 +39,15 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 								}))
 							}
 				)
-			: null
+			: null,
+		storage: allowed(locals.grpc.api(QuotaServiceDefinition).getUsageSummary({})).then((summary) =>
+			summary === null || (summary.limitBytes === 0n && summary.usedBytes === 0n)
+				? null
+				: {
+						limitBytes: summary.limitBytes.toString(),
+						usedBytes: summary.usedBytes.toString(),
+						scopes: summary.scopes.map((scope) => ({ scope: scope.scope, bytes: scope.bytes.toString() }))
+					}
+		)
 	};
 };

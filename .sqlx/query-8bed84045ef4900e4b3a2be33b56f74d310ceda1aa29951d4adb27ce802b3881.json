@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"service_storage\".\"member_quota\" WHERE \"member_id\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8bed84045ef4900e4b3a2be33b56f74d310ceda1aa29951d4adb27ce802b3881"
+}

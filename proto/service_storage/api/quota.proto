@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package app.service_storage.api;
+
+// Storage limits and usage, in bytes. A limit covers everything every
+// service keeps for the member.
+service QuotaService {
+  // The caller's own limit and usage. `INVALID_ARGUMENT` for a service account.
+  rpc GetUsageSummary(GetUsageSummaryRequest) returns (UsageSummary);
+  // The rest need `service_storage.manage`.
+  rpc GetDefaultLimit(GetDefaultLimitRequest) returns (DefaultLimit);
+  rpc SetDefaultLimit(DefaultLimit) returns (DefaultLimit);
+  // The members with a limit of their own or with files stored, the biggest
+  // first; at most 500.
+  rpc ListMemberUsage(ListMemberUsageRequest) returns (ListMemberUsageResponse);
+  // `NOT_FOUND`: no member has the username.
+  rpc SetMemberLimit(SetMemberLimitRequest) returns (MemberUsage);
+  // The member falls back to the default limit.
+  rpc ClearMemberLimit(ClearMemberLimitRequest) returns (MemberUsage);
+}
+
+message GetUsageSummaryRequest {}
+
+message ScopeUsage {
+  string scope = 1;
+  int64 bytes = 2;
+  int64 objects = 3;
+}
+
+message UsageSummary {
+  string member_id = 1;
+  int64 limit_bytes = 2;
+  bool limit_overridden = 3; // the member has a limit of its own
+  int64 used_bytes = 4;
+  repeated ScopeUsage scopes = 5; // bytes descending
+}
+
+message GetDefaultLimitRequest {}
+
+message DefaultLimit {
+  int64 limit_bytes = 1;
+}
+
+message MemberUsage {
+  string member_id = 1;
+  optional string username = 2;
+  optional string display_name = 3;
+  int64 limit_bytes = 4;
+  bool limit_overridden = 5;
+  int64 used_bytes = 6;
+}
+
+message ListMemberUsageRequest {}
+
+message ListMemberUsageResponse {
+  repeated MemberUsage members = 1;
+}
+
+message SetMemberLimitRequest {
+  oneof member {
+    string member_id = 1;
+    string username = 2;
+  }
+  int64 limit_bytes = 3;
+}
+
+message ClearMemberLimitRequest {
+  string member_id = 1;
+}

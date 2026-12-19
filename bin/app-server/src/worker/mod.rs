@@ -99,6 +99,9 @@ use notification::services::email::EmailChannel;
 use notification::services::inbox::{InboxChannel, InboxService};
 use notification::services::mail::MailAdminService;
 use notification::services::preference::PreferenceService;
+use service_storage::services::backend::BackendService;
+use service_storage::services::bucket::Bucket;
+use service_storage::services::quota::QuotaService;
 use std::sync::Arc;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
@@ -173,6 +176,10 @@ pub type Channels = (EmailChannel, InboxChannel);
 /// What [`services`] registers, most recent first. Keep it in step with the
 /// chain there; the compiler rejects any difference.
 pub type Services = registry![
+    // service_storage
+    QuotaService,
+    BackendService,
+    Bucket,
     // ai_agent
     AgentService,
     MemoryService,
@@ -275,7 +282,8 @@ pub type Services = registry![
 /// Build every module's services from the shared dependencies.
 pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     // The key of every secret stored encrypted: SMTP credentials, upstream
-    // client secrets, webhook secrets and AI provider keys.
+    // client secrets, webhook secrets, AI provider keys and the storage
+    // bucket's secret key.
     let secret_key = secret_key_from_env()
         .context("reading MAILER_SECRET_KEY")?
         .map(Arc::new);
@@ -862,7 +870,10 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
         )
     })
     .compose_subservice(|s| {
-        MemoryService::new(s.provide::<Db<PgSource, ReadOnly>, _>().clone(), secret_key)
+        MemoryService::new(
+            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            secret_key.clone(),
+        )
     })
     .compose_subservice(|s| {
         AgentService::new(
@@ -875,6 +886,27 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<SkillService, _>().clone(),
             s.provide::<MemoryService, _>().clone(),
             s.provide::<Toolsets, _>().clone(),
+        )
+    })
+    // service_storage
+    .compose_subservice(|s| {
+        Bucket::configured(
+            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        BackendService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            secret_key,
+        )
+    })
+    .compose_subservice(|s| {
+        QuotaService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<ConfigUpdater, _>().clone(),
+            s.provide::<MembershipQueryService, _>().clone(),
         )
     });
     Ok(services)

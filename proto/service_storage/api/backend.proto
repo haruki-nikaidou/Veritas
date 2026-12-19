@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package app.service_storage.api;
+
+// The S3-compatible bucket members' files are kept in. Every call needs
+// `service_storage.manage`.
+service BackendService {
+  rpc GetBackend(GetBackendRequest) returns (Backend);
+  // Writes, reads and deletes a probe object first. `UNAVAILABLE`: the probe
+  // failed and nothing was saved. `INVALID_ARGUMENT`: a malformed value, or no
+  // secret key given and none stored.
+  rpc SetBackend(SetBackendRequest) returns (Backend);
+}
+
+message GetBackendRequest {}
+
+message Backend {
+  bool configured = 1; // false: nothing can be stored and every other field is empty
+  string endpoint = 2;
+  string region = 3;
+  string bucket = 4;
+  bool path_style = 5;
+  string access_key_id = 6;
+}
+
+message SetBackendRequest {
+  string endpoint = 1; // http or https
+  string region = 2;
+  string bucket = 3;
+  bool path_style = 4; // true for MinIO, RustFS and most self-hosted servers
+  string access_key_id = 5;
+  optional string secret_access_key = 6; // unset or empty: keeps the stored key
+}

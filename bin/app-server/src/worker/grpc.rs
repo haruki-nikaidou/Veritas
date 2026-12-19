@@ -79,6 +79,8 @@ use app_protobuf::membership::edge::invitation_service_server::InvitationService
 use app_protobuf::notification::api::inbox_service_server::InboxServiceServer;
 use app_protobuf::notification::api::mail_service_server::MailServiceServer;
 use app_protobuf::notification::api::preference_service_server::PreferenceServiceServer;
+use app_protobuf::service_storage::api::backend_service_server::BackendServiceServer;
+use app_protobuf::service_storage::api::quota_service_server::QuotaServiceServer;
 use app_protobuf::torrent::api::agent_service_server::AgentServiceServer;
 use app_protobuf::torrent::api::category_service_server::CategoryServiceServer;
 use app_protobuf::torrent::api::layout_service_server::LayoutServiceServer;
@@ -154,6 +156,9 @@ use notification::rpc::api::{InboxRpc, MailRpc, PreferenceRpc};
 use notification::services::inbox::InboxService;
 use notification::services::mail::MailAdminService;
 use notification::services::preference::PreferenceService;
+use service_storage::rpc::api::{BackendRpc, QuotaRpc};
+use service_storage::services::backend::BackendService;
+use service_storage::services::quota::QuotaService;
 use std::net::SocketAddr;
 use tokio_util::sync::CancellationToken;
 use tonic::service::{InterceptorLayer, Routes};
@@ -492,6 +497,19 @@ fn api_router(
         .compose_grpc_service(|s| {
             InvestmentServiceServer::new(InvestmentRpc::new(
                 s.provide::<InvestmentService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        // service_storage
+        .compose_grpc_service(|s| {
+            BackendServiceServer::new(BackendRpc::new(
+                s.provide::<BackendService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            QuotaServiceServer::new(QuotaRpc::new(
+                s.provide::<QuotaService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })

@@ -48,6 +48,8 @@ use notification::hooks::password_changed::NotifyPasswordChanged;
 use notification::hooks::sign_in_locked::NotifySignInLocked;
 use notification::hooks::webhook_endpoint_disabled::NotifyWebhookEndpointDisabled;
 use notification::services::deliver::NotificationService;
+use service_storage::hooks::purge::PurgeMemberObjects;
+use service_storage::services::bucket::Bucket;
 use std::sync::Arc;
 use wakuwaku::ServiceCreation;
 use wakuwaku::deps::iggy::prelude::{Identifier, IggyClient, TopicClient};
@@ -98,7 +100,9 @@ pub async fn start(
     // membership_member: `auth` ends a member's sessions when it is suspended
     // or deleted, and `connection` queues every event for the webhook
     // endpoints subscribed to it. The `auth` hook runs first, so a failed
-    // webhook queueing only ends the sessions again.
+    // webhook queueing only ends the sessions again. `service_storage`
+    // deletes a purged member's objects first: deleting them again is
+    // harmless.
     if let Some(config) = topics.config::<MemberSuspended>().await? {
         let (_, runtime) = services
             .clone()
@@ -119,7 +123,12 @@ pub async fn start(
             .iggy_consumer::<WebhookFanOut, MemberUpdated, _>()
             .iggy_consumer::<WebhookFanOut, MemberReinstated, _>()
             .iggy_consumer::<WebhookFanOut, MemberRestored, _>()
-            .iggy_consumer::<WebhookFanOut, MemberPurged, _>()
+            .compose_iggy_consumer::<_, MemberPurged>(|s| {
+                Arc::new(Both(
+                    PurgeMemberObjects::create_service(s.provide::<Bucket, _>().clone()),
+                    WebhookFanOut::create_service(s.provide::<WebhookService, _>().clone()),
+                ))
+            })
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);

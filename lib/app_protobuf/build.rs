@@ -63,6 +63,8 @@ const PROTOS: &[&str] = &[
     "../../proto/bookkeeping/api/statistics.proto",
     "../../proto/bookkeeping/api/institution.proto",
     "../../proto/bookkeeping/api/investment.proto",
+    "../../proto/service_storage/api/backend.proto",
+    "../../proto/service_storage/api/quota.proto",
 ];
 
 fn main() -> std::io::Result<()> {

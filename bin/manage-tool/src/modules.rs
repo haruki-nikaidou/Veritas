@@ -16,6 +16,7 @@ const CONFIGS: &[&[ConfigEntry]] = &[
     membership::config::CONFIGS,
     notification::config::CONFIGS,
     mcp::config::CONFIGS,
+    service_storage::config::CONFIGS,
     torrent::config::CONFIGS,
 ];
 
@@ -36,6 +37,7 @@ const PERMISSIONS: &[&[PermissionSpec]] = &[
     connection::permissions::PERMISSIONS,
     membership::permissions::PERMISSIONS,
     notification::permissions::PERMISSIONS,
+    service_storage::permissions::PERMISSIONS,
     torrent::permissions::PERMISSIONS,
 ];
 

@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Charge $4 bytes to member $1 unless that takes it over $5, and record the\n-- object (scope $2, key $3) as an upload in flight since $6. No row: over\n-- the limit. A taken key is a unique violation, which charges nothing.\nWITH \"charged\" AS (\n    INSERT INTO \"service_storage\".\"member_usage\" (\"member_id\", \"bytes\")\n    SELECT $1::uuid, $4::bigint WHERE $4::bigint <= $5::bigint\n    ON CONFLICT (\"member_id\") DO UPDATE\n    SET \"bytes\" = \"member_usage\".\"bytes\" + EXCLUDED.\"bytes\"\n    WHERE \"member_usage\".\"bytes\" + EXCLUDED.\"bytes\" <= $5::bigint\n    RETURNING \"member_id\"\n)\nINSERT INTO \"service_storage\".\"object\" (\"member_id\", \"scope\", \"key\", \"size_bytes\", \"created_at\")\nSELECT c.\"member_id\", $2, $3, $4::bigint, $6 FROM \"charged\" c\nRETURNING \"key\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "service_storage.object",
+            "name": "key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "37ec542482269c29d62ba83a36547740eb20590087a9a861ad5560cc0c962dfd"
+}

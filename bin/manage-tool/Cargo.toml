@@ -17,6 +17,7 @@ membership = { path = "../../modules/membership" }
 notification = { path = "../../modules/notification" }
 rebac = { path = "../../lib/rebac" }
 mcp = { path = "../../modules/mcp" }
+service_storage = { path = "../../modules/service_storage" }
 torrent = { path = "../../modules/torrent", features = ["server"] }
 
 # Runtime

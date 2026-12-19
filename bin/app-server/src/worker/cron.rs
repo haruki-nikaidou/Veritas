@@ -28,6 +28,8 @@ use membership::hooks::purge::{PurgeDeletedSubjects, PurgeUnenrolledMembers};
 use membership::services::authz_cache::MembershipDb;
 use notification::hooks::inbox_retention::DeleteOldInboxItems;
 use notification::hooks::retention::DeleteOldDeliveryMessages;
+use service_storage::hooks::stale_uploads::ReleaseStaleUploads;
+use service_storage::services::bucket::Bucket;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 use wakuwaku::iggy::Publisher;
@@ -126,6 +128,13 @@ pub fn start(services: &Services) -> CronRuntime {
             DeleteOldInboxItems::new(
                 s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
                 s.provide::<ConfigLoader, _>().clone(),
+            )
+        })
+        // service_storage
+        .compose_cron_job(|s| {
+            ReleaseStaleUploads::new(
+                s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+                s.provide::<Bucket, _>().clone(),
             )
         })
         .start();

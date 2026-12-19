@@ -23,7 +23,8 @@ export type FormErrorCode =
 	| 'last_method'
 	| 'provider_in_use'
 	| 'confirm_origin'
-	| 'no_login_key';
+	| 'no_login_key'
+	| 'storage_unreachable';
 
 /** What a failed form action returns (`fail(status, FormError)`). */
 export type FormError = {
@@ -83,5 +84,7 @@ export function formErrorMessage(e: FormError): string {
 			return m.error_confirm_origin();
 		case 'no_login_key':
 			return m.error_no_login_key();
+		case 'storage_unreachable':
+			return m.error_storage_unreachable();
 	}
 }

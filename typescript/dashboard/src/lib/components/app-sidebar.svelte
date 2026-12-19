@@ -7,6 +7,7 @@
 		IconAppWindow,
 		IconBell,
 		IconCloudLock,
+		IconDatabase,
 		IconDevices,
 		IconHierarchy2,
 		IconHistory,
@@ -116,7 +117,13 @@
 
 	const service: Link[] = $derived(
 		open([
-			{ section: 'ai-agent', href: resolve('/(admin)/admin/ai-agent'), label: m.admin_ai_agent(), icon: IconSparkles }
+			{ section: 'ai-agent', href: resolve('/(admin)/admin/ai-agent'), label: m.admin_ai_agent(), icon: IconSparkles },
+			{
+				section: 'service-storage',
+				href: resolve('/(admin)/admin/service-storage'),
+				label: m.admin_service_storage(),
+				icon: IconDatabase
+			}
 		])
 	);
 

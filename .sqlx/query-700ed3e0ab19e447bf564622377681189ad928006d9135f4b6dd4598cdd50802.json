@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Forget the object (member $1, scope $2, key $3) and give its bytes back.\nWITH \"gone\" AS (\n    DELETE FROM \"service_storage\".\"object\"\n    WHERE \"member_id\" = $1 AND \"scope\" = $2 AND \"key\" = $3\n    RETURNING \"member_id\", \"size_bytes\"\n)\nUPDATE \"service_storage\".\"member_usage\" u\nSET \"bytes\" = u.\"bytes\" - g.\"size_bytes\"\nFROM \"gone\" g\nWHERE u.\"member_id\" = g.\"member_id\"\nRETURNING u.\"member_id\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "service_storage.member_usage",
+            "name": "member_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "700ed3e0ab19e447bf564622377681189ad928006d9135f4b6dd4598cdd50802"
+}

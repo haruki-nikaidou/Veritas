@@ -56,6 +56,7 @@ export const ADMIN_SECTIONS = [
 	'signing-keys',
 	// Service
 	'ai-agent',
+	'service-storage',
 	// Organization
 	'members',
 	'groups',
@@ -105,6 +106,8 @@ export function canOpen(abilities: Abilities, section: AdminSection): boolean {
 			return can(abilities, 'membership.service_accounts.read');
 		case 'ai-agent':
 			return can(abilities, 'ai_agent.manage') || can(abilities, 'ai_agent.spend_control');
+		case 'service-storage':
+			return can(abilities, 'service_storage.manage');
 		case 'audit':
 			return can(abilities, 'auth.audit_log.read');
 	}

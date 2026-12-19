@@ -115,6 +115,15 @@ pub mod ai_agent {
     }
 }
 
+/// The `service_storage` module: `proto/service_storage/`.
+pub mod service_storage {
+    /// The `api` services: callable by any authenticated caller, each call
+    /// guarded by the permission proof.
+    pub mod api {
+        tonic::include_proto!("app.service_storage.api");
+    }
+}
+
 /// The `bookkeeping` module: `proto/bookkeeping/`.
 pub mod bookkeeping {
     /// The `api` services: callable by any authenticated caller, each call

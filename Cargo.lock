@@ -277,6 +277,7 @@ dependencies = [
  "redis",
  "serde",
  "serde_json",
+ "service_storage",
  "sqlx",
  "tokio",
  "tokio-util",
@@ -6070,6 +6071,7 @@ dependencies = [
  "rebac",
  "redis",
  "serde_json",
+ "service_storage",
  "sqlx",
  "time",
  "tokio",
@@ -6663,16 +6665,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "622acbc9100d3c10e2ee15804b0caa40e55c933d5aa53814cd520805b7958a49"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "bytes",
  "chrono",
+ "form_urlencoded",
  "futures-channel",
  "futures-core",
  "futures-util",
  "http",
+ "http-body-util",
  "humantime",
+ "hyper",
  "itertools 0.14.0",
+ "md-5 0.10.6",
  "parking_lot",
  "percent-encoding",
+ "quick-xml 0.39.4",
+ "rand 0.10.4",
+ "reqwest 0.12.28",
+ "ring",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -7491,6 +7505,16 @@ name = "quick-error"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3"
+
+[[package]]
+name = "quick-xml"
+version = "0.39.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cdcc8dd4e2f670d309a5f0e83fe36dfdc05af317008fea29144da1a2ac858e5e"
+dependencies = [
+ "memchr",
+ "serde",
+]
 
 [[package]]
 name = "quick-xml"
@@ -8724,7 +8748,7 @@ dependencies = [
  "base64 0.23.1",
  "bergshamra",
  "flate2",
- "quick-xml",
+ "quick-xml 0.42.0",
  "sha1 0.11.0",
  "thiserror 2.0.21",
  "time",
@@ -9084,6 +9108,34 @@ checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
 dependencies = [
  "base16ct",
  "serde",
+]
+
+[[package]]
+name = "service_storage"
+version = "0.1.0-alpha"
+dependencies = [
+ "anyhow",
+ "app_protobuf",
+ "async-trait",
+ "base",
+ "bytes",
+ "kanau",
+ "membership",
+ "object_store",
+ "rebac",
+ "redis",
+ "serde",
+ "sqlx",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tracing",
+ "type_safe_data",
+ "url",
+ "uuid",
+ "wakuwaku",
 ]
 
 [[package]]

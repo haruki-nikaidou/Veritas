@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Member $1's bytes and objects by scope, the biggest first. Uploads in\n-- flight count: they are charged.\nSELECT \"scope\", sum(\"size_bytes\")::bigint AS \"bytes!\", count(*) AS \"objects!\"\nFROM \"service_storage\".\"object\"\nWHERE \"member_id\" = $1\nGROUP BY \"scope\"\nORDER BY 2 DESC, 1\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "scope",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "service_storage.object",
+            "name": "scope"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "objects!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "ff29beace627ce38c9820b8b481fad73908dfd1c905ad3b30e2ac9b5912ddaa3"
+}

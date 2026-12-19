@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { formatBytes, percentUsed } from '#lib/bytes.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import LaunchableApps from '#lib/components/launchable-apps.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -82,4 +83,35 @@
 			</Deferred>
 		</section>
 	{/if}
+
+	{#await data.storage then storage}
+		{#if storage !== null}
+			<section class="flex flex-col gap-4">
+				<h2 class="text-xl font-semibold">{m.home_storage()}</h2>
+				<Card.Root>
+					<Card.Content class="flex flex-col gap-4">
+						<div class="flex flex-col gap-2">
+							<p>
+								{m.home_storage_used({
+									used: formatBytes(BigInt(storage.usedBytes)),
+									limit: formatBytes(BigInt(storage.limitBytes))
+								})}
+							</p>
+							<Progress value={percentUsed(storage.usedBytes, storage.limitBytes)} max={100} />
+						</div>
+						{#if storage.scopes.length > 0}
+							<ul class="flex flex-col gap-1 text-sm">
+								{#each storage.scopes.slice(0, 3) as row (row.scope)}
+									<li class="flex gap-2">
+										<span class="truncate">{row.scope}</span>
+										<span class="ms-auto tabular-nums">{formatBytes(BigInt(row.bytes))}</span>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</Card.Content>
+				</Card.Root>
+			</section>
+		{/if}
+	{/await}
 </div>
