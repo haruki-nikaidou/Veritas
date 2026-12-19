@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { IconAlertCircle, IconAlertTriangle, IconDownload, IconPlugConnectedX } from '@tabler/icons-svelte';
-	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { submitAction, type TorrentAction } from '#lib/actions.js';
+	import { runCommand, type TorrentAction } from '#lib/actions.js';
+	import { categories as categoriesQuery } from '#lib/categories.remote.js';
 	import { layoutOf, type Layout } from '#lib/columns.js';
 	import AddTorrentDialog from '#lib/components/add-torrent-dialog.svelte';
 	import DetailSheet from '#lib/components/detail-sheet.svelte';
@@ -19,22 +19,27 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { matchesFilters, NO_FILTERS, type Filters } from '#lib/filters.js';
-	import { saveLayout } from '#lib/layout.remote.js';
+	import { saveLayout, tableLayout } from '#lib/layout.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { poll } from '#lib/poll.js';
+	import { knownSources } from '#lib/settings.remote.js';
 	import { DEFAULT_SORT, sortTorrents, type Sort } from '#lib/sort.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import { overview, search } from '#lib/torrents.remote.js';
+	import { manage as manageCommand, overview, search } from '#lib/torrents.remote.js';
 	import type { TorrentView } from '#lib/torrents.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
 	/** Rows per page of the list. */
 	const PAGE_SIZE = 100;
 
-	/** The `direction` of the `manage` action for each queue move. */
+	/** The `direction` of `move_in_queue` for each queue move. */
 	const QUEUE = { queue_top: 'top', queue_up: 'up', queue_down: 'down', queue_bottom: 'bottom' } as const;
+
+	// What the list needs beside the torrents: the categories to file them
+	// under and the hosts a member with only `torrents.add` may add from.
+	const categories = $derived(await categoriesQuery());
+	const hosts = $derived(await knownSources());
 
 	// The list is polled, not loaded: it shows qBittorrent as it is now.
 	const live = overview();
@@ -50,17 +55,11 @@
 		if (live.error?.status === 401) location.reload();
 	});
 
-	toastResults(
-		() => form,
-		(result) =>
-			result.done === 'add' ? m.toast_added() : result.done === 'metadata' ? m.toast_metadata_saved() : null
-	);
-
 	let chosen = $state.raw<Filters>(NO_FILTERS);
 	/** A choice that is gone (a deleted category, a removed tag) no longer filters. */
 	const filters = $derived<Filters>({
 		status: chosen.status,
-		category: chosen.category && !data.categories.some(({ id }) => id === chosen.category) ? null : chosen.category,
+		category: chosen.category && !categories.some(({ id }) => id === chosen.category) ? null : chosen.category,
 		qbCategory:
 			chosen.qbCategory && !view?.qbCategories.some(({ name }) => name === chosen.qbCategory)
 				? null
@@ -88,17 +87,8 @@
 		else if (searching.ready) hits = searching.current;
 	});
 
-	// What an action changed shows at once, not at the next poll.
-	$effect(() => {
-		if (!form || 'error' in form) return;
-		untrack(() => {
-			void live.refresh();
-			void searching?.refresh();
-		});
-	});
-
 	let sort = $state.raw<Sort>(DEFAULT_SORT);
-	const categoryNames = $derived(new Map(data.categories.map(({ id, name }) => [id, name])));
+	const categoryNames = $derived(new Map(categories.map(({ id, name }) => [id, name])));
 
 	/** The torrents the filters show: in the order of the search while there is one, sorted otherwise. */
 	const ordered = $derived.by(() => {
@@ -138,7 +128,7 @@
 	const detailed = $derived(torrents.find((torrent) => torrent.infoHash === detailHash));
 
 	/** The member's columns: kept by LayoutService once they settle for half a second. */
-	let layout = $state.raw<Layout>(untrack(() => layoutOf(data.layout)));
+	let layout = $state.raw<Layout>(layoutOf(await tableLayout()));
 	let saving: ReturnType<typeof setTimeout> | undefined;
 	function keepLayout(next: Layout) {
 		clearTimeout(saving);
@@ -149,12 +139,21 @@
 		}, 500);
 	}
 
-	function manage(action: string, on: TorrentView[], extra: [string, string][] = []): Promise<boolean> {
-		return submitAction('manage', [
-			['action', action],
-			...on.map((torrent): [string, string] => ['hash', torrent.infoHash]),
-			...extra
-		]);
+	/**
+	 * Change `on` in qBittorrent at once: `action`, with the values it takes
+	 * in `extra`. What it changed shows at once, not at the next poll.
+	 */
+	async function manage(
+		action: string,
+		on: TorrentView[],
+		extra: { value?: string; direction?: string; indexes?: string[]; priority?: string } = {}
+	): Promise<boolean> {
+		const done = await runCommand(manageCommand({ action, hashes: on.map((torrent) => torrent.infoHash), ...extra }));
+		if (done) {
+			void live.refresh();
+			void searching?.refresh();
+		}
+		return done;
 	}
 
 	/** Do `action` on `on`: at once, or after the dialog that asks for its values. */
@@ -176,13 +175,13 @@
 				void manage(action, on);
 				break;
 			case 'force_start':
-				void manage(action, on, [['value', 'true']]);
+				void manage(action, on, { value: 'true' });
 				break;
 			case 'queue_top':
 			case 'queue_up':
 			case 'queue_down':
 			case 'queue_bottom':
-				void manage('move_in_queue', on, [['direction', QUEUE[action]]]);
+				void manage('move_in_queue', on, { direction: QUEUE[action] });
 				break;
 			default:
 				targets = on;
@@ -195,7 +194,7 @@
 	<aside class="w-56 shrink-0 overflow-y-auto border-e p-2">
 		<FilterList
 			{torrents}
-			categories={data.categories}
+			{categories}
 			qbCategories={view?.qbCategories ?? []}
 			qbTags={view?.qbTags ?? []}
 			bind:filters={() => filters, (next) => (chosen = next)}
@@ -301,19 +300,16 @@
 	onedit={() => detailed && act('metadata', [detailed])}
 	onpriority={async (index, priority) =>
 		detailed !== undefined &&
-		manage('set_file_priority', [detailed], [
-			['index', String(index)],
-			['priority', priority]
-		])}
+		manage('set_file_priority', [detailed], { indexes: [String(index)], priority })}
 />
 <AddTorrentDialog
 	bind:open={adding}
 	can={data.can}
-	hosts={data.hosts}
+	{hosts}
 	qbCategories={view?.qbCategories ?? []}
 	qbTags={view?.qbTags ?? []}
 />
-<MetadataDialog bind:open={editing} torrent={targets.at(0)} categories={data.categories} />
+<MetadataDialog bind:open={editing} torrent={targets.at(0)} {categories} />
 <ManageDialogs
 	bind:kind={managing}
 	torrents={targets}

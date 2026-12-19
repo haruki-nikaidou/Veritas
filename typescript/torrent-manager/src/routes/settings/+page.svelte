@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import {
 		IconAffiliate,
 		IconAlertTriangle,
@@ -12,7 +11,7 @@
 		type Icon
 	} from '@tabler/icons-svelte';
 	import type { Snippet } from 'svelte';
-	import { submitAction } from '#lib/actions.js';
+	import { runCommand } from '#lib/actions.js';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
@@ -25,25 +24,34 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { CHOICES, PREFERENCE_KINDS, type PreferenceName } from '#lib/preferences.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
+	import {
+		addSource,
+		knownSources,
+		qbittorrentSettings,
+		removeSource,
+		setAltSpeed,
+		setPreferences
+	} from '#lib/settings.remote.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
+	const hosts = $derived(await knownSources());
+	const qbittorrent = $derived(await qbittorrentSettings());
 
-	const DONE = {
-		preferences_saved: m.settings_saved,
-		alt_speed: null,
-		source_added: m.sources_added,
-		source_removed: m.sources_removed
+	/** Each tab of preferences is a form of its own. */
+	const forms = {
+		downloads: setPreferences.for('downloads'),
+		connection: setPreferences.for('connection'),
+		speed: setPreferences.for('speed'),
+		bittorrent: setPreferences.for('bittorrent')
 	};
+	type PreferencesForm = (typeof forms)['downloads'];
 
-	toastResults(
-		() => form,
-		(result) => DONE[result.done]?.() ?? null
-	);
+	for (const form of Object.values(forms)) toastForm(() => form, () => m.settings_saved());
+	toastForm(() => addSource, () => m.sources_added());
+	toastForm(() => removeSource, () => m.sources_removed());
 
 	type Tab = 'downloads' | 'connection' | 'speed' | 'bittorrent' | 'sources';
 
@@ -84,7 +92,7 @@
 
 	/** What a number field shows: KiB/s for a speed, and nothing for "unlimited". */
 	function shown(name: PreferenceName): string {
-		const value = data.preferences?.[name];
+		const value = qbittorrent.preferences?.[name];
 		if (typeof value !== 'number') return '';
 		switch (PREFERENCE_KINDS[name]) {
 			case 'speed':
@@ -97,29 +105,28 @@
 	}
 
 	// Follows the page's data unless switched since.
-	let altSpeed = $derived(data.altSpeedEnabled);
+	let altSpeed = $derived(qbittorrent.altSpeedEnabled);
 </script>
 
 <!-- A field shows only for a preference qBittorrent reported, and is posted only then. -->
-{#snippet toggle(name: PreferenceName, label: string, description?: string)}
-	{@const value = data.preferences?.[name]}
+{#snippet toggle(f: PreferencesForm, name: PreferenceName, label: string, description?: string)}
+	{@const value = qbittorrent.preferences?.[name]}
 	{#if typeof value === 'boolean'}
-		<SwitchField {name} {label} {description} checked={value} />
+		<SwitchField id="switch-{name}" field={f.fields[name]} {label} {description} checked={value} />
 	{/if}
 {/snippet}
 
 <!-- `flag`: a share limit, reported only while on, shows whenever its flag is reported. -->
-{#snippet number(name: PreferenceName, label: string, hint?: string, flag?: PreferenceName)}
-	{#if data.preferences?.[name] !== undefined || (flag !== undefined && data.preferences?.[flag] !== undefined)}
+{#snippet number(f: PreferencesForm, name: PreferenceName, label: string, hint?: string, flag?: PreferenceName)}
+	{#if qbittorrent.preferences?.[name] !== undefined || (flag !== undefined && qbittorrent.preferences?.[flag] !== undefined)}
 		{@const kind = PREFERENCE_KINDS[name]}
 		<Field.Field>
 			<Field.FieldLabel for="pref-{name}">{label}</Field.FieldLabel>
 			<Input
 				id="pref-{name}"
-				{name}
+				{...f.fields[name].as('text', shown(name))}
 				type="number"
 				inputmode={kind === 'ratio' ? 'decimal' : 'numeric'}
-				value={shown(name)}
 				min={BOUNDS[kind]?.min}
 				max={BOUNDS[kind]?.max}
 				step={BOUNDS[kind]?.step ?? 1}
@@ -133,18 +140,23 @@
 	{/if}
 {/snippet}
 
-{#snippet text(name: PreferenceName, label: string, hint?: string)}
-	{@const value = data.preferences?.[name]}
+{#snippet text(f: PreferencesForm, name: PreferenceName, label: string, hint?: string)}
+	{@const value = qbittorrent.preferences?.[name]}
 	{#if typeof value === 'string'}
 		<Field.Field>
 			<Field.FieldLabel for="pref-{name}">{label}</Field.FieldLabel>
 			{#if PREFERENCE_KINDS[name] === 'lines'}
-				<Textarea id="pref-{name}" {name} {value} rows={5} spellcheck={false} class="font-mono" />
+				<Textarea
+					id="pref-{name}"
+					{...f.fields[name].as('text', value)}
+					rows={5}
+					spellcheck={false}
+					class="font-mono"
+				/>
 			{:else}
 				<Input
 					id="pref-{name}"
-					{name}
-					{value}
+					{...f.fields[name].as('text', value)}
 					required={name === 'save_path'}
 					maxlength={4096}
 					spellcheck={false}
@@ -159,14 +171,18 @@
 	{/if}
 {/snippet}
 
-{#snippet choice(name: 'content_layout' | 'peer_protocol' | 'encryption' | 'share_limit_action', label: string)}
-	{@const value = data.preferences?.[name]}
+{#snippet choice(
+	f: PreferencesForm,
+	name: 'content_layout' | 'peer_protocol' | 'encryption' | 'share_limit_action',
+	label: string
+)}
+	{@const value = qbittorrent.preferences?.[name]}
 	{#if value !== undefined}
 		<Field.Field>
 			<Field.FieldLabel for="pref-{name}">{label}</Field.FieldLabel>
 			<FormSelect
 				id="pref-{name}"
-				{name}
+				name={f.fields[name].as('text').name}
 				items={CHOICES[name].map((choice) => ({ value: choice as string, label: CHOICE_LABELS[choice]() }))}
 				{value}
 				class="w-full max-w-72"
@@ -175,29 +191,23 @@
 	{/if}
 {/snippet}
 
-<!-- One tab of qBittorrent's preferences: saving it changes only the fields it shows. -->
-{#snippet preferences(title: string, description: string, body: Snippet)}
-	{#if data.preferences === null}
+<!-- One tab of qBittorrent's preferences, the form `f`: saving it changes only the fields it shows. -->
+{#snippet preferences(title: string, description: string, body: Snippet<[PreferencesForm]>, f: PreferencesForm)}
+	{#if qbittorrent.preferences === null}
 		<Alert.Root variant="destructive">
 			<IconAlertTriangle />
 			<Alert.Title>{m.settings_unavailable()}</Alert.Title>
-			<Alert.Description>{data.unavailable}</Alert.Description>
+			<Alert.Description>{qbittorrent.unavailable}</Alert.Description>
 		</Alert.Root>
 	{:else}
-		<form
-			method="POST"
-			action={formAction('setPreferences')}
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-		>
+		<form {...f.enhance(keepValues)}>
 			<Card.Root>
 				<Card.Header>
 					<Card.Title><h2>{title}</h2></Card.Title>
 					<Card.Description>{description}</Card.Description>
 				</Card.Header>
 				<Card.Content>
-					<Field.FieldGroup>{@render body()}</Field.FieldGroup>
+					<Field.FieldGroup>{@render body(f)}</Field.FieldGroup>
 				</Card.Content>
 				<Card.Footer>
 					<Button type="submit">{m.save()}</Button>
@@ -207,107 +217,107 @@
 	{/if}
 {/snippet}
 
-{#snippet downloadsTab()}
-	{@render text('save_path', m.pref_save_path())}
-	{@render toggle('temp_path_enabled', m.pref_temp_path_enabled())}
-	{@render text('temp_path', m.pref_temp_path(), m.pref_temp_path_hint())}
+{#snippet downloadsTab(f: PreferencesForm)}
+	{@render text(f, 'save_path', m.pref_save_path())}
+	{@render toggle(f, 'temp_path_enabled', m.pref_temp_path_enabled())}
+	{@render text(f, 'temp_path', m.pref_temp_path(), m.pref_temp_path_hint())}
 	<Field.FieldSeparator />
-	{@render toggle('add_stopped', m.pref_add_stopped())}
-	{@render toggle('add_to_top_of_queue', m.pref_add_to_top_of_queue())}
-	{@render toggle('auto_tmm_enabled', m.pref_auto_tmm_enabled(), m.pref_auto_tmm_enabled_hint())}
-	{@render choice('content_layout', m.pref_content_layout())}
+	{@render toggle(f, 'add_stopped', m.pref_add_stopped())}
+	{@render toggle(f, 'add_to_top_of_queue', m.pref_add_to_top_of_queue())}
+	{@render toggle(f, 'auto_tmm_enabled', m.pref_auto_tmm_enabled(), m.pref_auto_tmm_enabled_hint())}
+	{@render choice(f, 'content_layout', m.pref_content_layout())}
 	<Field.FieldSeparator />
-	{@render toggle('preallocate_all', m.pref_preallocate_all())}
-	{@render toggle('incomplete_files_ext', m.pref_incomplete_files_ext())}
+	{@render toggle(f, 'preallocate_all', m.pref_preallocate_all())}
+	{@render toggle(f, 'incomplete_files_ext', m.pref_incomplete_files_ext())}
 {/snippet}
 
-{#snippet connectionTab()}
+{#snippet connectionTab(f: PreferencesForm)}
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_listening()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render number('listen_port', m.pref_listen_port())}
-			{@render toggle('upnp', m.pref_upnp())}
-			{@render choice('peer_protocol', m.pref_peer_protocol())}
+			{@render number(f, 'listen_port', m.pref_listen_port())}
+			{@render toggle(f, 'upnp', m.pref_upnp())}
+			{@render choice(f, 'peer_protocol', m.pref_peer_protocol())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 	<Field.FieldSeparator />
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_connection_limits()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render number('max_connections', m.pref_max_connections(), m.pref_unlimited_hint())}
-			{@render number('max_connections_per_torrent', m.pref_max_connections_per_torrent())}
-			{@render number('max_uploads', m.pref_max_uploads())}
-			{@render number('max_uploads_per_torrent', m.pref_max_uploads_per_torrent())}
+			{@render number(f, 'max_connections', m.pref_max_connections(), m.pref_unlimited_hint())}
+			{@render number(f, 'max_connections_per_torrent', m.pref_max_connections_per_torrent())}
+			{@render number(f, 'max_uploads', m.pref_max_uploads())}
+			{@render number(f, 'max_uploads_per_torrent', m.pref_max_uploads_per_torrent())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 {/snippet}
 
-{#snippet speedTab()}
+{#snippet speedTab(f: PreferencesForm)}
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_global_limits()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render number('download_limit', m.limits_download(), m.limits_hint())}
-			{@render number('upload_limit', m.limits_upload())}
+			{@render number(f, 'download_limit', m.limits_download(), m.limits_hint())}
+			{@render number(f, 'upload_limit', m.limits_upload())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 	<Field.FieldSeparator />
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_alt_limits()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render number('alt_download_limit', m.limits_download(), m.limits_hint())}
-			{@render number('alt_upload_limit', m.limits_upload())}
+			{@render number(f, 'alt_download_limit', m.limits_download(), m.limits_hint())}
+			{@render number(f, 'alt_upload_limit', m.limits_upload())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 	<Field.FieldSeparator />
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_limit_scope()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render toggle('limit_utp_rate', m.pref_limit_utp_rate())}
-			{@render toggle('limit_tcp_overhead', m.pref_limit_tcp_overhead())}
-			{@render toggle('limit_lan_peers', m.pref_limit_lan_peers())}
+			{@render toggle(f, 'limit_utp_rate', m.pref_limit_utp_rate())}
+			{@render toggle(f, 'limit_tcp_overhead', m.pref_limit_tcp_overhead())}
+			{@render toggle(f, 'limit_lan_peers', m.pref_limit_lan_peers())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 {/snippet}
 
-{#snippet bittorrentTab()}
+{#snippet bittorrentTab(f: PreferencesForm)}
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_privacy()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render toggle('dht', m.pref_dht())}
-			{@render toggle('pex', m.pref_pex())}
-			{@render toggle('lsd', m.pref_lsd())}
-			{@render choice('encryption', m.pref_encryption())}
-			{@render toggle('anonymous_mode', m.pref_anonymous_mode())}
+			{@render toggle(f, 'dht', m.pref_dht())}
+			{@render toggle(f, 'pex', m.pref_pex())}
+			{@render toggle(f, 'lsd', m.pref_lsd())}
+			{@render choice(f, 'encryption', m.pref_encryption())}
+			{@render toggle(f, 'anonymous_mode', m.pref_anonymous_mode())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 	<Field.FieldSeparator />
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_queue()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render toggle('queueing_enabled', m.pref_queueing_enabled())}
-			{@render number('max_active_downloads', m.pref_max_active_downloads(), m.pref_unlimited_hint())}
-			{@render number('max_active_uploads', m.pref_max_active_uploads())}
-			{@render number('max_active_torrents', m.pref_max_active_torrents())}
-			{@render toggle('dont_count_slow_torrents', m.pref_dont_count_slow_torrents())}
+			{@render toggle(f, 'queueing_enabled', m.pref_queueing_enabled())}
+			{@render number(f, 'max_active_downloads', m.pref_max_active_downloads(), m.pref_unlimited_hint())}
+			{@render number(f, 'max_active_uploads', m.pref_max_active_uploads())}
+			{@render number(f, 'max_active_torrents', m.pref_max_active_torrents())}
+			{@render toggle(f, 'dont_count_slow_torrents', m.pref_dont_count_slow_torrents())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 	<Field.FieldSeparator />
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_share_limits()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render toggle('max_ratio_enabled', m.pref_max_ratio_enabled())}
-			{@render number('max_ratio', m.pref_max_ratio(), undefined, 'max_ratio_enabled')}
-			{@render toggle('max_seeding_time_enabled', m.pref_max_seeding_time_enabled())}
-			{@render number('max_seeding_time_minutes', m.pref_max_seeding_time(), undefined, 'max_seeding_time_enabled')}
-			{@render choice('share_limit_action', m.pref_share_limit_action())}
+			{@render toggle(f, 'max_ratio_enabled', m.pref_max_ratio_enabled())}
+			{@render number(f, 'max_ratio', m.pref_max_ratio(), undefined, 'max_ratio_enabled')}
+			{@render toggle(f, 'max_seeding_time_enabled', m.pref_max_seeding_time_enabled())}
+			{@render number(f, 'max_seeding_time_minutes', m.pref_max_seeding_time(), undefined, 'max_seeding_time_enabled')}
+			{@render choice(f, 'share_limit_action', m.pref_share_limit_action())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 	<Field.FieldSeparator />
 	<Field.FieldSet>
 		<Field.FieldLegend>{m.settings_section_trackers()}</Field.FieldLegend>
 		<Field.FieldGroup>
-			{@render toggle('add_trackers_enabled', m.pref_add_trackers_enabled())}
-			{@render text('add_trackers', m.pref_add_trackers(), m.pref_add_trackers_hint())}
+			{@render toggle(f, 'add_trackers_enabled', m.pref_add_trackers_enabled())}
+			{@render text(f, 'add_trackers', m.pref_add_trackers(), m.pref_add_trackers_hint())}
 		</Field.FieldGroup>
 	</Field.FieldSet>
 {/snippet}
@@ -328,15 +338,25 @@
 			</Tabs.List>
 
 			<Tabs.Content value="downloads">
-				{@render preferences(m.settings_tab_downloads(), m.settings_downloads_description(), downloadsTab)}
+				{@render preferences(
+					m.settings_tab_downloads(),
+					m.settings_downloads_description(),
+					downloadsTab,
+					forms.downloads
+				)}
 			</Tabs.Content>
 
 			<Tabs.Content value="connection">
-				{@render preferences(m.settings_tab_connection(), m.settings_connection_description(), connectionTab)}
+				{@render preferences(
+					m.settings_tab_connection(),
+					m.settings_connection_description(),
+					connectionTab,
+					forms.connection
+				)}
 			</Tabs.Content>
 
 			<Tabs.Content value="speed" class="flex flex-col gap-6">
-				{#if data.preferences !== null}
+				{#if qbittorrent.preferences !== null}
 					<Item.Root variant="outline">
 						<Item.Media variant="icon"><IconGauge /></Item.Media>
 						<Item.Content>
@@ -350,18 +370,23 @@
 									() => altSpeed,
 									(enabled) => {
 										altSpeed = enabled;
-										void submitAction('setAltSpeed', [['value', String(enabled)]]);
+										void runCommand(setAltSpeed(enabled));
 									}
 								}
 							/>
 						</Item.Actions>
 					</Item.Root>
 				{/if}
-				{@render preferences(m.settings_tab_speed(), m.settings_speed_description(), speedTab)}
+				{@render preferences(m.settings_tab_speed(), m.settings_speed_description(), speedTab, forms.speed)}
 			</Tabs.Content>
 
 			<Tabs.Content value="bittorrent">
-				{@render preferences(m.settings_tab_bittorrent(), m.settings_bittorrent_description(), bittorrentTab)}
+				{@render preferences(
+					m.settings_tab_bittorrent(),
+					m.settings_bittorrent_description(),
+					bittorrentTab,
+					forms.bittorrent
+				)}
 			</Tabs.Content>
 
 			<Tabs.Content value="sources">
@@ -371,7 +396,7 @@
 						<Card.Description>{m.settings_sources_description()}</Card.Description>
 					</Card.Header>
 					<Card.Content class="flex flex-col gap-4">
-						{#if data.hosts.length === 0}
+						{#if hosts.length === 0}
 							<Empty.Root class="border border-dashed">
 								<Empty.Header>
 									<Empty.Media variant="icon"><IconWorld /></Empty.Media>
@@ -379,18 +404,18 @@
 								</Empty.Header>
 							</Empty.Root>
 						{:else}
-							<Item.Group class="gap-2">
-								{#each data.hosts as host (host)}
-									<Item.Root variant="outline" size="sm">
-										<Item.Media variant="icon"><IconWorld /></Item.Media>
-										<Item.Content>
-											<Item.Title class="font-mono">{host}</Item.Title>
-										</Item.Content>
-										<Item.Actions>
-											<form method="POST" action={formAction('removeSource')} use:enhance>
-												<input type="hidden" name="host" value={host} />
+							<!-- One form for the list: each host's button submits that host. -->
+							<form {...removeSource}>
+								<Item.Group class="gap-2">
+									{#each hosts as host (host)}
+										<Item.Root variant="outline" size="sm">
+											<Item.Media variant="icon"><IconWorld /></Item.Media>
+											<Item.Content>
+												<Item.Title class="font-mono">{host}</Item.Title>
+											</Item.Content>
+											<Item.Actions>
 												<Button
-													type="submit"
+													{...removeSource.fields.host.as('submit', host)}
 													variant="outline"
 													size="icon-sm"
 													aria-label={m.sources_remove({ host })}
@@ -398,19 +423,19 @@
 												>
 													<IconMinus />
 												</Button>
-											</form>
-										</Item.Actions>
-									</Item.Root>
-								{/each}
-							</Item.Group>
+											</Item.Actions>
+										</Item.Root>
+									{/each}
+								</Item.Group>
+							</form>
 						{/if}
-						<form method="POST" action={formAction('addSource')} use:enhance>
+						<form {...addSource}>
 							<Field.Field>
 								<Field.FieldLabel for="source-host">{m.sources_add()}</Field.FieldLabel>
 								<div class="flex gap-2">
 									<Input
 										id="source-host"
-										name="host"
+										{...addSource.fields.host.as('text', '')}
 										placeholder="nyaa.si"
 										required
 										maxlength={253}

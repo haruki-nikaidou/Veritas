@@ -1,19 +1,19 @@
 <script lang="ts">
 	import { IconAlertCircle } from '@tabler/icons-svelte';
+	import type { RemoteFormIssue } from '$app/server';
 	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { formErrorMessage, type FormError } from '#lib/form-error.js';
 
-	/**
-	 * The error a form action failed with, if any. `form` is a page's `form`:
-	 * whatever its actions return, of which failures are a {@link FormError}.
-	 */
-	let { form }: { form: object | null | undefined } = $props();
-	const failure = $derived(form && 'error' in form ? (form as FormError) : null);
+	/** Why a remote form was refused, if it was: its `fields.allIssues()`. */
+	let { issues }: { issues: RemoteFormIssue[] | undefined } = $props();
 </script>
 
-{#if failure}
+{#if issues?.length}
 	<Alert.Root variant="destructive">
 		<IconAlertCircle />
-		<Alert.Description>{formErrorMessage(failure)}</Alert.Description>
+		<Alert.Description>
+			{#each issues as issue, index (index)}
+				<p>{issue.message}</p>
+			{/each}
+		</Alert.Description>
 	</Alert.Root>
 {/if}

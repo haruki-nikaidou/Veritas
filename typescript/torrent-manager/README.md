@@ -46,13 +46,15 @@ the check.
 
 ## Pages
 
-Pages are thin adapters: decode, one RPC, encode.
+Pages are thin adapters: decode, one RPC, encode. Their data comes from
+remote queries and their changes go through remote forms (commands for a
+button or switch without a form), in `src/lib/*.remote.ts`.
 
 | Route | What |
 |---|---|
-| `/` | the list, with its filters, toolbar, detail sheet and dialogs; form actions `add`, `manage`, `metadata`. Its columns (which show, in which order, how wide) are the member's own, kept by `LayoutService` (`saveLayout()` in `src/lib/layout.remote.ts`) |
-| `/metadata` | the categories; changing them needs `torrents.manage` |
-| `/settings` | qBittorrent's preferences, in tabs (Downloads, Connection, Speed, BitTorrent), asked of qBittorrent through the agent, and the known sources; needs `torrents.manage` |
+| `/` | the list, with its filters, toolbar, detail sheet and dialogs; `addTorrent`, `manageTorrents` and `manage`, `saveMetadata` in `src/lib/torrents.remote.ts`. Its columns (which show, in which order, how wide) are the member's own, kept by `LayoutService` (`saveLayout()` in `src/lib/layout.remote.ts`) |
+| `/metadata` | the categories (`src/lib/categories.remote.ts`); changing them needs `torrents.manage` |
+| `/settings` | qBittorrent's preferences, in tabs (Downloads, Connection, Speed, BitTorrent), asked of qBittorrent through the agent, and the known sources (`src/lib/settings.remote.ts`); needs `torrents.manage` |
 | `POST /sign-out` | ends the session |
 
 The list is polled, not pushed: `overview()` in `src/lib/torrents.remote.ts`

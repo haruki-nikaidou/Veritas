@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { untrack } from 'svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -8,9 +8,9 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import { formAction } from '#lib/form-action.js';
-	import type { FormError } from '#lib/form-error.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { toastForm } from '#lib/toast.svelte.js';
+	import { addTorrent } from '#lib/torrents.remote.js';
 	import { MAX_TORRENT_FILE_BYTES, type Can, type QbCategoryView } from '#lib/torrents.js';
 
 	/**
@@ -32,20 +32,38 @@
 		qbTags: string[];
 	} = $props();
 
+	const { fields } = addTorrent;
+
 	let tab = $state('link');
-	let failure = $state<Record<string, unknown> | null>(null);
+	/** Whether the form was submitted since the dialog opened: only then are its issues this opening's. */
+	let tried = $state(false);
+	/** Whether the file chosen is larger than TorrentService takes: the form refuses it too, but this spares the upload. */
+	let tooLarge = $state(false);
 
 	const OPTIONS = [
 		{ name: 'stopped', label: m.add_stopped },
 		{ name: 'skip_checking', label: m.add_skip_checking },
 		{ name: 'sequential', label: m.add_sequential }
-	];
+	] as const;
+
+	toastForm(() => addTorrent, () => m.toast_added(), { failures: false });
+
+	// Each opening starts afresh: on the link, with empty fields and no issues.
+	$effect.pre(() => {
+		if (!open) return;
+		untrack(() => {
+			addTorrent.fields.set({});
+			tab = 'link';
+			tried = false;
+			tooLarge = false;
+		});
+	});
 </script>
 
 {#snippet link()}
 	<Field.Field>
 		<Field.FieldLabel for="add-url">{m.add_url()}</Field.FieldLabel>
-		<Input id="add-url" name="url" required autocomplete="off" />
+		<Input id="add-url" {...fields.url.as('text', '')} required autocomplete="off" />
 		<Field.FieldDescription>
 			{#if can.addArbitrary}
 				{m.add_url_hint_any()}
@@ -58,41 +76,30 @@
 	</Field.Field>
 {/snippet}
 
-<Dialog.Root
-	bind:open
-	onOpenChange={() => {
-		failure = null;
-		tab = 'link';
-	}}
->
+<Dialog.Root bind:open>
 	<Dialog.Content class="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
 		<form
-			method="POST"
-			action={formAction('add')}
+			{...addTorrent.enhance(async ({ element, submit }) => {
+				const file = element.querySelector<HTMLInputElement>('input[type="file"]')?.files?.[0];
+				tooLarge = file !== undefined && file.size > MAX_TORRENT_FILE_BYTES;
+				if (tooLarge) return;
+				tried = true;
+				if (await submit()) open = false;
+			})}
 			enctype="multipart/form-data"
 			class="flex flex-col gap-6"
-			use:enhance={({ formData, cancel }) => {
-				// The action refuses it too; this spares the upload.
-				const file = formData.get('file');
-				if (file instanceof File && file.size > MAX_TORRENT_FILE_BYTES) {
-					failure = { error: 'invalid', detail: m.add_file_too_large() } satisfies FormError;
-					cancel();
-				}
-				return async ({ result, update }) => {
-					if (result.type === 'failure') {
-						failure = result.data ?? null;
-						return;
-					}
-					open = false;
-					await update();
-				};
-			}}
 		>
 			<Dialog.Header>
 				<Dialog.Title>{m.add_title()}</Dialog.Title>
 				<Dialog.Description>{m.add_description()}</Dialog.Description>
 			</Dialog.Header>
-			<FormAlert form={failure} />
+			<FormAlert
+				issues={tooLarge
+					? [{ message: m.add_file_too_large(), path: [] }]
+					: tried
+						? addTorrent.fields.allIssues()
+						: undefined}
+			/>
 			<Field.FieldGroup>
 				{#if can.addArbitrary}
 					<Tabs.Root bind:value={tab}>
@@ -112,8 +119,7 @@
 									<Field.FieldLabel for="add-file">{m.add_file()}</Field.FieldLabel>
 									<Input
 										id="add-file"
-										name="file"
-										type="file"
+										{...fields.file.as('file')}
 										accept=".torrent,application/x-bittorrent"
 										required
 									/>
@@ -127,19 +133,19 @@
 				{/if}
 				<Field.Field>
 					<Field.FieldLabel for="add-save-path">{m.add_save_path()}</Field.FieldLabel>
-					<Input id="add-save-path" name="save_path" autocomplete="off" />
+					<Input id="add-save-path" {...fields.save_path.as('text', '')} autocomplete="off" />
 					<Field.FieldDescription>{m.add_save_path_hint()}</Field.FieldDescription>
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="add-rename">{m.add_rename()}</Field.FieldLabel>
-					<Input id="add-rename" name="rename" autocomplete="off" />
+					<Input id="add-rename" {...fields.rename.as('text', '')} autocomplete="off" />
 					<Field.FieldDescription>{m.add_rename_hint()}</Field.FieldDescription>
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="add-category">{m.qb_category()}</Field.FieldLabel>
 					<FormSelect
 						id="add-category"
-						name="category"
+						name={fields.category.as('text').name}
 						value=""
 						class="w-full"
 						items={[
@@ -150,7 +156,7 @@
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="add-tags">{m.tags()}</Field.FieldLabel>
-					<Input id="add-tags" name="tags" autocomplete="off" />
+					<Input id="add-tags" {...fields.tags.as('text', '')} autocomplete="off" />
 					<Field.FieldDescription>
 						{qbTags.length > 0 ? m.tags_hint_existing({ tags: qbTags.join(', ') }) : m.tags_hint()}
 					</Field.FieldDescription>
@@ -160,7 +166,7 @@
 					<Field.FieldGroup class="gap-3">
 						{#each OPTIONS as option (option.name)}
 							<Field.Field orientation="horizontal">
-								<Checkbox id="add-{option.name}" name={option.name} />
+								<Checkbox id="add-{option.name}" name={fields[option.name].as('checkbox').name} />
 								<Field.FieldLabel for="add-{option.name}">{option.label()}</Field.FieldLabel>
 							</Field.Field>
 						{/each}
@@ -168,7 +174,7 @@
 				</Field.FieldSet>
 			</Field.FieldGroup>
 			<Dialog.Footer>
-				<Button type="submit">{m.action_add()}</Button>
+				<Button type="submit" disabled={addTorrent.pending > 0}>{m.action_add()}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

@@ -2,7 +2,7 @@
  * What a member can ask for on the selected torrents: the toolbar's buttons
  * and menu, and the rows' context menu, offer the same actions.
  */
-import { applyAction, deserialize } from '$app/forms';
+import { isHttpError } from '@sveltejs/kit';
 import {
 	IconArrowBarToDown,
 	IconArrowBarToUp,
@@ -24,7 +24,6 @@ import {
 	type Icon
 } from '@tabler/icons-svelte';
 import { toast } from 'svelte-sonner';
-import { formAction } from '#lib/form-action.js';
 import { m } from '#lib/paraglide/messages.js';
 
 export type TorrentAction =
@@ -89,35 +88,20 @@ export const MORE_ACTIONS: ActionEntry[][] = [
 ];
 
 /**
- * Post `fields` to this page's form action `name` without a form: what a
- * button, a menu item or a switch does. The result becomes the page's
- * `form`, as a submitted form's would. `true` when the action succeeded.
+ * Await a remote `command`: what a button, a menu item or a switch does
+ * without a form. Why it was refused toasts. `true` when it went through.
  */
-export async function submitAction(name: string, fields: Iterable<[string, string]>): Promise<boolean> {
-	const body = new FormData();
-	for (const [key, value] of fields) body.append(key, value);
-	let response: Response;
+export async function runCommand(call: Promise<unknown>): Promise<boolean> {
 	try {
-		response = await fetch(formAction(name), {
-			method: 'POST',
-			body,
-			headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
-		});
-	} catch {
-		toast.error(m.error_network());
+		await call;
+		return true;
+	} catch (e) {
+		// Signed out meanwhile: loading the page again leads to the sign-in page.
+		if (isHttpError(e, 401)) {
+			location.reload();
+			return false;
+		}
+		toast.error(isHttpError(e) ? e.body.message : m.error_network());
 		return false;
 	}
-	// Signed out meanwhile: loading the page again leads to the sign-in page.
-	if (response.status === 401) {
-		location.reload();
-		return false;
-	}
-	const result = deserialize(await response.text());
-	// Not `applyAction`: it would replace the page with the error page.
-	if (result.type === 'error') {
-		toast.error(result.error.message);
-		return false;
-	}
-	await applyAction(result);
-	return result.type === 'success';
 }

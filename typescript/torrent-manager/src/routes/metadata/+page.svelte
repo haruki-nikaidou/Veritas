@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { IconCategory } from '@tabler/icons-svelte';
+	import { categories as categoriesQuery, createCategory, deleteCategory, renameCategory } from '#lib/categories.remote.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -8,21 +9,11 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Item from '#lib/components/ui/item/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
-	const DONE = {
-		category_created: m.category_created,
-		category_renamed: m.category_renamed,
-		category_deleted: m.category_deleted
-	};
-
-	toastResults(
-		() => form,
-		(result) => DONE[result.done]()
-	);
+	const categories = $derived(await categoriesQuery());
 </script>
 
 <div class="overflow-y-auto">
@@ -36,22 +27,29 @@
 				{#if data.can.manage}
 					<Card.Action>
 						<FormDialog
-							action="?/createCategory"
+							form={createCategory}
 							label={m.category_create()}
 							title={m.category_create()}
 							submit={m.create()}
+							success={() => m.category_created()}
 							variant="default"
 						>
 							<Field.Field>
 								<Field.FieldLabel for="create-name">{m.category_name()}</Field.FieldLabel>
-								<Input id="create-name" name="name" maxlength={64} required autocomplete="off" />
+								<Input
+									id="create-name"
+									{...createCategory.fields.name.as('text', '')}
+									maxlength={64}
+									required
+									autocomplete="off"
+								/>
 							</Field.Field>
 						</FormDialog>
 					</Card.Action>
 				{/if}
 			</Card.Header>
 			<Card.Content>
-				{#if data.categories.length === 0}
+				{#if categories.length === 0}
 					<Empty.Root class="border border-dashed">
 						<Empty.Header>
 							<Empty.Media variant="icon"><IconCategory /></Empty.Media>
@@ -60,7 +58,8 @@
 					</Empty.Root>
 				{:else}
 					<Item.Group class="gap-2">
-						{#each data.categories as category (category.id)}
+						{#each categories as category (category.id)}
+							{@const rename = renameCategory.for(category.id)}
 							<Item.Root variant="outline" size="sm">
 								<Item.Media variant="icon"><IconCategory /></Item.Media>
 								<Item.Content>
@@ -69,18 +68,17 @@
 								{#if data.can.manage}
 									<Item.Actions>
 										<FormDialog
-											action="?/renameCategory"
+											form={rename}
 											label={m.action_rename()}
 											title={m.category_rename()}
 											submit={m.action_rename()}
-											fields={{ id: category.id }}
+											success={() => m.category_renamed()}
 										>
 											<Field.Field>
 												<Field.FieldLabel for="rename-{category.id}">{m.category_name()}</Field.FieldLabel>
 												<Input
 													id="rename-{category.id}"
-													name="name"
-													value={category.name}
+													{...rename.fields.name.as('text', category.name)}
 													maxlength={64}
 													required
 													autocomplete="off"
@@ -88,12 +86,12 @@
 											</Field.Field>
 										</FormDialog>
 										<ConfirmForm
-											action="?/deleteCategory"
+											form={deleteCategory.for(category.id)}
 											label={m.action_delete()}
 											title={m.category_delete_title({ name: category.name })}
 											description={m.category_delete_description()}
 											confirm={m.action_delete()}
-											fields={{ id: category.id }}
+											success={() => m.category_deleted()}
 										/>
 									</Item.Actions>
 								{/if}

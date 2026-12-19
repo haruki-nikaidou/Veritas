@@ -13,7 +13,7 @@ import {
 	type PreferenceName,
 	type PreferencesView
 } from '#lib/preferences.js';
-import { field, limitOf } from '#lib/server/calls.js';
+import { field, limitOf } from '#lib/server/form.js';
 
 const ENUMS: Record<keyof typeof CHOICES, Record<string, number | string>> = {
 	content_layout: ContentLayout,
@@ -55,10 +55,10 @@ export function preferencesView(preferences: QbPreferences | undefined): Prefere
  * rest stay. `null` when a field is not a value of its kind;
  * QbittorrentService checks the ranges.
  */
-export function preferencesOf(data: FormData): QbPreferences | null {
+export function preferencesOf(data: Partial<Record<PreferenceName, unknown>>): QbPreferences | null {
 	const preferences: Record<string, unknown> = {};
 	for (const [name, kind] of ENTRIES) {
-		if (!data.has(name)) continue;
+		if (data[name] === undefined) continue;
 		const text = field(data, name).trim();
 		let value: unknown = null;
 		switch (kind) {

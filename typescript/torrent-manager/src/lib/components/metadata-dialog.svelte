@@ -5,6 +5,7 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { saveMetadata } from '#lib/torrents.remote.js';
 	import type { CategoryView, TorrentView } from '#lib/torrents.js';
 
 	/**
@@ -16,26 +17,34 @@
 		torrent,
 		categories
 	}: { open: boolean; torrent: TorrentView | undefined; categories: CategoryView[] } = $props();
+
+	const { fields } = saveMetadata;
 </script>
 
 <FormDialog
 	bind:open
-	action="?/metadata"
+	form={saveMetadata}
 	title={m.metadata_title()}
 	description={torrent?.name}
 	submit={m.save()}
-	fields={{ hash: torrent?.infoHash ?? '' }}
+	success={() => m.toast_metadata_saved()}
 >
+	<input {...fields.hash.as('hidden', torrent?.infoHash ?? '')} />
 	<Field.Field>
 		<Field.FieldLabel for="metadata-title">{m.metadata_title_field()}</Field.FieldLabel>
-		<Input id="metadata-title" name="title" value={torrent?.title ?? ''} maxlength={512} autocomplete="off" />
+		<Input
+			id="metadata-title"
+			{...fields.title.as('text', torrent?.title ?? '')}
+			maxlength={512}
+			autocomplete="off"
+		/>
 		<Field.FieldDescription>{m.metadata_title_hint()}</Field.FieldDescription>
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="metadata-category">{m.metadata_category()}</Field.FieldLabel>
 		<FormSelect
 			id="metadata-category"
-			name="category_id"
+			name={fields.category_id.as('text').name}
 			value={torrent?.categoryId ?? ''}
 			class="w-full"
 			items={[
@@ -44,5 +53,5 @@
 			]}
 		/>
 	</Field.Field>
-	<AttributeFields attributes={torrent?.attributes ?? {}} />
+	<AttributeFields field={fields.attributes} attributes={torrent?.attributes ?? {}} />
 </FormDialog>

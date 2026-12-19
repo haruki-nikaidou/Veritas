@@ -1,7 +1,13 @@
 import { error } from '@sveltejs/kit';
-import { command, getRequestEvent } from '$app/server';
+import { command, getRequestEvent, query } from '$app/server';
 import { LayoutServiceDefinition } from 'app-protobuf/torrent/api/layout';
 import { required } from '#lib/server/calls.js';
+
+/** The member's layout of the torrent list: `null` until it saves one. */
+export const tableLayout = query(async () => {
+	const { layout } = await required(getRequestEvent().locals.grpc.api(LayoutServiceDefinition).getTableLayout({}));
+	return layout ?? null;
+});
 
 /**
  * Keep the torrent list's layout for the member of this request: the

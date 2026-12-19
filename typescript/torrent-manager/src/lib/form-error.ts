@@ -1,6 +1,6 @@
 import { m } from '#lib/paraglide/messages.js';
 
-/** Why a form action failed, as the page explains it. */
+/** Why a form was refused, as the page explains it. */
 export type FormErrorCode =
 	| 'denied'
 	| 'not_found'
@@ -10,7 +10,7 @@ export type FormErrorCode =
 	| 'agent_timeout'
 	| 'qbittorrent';
 
-/** What a failed form action returns (`fail(status, FormError)`). */
+/** Why a form was refused (`refuse(FormError)` in `#lib/server/form.js`). */
 export type FormError = {
 	error: FormErrorCode;
 	/** A message to show as is: qBittorrent's own words, or what is wrong with a value. */
