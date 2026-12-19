@@ -21,6 +21,8 @@
 	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import * as NavigationMenu from '#lib/components/ui/navigation-menu/index.js';
+	import { navigationMenuTriggerStyle } from '#lib/components/ui/navigation-menu/navigation-menu-trigger.svelte';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -76,21 +78,23 @@
 				<span class="text-muted-foreground max-md:hidden">{m.app_title()}</span>
 			</a>
 			<!-- Narrow screens show the tabs' icons only; the label stays for screen readers. -->
-			<nav class="flex min-w-0 items-center gap-1 overflow-x-auto">
-				{#each tabs as tab (tab.href)}
-					{@const current = isCurrent(tab.href)}
-					<Button
-						href={resolve(tab.href)}
-						variant={current ? 'secondary' : 'ghost'}
-						size="sm"
-						aria-current={current ? 'page' : undefined}
-						title={tab.label}
-					>
-						<tab.icon data-icon="inline-start" />
-						<span class="max-sm:sr-only">{tab.label}</span>
-					</Button>
-				{/each}
-			</nav>
+			<NavigationMenu.Root viewport={false} class="min-w-0 flex-initial overflow-x-auto">
+				<NavigationMenu.List class="gap-1">
+					{#each tabs as tab (tab.href)}
+						<NavigationMenu.Item>
+							<NavigationMenu.Link
+								href={resolve(tab.href)}
+								active={isCurrent(tab.href)}
+								class={navigationMenuTriggerStyle({ class: 'max-sm:px-2' })}
+								title={tab.label}
+							>
+								<tab.icon />
+								<span class="max-sm:sr-only">{tab.label}</span>
+							</NavigationMenu.Link>
+						</NavigationMenu.Item>
+					{/each}
+				</NavigationMenu.List>
+			</NavigationMenu.Root>
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
