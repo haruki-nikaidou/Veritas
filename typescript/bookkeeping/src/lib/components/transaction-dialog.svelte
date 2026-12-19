@@ -20,11 +20,10 @@
 	import { localToday } from '#lib/done.js';
 	import { decimalOf } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { FormInstance } from '#lib/remote-form.js';
+	import { createTransaction, updateTransaction } from '#lib/transactions.remote.js';
 
-	/**
-	 * Add a transaction, or edit `transaction`. Posts to `/transactions`'
-	 * `create` or `update` action, whichever page it is on.
-	 */
+	/** Add a transaction, or edit `transaction`. */
 	let {
 		accounts,
 		categories,
@@ -41,6 +40,10 @@
 		label?: string | undefined;
 		open?: boolean;
 	} = $props();
+
+	const update = $derived(transaction === null ? null : updateTransaction.for(transaction.id));
+	const save: FormInstance<object> = $derived(update ?? createTransaction);
+	const fields = $derived((update ?? createTransaction).fields);
 
 	// Each opening starts from `transaction` (or a blank one).
 	let kind = $state<TransactionKind>('expense');
@@ -83,14 +86,15 @@
 </script>
 
 <FormDialog
-	action={transaction === null ? '/transactions?/create' : '/transactions?/update'}
+	form={save}
 	{label}
 	variant="default"
 	title={transaction === null ? m.tx_add() : m.tx_edit()}
 	submit={m.save()}
-	fields={transaction === null ? { kind } : { id: transaction.id, kind }}
+	success={() => (transaction === null ? m.done_transaction_created() : m.done_transaction_updated())}
 	bind:open
 >
+	<input {...fields.kind.as('hidden', kind)} />
 	<Tabs.Root
 		bind:value={
 			() => kind,
@@ -108,16 +112,16 @@
 	</Tabs.Root>
 	<Field.Field>
 		<Field.FieldLabel for="tx-account">{kind === 'transfer' ? m.tx_from_account() : m.tx_account()}</Field.FieldLabel>
-		<FormSelect id="tx-account" name="account" items={accountItems} bind:value={accountId} required class="w-full" />
+		<FormSelect id="tx-account" name={fields.account.as('text').name} items={accountItems} bind:value={accountId} required class="w-full" />
 	</Field.Field>
 	<div class="grid grid-cols-2 gap-4">
 		<Field.Field>
 			<Field.FieldLabel for="tx-amount">{m.tx_amount()}{account ? ` (${account.currency})` : ''}</Field.FieldLabel>
-			<Input id="tx-amount" name="amount" value={amount} inputmode="decimal" required autocomplete="off" />
+			<Input id="tx-amount" {...fields.amount.as('text', amount)} inputmode="decimal" required autocomplete="off" />
 		</Field.Field>
 		<Field.Field>
 			<Field.FieldLabel for="tx-date">{m.tx_date()}</Field.FieldLabel>
-			<DatePicker id="tx-date" name="occurred_on" value={transaction?.occurredOn ?? localToday()} required />
+			<DatePicker id="tx-date" name={fields.occurred_on.as('text').name} value={transaction?.occurredOn ?? localToday()} required />
 		</Field.Field>
 	</div>
 	{#if kind === 'transfer'}
@@ -125,7 +129,7 @@
 			<Field.FieldLabel for="tx-target">{m.tx_to_account()}</Field.FieldLabel>
 			<FormSelect
 				id="tx-target"
-				name="transfer_account"
+				name={fields.transfer_account.as('text').name}
 				items={targets.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))}
 				bind:value={targetId}
 				required
@@ -135,22 +139,22 @@
 		{#if target !== undefined && account !== undefined && target.currency !== account.currency}
 			<Field.Field>
 				<Field.FieldLabel for="tx-received">{m.tx_received()} ({target.currency})</Field.FieldLabel>
-				<Input id="tx-received" name="transfer_amount" value={transferAmount} inputmode="decimal" required autocomplete="off" />
+				<Input id="tx-received" {...fields.transfer_amount.as('text', transferAmount)} inputmode="decimal" required autocomplete="off" />
 			</Field.Field>
 		{/if}
 	{:else}
 		<Field.Field>
 			<Field.FieldLabel for="tx-category">{m.tx_category()}</Field.FieldLabel>
-			<FormSelect id="tx-category" name="category" items={categoryOptions} bind:value={categoryId} class="w-full" />
+			<FormSelect id="tx-category" name={fields.category.as('text').name} items={categoryOptions} bind:value={categoryId} class="w-full" />
 		</Field.Field>
 	{/if}
 	<Field.Field>
 		<Field.FieldLabel for="tx-payee">{m.tx_payee()}</Field.FieldLabel>
-		<Input id="tx-payee" name="payee" value={transaction?.payee ?? ''} maxlength={128} autocomplete="off" />
+		<Input id="tx-payee" {...fields.payee.as('text', transaction?.payee ?? '')} maxlength={128} autocomplete="off" />
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="tx-note">{m.tx_note()}</Field.FieldLabel>
-		<Textarea id="tx-note" name="note" value={transaction?.note ?? ''} maxlength={2000} rows={2} />
+		<Textarea id="tx-note" {...fields.note.as('text', transaction?.note ?? '')} maxlength={2000} rows={2} />
 	</Field.Field>
 	{#if kind !== 'transfer'}
 		<Field.Field orientation="horizontal">
@@ -158,8 +162,7 @@
 				<Field.FieldLabel for="tx-public">{m.tx_public()}</Field.FieldLabel>
 				<Field.FieldDescription>{m.tx_public_hint()}</Field.FieldDescription>
 			</Field.FieldContent>
-			<Switch id="tx-public" bind:checked={isPublic} />
-			<input type="hidden" name="public" value={String(isPublic)} />
+			<Switch id="tx-public" name={fields.public.as('checkbox').name} bind:checked={isPublic} />
 		</Field.Field>
 	{/if}
 </FormDialog>

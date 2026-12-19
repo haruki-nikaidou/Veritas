@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import { IconAlertTriangle, IconReceipt, IconWallet } from '@tabler/icons-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PaymentList from '#lib/components/payment-list.svelte';
@@ -13,17 +12,15 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { accountLabel, exponentOf, type RecurringView } from '#lib/books.js';
-	import { doneMessage } from '#lib/done.js';
+	import { overview } from '#lib/home.remote.js';
 	import { formatAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { paymentsPath } from '#lib/paths.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { skipPayment } from '#lib/scheduled.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data: layout }: PageProps = $props();
 
-	// The dialogs here post to other pages' actions; their results land in `page.form`.
-	toastResults(() => page.form as object | null, doneMessage);
+	const data = $derived({ ...layout, ...(await overview()) });
 
 	let selected = $state<RecurringView | null>(null);
 	let recordOpen = $state(false);
@@ -143,12 +140,14 @@
 		<RecordDialog payment={selected} currencies={data.currencies} bind:open={recordOpen} />
 	{/key}
 	<ConfirmForm
-		action={`${paymentsPath(selected.kind)}?/skip`}
+		form={skipPayment.for(selected.id)}
 		title={m.recurring_skip_title({ name: selected.name })}
 		description={m.recurring_skip_description({ day: selected.nextDueOn ?? '' })}
 		confirm={m.recurring_skip()}
 		variant="default"
-		fields={{ id: selected.id, due_on: selected.nextDueOn ?? '' }}
+		success={() => m.done_payment_skipped()}
 		bind:open={skipOpen}
-	/>
+	>
+		<input {...skipPayment.for(selected.id).fields.due_on.as('hidden', selected.nextDueOn ?? '')} />
+	</ConfirmForm>
 {/if}

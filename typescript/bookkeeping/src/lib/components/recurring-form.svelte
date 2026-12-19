@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { enhance } from '$app/forms';
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
@@ -14,44 +13,42 @@
 		categoryItems,
 		exponentOf,
 		INTERVAL_UNITS,
-		type AccountView,
-		type CategoryView,
-		type CurrencyView,
 		type IntervalUnit,
 		type Platform,
-		type RecurringKind,
-		type RecurringView
+		type RecurringKind
 	} from '#lib/books.js';
 	import { localToday } from '#lib/done.js';
 	import { decimalOf } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { paymentsPath } from '#lib/paths.js';
+	import { keepValues } from '#lib/remote-form.js';
+	import { createPayment, paymentEditor, updatePayment } from '#lib/scheduled.remote.js';
 
 	/**
-	 * The page that adds a bill or a subscription (`kind`), or edits
-	 * `data.payment`, which is of that kind. Posts to its own page, whose
-	 * action goes back to the list; a refused form stays, with its error.
-	 * The page makes it anew for another payment.
+	 * The page that adds a bill or a subscription (`kind`), or with `id`
+	 * edits that payment, which is of that kind, of the books the layout's
+	 * `data` shows. A saved form goes back to the list; a refused one stays,
+	 * with why. The page makes it anew for another payment.
 	 */
 	let {
 		kind,
 		data,
-		form
+		id
 	}: {
 		kind: RecurringKind;
-		data: {
-			payment: RecurringView | null;
-			accounts: AccountView[];
-			categories: CategoryView[];
-			currencies: CurrencyView[];
-			platforms: Platform[];
-		};
-		form: object | null | undefined;
+		data: { all: boolean; platforms: Platform[] };
+		id?: string | undefined;
 	} = $props();
 
+	const editor = $derived(await paymentEditor({ all: data.all, kind, id }));
+	// An instance of the page's own, which goes with it, and its refusal too.
+	const update = $derived(id === undefined ? null : updatePayment.for(id));
+	const save = $derived(update ?? createPayment.for(kind));
+	const fields = $derived(save.fields);
+
 	// The form starts from the payment, and is the member's from then on.
-	const payment = untrack(() => data.payment);
-	const usable = $derived(data.accounts.filter((a) => !a.archived || a.id === payment?.accountId));
+	const payment = untrack(() => editor.payment);
+	const usable = $derived(editor.accounts.filter((a) => !a.archived || a.id === payment?.accountId));
 
 	let platform = $state(payment?.platform ?? '');
 	let name = $state(payment?.name ?? '');
@@ -69,7 +66,7 @@
 	);
 	const transfer = $derived(targetId !== '' && targets.some((a) => a.id === targetId));
 	const amount = $derived(
-		payment?.amount == null ? '' : decimalOf(payment.amount, exponentOf(data.currencies, payment.currency))
+		payment?.amount == null ? '' : decimalOf(payment.amount, exponentOf(editor.currencies, payment.currency))
 	);
 	const title = $derived(
 		kind === 'bill'
@@ -92,15 +89,18 @@
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
 		<h1 class="text-2xl font-semibold">{title}</h1>
-		<form method="POST" class="flex flex-col gap-6" use:enhance>
-			<FormAlert {form} />
+		<form {...save.enhance(keepValues)} class="flex flex-col gap-6">
+			<FormAlert issues={save.fields.allIssues()} />
+			{#if update !== null}
+				<input {...update.fields.kind.as('hidden', kind)} />
+			{/if}
 			<Field.FieldGroup>
 				{#if kind === 'subscription'}
 					<Field.Field>
 						<Field.FieldLabel for="rp-platform">{m.recurring_platform()}</Field.FieldLabel>
 						<FormSelect
 							id="rp-platform"
-							name="platform"
+							name={fields.platform.as('text').name}
 							items={[
 								...data.platforms.map((p) => ({ value: p.key, label: p.name })),
 								{ value: '', label: m.recurring_platform_other() }
@@ -119,13 +119,13 @@
 				{/if}
 				<Field.Field>
 					<Field.FieldLabel for="rp-name">{m.recurring_name()}</Field.FieldLabel>
-					<Input id="rp-name" name="name" bind:value={name} required maxlength={64} autocomplete="off" />
+					<Input id="rp-name" name={fields.name.as('text').name} bind:value={name} required maxlength={64} autocomplete="off" />
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="rp-account">{m.recurring_account()}</Field.FieldLabel>
 					<FormSelect
 						id="rp-account"
-						name="account"
+						name={fields.account.as('text').name}
 						items={usable.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))}
 						bind:value={accountId}
 						required
@@ -136,6 +136,7 @@
 					<Field.FieldLabel for="rp-varies">{m.recurring_varies()}</Field.FieldLabel>
 					<Switch
 						id="rp-varies"
+						name={fields.varies.as('checkbox').name}
 						bind:checked={
 							() => varies,
 							(next) => {
@@ -144,21 +145,27 @@
 							}
 						}
 					/>
-					<input type="hidden" name="varies" value={String(varies)} />
 				</Field.Field>
 				{#if !varies}
 					<Field.Field>
 						<Field.FieldLabel for="rp-amount">
 							{m.tx_amount()}{account ? ` (${account.currency})` : ''}
 						</Field.FieldLabel>
-						<Input id="rp-amount" name="amount" value={amount} inputmode="decimal" required autocomplete="off" />
+						<Input
+							id="rp-amount"
+							name={fields.amount.as('text').name}
+							value={amount}
+							inputmode="decimal"
+							required
+							autocomplete="off"
+						/>
 					</Field.Field>
 				{/if}
 				<Field.Field>
 					<Field.FieldLabel for="rp-target">{m.recurring_pays_off()}</Field.FieldLabel>
 					<FormSelect
 						id="rp-target"
-						name="transfer_account"
+						name={fields.transfer_account.as('text').name}
 						items={[
 							{ value: '', label: m.recurring_pays_off_none() },
 							...targets.map((a) => ({ value: a.id, label: accountLabel(a) }))
@@ -172,8 +179,8 @@
 						<Field.FieldLabel for="rp-category">{m.tx_category()}</Field.FieldLabel>
 						<FormSelect
 							id="rp-category"
-							name="category"
-							items={[{ value: '', label: m.tx_uncategorized() }, ...categoryItems(data.categories, 'expense')]}
+							name={fields.category.as('text').name}
+							items={[{ value: '', label: m.tx_uncategorized() }, ...categoryItems(editor.categories, 'expense')]}
 							bind:value={categoryId}
 							class="w-full"
 						/>
@@ -183,8 +190,7 @@
 							<Field.FieldLabel for="rp-public">{m.tx_public()}</Field.FieldLabel>
 							<Field.FieldDescription>{m.recurring_public_hint()}</Field.FieldDescription>
 						</Field.FieldContent>
-						<Switch id="rp-public" bind:checked={isPublic} />
-						<input type="hidden" name="public" value={String(isPublic)} />
+						<Switch id="rp-public" name={fields.public.as('checkbox').name} bind:checked={isPublic} />
 					</Field.Field>
 				{/if}
 				<Field.Field orientation="horizontal">
@@ -192,15 +198,19 @@
 						<Field.FieldLabel for="rp-auto">{m.recurring_auto()}</Field.FieldLabel>
 						<Field.FieldDescription>{m.recurring_auto_hint()}</Field.FieldDescription>
 					</Field.FieldContent>
-					<Switch id="rp-auto" bind:checked={autoRecord} disabled={varies} />
-					<input type="hidden" name="auto_record" value={String(autoRecord && !varies)} />
+					<Switch
+						id="rp-auto"
+						name={fields.auto_record.as('checkbox').name}
+						bind:checked={() => autoRecord && !varies, (next) => (autoRecord = next)}
+						disabled={varies}
+					/>
 				</Field.Field>
 				<div class="grid grid-cols-2 gap-4">
 					<Field.Field>
 						<Field.FieldLabel for="rp-count">{m.recurring_every()}</Field.FieldLabel>
 						<Input
 							id="rp-count"
-							name="interval_count"
+							name={fields.interval_count.as('text').name}
 							type="number"
 							min={1}
 							max={366}
@@ -212,7 +222,7 @@
 						<Field.FieldLabel for="rp-unit">{m.recurring_unit()}</Field.FieldLabel>
 						<FormSelect
 							id="rp-unit"
-							name="interval_unit"
+							name={fields.interval_unit.as('text').name}
 							items={INTERVAL_UNITS.map((u) => ({ value: u, label: UNIT_LABELS[u]() }))}
 							bind:value={unit}
 							class="w-full"
@@ -222,19 +232,19 @@
 						<Field.FieldLabel for="rp-next">{m.recurring_next_due()}</Field.FieldLabel>
 						<DatePicker
 							id="rp-next"
-							name="next_due_on"
+							name={fields.next_due_on.as('text').name}
 							value={payment === null ? localToday() : (payment.nextDueOn ?? '')}
 							required={payment === null}
 						/>
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="rp-end">{m.recurring_end()}</Field.FieldLabel>
-						<DatePicker id="rp-end" name="end_on" value={payment?.endOn ?? ''} />
+						<DatePicker id="rp-end" name={fields.end_on.as('text').name} value={payment?.endOn ?? ''} />
 					</Field.Field>
 				</div>
 				<Field.Field>
 					<Field.FieldLabel for="rp-note">{m.tx_note()}</Field.FieldLabel>
-					<Textarea id="rp-note" name="note" value={payment?.note ?? ''} maxlength={2000} rows={2} />
+					<Textarea id="rp-note" name={fields.note.as('text').name} value={payment?.note ?? ''} maxlength={2000} rows={2} />
 				</Field.Field>
 			</Field.FieldGroup>
 			<div class="flex justify-end gap-2">

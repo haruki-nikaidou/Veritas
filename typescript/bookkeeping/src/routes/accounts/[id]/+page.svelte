@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { IconArchive, IconShare } from '@tabler/icons-svelte';
+	import { page } from '$app/state';
+	import { IconShare } from '@tabler/icons-svelte';
 	import AccountDialog from '#lib/components/account-dialog.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import InvestmentCard from '#lib/components/investment-card.svelte';
@@ -10,17 +11,25 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { accountDetail, archiveAccount, deleteAccount } from '#lib/accounts.remote.js';
 	import { accountLabel, exponentOf, type TransactionView } from '#lib/books.js';
-	import { doneMessage } from '#lib/done.js';
 	import { accountKindLabel } from '#lib/labels.js';
-	import { decimalOf, formatAmount } from '#lib/money.js';
+	import { formatAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { deleteTransaction } from '#lib/transactions.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data: layout }: PageProps = $props();
 
-	toastResults(() => form, doneMessage);
+	const data = $derived({
+		...layout,
+		...(await accountDetail({
+			id: page.params.id ?? '',
+			all: layout.can.control,
+			page: page.url.searchParams.get('page') ?? ''
+		}))
+	});
+	const archive = $derived(archiveAccount.for(data.account.id));
 
 	let shareAccountOpen = $state(false);
 	let selected = $state<TransactionView | null>(null);
@@ -33,16 +42,6 @@
 		const account = data.accounts.find((a) => a.id === id);
 		return account && accountLabel(account);
 	};
-	/** Every field `update` takes, so Archive changes nothing else. */
-	const accountFields = $derived({
-		id: data.account.id,
-		name: data.account.name,
-		kind: data.account.kind,
-		opening_balance: decimalOf(data.account.openingBalance, exponent),
-		note: data.account.note,
-		institution: data.account.institutionId ?? '',
-		archived: String(!data.account.archived)
-	});
 </script>
 
 <div class="overflow-y-auto">
@@ -61,28 +60,28 @@
 						<IconShare data-icon="inline-start" />{m.share()}
 					</Button>
 					<AccountDialog
-						action="?/update"
 						label={m.edit()}
 						account={data.account}
 						currencies={data.currencies}
 						institutions={data.institutions}
 					/>
 					<ConfirmForm
-						action="?/archive"
+						form={archive}
 						label={data.account.archived ? m.account_unarchive() : m.account_archive()}
 						title={data.account.archived ? m.account_unarchive() : m.account_archive()}
 						description={data.account.archived ? m.account_unarchive_description() : m.account_archive_description()}
 						confirm={data.account.archived ? m.account_unarchive() : m.account_archive()}
 						variant="outline"
-						fields={accountFields}
-					/>
+						success={() => m.done_account_updated()}
+					>
+						<input {...archive.fields.archived.as('hidden', String(!data.account.archived))} />
+					</ConfirmForm>
 					<ConfirmForm
-						action="?/delete"
+						form={deleteAccount.for(data.account.id)}
 						label={m.delete()}
 						title={m.account_delete_title({ name: data.account.name })}
 						description={m.account_delete_description()}
 						confirm={m.delete()}
-						fields={{ id: data.account.id }}
 					/>
 				</Card.Action>
 			</Card.Header>
@@ -153,11 +152,11 @@
 		<ShareDialog target={{ transactionId: selected.id }} bind:open={shareOpen} />
 	{/key}
 	<ConfirmForm
-		action="/transactions?/delete"
+		form={deleteTransaction.for(selected.id)}
 		title={m.tx_delete_title()}
 		description={m.tx_delete_description()}
 		confirm={m.delete()}
-		fields={{ id: selected.id }}
+		success={() => m.done_transaction_deleted()}
 		bind:open={deleteOpen}
 	/>
 {/if}

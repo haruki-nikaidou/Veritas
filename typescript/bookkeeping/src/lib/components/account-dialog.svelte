@@ -5,6 +5,7 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { createAccount, updateAccount } from '#lib/accounts.remote.js';
 	import {
 		ACCOUNT_KINDS,
 		exponentOf,
@@ -15,6 +16,7 @@
 	import { accountKindLabel } from '#lib/labels.js';
 	import { decimalOf } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { FormInstance } from '#lib/remote-form.js';
 
 	/**
 	 * Open an account, or edit `account` (whose owner and currency stay).
@@ -22,7 +24,6 @@
 	 * `institutions` are everyone's and named with their owner.
 	 */
 	let {
-		action,
 		currencies,
 		institutions,
 		account = null,
@@ -30,7 +31,6 @@
 		label,
 		open = $bindable(false)
 	}: {
-		action: string;
 		currencies: CurrencyView[];
 		institutions: InstitutionView[];
 		account?: AccountView | null;
@@ -38,6 +38,10 @@
 		label?: string | undefined;
 		open?: boolean;
 	} = $props();
+
+	const update = $derived(account === null ? null : updateAccount.for(account.id));
+	const save: FormInstance<object> = $derived(update ?? createAccount);
+	const fields = $derived((update ?? createAccount).fields);
 
 	let kind = $derived<string>(account?.kind ?? 'bank');
 	let currency = $derived(account?.currency ?? currencies.find((c) => c.isBase)?.code ?? '');
@@ -58,23 +62,23 @@
 </script>
 
 <FormDialog
-	{action}
+	form={save}
 	{label}
 	variant="default"
 	title={account === null ? m.account_add() : m.account_edit()}
 	submit={m.save()}
-	fields={account === null ? {} : { id: account.id }}
+	success={() => (account === null ? m.done_account_created() : m.done_account_updated())}
 	bind:open
 >
 	<Field.Field>
 		<Field.FieldLabel for="account-name">{m.account_name()}</Field.FieldLabel>
-		<Input id="account-name" name="name" value={account?.name ?? ''} required maxlength={64} autocomplete="off" />
+		<Input id="account-name" {...fields.name.as('text', account?.name ?? '')} required maxlength={64} autocomplete="off" />
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="account-institution">{m.institution_label()}</Field.FieldLabel>
 		<FormSelect
 			id="account-institution"
-			name="institution"
+			name={fields.institution.as('text').name}
 			items={institutionItems}
 			bind:value={institutionId}
 			class="w-full"
@@ -85,7 +89,7 @@
 			<Field.FieldLabel for="account-kind">{m.account_kind()}</Field.FieldLabel>
 			<FormSelect
 				id="account-kind"
-				name="kind"
+				name={fields.kind.as('text').name}
 				items={ACCOUNT_KINDS.map((k) => ({ value: k, label: accountKindLabel(k) }))}
 				bind:value={kind}
 				class="w-full"
@@ -95,7 +99,7 @@
 			<Field.FieldLabel for="account-currency">{m.account_currency()}</Field.FieldLabel>
 			<FormSelect
 				id="account-currency"
-				name="currency"
+				name={update === null ? createAccount.fields.currency.as('text').name : undefined}
 				items={currencies.map((c) => ({ value: c.code, label: c.code }))}
 				bind:value={currency}
 				disabled={account !== null}
@@ -106,21 +110,27 @@
 	</div>
 	<Field.Field>
 		<Field.FieldLabel for="account-opening">{m.account_opening()}</Field.FieldLabel>
-		<Input id="account-opening" name="opening_balance" value={opening} inputmode="decimal" autocomplete="off" />
+		<Input id="account-opening" {...fields.opening_balance.as('text', opening)} inputmode="decimal" autocomplete="off" />
 		<Field.FieldDescription>{m.account_opening_hint()}</Field.FieldDescription>
 	</Field.Field>
 	{#if owner && account === null}
 		<Field.Field>
 			<Field.FieldLabel for="account-owner">{m.account_owner_username()}</Field.FieldLabel>
-			<Input id="account-owner" name="owner" autocomplete="off" />
+			<Input id="account-owner" {...createAccount.fields.owner.as('text')} autocomplete="off" />
 			<Field.FieldDescription>{m.account_owner_hint()}</Field.FieldDescription>
 		</Field.Field>
 	{/if}
 	<Field.Field>
 		<Field.FieldLabel for="account-note">{m.tx_note()}</Field.FieldLabel>
-		<Textarea id="account-note" name="note" value={account?.note ?? ''} maxlength={2000} rows={2} />
+		<Textarea id="account-note" {...fields.note.as('text', account?.note ?? '')} maxlength={2000} rows={2} />
 	</Field.Field>
-	{#if account !== null}
-		<SwitchField name="archived" label={m.account_archived()} description={m.account_archived_hint()} checked={account.archived} />
+	{#if update !== null && account !== null}
+		<SwitchField
+			id="account-archived"
+			name={update.fields.archived.as('checkbox').name}
+			label={m.account_archived()}
+			description={m.account_archived_hint()}
+			checked={account.archived}
+		/>
 	{/if}
 </FormDialog>

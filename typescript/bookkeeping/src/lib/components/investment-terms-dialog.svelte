@@ -3,12 +3,10 @@
 	import InvestmentTermsFields from '#lib/components/investment-terms-fields.svelte';
 	import type { AccountView, CategoryView, InvestmentView } from '#lib/books.js';
 	import { payoutAccounts } from '#lib/investments.js';
+	import { updateInvestment } from '#lib/investments.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 
-	/**
-	 * Edit the terms of `investment`, whose kind stays. `accounts` are its
-	 * owner's. Posts to the page's `updateInvestment` action.
-	 */
+	/** Edit the terms of `investment`, whose kind stays. `accounts` are its owner's. */
 	let {
 		investment,
 		accounts,
@@ -20,18 +18,22 @@
 		categories: CategoryView[];
 		open?: boolean;
 	} = $props();
+
+	const update = $derived(updateInvestment.for(investment.accountId));
 </script>
 
 <FormDialog
-	action="?/updateInvestment"
+	form={update}
 	label={m.investment_edit_terms()}
 	title={m.investment_edit_terms()}
 	submit={m.save()}
-	fields={{ id: investment.accountId, kind: investment.kind }}
+	success={() => m.done_investment_updated()}
 	bind:open
 >
+	<input {...update.fields.kind.as('hidden', investment.kind)} />
 	<!-- The dialog's content is made anew each time it opens, from the stored terms. -->
 	<InvestmentTermsFields
+		fields={update.fields}
 		kind={investment.kind}
 		payoutAccounts={payoutAccounts(accounts, {
 			ownerId: investment.ownerId,

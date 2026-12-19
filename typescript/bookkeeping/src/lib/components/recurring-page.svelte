@@ -6,33 +6,25 @@
 	import RecordDialog from '#lib/components/record-dialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
-	import type { CategoryView, CurrencyView, Platform, RecurringKind, RecurringView } from '#lib/books.js';
-	import { doneMessage } from '#lib/done.js';
+	import type { Platform, RecurringKind, RecurringView } from '#lib/books.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { paymentFormPath } from '#lib/paths.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { deletePayment, paymentList, skipPayment } from '#lib/scheduled.remote.js';
 
 	/**
-	 * The Bills or the Subscriptions tab: the recurring payments of `kind`.
-	 * Adding and editing one are pages of their own.
+	 * The Bills or the Subscriptions tab: the recurring payments of `kind`,
+	 * of the books the layout's `data` shows. Adding and editing one are
+	 * pages of their own.
 	 */
 	let {
 		kind,
-		data,
-		form
+		data
 	}: {
 		kind: RecurringKind;
-		data: {
-			payments: RecurringView[];
-			categories: CategoryView[];
-			currencies: CurrencyView[];
-			platforms: Platform[];
-			memberId: string;
-		};
-		form: object | null | undefined;
+		data: { all: boolean; platforms: Platform[]; memberId: string };
 	} = $props();
 
-	toastResults(() => form, doneMessage);
+	const list = $derived(await paymentList({ all: data.all, kind }));
 
 	let selected = $state<RecurringView | null>(null);
 	let recordOpen = $state(false);
@@ -50,7 +42,7 @@
 		{kind === 'bill' ? m.recurring_add_bill() : m.recurring_add_subscription()}
 	</Button>
 </div>
-{#if data.payments.length === 0}
+{#if list.payments.length === 0}
 	<Empty.Root class="border border-dashed">
 		<Empty.Header>
 			<Empty.Media variant="icon">
@@ -64,10 +56,10 @@
 	</Empty.Root>
 {:else}
 	<PaymentList
-		payments={data.payments}
+		payments={list.payments}
 		platforms={data.platforms}
-		categories={data.categories}
-		currencies={data.currencies}
+		categories={list.categories}
+		currencies={list.currencies}
 		memberId={data.memberId}
 		schedule
 		onrecord={choose(() => (recordOpen = true))}
@@ -79,23 +71,25 @@
 
 {#if selected !== null}
 	{#key selected.id}
-		<RecordDialog payment={selected} currencies={data.currencies} bind:open={recordOpen} />
+		<RecordDialog payment={selected} currencies={list.currencies} bind:open={recordOpen} />
 	{/key}
 	<ConfirmForm
-		action="?/skip"
+		form={skipPayment.for(selected.id)}
 		title={m.recurring_skip_title({ name: selected.name })}
 		description={m.recurring_skip_description({ day: selected.nextDueOn ?? '' })}
 		confirm={m.recurring_skip()}
 		variant="default"
-		fields={{ id: selected.id, due_on: selected.nextDueOn ?? '' }}
+		success={() => m.done_payment_skipped()}
 		bind:open={skipOpen}
-	/>
+	>
+		<input {...skipPayment.for(selected.id).fields.due_on.as('hidden', selected.nextDueOn ?? '')} />
+	</ConfirmForm>
 	<ConfirmForm
-		action="?/delete"
+		form={deletePayment.for(selected.id)}
 		title={m.recurring_delete_title({ name: selected.name })}
 		description={m.recurring_delete_description()}
 		confirm={m.delete()}
-		fields={{ id: selected.id }}
+		success={() => m.done_payment_deleted()}
 		bind:open={deleteOpen}
 	/>
 {/if}

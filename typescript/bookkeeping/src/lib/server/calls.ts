@@ -3,10 +3,11 @@
  * check every permission themselves. The statuses are the ones
  * `proto/bookkeeping/api/` documents.
  */
-import { error, fail, type ActionFailure } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { ClientError, Status, httpStatus } from 'grpc-client';
-import { formErrorMessage, type FormError, type FormErrorCode } from '#lib/form-error.js';
+import { formErrorMessage, type FormErrorCode } from '#lib/form-error.js';
 import { m } from '#lib/paraglide/messages.js';
+import { refuse } from '#lib/server/form.js';
 
 /** The FAILED_PRECONDITION details the RPCs answer with, and what each means here. */
 const PRECONDITIONS: Partial<Record<string, FormErrorCode>> = {
@@ -46,44 +47,33 @@ export async function required<T>(call: Promise<T>): Promise<T> {
 	}
 }
 
-/** The failure an action shows for a call app-server refused; anything else is the request's. */
-export function refused(e: unknown): ActionFailure<FormError> {
+/** Refuse a form for a call app-server refused; anything else is the request's. */
+export function refused(e: unknown): never {
 	if (!(e instanceof ClientError)) throw e;
 	switch (e.code) {
 		case Status.PERMISSION_DENIED:
-			return fail(403, { error: 'denied' });
+			refuse({ error: 'denied' });
 		case Status.NOT_FOUND:
-			return fail(404, { error: 'not_found' });
+			refuse({ error: 'not_found' });
 		case Status.ALREADY_EXISTS:
-			return fail(409, { error: 'conflict' });
+			refuse({ error: 'conflict' });
 		case Status.INVALID_ARGUMENT:
-			return fail(400, { error: 'invalid' });
+			refuse({ error: 'invalid' });
 		case Status.FAILED_PRECONDITION: {
 			const code = PRECONDITIONS[e.details];
 			if (code === undefined) throw e;
-			return fail(409, { error: code });
+			refuse({ error: code });
 		}
 		default:
 			throw e;
 	}
 }
 
-/** Run an action's call; what app-server refuses is the action's failure. */
-export async function attempt<T>(call: () => Promise<T>): Promise<T | ActionFailure<FormError>> {
+/** Run a form's call; what app-server refuses refuses the form. */
+export async function attempt<T>(call: () => Promise<T>): Promise<T> {
 	try {
 		return await call();
 	} catch (e) {
-		return refused(e);
+		refused(e);
 	}
-}
-
-/** The failure of a form with a value no call was made for; `detail` says what is wrong with it. */
-export function invalid(detail?: string): ActionFailure<FormError> {
-	return fail(400, detail === undefined ? { error: 'invalid' } : { error: 'invalid', detail });
-}
-
-/** A text field of a submitted form; `''` when it is missing. */
-export function field(data: FormData, name: string): string {
-	const value = data.get(name);
-	return typeof value === 'string' ? value : '';
 }

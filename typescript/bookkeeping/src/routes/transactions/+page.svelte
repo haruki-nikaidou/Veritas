@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
@@ -11,14 +12,13 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { accountLabel, type TransactionView } from '#lib/books.js';
-	import { doneMessage } from '#lib/done.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { deleteTransaction, transactionList } from '#lib/transactions.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data: layout }: PageProps = $props();
 
-	toastResults(() => form, doneMessage);
+	const data = $derived({ ...layout, ...(await transactionList({ all: layout.all, search: page.url.search })) });
 
 	let selected = $state<TransactionView | null>(null);
 	let editOpen = $state(false);
@@ -152,11 +152,11 @@
 		<ShareDialog target={{ transactionId: selected.id }} bind:open={shareOpen} />
 	{/key}
 	<ConfirmForm
-		action="?/delete"
+		form={deleteTransaction.for(selected.id)}
 		title={m.tx_delete_title()}
 		description={m.tx_delete_description()}
 		confirm={m.delete()}
-		fields={{ id: selected.id }}
+		success={() => m.done_transaction_deleted()}
 		bind:open={deleteOpen}
 	/>
 {/if}

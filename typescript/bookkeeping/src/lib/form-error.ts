@@ -1,6 +1,6 @@
 import { m } from '#lib/paraglide/messages.js';
 
-/** Why a form action failed, as the page explains it. */
+/** Why a form was refused, as the page explains it. */
 export type FormErrorCode =
 	| 'denied'
 	| 'not_found'
@@ -13,7 +13,7 @@ export type FormErrorCode =
 	| 'payout_not_due'
 	| 'institution_clash';
 
-/** What a failed form action returns (`fail(status, FormError)`). */
+/** A refusal of a form (`refuse(FormError)` in `#lib/server/form.js`). */
 export type FormError = {
 	error: FormErrorCode;
 	/** A message to show as is: what is wrong with a value. */

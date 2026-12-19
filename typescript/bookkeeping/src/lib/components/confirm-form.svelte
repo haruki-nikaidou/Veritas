@@ -1,66 +1,61 @@
-<script lang="ts">
-	import { enhance } from '$app/forms';
+<script lang="ts" generics="Output extends object">
 	import type { Snippet } from 'svelte';
 	import { Button, type ButtonSize, type ButtonVariant } from '#lib/components/ui/button/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { FormInstance } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
 	/**
-	 * A dialog that asks before it posts `fields` (and the fields of
-	 * `children`) to `action`: `?/name` for this page's action (the page keeps
-	 * its query), or another page's URL. With a `label` its button opens the
-	 * dialog; without one a menu item does, through `open`. The page's `form`
-	 * then holds the action's result, or why it was refused.
+	 * A dialog that asks before it submits the remote form `form`, with the
+	 * fields in `children` (bound through `form.fields`), if any. With a
+	 * `label` its button opens the dialog; without one a menu item does,
+	 * through `open`. It toasts `success(result)` unless that is `null`, or
+	 * why it was refused.
 	 */
 	let {
-		action,
+		form,
 		label,
 		title,
 		description,
 		confirm,
-		fields = {},
+		success,
 		variant = 'destructive',
 		size = 'sm',
 		open = $bindable(false),
 		children
 	}: {
-		action: string;
+		form: FormInstance<Output>;
 		label?: string | undefined;
 		title: string;
 		description: string;
 		confirm: string;
-		fields?: Record<string, string>;
+		success?: (result: Output) => string | null;
 		variant?: ButtonVariant;
 		size?: ButtonSize;
 		open?: boolean;
 		children?: Snippet;
 	} = $props();
+
+	toastForm(() => form, (result) => success?.(result) ?? null);
 </script>
 
 <AlertDialog.Root bind:open>
 	{#if label !== undefined}
 		<AlertDialog.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} {variant} {size}>{label}</Button>
+				<Button {...props} {variant} {size} disabled={form.pending > 0}>{label}</Button>
 			{/snippet}
 		</AlertDialog.Trigger>
 	{/if}
 	<AlertDialog.Content>
 		<form
-			method="POST"
-			action={action.startsWith('?/') ? formAction(action.slice(2)) : action}
-			class="contents"
-			use:enhance={() => {
+			{...form.enhance(async ({ submit }) => {
 				open = false;
-				// Stay on this page when posting to another page's action; a
-				// redirect is still followed.
-				return ({ update }) => update({ navigate: false });
-			}}
+				await submit();
+			})}
+			class="contents"
 		>
-			{#each Object.entries(fields) as [name, value] (name)}
-				<input type="hidden" {name} {value} />
-			{/each}
 			<AlertDialog.Header>
 				<AlertDialog.Title>{title}</AlertDialog.Title>
 				<AlertDialog.Description>{description}</AlertDialog.Description>

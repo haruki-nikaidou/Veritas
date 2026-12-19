@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
@@ -12,12 +11,16 @@
 	import { daysBetween } from '#lib/days.js';
 	import { localToday } from '#lib/done.js';
 	import { estimateInterest } from '#lib/investments.js';
+	import { createInvestment, investmentChoices } from '#lib/investments.remote.js';
 	import { investmentKindLabel } from '#lib/labels.js';
 	import { formatAmount, parseAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
 
-	let { data, form }: PageProps = $props();
+	const data = $derived(await investmentChoices());
+	// An instance of the page's own, which goes with it, and its refusal too.
+	const create = createInvestment.for('new');
+	const { fields } = create;
 
 	let kind = $state<InvestmentKind>('term_deposit');
 	let fundingId = $state('');
@@ -69,14 +72,14 @@
 			<h1 class="text-2xl font-semibold">{m.investment_new_title()}</h1>
 			<p class="text-sm text-muted-foreground">{m.investment_new_description()}</p>
 		</div>
-		<form method="POST" class="flex flex-col gap-6" use:enhance>
-			<FormAlert {form} />
+		<form {...create.enhance(keepValues)} class="flex flex-col gap-6">
+			<FormAlert issues={fields.allIssues()} />
 			<Field.FieldGroup>
 				<Field.Field>
 					<Field.FieldLabel for="new-kind">{m.account_kind()}</Field.FieldLabel>
 					<FormSelect
 						id="new-kind"
-						name="kind"
+						name={fields.kind.as('text').name}
 						items={INVESTMENT_KINDS.map((k) => ({ value: k, label: investmentKindLabel(k) }))}
 						bind:value={kind}
 						required
@@ -85,13 +88,13 @@
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="new-name">{m.account_name()}</Field.FieldLabel>
-					<Input id="new-name" name="name" required maxlength={64} autocomplete="off" />
+					<Input id="new-name" {...fields.name.as('text')} required maxlength={64} autocomplete="off" />
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="new-funding">{m.investment_funding()}</Field.FieldLabel>
 					<FormSelect
 						id="new-funding"
-						name="funding_account"
+						name={fields.funding_account.as('text').name}
 						items={[
 							{ value: '', label: m.investment_funding_none() },
 							...data.accounts.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))
@@ -107,7 +110,7 @@
 					<Field.FieldLabel for="new-institution">{m.institution_label()}</Field.FieldLabel>
 					<FormSelect
 						id="new-institution"
-						name="institution"
+						name={fields.institution.as('text').name}
 						items={[
 							{ value: '', label: m.institution_none() },
 							...data.institutions.map((i) => ({ value: i.id, label: i.name }))
@@ -127,7 +130,7 @@
 						<Field.FieldLabel for="new-principal">{m.investment_principal()}</Field.FieldLabel>
 						<Input
 							id="new-principal"
-							name="principal"
+							name={fields.principal.as('text').name}
 							bind:value={principal}
 							inputmode="decimal"
 							required
@@ -138,7 +141,7 @@
 						<Field.FieldLabel for="new-currency">{m.account_currency()}</Field.FieldLabel>
 						<FormSelect
 							id="new-currency"
-							name="currency"
+							name={fields.currency.as('text').name}
 							items={data.currencies.map((c) => ({ value: c.code, label: c.code }))}
 							bind:value={
 								() => currency,
@@ -154,6 +157,7 @@
 					</Field.Field>
 				</div>
 				<InvestmentTermsFields
+					{fields}
 					{kind}
 					{payoutAccounts}
 					categories={data.categories}
@@ -170,7 +174,7 @@
 				/>
 				<Field.Field>
 					<Field.FieldLabel for="new-note">{m.tx_note()}</Field.FieldLabel>
-					<Textarea id="new-note" name="note" maxlength={2000} rows={2} />
+					<Textarea id="new-note" {...fields.note.as('text')} maxlength={2000} rows={2} />
 				</Field.Field>
 			</Field.FieldGroup>
 			{#if estimate !== null}

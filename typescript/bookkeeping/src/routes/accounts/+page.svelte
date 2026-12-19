@@ -9,17 +9,16 @@
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Item from '#lib/components/ui/item/index.js';
+	import { accountList, deleteInstitution } from '#lib/accounts.remote.js';
 	import { accountLabel, exponentOf, type AccountView, type InstitutionView } from '#lib/books.js';
-	import { doneMessage } from '#lib/done.js';
 	import { accountKindLabel } from '#lib/labels.js';
 	import { formatAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data: layout }: PageProps = $props();
 
-	toastResults(() => form, doneMessage);
+	const data = $derived({ ...layout, ...(await accountList({ all: layout.all })) });
 
 	let selected = $state<InstitutionView | null>(null);
 	let renameOpen = $state(false);
@@ -109,7 +108,6 @@
 			<h1 class="text-2xl font-semibold">{m.nav_accounts()}</h1>
 			<div class="flex flex-wrap gap-2">
 				<AccountDialog
-					action="?/create"
 					label={m.account_add()}
 					currencies={data.currencies}
 					institutions={data.institutions}
@@ -200,11 +198,11 @@
 		<InstitutionDialog institution={selected} bind:open={renameOpen} />
 	{/key}
 	<ConfirmForm
-		action="?/deleteInstitution"
+		form={deleteInstitution.for(selected.id)}
 		title={m.institution_delete_title({ name: selected.name })}
 		description={m.institution_delete_description()}
 		confirm={m.delete()}
-		fields={{ id: selected.id }}
+		success={() => m.done_institution_deleted()}
 		bind:open={deleteOpen}
 	/>
 {/if}

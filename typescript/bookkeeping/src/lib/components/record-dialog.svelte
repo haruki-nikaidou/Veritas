@@ -6,33 +6,36 @@
 	import { exponentOf, type CurrencyView, type RecurringView } from '#lib/books.js';
 	import { decimalOf } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { paymentsPath } from '#lib/paths.js';
+	import { recordPayment } from '#lib/scheduled.remote.js';
 
-	/** Record `payment`'s due occurrence as a transaction. Posts to its kind's page. */
+	/** Record `payment`'s due occurrence as a transaction. */
 	let {
 		payment,
 		currencies,
 		open = $bindable(false)
 	}: { payment: RecurringView; currencies: CurrencyView[]; open?: boolean } = $props();
 
+	const record = $derived(recordPayment.for(payment.id));
 	const amount = $derived(
 		payment.amount === null ? '' : decimalOf(payment.amount, exponentOf(currencies, payment.currency))
 	);
 </script>
 
 <FormDialog
-	action={`${paymentsPath(payment.kind)}?/record`}
+	form={record}
 	title={m.recurring_record_title({ name: payment.name })}
 	submit={m.recurring_record()}
-	fields={{ id: payment.id, due_on: payment.nextDueOn ?? '', currency: payment.currency }}
+	success={() => m.done_payment_recorded()}
 	bind:open
 >
+	<input {...record.fields.due_on.as('hidden', payment.nextDueOn ?? '')} />
+	<input {...record.fields.currency.as('hidden', payment.currency)} />
 	<Field.Field>
 		<Field.FieldLabel for="record-amount">{m.tx_amount()} ({payment.currency})</Field.FieldLabel>
-		<Input id="record-amount" name="amount" value={amount} inputmode="decimal" required autocomplete="off" />
+		<Input id="record-amount" {...record.fields.amount.as('text', amount)} inputmode="decimal" required autocomplete="off" />
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="record-date">{m.tx_date()}</Field.FieldLabel>
-		<DatePicker id="record-date" name="occurred_on" value={payment.nextDueOn ?? ''} required />
+		<DatePicker id="record-date" name={record.fields.occurred_on.as('text').name} value={payment.nextDueOn ?? ''} required />
 	</Field.Field>
 </FormDialog>

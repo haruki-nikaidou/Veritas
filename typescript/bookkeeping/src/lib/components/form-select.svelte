@@ -2,9 +2,9 @@
 	import * as Select from '#lib/components/ui/select/index.js';
 
 	/**
-	 * A form field choosing one of `items`, submitted as `name`. `id` is the
-	 * trigger's, for a label's `for`. An item with the empty value is shown
-	 * while nothing is chosen.
+	 * A form field choosing one of `items`, submitted as `name` (none:
+	 * not submitted). `id` is the trigger's, for a label's `for`. An item
+	 * with the empty value is shown while nothing is chosen.
 	 */
 	let {
 		id,
@@ -16,7 +16,7 @@
 		class: className
 	}: {
 		id: string;
-		name: string;
+		name?: string | undefined;
 		items: { value: T; label: string }[];
 		value?: T | undefined;
 		disabled?: boolean;

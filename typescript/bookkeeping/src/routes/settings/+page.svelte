@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { IconPlus } from '@tabler/icons-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
@@ -10,15 +9,13 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { doneMessage } from '#lib/done.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { createCurrency, currencySettings, deleteCurrency, setBase, setRate } from '#lib/settings.remote.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
+	const data = $derived(await currencySettings());
 
-	toastResults(() => form, doneMessage);
+	toastForm(() => createCurrency, () => m.done_currency_created());
 
 	const base = $derived(data.currencies.find((c) => c.isBase));
 	const first = $derived(data.currencies.length === 0);
@@ -48,6 +45,7 @@
 						</Table.Header>
 						<Table.Body>
 							{#each data.currencies as currency (currency.code)}
+								{@const rate = setRate.for(currency.code)}
 								<Table.Row>
 									<Table.Cell class="font-mono">
 										{currency.code}
@@ -60,36 +58,41 @@
 										<div class="flex justify-end gap-2">
 											{#if !currency.isBase}
 												<FormDialog
-													action="?/setRate"
+													form={rate}
 													label={m.settings_set_rate()}
 													title={m.settings_set_rate_title({ code: currency.code })}
 													submit={m.save()}
-													fields={{ code: currency.code }}
+													success={() => m.done_rate_set()}
 												>
 													<Field.Field>
 														<Field.FieldLabel for="rate-{currency.code}">
 															{m.settings_rate_in({ base: base?.code ?? '' })}
 														</Field.FieldLabel>
-														<Input id="rate-{currency.code}" name="rate" value={currency.rate} inputmode="decimal" required />
+														<Input
+															id="rate-{currency.code}"
+															{...rate.fields.rate.as('text', currency.rate)}
+															inputmode="decimal"
+															required
+														/>
 													</Field.Field>
 												</FormDialog>
 												<ConfirmForm
-													action="?/setBase"
+													form={setBase.for(currency.code)}
 													label={m.settings_make_base()}
 													title={m.settings_make_base_title({ code: currency.code })}
 													description={m.settings_make_base_description()}
 													confirm={m.settings_make_base()}
 													variant="outline"
-													fields={{ code: currency.code }}
+													success={() => m.done_base_set()}
 												/>
 											{/if}
 											<ConfirmForm
-												action="?/deleteCurrency"
+												form={deleteCurrency.for(currency.code)}
 												label={m.delete()}
 												title={m.settings_delete_title({ code: currency.code })}
 												description={m.settings_delete_description()}
 												confirm={m.delete()}
-												fields={{ code: currency.code }}
+												success={() => m.done_currency_deleted()}
 											/>
 										</div>
 									</Table.Cell>
@@ -98,22 +101,23 @@
 						</Table.Body>
 					</Table.Root>
 				{/if}
-				<form
-					method="POST"
-					action={formAction('createCurrency')}
-					class="flex flex-col gap-4"
-					use:enhance
-				>
-					<input type="hidden" name="first" value={String(first)} />
+				<form {...createCurrency} class="flex flex-col gap-4">
+					<input {...createCurrency.fields.first.as('hidden', String(first))} />
 					<div class="flex flex-wrap items-end gap-3">
 						<Field.Field class="w-36">
 							<Field.FieldLabel for="new-code">{m.settings_code()}</Field.FieldLabel>
-							<FormSelect id="new-code" name="code" items={codes} bind:value={code} required />
+							<FormSelect
+								id="new-code"
+								name={createCurrency.fields.code.as('text').name}
+								items={codes}
+								bind:value={code}
+								required
+							/>
 						</Field.Field>
 						{#if !first}
 							<Field.Field class="w-48">
 								<Field.FieldLabel for="new-rate">{m.settings_rate_in({ base: base?.code ?? '' })}</Field.FieldLabel>
-								<Input id="new-rate" name="rate" inputmode="decimal" required autocomplete="off" />
+								<Input id="new-rate" {...createCurrency.fields.rate.as('text')} inputmode="decimal" required autocomplete="off" />
 							</Field.Field>
 						{/if}
 						<Button type="submit"><IconPlus data-icon="inline-start" />{m.settings_add_currency()}</Button>

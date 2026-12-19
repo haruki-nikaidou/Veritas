@@ -11,14 +11,14 @@
 	import * as Item from '#lib/components/ui/item/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import type { CategoryKind, CategoryView } from '#lib/books.js';
-	import { doneMessage } from '#lib/done.js';
+	import { categoryList, createCategory, deleteCategory, updateCategory } from '#lib/categories.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import type { FormInstance } from '#lib/remote-form.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
-	toastResults(() => form, doneMessage);
+	const categories = $derived(await categoryList());
 
 	let tab = $state<CategoryKind>('expense');
 
@@ -37,11 +37,14 @@
 		editOpen = true;
 	}
 
-	const tops = (kind: CategoryKind) => data.categories.filter((c) => c.kind === kind && c.parentId === null);
-	const children = (parent: CategoryView) => data.categories.filter((c) => c.parentId === parent.id);
+	const tops = (kind: CategoryKind) => categories.filter((c) => c.kind === kind && c.parentId === null);
+	const children = (parent: CategoryView) => categories.filter((c) => c.parentId === parent.id);
 
-	const dialogFields = (e: Editing): Record<string, string> =>
-		e.mode === 'top' ? { kind: e.kind } : e.mode === 'child' ? { parent_id: e.parent.id } : { id: e.category.id };
+	/** The form the dialog submits, a new category's or the edited one's, and its fields. */
+	const edited = $derived(editing?.mode === 'edit' ? updateCategory.for(editing.category.id) : createCategory);
+	const save: FormInstance<object> = $derived(edited);
+	const fields = $derived(edited.fields);
+
 	const dialogTitle = (e: Editing) =>
 		e.mode === 'top'
 			? m.category_add()
@@ -128,18 +131,22 @@
 {#if editing !== null}
 	{#key editing}
 		<FormDialog
-			action={editing.mode === 'edit' ? '?/update' : '?/create'}
+			form={save}
 			title={dialogTitle(editing)}
 			submit={m.save()}
-			fields={dialogFields(editing)}
+			success={() => (editing?.mode === 'edit' ? m.done_category_updated() : m.done_category_created())}
 			bind:open={editOpen}
 		>
+			{#if editing.mode === 'top'}
+				<input {...createCategory.fields.kind.as('hidden', editing.kind)} />
+			{:else if editing.mode === 'child'}
+				<input {...createCategory.fields.parent_id.as('hidden', editing.parent.id)} />
+			{/if}
 			<Field.Field>
 				<Field.FieldLabel for="category-name">{m.category_name()}</Field.FieldLabel>
 				<Input
 					id="category-name"
-					name="name"
-					value={editing.mode === 'edit' ? editing.category.name : ''}
+					{...fields.name.as('text', editing.mode === 'edit' ? editing.category.name : '')}
 					required
 					maxlength={64}
 					autocomplete="off"
@@ -147,7 +154,10 @@
 			</Field.Field>
 			<Field.Field>
 				<Field.FieldLabel>{m.category_icon()}</Field.FieldLabel>
-				<IconPicker name="icon" value={editing.mode === 'edit' ? editing.category.icon : 'tabler:dots'} />
+				<IconPicker
+					name={fields.icon.as('text').name}
+					value={editing.mode === 'edit' ? editing.category.icon : 'tabler:dots'}
+				/>
 			</Field.Field>
 		</FormDialog>
 	{/key}
@@ -155,11 +165,11 @@
 
 {#if deleting !== null}
 	<ConfirmForm
-		action="?/delete"
+		form={deleteCategory.for(deleting.id)}
 		title={m.category_delete_title({ name: deleting.name })}
 		description={m.category_delete_description()}
 		confirm={m.delete()}
-		fields={{ id: deleting.id }}
+		success={() => m.done_category_deleted()}
 		bind:open={deleteOpen}
 	/>
 {/if}

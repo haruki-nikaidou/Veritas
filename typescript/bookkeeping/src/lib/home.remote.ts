@@ -1,10 +1,10 @@
+import { getRequestEvent, query } from '$app/server';
 import { RecurringServiceDefinition } from 'app-protobuf/bookkeeping/api/recurring';
 import { TransactionServiceDefinition } from 'app-protobuf/bookkeeping/api/transaction';
 import { accountsOf, payoutsOf, reference } from '#lib/server/books.js';
 import { required } from '#lib/server/calls.js';
 import { addDays, today } from '#lib/server/dates.js';
 import { recurringView, transactionView } from '#lib/server/views.js';
-import type { PageServerLoad } from './$types';
 
 /**
  * The member's own books at a glance: bills due within 30 days (overdue
@@ -14,7 +14,8 @@ import type { PageServerLoad } from './$types';
  * transactions may still name: a closed investment's is one.
  * Always the member's own, whatever the switch says.
  */
-export const load: PageServerLoad = async ({ locals }) => {
+export const overview = query(async () => {
+	const { locals } = getRequestEvent();
 	const until = addDays(today(), 30);
 	const [{ payments }, payouts, accounts, { transactions }, books] = await Promise.all([
 		required(locals.grpc.api(RecurringServiceDefinition).listUpcomingPayments({ until })),
@@ -31,4 +32,4 @@ export const load: PageServerLoad = async ({ locals }) => {
 		transactions: transactions.map(transactionView),
 		...books
 	};
-};
+});

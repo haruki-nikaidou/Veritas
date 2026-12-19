@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import RecurringForm from '#lib/components/recurring-form.svelte';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 </script>
 
 <!-- Its own page, without the Scheduled tabs; made anew for another payment. -->
-{#key data.payment?.id}
-	<RecurringForm kind="bill" {data} {form} />
+{#key page.params.id}
+	<RecurringForm kind="bill" {data} id={page.params.id} />
 {/key}

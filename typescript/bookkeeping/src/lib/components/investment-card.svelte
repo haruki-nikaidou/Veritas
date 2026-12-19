@@ -14,6 +14,7 @@
 		type InvestmentView
 	} from '#lib/books.js';
 	import { earliestWithdrawal, payoutPrincipal } from '#lib/investments.js';
+	import { cancelNotice } from '#lib/investments.remote.js';
 	import { investmentKindLabel } from '#lib/labels.js';
 	import { formatAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -21,8 +22,6 @@
 	/**
 	 * The terms of an account that is an investment, what it is worth, and
 	 * what can be done with it while it is open. `accounts` are its owner's.
-	 * Its dialogs post to the page's `updateInvestment`, `recordPayout`,
-	 * `giveNotice` and `cancelNotice` actions.
 	 */
 	let {
 		investment,
@@ -94,13 +93,13 @@
 					<PayoutDialog {investment} {accounts} {currencies} label={m.investment_record_payout()} />
 					{#if notice}
 						<ConfirmForm
-							action="?/cancelNotice"
+							form={cancelNotice.for(investment.accountId)}
 							label={m.investment_cancel_notice()}
 							title={m.investment_cancel_notice_title({ name: accountLabel(investment) })}
 							description={m.investment_cancel_notice_description({ day: investment.payoutOn })}
 							confirm={m.investment_cancel_notice()}
 							variant="outline"
-							fields={{ id: investment.accountId }}
+							success={() => m.done_notice_cancelled()}
 						/>
 					{/if}
 				{/if}

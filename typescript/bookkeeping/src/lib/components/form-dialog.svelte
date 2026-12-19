@@ -1,48 +1,61 @@
-<script lang="ts">
-	import { enhance } from '$app/forms';
-	import type { Snippet } from 'svelte';
+<script lang="ts" generics="Output extends object">
+	import { untrack, type Snippet } from 'svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import { Button, type ButtonSize, type ButtonVariant } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
-	import { formAction } from '#lib/form-action.js';
+	import type { FormInstance } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
 	/**
-	 * A form in a dialog, posted with the hidden `fields` to `action`:
-	 * `?/name` for this page's action (the page keeps its query), or another
-	 * page's URL. With a `label` its button opens the dialog; without one a
-	 * menu item does, through `open`. A refused form stays open with its
-	 * error; anything else closes it and updates the page, whose `form` then
-	 * holds the action's result.
+	 * The remote form `form` in a dialog; `children` are its fields, bound
+	 * through `form.fields`. With a `label` its button opens the dialog;
+	 * without one a menu item does, through `open`. A refused form stays open
+	 * with why; one that went through closes, and toasts `success(result)`
+	 * unless that is `null`.
 	 */
 	let {
-		action,
+		form,
 		label,
 		title,
 		description,
 		submit,
-		fields = {},
+		success,
 		variant = 'outline',
 		size = 'sm',
 		open = $bindable(false),
 		children
 	}: {
-		action: string;
+		form: FormInstance<Output>;
 		label?: string | undefined;
 		title: string;
 		description?: string | undefined;
 		submit: string;
-		fields?: Record<string, string>;
+		success?: (result: Output) => string | null;
 		variant?: ButtonVariant;
 		size?: ButtonSize;
 		open?: boolean;
 		children: Snippet;
 	} = $props();
 
-	let failure = $state<Record<string, unknown> | null>(null);
+	/** Whether the form was submitted since the dialog opened: only then are its issues this opening's. */
+	let tried = $state(false);
+
+	toastForm(() => form, (result) => success?.(result) ?? null, { failures: false });
+
+	// Opened or closed, however: a new opening starts from the page's values, without the last one's issues.
+	let shown = false;
+	$effect.pre(() => {
+		if (open === shown) return;
+		shown = open;
+		untrack(() => {
+			form.fields.set({});
+			tried = false;
+		});
+	});
 </script>
 
-<Dialog.Root bind:open onOpenChange={() => (failure = null)}>
+<Dialog.Root bind:open>
 	{#if label !== undefined}
 		<Dialog.Trigger>
 			{#snippet child({ props })}
@@ -53,20 +66,11 @@
 	<!-- Long forms (a recurring payment) scroll inside the dialog. -->
 	<Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
 		<form
-			method="POST"
-			action={action.startsWith('?/') ? formAction(action.slice(2)) : action}
+			{...form.enhance(async ({ submit }) => {
+				tried = true;
+				if (await submit()) open = false;
+			})}
 			class="flex flex-col gap-6"
-			use:enhance={() =>
-				async ({ result, update }) => {
-					if (result.type === 'failure') {
-						failure = result.data ?? null;
-						return;
-					}
-					open = false;
-					// Stay on this page when posting to another page's action; a
-					// redirect is still followed.
-					await update({ navigate: false });
-				}}
 		>
 			<Dialog.Header>
 				<Dialog.Title>{title}</Dialog.Title>
@@ -74,15 +78,12 @@
 					<Dialog.Description>{description}</Dialog.Description>
 				{/if}
 			</Dialog.Header>
-			<FormAlert form={failure} />
-			{#each Object.entries(fields) as [name, value] (name)}
-				<input type="hidden" {name} {value} />
-			{/each}
+			<FormAlert issues={tried ? form.fields.allIssues() : undefined} />
 			<Field.FieldGroup>
 				{@render children()}
 			</Field.FieldGroup>
 			<Dialog.Footer>
-				<Button type="submit">{submit}</Button>
+				<Button type="submit" disabled={form.pending > 0}>{submit}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>
