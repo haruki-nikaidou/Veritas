@@ -7,6 +7,8 @@
 pub mod account;
 pub mod category;
 pub mod currency;
+pub mod institution;
+pub mod investment;
 pub mod recurring;
 pub mod seed;
 pub mod share;
@@ -19,12 +21,12 @@ use base::rpc::guard;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use membership::services::access::{Allowed, Guard};
-use membership::services::query::{FindMemberNames, MembershipQueryService};
+use membership::services::query::{FindMemberNames, FindSignInMember, MembershipQueryService};
 use membership::services::resolver::PermissionResolver;
 use rebac::{Caller, Organization, Subject};
 use std::collections::HashMap;
 use uuid::Uuid;
-use wakuwaku::entity::sqlx::transaction::{TxEnd, TxFlow};
+use wakuwaku::entity::sqlx::transaction::{TxEnd, TxError, TxFlow, TxOutput};
 use wakuwaku::proof::And;
 
 /// The caller holds `bookkeeping.base`.
@@ -153,10 +155,29 @@ impl<'a> OwnerNames<'a> {
     }
 }
 
+/// Whose books a new row goes into: the caller's, or with `owner` (a
+/// username) that member's, which needs everyone's books within reach
+/// (`PermissionsDenied` otherwise; `NotFound` when no active member has the
+/// name). `InvalidInput` for a caller who is not a member.
+pub(crate) async fn owner_of(
+    reach: &Reach,
+    directory: &MembershipQueryService,
+    owner: Option<String>,
+) -> Result<MemberId, Error> {
+    match owner {
+        None => Ok(reach.member().ok_or(base::Error::InvalidInput)?),
+        Some(_) if !reach.is_all() => Err(base::Error::PermissionsDenied.into()),
+        Some(identifier) => Ok(directory
+            .process(FindSignInMember { identifier })
+            .await?
+            .ok_or(base::Error::NotFound)?),
+    }
+}
+
 /// The end of a flow that failed with `error`: roll back.
-const fn rollback<F>(error: base::Error) -> TxEnd<F>
+const fn rollback<F>(error: F::Abort) -> TxEnd<F>
 where
-    F: TxFlow<Abort = base::Error, Report = ()>,
+    F: TxFlow<Report = ()>,
 {
     TxEnd::Rollback {
         output: error,
@@ -164,9 +185,20 @@ where
     }
 }
 
+/// The commit output of a flow, or why it didn't commit.
+pub(crate) fn committed<C, E>(result: Result<TxOutput<C, E>, TxError>) -> Result<C, E>
+where
+    E: From<base::Error>,
+{
+    match result.map_err(base::Error::from)? {
+        TxOutput::Committed(output) => Ok(output),
+        TxOutput::RolledBack(error) => Err(error),
+    }
+}
+
 /// Run a query in a flow's `step` on the `mut` transaction `$tx`, and
 /// evaluate to its output; on an error, end the flow with a rollback whose
-/// output is the error.
+/// output is the error, as the flow's `Abort`.
 macro_rules! try_run {
     ($tx:ident, $query:expr) => {{
         let (next, result) = $tx.run($query).await;
@@ -175,19 +207,24 @@ macro_rules! try_run {
             Ok(value) => value,
             Err(error) => {
                 return $tx
-                    .end(Self::End($crate::services::rollback(::base::Error::from(
-                        error,
-                    ))))
+                    .end(Self::End($crate::services::rollback(
+                        ::core::convert::From::from(error),
+                    )))
                     .await;
             }
         }
     }};
 }
 
-/// End a flow's `step` with a rollback whose output is `$error`.
+/// End a flow's `step` with a rollback whose output is `$error`, as the
+/// flow's `Abort`.
 macro_rules! bail {
     ($tx:ident, $error:expr) => {
-        return $tx.end(Self::End($crate::services::rollback($error))).await
+        return $tx
+            .end(Self::End($crate::services::rollback(
+                ::core::convert::From::from($error),
+            )))
+            .await
     };
 }
 

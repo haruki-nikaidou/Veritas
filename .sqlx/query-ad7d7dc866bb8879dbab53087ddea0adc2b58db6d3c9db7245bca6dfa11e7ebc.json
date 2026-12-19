@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"id\" AS \"id: InstitutionId\", \"owner_id\" AS \"owner_id: MemberId\", \"name\", \"created_at\"\nFROM \"bookkeeping\".\"institution\"\nWHERE ($1::uuid IS NULL OR \"owner_id\" = $1)\nORDER BY \"owner_id\", lower(\"name\")\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: InstitutionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.institution",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.institution",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.institution",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "bookkeeping.institution",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ad7d7dc866bb8879dbab53087ddea0adc2b58db6d3c9db7245bca6dfa11e7ebc"
+}

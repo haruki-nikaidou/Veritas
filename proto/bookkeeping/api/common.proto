@@ -40,7 +40,7 @@ message Account {
   string id = 1;
   string owner_id = 2;
   string owner_name = 3; // display name, else username, else empty
-  string name = 4; // trimmed, 1 to 64 characters
+  string name = 4; // trimmed, 1 to 64 characters; unique in its institution
   AccountKind kind = 5;
   string currency = 6;
   int64 opening_balance = 7; // may be negative
@@ -49,6 +49,8 @@ message Account {
   string note = 10;
   bool archived = 11;
   google.protobuf.Timestamp created_at = 12;
+  optional string institution_id = 13; // unset: held at no institution
+  optional string institution_name = 14;
 }
 
 // An expense, income or transfer.

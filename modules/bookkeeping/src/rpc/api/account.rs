@@ -1,8 +1,9 @@
 //! `app.bookkeeping.api.AccountService`.
 
-use super::convert::{account, account_kind};
+use super::convert::{account, account_kind, optional_uuid};
 use crate::entities::db::account::AccountId;
 use crate::entities::db::currency::CurrencyCode;
+use crate::entities::db::institution::InstitutionId;
 use crate::services::account::{
     AccountService, CreateAccount, DeleteAccount, GetAccount, ListAccounts, UpdateAccount,
 };
@@ -71,6 +72,7 @@ impl AccountApi for AccountRpc {
         let body = request.into_inner();
         let kind = account_kind(body.kind)?;
         let currency = CurrencyCode(currency_code(&body.currency)?);
+        let institution = optional_uuid(body.institution_id.as_deref())?.map(InstitutionId);
         let reach = widest_reach(&self.resolver, caller).await?;
         let view = self
             .accounts
@@ -82,6 +84,7 @@ impl AccountApi for AccountRpc {
                 currency,
                 opening_balance: body.opening_balance,
                 note: body.note,
+                institution,
             })
             .await?;
         Ok(Response::new(account(view)))
@@ -96,6 +99,7 @@ impl AccountApi for AccountRpc {
         let body = request.into_inner();
         let id = AccountId(uuid(&body.id)?);
         let kind = account_kind(body.kind)?;
+        let institution = optional_uuid(body.institution_id.as_deref())?.map(InstitutionId);
         let reach = widest_reach(&self.resolver, caller).await?;
         let view = self
             .accounts
@@ -107,6 +111,7 @@ impl AccountApi for AccountRpc {
                 opening_balance: body.opening_balance,
                 note: body.note,
                 archived: body.archived,
+                institution,
             })
             .await?;
         Ok(Response::new(account(view)))

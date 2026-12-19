@@ -10,8 +10,12 @@
 //!   ([`services::currency`]);
 //! - the family's two-level expense and income categories
 //!   ([`services::category`]);
-//! - the accounts and their balances ([`services::account`]) and the
+//! - the accounts and their balances ([`services::account`]), the
+//!   institutions they are held at ([`services::institution`]) and the
 //!   transactions ([`services::transaction`]);
+//! - the terms of the accounts that pay interest: term deposits, notice
+//!   deposits and bonds ([`services::investment`]), paid out by hand or,
+//!   at a maturity, by [`hooks::investment`];
 //! - bills and subscriptions due on a schedule ([`services::recurring`]),
 //!   recorded by hand or, for fixed amounts, by [`hooks::recurring`];
 //! - links sharing one account or transaction ([`services::share`]);

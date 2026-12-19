@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT a.\"id\" AS \"id: AccountId\", a.\"owner_id\" AS \"owner_id: MemberId\", a.\"name\",\n       a.\"kind\" AS \"kind: AccountKind\", a.\"currency\" AS \"currency: CurrencyCode\",\n       a.\"opening_balance\", a.\"note\", a.\"archived_at\", a.\"created_at\",\n       (a.\"opening_balance\"\n        + COALESCE((SELECT sum(CASE t.\"kind\" WHEN 'income' THEN t.\"amount\" ELSE -t.\"amount\" END)\n                    FROM \"bookkeeping\".\"transaction\" t WHERE t.\"account_id\" = a.\"id\"), 0)\n        + COALESCE((SELECT sum(t.\"transfer_amount\")\n                    FROM \"bookkeeping\".\"transaction\" t WHERE t.\"transfer_account_id\" = a.\"id\"), 0)\n       )::bigint AS \"balance!\",\n       c.\"exponent\", c.\"rate\"\nFROM \"bookkeeping\".\"account\" a\nJOIN \"bookkeeping\".\"currency\" c ON c.\"code\" = a.\"currency\"\nWHERE ($1::uuid IS NULL OR a.\"id\" = $1)\n  AND ($2::uuid IS NULL OR a.\"owner_id\" = $2)\n  AND ($3 OR a.\"archived_at\" IS NULL)\nORDER BY a.\"owner_id\", lower(a.\"name\")\n",
+  "query": "\n            SELECT \"id\" AS \"id: AccountId\", \"owner_id\" AS \"owner_id: MemberId\", \"name\",\n                   \"kind\" AS \"kind: AccountKind\", \"currency\" AS \"currency: CurrencyCode\",\n                   \"opening_balance\", \"note\", \"archived_at\", \"created_at\",\n                   \"institution_id\" AS \"institution_id: InstitutionId\"\n            FROM \"bookkeeping\".\"account\" WHERE \"id\" = $1\n            ",
   "describe": {
     "columns": [
       {
@@ -104,38 +104,19 @@
       },
       {
         "ordinal": 9,
-        "name": "balance!",
-        "type_info": "Int8",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 10,
-        "name": "exponent",
-        "type_info": "Int2",
+        "name": "institution_id: InstitutionId",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "bookkeeping.currency",
-            "name": "exponent"
-          }
-        }
-      },
-      {
-        "ordinal": 11,
-        "name": "rate",
-        "type_info": "Numeric",
-        "origin": {
-          "Table": {
-            "table": "bookkeeping.currency",
-            "name": "rate"
+            "table": "bookkeeping.account",
+            "name": "institution_id"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Bool"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -148,10 +129,8 @@
       false,
       true,
       false,
-      null,
-      false,
-      false
+      true
     ]
   },
-  "hash": "d8ab503dac7fc218dfb0ddc0931deed537adab339dbb7894c3ddadfe80057687"
+  "hash": "542d25373c711693c493f029edab41e973a654440c3ef95fa7b5e82486279e68"
 }

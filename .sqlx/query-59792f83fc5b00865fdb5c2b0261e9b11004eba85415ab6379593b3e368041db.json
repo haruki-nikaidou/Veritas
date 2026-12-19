@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE \"bookkeeping\".\"investment\"\n            SET \"rate\" = $2, \"opened_on\" = $3, \"payout_on\" = $4, \"min_hold_days\" = $5,\n                \"notice_days\" = $6, \"payout_account_id\" = $7, \"category_id\" = $8, \"auto_record\" = $9\n            WHERE \"account_id\" = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Numeric",
+        "Date",
+        "Date",
+        "Int2",
+        "Int2",
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "59792f83fc5b00865fdb5c2b0261e9b11004eba85415ab6379593b3e368041db"
+}

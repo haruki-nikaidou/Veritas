@@ -5,14 +5,15 @@ use crate::entities::db::account::{
     ListAccountBalances, UpdateAccount as UpdateAccountRow,
 };
 use crate::entities::db::currency::{CurrencyCode, ListCurrencies};
-use crate::error::{Error, foreign_key, name_taken};
-use crate::services::{OwnerNames, Reach, within};
+use crate::entities::db::institution::InstitutionId;
+use crate::error::{Error, name_or_reference};
+use crate::services::{OwnerNames, Reach, owner_of, within};
 use crate::utils::date::now_utc;
 use crate::utils::money::to_base;
 use crate::utils::text;
 use anyhow::anyhow;
 use kanau::processor::Processor;
-use membership::services::query::{FindSignInMember, MembershipQueryService};
+use membership::services::query::MembershipQueryService;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 
@@ -136,8 +137,9 @@ impl Processor<GetAccount> for AccountService {
 /// Open an account for the caller, or with `owner` (a username) for that
 /// member, which needs everyone's books within reach (`PermissionsDenied`
 /// otherwise; `NotFound` when no active member has the name).
-/// [`Error::NameTaken`] when the owner has an account of the name;
-/// `InvalidInput` for an unknown currency, or a caller who is not a member.
+/// [`Error::NameTaken`] when the owner has an account of the name at the
+/// institution; `InvalidInput` for an unknown currency, an institution of
+/// another owner, or a caller who is not a member.
 pub struct CreateAccount {
     pub reach: Reach,
     pub owner: Option<String>,
@@ -146,6 +148,7 @@ pub struct CreateAccount {
     pub currency: CurrencyCode,
     pub opening_balance: i64,
     pub note: String,
+    pub institution: Option<InstitutionId>,
 }
 
 impl Processor<CreateAccount> for AccountService {
@@ -156,15 +159,7 @@ impl Processor<CreateAccount> for AccountService {
     async fn process(&self, input: CreateAccount) -> Result<AccountView, Error> {
         let name = text::bounded(&input.name, 1, 64)?;
         let note = text::bounded(&input.note, 0, 2000)?;
-        let owner_id = match input.owner {
-            None => input.reach.member().ok_or(base::Error::InvalidInput)?,
-            Some(_) if !input.reach.is_all() => return Err(base::Error::PermissionsDenied.into()),
-            Some(identifier) => self
-                .directory
-                .process(FindSignInMember { identifier })
-                .await?
-                .ok_or(base::Error::NotFound)?,
-        };
+        let owner_id = owner_of(&input.reach, &self.directory, input.owner).await?;
         let id = AccountId::generate();
         self.db
             .process(InsertAccount {
@@ -175,19 +170,17 @@ impl Processor<CreateAccount> for AccountService {
                 currency: input.currency,
                 opening_balance: input.opening_balance,
                 note,
+                institution_id: input.institution,
             })
             .await
-            .map_err(|error| match &error {
-                sqlx::Error::Database(db) if db.is_unique_violation() => Error::NameTaken,
-                _ => foreign_key(error, base::Error::InvalidInput.into()),
-            })?;
+            .map_err(name_or_reference)?;
         self.view(&input.reach, id).await
     }
 }
 
 /// Change an account within reach. Archiving keeps the time it was first
-/// archived. `NotFound` out of reach; [`Error::NameTaken`] as for
-/// [`CreateAccount`].
+/// archived. `NotFound` out of reach; [`Error::NameTaken`] and
+/// `InvalidInput` as for [`CreateAccount`].
 pub struct UpdateAccount {
     pub reach: Reach,
     pub id: AccountId,
@@ -196,6 +189,7 @@ pub struct UpdateAccount {
     pub opening_balance: i64,
     pub note: String,
     pub archived: bool,
+    pub institution: Option<InstitutionId>,
 }
 
 impl Processor<UpdateAccount> for AccountService {
@@ -226,9 +220,10 @@ impl Processor<UpdateAccount> for AccountService {
                 opening_balance: input.opening_balance,
                 note,
                 archived_at,
+                institution_id: input.institution,
             })
             .await
-            .map_err(name_taken)?;
+            .map_err(name_or_reference)?;
         if !updated {
             return Err(base::Error::NotFound.into());
         }
@@ -236,9 +231,9 @@ impl Processor<UpdateAccount> for AccountService {
     }
 }
 
-/// Delete an account within reach, with its recurring payments and share
-/// links. `NotFound` out of reach; [`Error::AccountInUse`] while a
-/// transaction names it.
+/// Delete an account within reach, with its recurring payments, investment
+/// terms and share links. `NotFound` out of reach; [`Error::AccountInUse`]
+/// while a transaction names it.
 pub struct DeleteAccount {
     pub reach: Reach,
     pub id: AccountId,

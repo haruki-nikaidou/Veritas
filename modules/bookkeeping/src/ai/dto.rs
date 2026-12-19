@@ -7,14 +7,19 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Accounts {
-    /// By name, archived ones included.
+    /// By institution (those at none last), then name; archived ones
+    /// included.
     pub accounts: Vec<Account>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Account {
     pub id: String,
+    /// Unique among the member's accounts at the same institution.
     pub name: String,
+    /// The bank or broker it is held at; unset for none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub institution: Option<String>,
     /// `cash`, `bank`, `credit_card`, `e_money`, `investment` or `other`.
     pub kind: String,
     /// ISO 4217 code.

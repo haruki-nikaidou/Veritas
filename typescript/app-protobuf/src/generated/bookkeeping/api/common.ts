@@ -164,7 +164,7 @@ export interface Account {
   ownerId: string;
   /** display name, else username, else empty */
   ownerName: string;
-  /** trimmed, 1 to 64 characters */
+  /** trimmed, 1 to 64 characters; unique in its institution */
   name: string;
   kind: AccountKind;
   currency: string;
@@ -176,7 +176,12 @@ export interface Account {
   baseBalance: bigint;
   note: string;
   archived: boolean;
-  createdAt: Date | undefined;
+  createdAt:
+    | Date
+    | undefined;
+  /** unset: held at no institution */
+  institutionId?: string | undefined;
+  institutionName?: string | undefined;
 }
 
 /** An expense, income or transfer. */
@@ -228,6 +233,8 @@ function createBaseAccount(): Account {
     note: "",
     archived: false,
     createdAt: undefined,
+    institutionId: undefined,
+    institutionName: undefined,
   };
 }
 
@@ -277,6 +284,12 @@ export const Account: MessageFns<Account> = {
     }
     if (message.createdAt !== undefined) {
       Timestamp.encode(toTimestamp(message.createdAt), writer.uint32(98).fork()).join();
+    }
+    if (message.institutionId !== undefined) {
+      writer.uint32(106).string(message.institutionId);
+    }
+    if (message.institutionName !== undefined) {
+      writer.uint32(114).string(message.institutionName);
     }
     return writer;
   },
@@ -384,6 +397,22 @@ export const Account: MessageFns<Account> = {
           message.createdAt = fromTimestamp(Timestamp.decode(reader, reader.uint32()));
           continue;
         }
+        case 13: {
+          if (tag !== 106) {
+            break;
+          }
+
+          message.institutionId = reader.string();
+          continue;
+        }
+        case 14: {
+          if (tag !== 114) {
+            break;
+          }
+
+          message.institutionName = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -427,6 +456,16 @@ export const Account: MessageFns<Account> = {
         : isSet(object.created_at)
         ? fromJsonTimestamp(object.created_at)
         : undefined,
+      institutionId: isSet(object.institutionId)
+        ? globalThis.String(object.institutionId)
+        : isSet(object.institution_id)
+        ? globalThis.String(object.institution_id)
+        : undefined,
+      institutionName: isSet(object.institutionName)
+        ? globalThis.String(object.institutionName)
+        : isSet(object.institution_name)
+        ? globalThis.String(object.institution_name)
+        : undefined,
     };
   },
 
@@ -468,6 +507,12 @@ export const Account: MessageFns<Account> = {
     if (message.createdAt !== undefined) {
       obj.createdAt = message.createdAt.toISOString();
     }
+    if (message.institutionId !== undefined) {
+      obj.institutionId = message.institutionId;
+    }
+    if (message.institutionName !== undefined) {
+      obj.institutionName = message.institutionName;
+    }
     return obj;
   },
 
@@ -492,6 +537,8 @@ export const Account: MessageFns<Account> = {
     message.note = object.note ?? "";
     message.archived = object.archived ?? false;
     message.createdAt = object.createdAt ?? undefined;
+    message.institutionId = object.institutionId ?? undefined;
+    message.institutionName = object.institutionName ?? undefined;
     return message;
   },
 };

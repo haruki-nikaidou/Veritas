@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+// Where members hold accounts: a bank, a broker, an exchange. An
+// institution groups its owner's accounts and has no balance of its own.
+// Every rpc needs `bookkeeping.base`. An institution is within reach when
+// the caller owns it or holds `bookkeeping.spend_control`; one out of reach
+// is `NOT_FOUND`.
+service InstitutionService {
+  // The caller's institutions by name; with `all` (needs
+  // `bookkeeping.spend_control`) everyone's, by owner then name.
+  rpc ListInstitutions(ListInstitutionsRequest) returns (ListInstitutionsResponse);
+  // `owner_username` set: for that member, needs `bookkeeping.spend_control`;
+  // `NOT_FOUND`: no active member has it. `ALREADY_EXISTS`: the owner has an
+  // institution of the name.
+  rpc CreateInstitution(CreateInstitutionRequest) returns (Institution);
+  // `ALREADY_EXISTS` as above.
+  rpc UpdateInstitution(UpdateInstitutionRequest) returns (Institution);
+  // Its accounts stay, at no institution. `ALREADY_EXISTS`: one of them has
+  // the name of an account that is at none already.
+  rpc DeleteInstitution(DeleteInstitutionRequest) returns (DeleteInstitutionResponse);
+}
+
+message Institution {
+  string id = 1;
+  string owner_id = 2;
+  string owner_name = 3; // display name, else username, else empty
+  string name = 4; // trimmed, 1 to 64 characters
+}
+
+message ListInstitutionsRequest { bool all = 1; }
+
+message ListInstitutionsResponse { repeated Institution institutions = 1; }
+
+message CreateInstitutionRequest {
+  optional string owner_username = 1; // unset: the caller
+  string name = 2;
+}
+
+message UpdateInstitutionRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message DeleteInstitutionRequest { string id = 1; }
+message DeleteInstitutionResponse {}

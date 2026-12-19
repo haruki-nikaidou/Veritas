@@ -51,6 +51,8 @@ use base::services::config::{ConfigLoader, ConfigUpdater};
 use bookkeeping::services::account::AccountService;
 use bookkeeping::services::category::CategoryService as BookCategoryService;
 use bookkeeping::services::currency::CurrencyService;
+use bookkeeping::services::institution::InstitutionService;
+use bookkeeping::services::investment::InvestmentService;
 use bookkeeping::services::recurring::RecurringService;
 use bookkeeping::services::share::ShareService;
 use bookkeeping::services::statistics::StatisticsService;
@@ -182,6 +184,8 @@ pub type Services = registry![
     // ai: every module's toolsets
     Toolsets,
     // bookkeeping
+    InvestmentService,
+    InstitutionService,
     StatisticsService,
     ShareService,
     RecurringService,
@@ -776,6 +780,18 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     })
     .compose_subservice(|s| {
         StatisticsService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone())
+    })
+    .compose_subservice(|s| {
+        InstitutionService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<MembershipQueryService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        InvestmentService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<MembershipQueryService, _>().clone(),
+        )
     })
     // ai: what the MCP endpoint and agents' scripts offer a model. A module's
     // toolsets join here.

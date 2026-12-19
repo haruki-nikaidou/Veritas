@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE \"bookkeeping\".\"investment\" SET \"payout_on\" = $2, \"payout_amount\" = $3\n            WHERE \"account_id\" = $1 AND \"kind\" = 'notice_deposit' AND \"closed_on\" IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "80ecc4de44c3e5bd1a1381c6d8b235176ff26f1a9573176fdc88a5539313d370"
+}

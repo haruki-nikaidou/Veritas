@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package app.bookkeeping.api;
+
+// Investments that pay interest on what they hold: term deposits, notice
+// deposits and bonds held to maturity. An investment is an account of kind
+// `ACCOUNT_KIND_INVESTMENT`, which holds its principal, plus the terms
+// here; it is named by its account's ID. Every rpc needs
+// `bookkeeping.base`. An investment is within reach when the caller owns it
+// or holds `bookkeeping.spend_control`; one out of reach is `NOT_FOUND`.
+//
+// A term deposit or a bond pays everything out on its maturity. A notice
+// deposit has no maturity: a notice asks for a withdrawal of some or all of
+// it, which then is its payout. Interest is simple interest on the
+// principal paid out, from `opened_on` to the payout, and only an estimate:
+// recording a payout takes the interest the institution paid.
+service InvestmentService {
+  // The caller's, or with `all` (needs `bookkeeping.spend_control`)
+  // everyone's: open ones with a payout date first, by that date; then the
+  // other open ones; then, with `include_closed`, the closed ones.
+  rpc ListInvestments(ListInvestmentsRequest) returns (ListInvestmentsResponse);
+  // The terms of an account within reach; none for an account without them.
+  rpc GetInvestment(GetInvestmentRequest) returns (GetInvestmentResponse);
+  // Opens the account, moves the principal into it and stores the terms.
+  // The owner is the funding account's, else the caller. `ALREADY_EXISTS`:
+  // the owner has an account of the name in the institution.
+  // `INVALID_ARGUMENT`: a funding or payout account of another owner or
+  // currency; an institution of another owner; `matures_on` missing or not
+  // after `opened_on` (term deposit, bond), or set (notice deposit); notice
+  // settings on another kind; `auto_record` on a notice deposit or without
+  // a payout account; a category that is not an income one.
+  rpc CreateInvestment(CreateInvestmentRequest) returns (Investment);
+  // Replaces the terms; a pending notice stays. `INVALID_ARGUMENT` as above.
+  rpc UpdateInvestment(UpdateInvestmentRequest) returns (Investment);
+  // Notice deposits only: asks for a withdrawal, replacing a pending one.
+  // Its payout date is `notice_on` plus the notice days, and not before the
+  // minimum holding period ends. `INVALID_ARGUMENT`: another kind, a closed
+  // investment, or an `amount` that is not less than the balance (leave it
+  // unset to withdraw everything).
+  rpc GiveNotice(GiveNoticeRequest) returns (Investment);
+  // Notice deposits only: withdraws the pending notice, if any.
+  rpc CancelNotice(CancelNoticeRequest) returns (Investment);
+  // Records the payout due on `payout_on`: the interest as an income of the
+  // investment's account, then a transfer of the principal paid out and the
+  // interest to the payout account. A payout of everything closes the
+  // investment and archives its account; a partial one leaves the rest,
+  // with no notice pending. `FAILED_PRECONDITION` `payout not due`:
+  // `payout_on` is not its payout date (recorded already, or the notice
+  // changed). `INVALID_ARGUMENT`: no payout account, or one of another
+  // owner or currency.
+  rpc RecordPayout(RecordPayoutRequest) returns (Investment);
+}
+
+enum InvestmentKind {
+  INVESTMENT_KIND_UNSPECIFIED = 0;
+  INVESTMENT_KIND_TERM_DEPOSIT = 1;
+  INVESTMENT_KIND_NOTICE_DEPOSIT = 2;
+  // Held to maturity; coupons are not modelled.
+  INVESTMENT_KIND_BOND = 3;
+}
+
+message Investment {
+  string account_id = 1;
+  string owner_id = 2;
+  string owner_name = 3; // display name, else username, else empty
+  string name = 4; // the account's
+  optional string institution_id = 5; // the account's
+  optional string institution_name = 6;
+  string currency = 7; // the account's
+  int64 balance = 8; // the account's: the principal it holds
+  InvestmentKind kind = 9;
+  string rate = 10; // percent a year, a decimal string: "0.25"
+  string opened_on = 11; // interest counts from this day
+  // A term deposit or a bond: its maturity. A notice deposit: the
+  // withdrawal date of its pending notice; unset without one.
+  optional string payout_on = 12;
+  // Notice deposits: the principal the pending notice withdraws; unset:
+  // everything.
+  optional int64 payout_amount = 13;
+  uint32 min_hold_days = 14; // notice deposits: days from `opened_on` before a withdrawal
+  uint32 notice_days = 15; // notice deposits: days from a notice to its withdrawal
+  optional string payout_account_id = 16; // where payouts go
+  optional string category_id = 17; // the income category of the interest
+  bool auto_record = 18; // recorded on `payout_on` without a member
+  optional string closed_on = 19; // set: everything was paid out
+  // Estimates, in the account's currency. The interest the balance has
+  // earned until today (until `payout_on` for a term deposit or a bond past
+  // it); 0 once closed.
+  int64 accrued_interest = 20;
+  // The interest the payout on `payout_on` pays; unset without that date,
+  // or once closed.
+  optional int64 payout_interest = 21;
+}
+
+message ListInvestmentsRequest {
+  bool all = 1;
+  bool include_closed = 2;
+}
+
+message ListInvestmentsResponse { repeated Investment investments = 1; }
+
+message GetInvestmentRequest { string account_id = 1; }
+
+message GetInvestmentResponse { optional Investment investment = 1; }
+
+// The terms a member sets.
+message InvestmentTerms {
+  string rate = 1; // percent a year, 0 to 100, at most 6 decimal places
+  string opened_on = 2;
+  optional string matures_on = 3; // term deposit, bond: required; notice deposit: unset
+  uint32 min_hold_days = 4; // notice deposit only, at most 3660
+  uint32 notice_days = 5; // notice deposit only, at most 3660
+  optional string payout_account_id = 6;
+  optional string category_id = 7;
+  bool auto_record = 8; // term deposit, bond only
+}
+
+message CreateInvestmentRequest {
+  string name = 1; // the account's name
+  optional string institution_id = 2;
+  InvestmentKind kind = 3; // fixed for the investment's life
+  string currency = 4; // the funding account's, when there is one
+  int64 principal = 5; // positive
+  // Set: the principal is a transfer from this account on `opened_on`.
+  // Unset: it is the new account's opening balance.
+  optional string funding_account_id = 6;
+  InvestmentTerms terms = 7;
+  string note = 8; // the account's note
+}
+
+message UpdateInvestmentRequest {
+  string account_id = 1;
+  InvestmentTerms terms = 2;
+}
+
+message GiveNoticeRequest {
+  string account_id = 1;
+  string notice_on = 2; // the day the notice is given
+  optional int64 amount = 3; // the principal to withdraw; unset: everything
+}
+
+message CancelNoticeRequest { string account_id = 1; }
+
+message RecordPayoutRequest {
+  string account_id = 1;
+  string payout_on = 2; // the payout date being recorded
+  optional int64 interest = 3; // what was paid, 0 or more; unset: the estimate
+  string occurred_on = 4; // the day of the transactions
+  optional string payout_account_id = 5; // unset: the investment's
+}

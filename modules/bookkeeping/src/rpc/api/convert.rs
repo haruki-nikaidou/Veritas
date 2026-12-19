@@ -4,10 +4,13 @@
 use crate::entities::db::account::AccountKind;
 use crate::entities::db::category::{CategoryEntity, CategoryKind};
 use crate::entities::db::currency::CurrencyEntity;
+use crate::entities::db::investment::InvestmentKind;
 use crate::entities::db::recurring_payment::{IntervalUnit, RecurringKind};
 use crate::entities::db::share_link::ShareLinkEntity;
 use crate::entities::db::transaction::{TransactionId, TransactionKind};
 use crate::services::account::AccountView;
+use crate::services::institution::InstitutionView;
+use crate::services::investment::InvestmentView;
 use crate::services::recurring::RecurringView;
 use crate::services::transaction::{Access, Cursor, TransactionPage, TransactionView};
 use crate::utils::date::{format_date, parse_date};
@@ -184,6 +187,62 @@ pub fn account(view: AccountView) -> pb::Account {
         note: row.note,
         archived: row.archived_at.is_some(),
         created_at: Some(timestamp(row.created_at)),
+        institution_id: row.institution_id.map(|id| id.0.to_string()),
+        institution_name: row.institution_name,
+    }
+}
+
+pub fn institution(view: InstitutionView) -> pb::Institution {
+    pb::Institution {
+        id: view.row.id.0.to_string(),
+        owner_id: view.row.owner_id.0.to_string(),
+        owner_name: view.owner_name,
+        name: view.row.name,
+    }
+}
+
+pub fn investment_kind(value: i32) -> Result<InvestmentKind, Error> {
+    match pb::InvestmentKind::try_from(value).map_err(|_| Error::InvalidInput)? {
+        pb::InvestmentKind::Unspecified => Err(Error::InvalidInput),
+        pb::InvestmentKind::TermDeposit => Ok(InvestmentKind::TermDeposit),
+        pb::InvestmentKind::NoticeDeposit => Ok(InvestmentKind::NoticeDeposit),
+        pb::InvestmentKind::Bond => Ok(InvestmentKind::Bond),
+    }
+}
+
+const fn investment_kind_wire(kind: InvestmentKind) -> pb::InvestmentKind {
+    match kind {
+        InvestmentKind::TermDeposit => pb::InvestmentKind::TermDeposit,
+        InvestmentKind::NoticeDeposit => pb::InvestmentKind::NoticeDeposit,
+        InvestmentKind::Bond => pb::InvestmentKind::Bond,
+    }
+}
+
+pub fn investment(view: InvestmentView) -> pb::Investment {
+    let terms = view.terms;
+    let account = view.account;
+    pb::Investment {
+        account_id: account.id.0.to_string(),
+        owner_id: account.owner_id.0.to_string(),
+        owner_name: view.owner_name,
+        name: account.name,
+        institution_id: account.institution_id.map(|id| id.0.to_string()),
+        institution_name: account.institution_name,
+        currency: account.currency.0,
+        balance: account.balance,
+        kind: investment_kind_wire(terms.kind).into(),
+        rate: terms.rate.normalize().to_string(),
+        opened_on: format_date(terms.opened_on),
+        payout_on: terms.payout_on.map(format_date),
+        payout_amount: terms.payout_amount,
+        min_hold_days: u32::try_from(terms.min_hold_days).unwrap_or(0),
+        notice_days: u32::try_from(terms.notice_days).unwrap_or(0),
+        payout_account_id: terms.payout_account_id.map(|id| id.0.to_string()),
+        category_id: terms.category_id.map(|id| id.0.to_string()),
+        auto_record: terms.auto_record,
+        closed_on: terms.closed_on.map(format_date),
+        accrued_interest: view.accrued_interest,
+        payout_interest: view.payout_interest,
     }
 }
 

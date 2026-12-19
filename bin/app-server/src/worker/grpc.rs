@@ -53,6 +53,8 @@ use app_protobuf::base::edge::site_service_server::SiteServiceServer;
 use app_protobuf::bookkeeping::api::account_service_server::AccountServiceServer;
 use app_protobuf::bookkeeping::api::category_service_server::CategoryServiceServer as BookCategoryServiceServer;
 use app_protobuf::bookkeeping::api::currency_service_server::CurrencyServiceServer;
+use app_protobuf::bookkeeping::api::institution_service_server::InstitutionServiceServer;
+use app_protobuf::bookkeeping::api::investment_service_server::InvestmentServiceServer;
 use app_protobuf::bookkeeping::api::recurring_service_server::RecurringServiceServer;
 use app_protobuf::bookkeeping::api::share_service_server::ShareServiceServer;
 use app_protobuf::bookkeeping::api::statistics_service_server::StatisticsServiceServer;
@@ -108,12 +110,14 @@ use auth::services::upstream::provider::UpstreamProviderService;
 use base::rpc::edge::{EdgeAuth, SiteRpc};
 use base::services::config::ConfigLoader;
 use bookkeeping::rpc::api::{
-    AccountRpc, CategoryRpc as BookCategoryRpc, CurrencyRpc, RecurringRpc, ShareRpc, StatisticsRpc,
-    TransactionRpc,
+    AccountRpc, CategoryRpc as BookCategoryRpc, CurrencyRpc, InstitutionRpc, InvestmentRpc,
+    RecurringRpc, ShareRpc, StatisticsRpc, TransactionRpc,
 };
 use bookkeeping::services::account::AccountService;
 use bookkeeping::services::category::CategoryService as BookCategoryService;
 use bookkeeping::services::currency::CurrencyService;
+use bookkeeping::services::institution::InstitutionService;
+use bookkeeping::services::investment::InvestmentService;
 use bookkeeping::services::recurring::RecurringService;
 use bookkeeping::services::share::ShareService;
 use bookkeeping::services::statistics::StatisticsService;
@@ -476,6 +480,18 @@ fn api_router(
         .compose_grpc_service(|s| {
             StatisticsServiceServer::new(StatisticsRpc::new(
                 s.provide::<StatisticsService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            InstitutionServiceServer::new(InstitutionRpc::new(
+                s.provide::<InstitutionService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            InvestmentServiceServer::new(InvestmentRpc::new(
+                s.provide::<InvestmentService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })

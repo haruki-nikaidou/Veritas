@@ -87,8 +87,9 @@ impl Books {
             ops: vec![
                 OpSpec::new(
                     ACCOUNTS,
-                    "The member's own accounts by name, archived ones included, each with its \
-                     balance: a decimal string in the account's currency.",
+                    "The member's own accounts by institution, then name, archived ones \
+                     included, each with its balance: a decimal string in the account's \
+                     currency. Two accounts may share a name at different institutions.",
                     Effect::Read,
                 )
                 .output::<Accounts>(),
@@ -175,6 +176,7 @@ impl Books {
             accounts.push(Account {
                 id: row.id.0.to_string(),
                 name: row.name,
+                institution: row.institution_name,
                 kind: row.kind.as_str().to_owned(),
                 balance: format_amount(row.balance, exponent(row.exponent).map_err(tool_error)?),
                 currency: row.currency.0,

@@ -10,7 +10,9 @@ use auth::services::session::SessionService;
 use base::entities::redis::RedisDb;
 use base::hooks::audit::DeleteOldAuditRecords;
 use base::services::config::ConfigLoader;
+use bookkeeping::hooks::investment::RecordDuePayouts;
 use bookkeeping::hooks::recurring::RecordDuePayments;
+use bookkeeping::services::investment::InvestmentService;
 use bookkeeping::services::recurring::RecurringService;
 use connection::hooks::signing_key::RotateSigningKeysJob;
 use connection::hooks::token::ExpireTokenGrantsJob;
@@ -50,6 +52,7 @@ pub fn start(services: &Services) -> CronRuntime {
         })
         // bookkeeping
         .compose_cron_job(|s| RecordDuePayments::new(s.provide::<RecurringService, _>().clone()))
+        .compose_cron_job(|s| RecordDuePayouts::new(s.provide::<InvestmentService, _>().clone()))
         // connection
         .compose_cron_job(|s| {
             RotateSigningKeysJob::new(

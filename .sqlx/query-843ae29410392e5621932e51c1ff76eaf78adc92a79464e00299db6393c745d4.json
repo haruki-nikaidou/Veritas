@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO \"bookkeeping\".\"investment\"\n                (\"account_id\", \"owner_id\", \"kind\", \"rate\", \"opened_on\", \"payout_on\", \"min_hold_days\",\n                 \"notice_days\", \"payout_account_id\", \"category_id\", \"auto_record\")\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Numeric",
+        "Date",
+        "Date",
+        "Int2",
+        "Int2",
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "843ae29410392e5621932e51c1ff76eaf78adc92a79464e00299db6393c745d4"
+}

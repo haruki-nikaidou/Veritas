@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"bookkeeping\".\"investment\" SET \"closed_on\" = $2 WHERE \"account_id\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "89142cb0cd6dfd18f7175f34e2b9bf2fa901bd64f7d74ef05923503373a4bc8a"
+}

@@ -162,6 +162,7 @@ pub async fn account(
             currency: CurrencyCode(currency.into()),
             opening_balance,
             note: String::new(),
+            institution_id: None,
         })
         .await
         .unwrap();

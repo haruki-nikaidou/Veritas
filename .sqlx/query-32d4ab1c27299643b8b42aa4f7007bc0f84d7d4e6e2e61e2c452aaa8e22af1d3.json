@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH freed AS (\n    UPDATE \"bookkeeping\".\"account\" SET \"institution_id\" = NULL WHERE \"institution_id\" = $1\n)\nDELETE FROM \"bookkeeping\".\"institution\" WHERE \"id\" = $1\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "32d4ab1c27299643b8b42aa4f7007bc0f84d7d4e6e2e61e2c452aaa8e22af1d3"
+}

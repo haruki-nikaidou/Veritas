@@ -23,6 +23,10 @@ pub enum Error {
     /// skipped already.
     #[error("the payment is not due on that date")]
     NotDue,
+    /// The date is not the investment's payout date: recorded already, or
+    /// its notice changed.
+    #[error("the investment has no payout due on that date")]
+    PayoutNotDue,
     #[error(transparent)]
     Internal(#[from] base::Error),
 }
@@ -43,6 +47,7 @@ impl From<Error> for tonic::Status {
             }
             Error::AccountInUse => tonic::Status::failed_precondition("account has transactions"),
             Error::NotDue => tonic::Status::failed_precondition("payment not due"),
+            Error::PayoutNotDue => tonic::Status::failed_precondition("payout not due"),
             Error::Internal(error) => error.into(),
         }
     }
@@ -65,6 +70,26 @@ pub(crate) fn name_taken(error: sqlx::Error) -> Error {
     match &error {
         sqlx::Error::Database(db) if db.is_unique_violation() => Error::NameTaken,
         _ => error.into(),
+    }
+}
+
+/// What storing a row a member describes failed with: a unique violation
+/// is [`Error::NameTaken`], a foreign-key violation (a row of another
+/// owner, or one that is missing) `InvalidInput`; any other failure stays
+/// what it is.
+pub(crate) fn name_or_reference(error: impl Into<Error>) -> Error {
+    let error = error.into();
+    match &error {
+        Error::Internal(base::Error::Database(sqlx::Error::Database(db))) => {
+            if db.is_unique_violation() {
+                Error::NameTaken
+            } else if db.is_foreign_key_violation() {
+                base::Error::InvalidInput.into()
+            } else {
+                error
+            }
+        }
+        _ => error,
     }
 }
 

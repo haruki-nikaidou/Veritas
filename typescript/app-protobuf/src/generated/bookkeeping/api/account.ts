@@ -35,6 +35,8 @@ export interface CreateAccountRequest {
   openingBalance: bigint;
   /** at most 2000 characters */
   note: string;
+  /** unset: none */
+  institutionId?: string | undefined;
 }
 
 export interface UpdateAccountRequest {
@@ -44,6 +46,8 @@ export interface UpdateAccountRequest {
   openingBalance: bigint;
   note: string;
   archived: boolean;
+  /** unset: none */
+  institutionId?: string | undefined;
 }
 
 export interface DeleteAccountRequest {
@@ -252,7 +256,15 @@ export const GetAccountRequest: MessageFns<GetAccountRequest> = {
 };
 
 function createBaseCreateAccountRequest(): CreateAccountRequest {
-  return { ownerUsername: undefined, name: "", kind: 0, currency: "", openingBalance: 0n, note: "" };
+  return {
+    ownerUsername: undefined,
+    name: "",
+    kind: 0,
+    currency: "",
+    openingBalance: 0n,
+    note: "",
+    institutionId: undefined,
+  };
 }
 
 export const CreateAccountRequest: MessageFns<CreateAccountRequest> = {
@@ -277,6 +289,9 @@ export const CreateAccountRequest: MessageFns<CreateAccountRequest> = {
     }
     if (message.note !== "") {
       writer.uint32(50).string(message.note);
+    }
+    if (message.institutionId !== undefined) {
+      writer.uint32(58).string(message.institutionId);
     }
     return writer;
   },
@@ -336,6 +351,14 @@ export const CreateAccountRequest: MessageFns<CreateAccountRequest> = {
           message.note = reader.string();
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.institutionId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -361,6 +384,11 @@ export const CreateAccountRequest: MessageFns<CreateAccountRequest> = {
         ? BigInt(object.opening_balance)
         : 0n,
       note: isSet(object.note) ? globalThis.String(object.note) : "",
+      institutionId: isSet(object.institutionId)
+        ? globalThis.String(object.institutionId)
+        : isSet(object.institution_id)
+        ? globalThis.String(object.institution_id)
+        : undefined,
     };
   },
 
@@ -384,6 +412,9 @@ export const CreateAccountRequest: MessageFns<CreateAccountRequest> = {
     if (message.note !== "") {
       obj.note = message.note;
     }
+    if (message.institutionId !== undefined) {
+      obj.institutionId = message.institutionId;
+    }
     return obj;
   },
 
@@ -400,12 +431,13 @@ export const CreateAccountRequest: MessageFns<CreateAccountRequest> = {
       ? BigInt(object.openingBalance)
       : 0n;
     message.note = object.note ?? "";
+    message.institutionId = object.institutionId ?? undefined;
     return message;
   },
 };
 
 function createBaseUpdateAccountRequest(): UpdateAccountRequest {
-  return { id: "", name: "", kind: 0, openingBalance: 0n, note: "", archived: false };
+  return { id: "", name: "", kind: 0, openingBalance: 0n, note: "", archived: false, institutionId: undefined };
 }
 
 export const UpdateAccountRequest: MessageFns<UpdateAccountRequest> = {
@@ -430,6 +462,9 @@ export const UpdateAccountRequest: MessageFns<UpdateAccountRequest> = {
     }
     if (message.archived !== false) {
       writer.uint32(48).bool(message.archived);
+    }
+    if (message.institutionId !== undefined) {
+      writer.uint32(58).string(message.institutionId);
     }
     return writer;
   },
@@ -489,6 +524,14 @@ export const UpdateAccountRequest: MessageFns<UpdateAccountRequest> = {
           message.archived = reader.bool();
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.institutionId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -510,6 +553,11 @@ export const UpdateAccountRequest: MessageFns<UpdateAccountRequest> = {
         : 0n,
       note: isSet(object.note) ? globalThis.String(object.note) : "",
       archived: isSet(object.archived) ? globalThis.Boolean(object.archived) : false,
+      institutionId: isSet(object.institutionId)
+        ? globalThis.String(object.institutionId)
+        : isSet(object.institution_id)
+        ? globalThis.String(object.institution_id)
+        : undefined,
     };
   },
 
@@ -533,6 +581,9 @@ export const UpdateAccountRequest: MessageFns<UpdateAccountRequest> = {
     if (message.archived !== false) {
       obj.archived = message.archived;
     }
+    if (message.institutionId !== undefined) {
+      obj.institutionId = message.institutionId;
+    }
     return obj;
   },
 
@@ -549,6 +600,7 @@ export const UpdateAccountRequest: MessageFns<UpdateAccountRequest> = {
       : 0n;
     message.note = object.note ?? "";
     message.archived = object.archived ?? false;
+    message.institutionId = object.institutionId ?? undefined;
     return message;
   },
 };
@@ -665,8 +717,8 @@ export const AccountServiceDefinition = {
   fullName: "app.bookkeeping.api.AccountService",
   methods: {
     /**
-     * The caller's accounts by name; with `all` (needs
-     * `bookkeeping.spend_control`) everyone's, by owner then name.
+     * The caller's accounts by institution (those at none last), then name;
+     * with `all` (needs `bookkeeping.spend_control`) everyone's, by owner first.
      */
     listAccounts: {
       name: "ListAccounts",
@@ -687,7 +739,9 @@ export const AccountServiceDefinition = {
     /**
      * `owner_username` set: for that member, needs `bookkeeping.spend_control`;
      * `NOT_FOUND`: no active member has it. `ALREADY_EXISTS`: the owner has an
-     * account of the name. `INVALID_ARGUMENT`: unknown currency.
+     * account of the name in the institution (or, without one, among the
+     * accounts at none). `INVALID_ARGUMENT`: unknown currency, or an
+     * institution that is not the owner's.
      */
     createAccount: {
       name: "CreateAccount",
@@ -697,7 +751,7 @@ export const AccountServiceDefinition = {
       responseStream: false,
       options: {},
     },
-    /** `ALREADY_EXISTS` as above. */
+    /** `ALREADY_EXISTS` and `INVALID_ARGUMENT` as above. */
     updateAccount: {
       name: "UpdateAccount",
       requestType: UpdateAccountRequest as typeof UpdateAccountRequest,
@@ -708,7 +762,7 @@ export const AccountServiceDefinition = {
     },
     /**
      * `FAILED_PRECONDITION` `account has transactions`: archive it instead. Its
-     * recurring payments go with it.
+     * recurring payments and investment terms go with it.
      */
     deleteAccount: {
       name: "DeleteAccount",
@@ -723,8 +777,8 @@ export const AccountServiceDefinition = {
 
 export interface AccountServiceImplementation<CallContextExt = {}> {
   /**
-   * The caller's accounts by name; with `all` (needs
-   * `bookkeeping.spend_control`) everyone's, by owner then name.
+   * The caller's accounts by institution (those at none last), then name;
+   * with `all` (needs `bookkeeping.spend_control`) everyone's, by owner first.
    */
   listAccounts(
     request: ListAccountsRequest,
@@ -734,14 +788,16 @@ export interface AccountServiceImplementation<CallContextExt = {}> {
   /**
    * `owner_username` set: for that member, needs `bookkeeping.spend_control`;
    * `NOT_FOUND`: no active member has it. `ALREADY_EXISTS`: the owner has an
-   * account of the name. `INVALID_ARGUMENT`: unknown currency.
+   * account of the name in the institution (or, without one, among the
+   * accounts at none). `INVALID_ARGUMENT`: unknown currency, or an
+   * institution that is not the owner's.
    */
   createAccount(request: CreateAccountRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Account>>;
-  /** `ALREADY_EXISTS` as above. */
+  /** `ALREADY_EXISTS` and `INVALID_ARGUMENT` as above. */
   updateAccount(request: UpdateAccountRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Account>>;
   /**
    * `FAILED_PRECONDITION` `account has transactions`: archive it instead. Its
-   * recurring payments go with it.
+   * recurring payments and investment terms go with it.
    */
   deleteAccount(
     request: DeleteAccountRequest,
@@ -751,8 +807,8 @@ export interface AccountServiceImplementation<CallContextExt = {}> {
 
 export interface AccountServiceClient<CallOptionsExt = {}> {
   /**
-   * The caller's accounts by name; with `all` (needs
-   * `bookkeeping.spend_control`) everyone's, by owner then name.
+   * The caller's accounts by institution (those at none last), then name;
+   * with `all` (needs `bookkeeping.spend_control`) everyone's, by owner first.
    */
   listAccounts(
     request: DeepPartial<ListAccountsRequest>,
@@ -762,14 +818,16 @@ export interface AccountServiceClient<CallOptionsExt = {}> {
   /**
    * `owner_username` set: for that member, needs `bookkeeping.spend_control`;
    * `NOT_FOUND`: no active member has it. `ALREADY_EXISTS`: the owner has an
-   * account of the name. `INVALID_ARGUMENT`: unknown currency.
+   * account of the name in the institution (or, without one, among the
+   * accounts at none). `INVALID_ARGUMENT`: unknown currency, or an
+   * institution that is not the owner's.
    */
   createAccount(request: DeepPartial<CreateAccountRequest>, options?: CallOptions & CallOptionsExt): Promise<Account>;
-  /** `ALREADY_EXISTS` as above. */
+  /** `ALREADY_EXISTS` and `INVALID_ARGUMENT` as above. */
   updateAccount(request: DeepPartial<UpdateAccountRequest>, options?: CallOptions & CallOptionsExt): Promise<Account>;
   /**
    * `FAILED_PRECONDITION` `account has transactions`: archive it instead. Its
-   * recurring payments go with it.
+   * recurring payments and investment terms go with it.
    */
   deleteAccount(
     request: DeepPartial<DeleteAccountRequest>,

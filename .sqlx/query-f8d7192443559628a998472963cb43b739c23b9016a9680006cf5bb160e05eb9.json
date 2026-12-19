@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO \"bookkeeping\".\"account\"\n                (\"id\", \"owner_id\", \"name\", \"kind\", \"currency\", \"opening_balance\", \"note\",\n                 \"institution_id\")\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f8d7192443559628a998472963cb43b739c23b9016a9680006cf5bb160e05eb9"
+}

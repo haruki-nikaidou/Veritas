@@ -68,6 +68,8 @@ macro_rules! text_enum {
 pub mod account;
 pub mod category;
 pub mod currency;
+pub mod institution;
+pub mod investment;
 pub mod recurring_payment;
 pub mod share_link;
 pub mod spend_role;

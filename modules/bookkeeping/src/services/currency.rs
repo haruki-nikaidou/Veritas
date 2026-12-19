@@ -6,10 +6,9 @@ use crate::entities::db::currency::{
     UpdateCurrencyRate,
 };
 use crate::error::{Error, foreign_key, name_taken};
-use crate::services::{BaseGuard, ControlGuard, bail, try_run};
+use crate::services::{BaseGuard, ControlGuard, bail, committed, try_run};
 use crate::utils::date::now_utc;
 use kanau::processor::Processor;
-use membership::services::authz_cache::committed;
 use rust_decimal::Decimal;
 use sqlx::Postgres;
 use time::PrimitiveDateTime;
