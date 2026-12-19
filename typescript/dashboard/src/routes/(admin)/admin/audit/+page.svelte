@@ -6,6 +6,7 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import Pager from '#lib/components/pager.svelte';
+	import UsernameCombobox from '#lib/components/username-combobox.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -38,28 +39,26 @@
 				{/each}
 			</datalist>
 		</Field.Field>
-		<Field.Field class="w-48">
+		<Field.Field class="w-56">
 			<Field.FieldLabel for="actor">{m.audit_actor()}</Field.FieldLabel>
-			<Input
+			<UsernameCombobox
 				id="actor"
 				name="actor"
 				value={data.filter.actor}
-				placeholder={m.audit_filter_who_hint()}
-				autocomplete="off"
-				autocapitalize="none"
-				spellcheck="false"
+				placeholder={m.audit_filter_anyone()}
+				hint={m.audit_filter_who_hint()}
+				freeform
 			/>
 		</Field.Field>
-		<Field.Field class="w-48">
+		<Field.Field class="w-56">
 			<Field.FieldLabel for="subject">{m.audit_subject()}</Field.FieldLabel>
-			<Input
+			<UsernameCombobox
 				id="subject"
 				name="subject"
 				value={data.filter.subject}
-				placeholder={m.audit_filter_who_hint()}
-				autocomplete="off"
-				autocapitalize="none"
-				spellcheck="false"
+				placeholder={m.audit_filter_anyone()}
+				hint={m.audit_filter_who_hint()}
+				freeform
 			/>
 		</Field.Field>
 		<Field.Field class="w-80">

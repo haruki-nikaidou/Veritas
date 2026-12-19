@@ -147,7 +147,11 @@
 											title={m.role_grant_service_account_title({ role: role.name })}
 											submit={m.grant_create()}
 										>
-											<UsernameField id="grant-service-account-username" field={grantServiceAccount.fields.username} />
+											<UsernameField
+												id="grant-service-account-username"
+												field={grantServiceAccount.fields.username}
+												kind="service_account"
+											/>
 											<WindowFields id="grant-service-account" fields={grantServiceAccount.fields} />
 										</FormDialog>
 									{/if}

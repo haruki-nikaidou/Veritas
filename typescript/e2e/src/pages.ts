@@ -132,8 +132,14 @@ export async function addGroupMember(page: Page, groupId: string, username: stri
 	await page.goto(`/admin/groups/${groupId}/members`);
 	await hydrated(page);
 	await page.getByRole('button', { name: 'Add member' }).click();
-	const dialog = page.getByRole('dialog');
-	await dialog.locator('#add-username').fill(username);
+	// The username's list is a dialog too.
+	const dialog = page.locator('[data-slot="dialog-content"]');
+	await dialog.locator('#add-username').click();
+	await page.getByPlaceholder('Username or name').fill(username);
+	await page
+		.getByRole('option')
+		.filter({ has: page.getByText(username, { exact: true }) })
+		.click();
 	await dialog.locator('button[type="submit"]').click();
 	await expect(page.getByRole('row').filter({ hasText: username })).toBeVisible();
 }
