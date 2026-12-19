@@ -209,7 +209,9 @@ it pays out and the estimated interest; *Record* is the investment's
 
 A recurring payment is a **bill** (electricity, a card's monthly statement)
 or a **subscription** (Netflix, Spotify). A subscription may name its
-platform, and the list then shows the platform's icon. A payment has:
+platform, and the list then shows the platform's icon. *Add bill* and *Add
+subscription* on their tabs, and *Edit* on a payment, each open a page of
+their own; saving returns to the list. A payment has:
 
 - the account it is paid from, and an amount, unless *Amount varies* is on
   (a card statement, a utility bill);

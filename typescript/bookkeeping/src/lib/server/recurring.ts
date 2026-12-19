@@ -1,5 +1,8 @@
-/** The loader and the form actions of the Bills and Subscriptions pages. */
-import type { Actions } from '@sveltejs/kit';
+/**
+ * The loaders and the form actions of the Bills and Subscriptions pages,
+ * and of the pages that add and edit a recurring payment.
+ */
+import { error, redirect, type Actions } from '@sveltejs/kit';
 import { AccountServiceDefinition } from 'app-protobuf/bookkeeping/api/account';
 import {
 	IntervalUnit,
@@ -22,20 +25,42 @@ type LoadEvent = { locals: App.Locals; parent: () => Promise<{ all: boolean }> }
 /** The member's recurring payments of `kind`, or with everyone's books everyone's. */
 export async function loadPayments({ locals, parent }: LoadEvent, kind: RecurringKindName) {
 	const { all } = await parent();
-	const [{ payments }, accounts, books] = await Promise.all([
+	const [{ payments }, books] = await Promise.all([
 		required(locals.grpc.api(RecurringServiceDefinition).listRecurringPayments({ all })),
-		accountsOf(locals, { all }),
 		reference(locals)
 	]);
-	return { payments: payments.map(recurringView).filter((p) => p.kind === kind), accounts, ...books };
+	return { payments: payments.map(recurringView).filter((p) => p.kind === kind), ...books };
 }
 
 /**
- * The payment a form describes; `create` requires its next due date. The
- * amount is in the account's currency, so the account is asked for it.
+ * What the form of a recurring payment of `kind` chooses from, and with the
+ * route's `id` the payment it edits: one of `kind` within the books shown,
+ * else 404. Archived accounts come too, since the payment may be paid from
+ * one.
  */
-async function inputOf(locals: App.Locals, data: FormData, create: boolean) {
-	const kind = valueOf(RecurringKind, field(data, 'kind'));
+export async function loadPaymentForm(
+	{ locals, parent, params }: LoadEvent & { params: { id?: string } },
+	kind: RecurringKindName
+) {
+	const { all } = await parent();
+	const [listed, accounts, books] = await Promise.all([
+		params.id === undefined ? null : required(locals.grpc.api(RecurringServiceDefinition).listRecurringPayments({ all })),
+		accountsOf(locals, { all, includeArchived: true }),
+		reference(locals)
+	]);
+	const payment =
+		listed?.payments.map(recurringView).find((p) => p.id === params.id && p.kind === kind && p.editable) ?? null;
+	if (listed !== null && payment === null) error(404, m.error_not_found());
+	return { payment, accounts, ...books };
+}
+
+/**
+ * The payment of `kind` a form describes; `create` requires its next due
+ * date. The amount is in the account's currency, so the account is asked
+ * for it.
+ */
+async function inputOf(locals: App.Locals, data: FormData, kindName: RecurringKindName, create: boolean) {
+	const kind = kindName === 'bill' ? RecurringKind.BILL : RecurringKind.SUBSCRIPTION;
 	const intervalUnit = valueOf(IntervalUnit, field(data, 'interval_unit'));
 	const intervalCount = Number(field(data, 'interval_count'));
 	const accountId = field(data, 'account');
@@ -44,7 +69,6 @@ async function inputOf(locals: App.Locals, data: FormData, create: boolean) {
 	const nextDueOn = field(data, 'next_due_on');
 	const endOn = field(data, 'end_on');
 	if (
-		kind === null ||
 		intervalUnit === null ||
 		!Number.isInteger(intervalCount) ||
 		intervalCount < 1 ||
@@ -88,30 +112,28 @@ async function inputOf(locals: App.Locals, data: FormData, create: boolean) {
 	return payment;
 }
 
-/** The actions of a page of recurring payments; they take a payment of either kind. */
+/**
+ * The action of the form page of `kind`: add the payment, or with the
+ * route's `id` replace that one, then go back to the list.
+ */
+export function savePayment(kind: RecurringKindName) {
+	return async ({ locals, request, params }: { locals: App.Locals; request: Request; params: { id?: string } }) => {
+		const data = await request.formData();
+		const failure = await attempt(async () => {
+			const payment = await inputOf(locals, data, kind, params.id === undefined);
+			if ('status' in payment) return payment;
+			const payments = locals.grpc.api(RecurringServiceDefinition);
+			if (params.id === undefined) await payments.createRecurringPayment({ payment });
+			else await payments.updateRecurringPayment({ id: params.id, payment });
+			return null;
+		});
+		if (failure !== null) return failure;
+		redirect(303, kind === 'bill' ? '/scheduled/bills' : '/scheduled/subscriptions');
+	};
+}
+
+/** The actions of a list of recurring payments; they take a payment of either kind. */
 export const recurringActions = {
-	create: async ({ locals, request }) => {
-		const data = await request.formData();
-		return attempt(async () => {
-			const payment = await inputOf(locals, data, true);
-			if ('status' in payment) return payment;
-			await locals.grpc.api(RecurringServiceDefinition).createRecurringPayment({ payment });
-			return { done: 'payment_created' as const };
-		});
-	},
-
-	update: async ({ locals, request }) => {
-		const data = await request.formData();
-		return attempt(async () => {
-			const payment = await inputOf(locals, data, false);
-			if ('status' in payment) return payment;
-			await locals.grpc
-				.api(RecurringServiceDefinition)
-				.updateRecurringPayment({ id: field(data, 'id'), payment });
-			return { done: 'payment_updated' as const };
-		});
-	},
-
 	delete: async ({ locals, request }) => {
 		const id = field(await request.formData(), 'id');
 		return attempt(async () => {

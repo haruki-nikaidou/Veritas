@@ -1,23 +1,21 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { IconReceipt, IconRepeat } from '@tabler/icons-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PaymentList from '#lib/components/payment-list.svelte';
 	import RecordDialog from '#lib/components/record-dialog.svelte';
-	import RecurringDialog from '#lib/components/recurring-dialog.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
-	import type {
-		AccountView,
-		CategoryView,
-		CurrencyView,
-		Platform,
-		RecurringKind,
-		RecurringView
-	} from '#lib/books.js';
+	import type { CategoryView, CurrencyView, Platform, RecurringKind, RecurringView } from '#lib/books.js';
 	import { doneMessage } from '#lib/done.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { paymentFormPath } from '#lib/paths.js';
 	import { toastResults } from '#lib/toast.svelte.js';
 
-	/** The Bills or the Subscriptions tab: the recurring payments of `kind`, and adding one. */
+	/**
+	 * The Bills or the Subscriptions tab: the recurring payments of `kind`.
+	 * Adding and editing one are pages of their own.
+	 */
 	let {
 		kind,
 		data,
@@ -26,7 +24,6 @@
 		kind: RecurringKind;
 		data: {
 			payments: RecurringView[];
-			accounts: AccountView[];
 			categories: CategoryView[];
 			currencies: CurrencyView[];
 			platforms: Platform[];
@@ -40,7 +37,6 @@
 	let selected = $state<RecurringView | null>(null);
 	let recordOpen = $state(false);
 	let skipOpen = $state(false);
-	let editOpen = $state(false);
 	let deleteOpen = $state(false);
 
 	const choose = (open: (payment: RecurringView) => void) => (payment: RecurringView) => {
@@ -50,14 +46,9 @@
 </script>
 
 <div class="flex justify-end">
-	<RecurringDialog
-		{kind}
-		label={kind === 'bill' ? m.recurring_add_bill() : m.recurring_add_subscription()}
-		accounts={data.accounts}
-		categories={data.categories}
-		currencies={data.currencies}
-		platforms={data.platforms}
-	/>
+	<Button href={paymentFormPath(kind)} size="sm">
+		{kind === 'bill' ? m.recurring_add_bill() : m.recurring_add_subscription()}
+	</Button>
 </div>
 {#if data.payments.length === 0}
 	<Empty.Root class="border border-dashed">
@@ -81,7 +72,7 @@
 		schedule
 		onrecord={choose(() => (recordOpen = true))}
 		onskip={choose(() => (skipOpen = true))}
-		onedit={choose(() => (editOpen = true))}
+		onedit={(payment) => goto(paymentFormPath(kind, payment.id))}
 		ondelete={choose(() => (deleteOpen = true))}
 	/>
 {/if}
@@ -89,15 +80,6 @@
 {#if selected !== null}
 	{#key selected.id}
 		<RecordDialog payment={selected} currencies={data.currencies} bind:open={recordOpen} />
-		<RecurringDialog
-			{kind}
-			payment={selected}
-			accounts={data.accounts}
-			categories={data.categories}
-			currencies={data.currencies}
-			platforms={data.platforms}
-			bind:open={editOpen}
-		/>
 	{/key}
 	<ConfirmForm
 		action="?/skip"

@@ -57,8 +57,6 @@
 	"done_payout_recorded": "払戻を記録しました。",
 	"done_notice_given": "払戻を通知しました。",
 	"done_notice_cancelled": "通知を取り消しました。",
-	"done_payment_created": "定期支払いを追加しました。",
-	"done_payment_updated": "定期支払いを保存しました。",
 	"done_payment_deleted": "定期支払いを削除しました。",
 	"done_payment_recorded": "支払いを記録しました。",
 	"done_payment_skipped": "支払いをスキップしました。",

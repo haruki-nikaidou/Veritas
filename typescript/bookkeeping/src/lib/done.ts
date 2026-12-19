@@ -17,8 +17,6 @@ const DONE: Record<string, () => string> = {
 	payout_recorded: m.done_payout_recorded,
 	notice_given: m.done_notice_given,
 	notice_cancelled: m.done_notice_cancelled,
-	payment_created: m.done_payment_created,
-	payment_updated: m.done_payment_updated,
 	payment_deleted: m.done_payment_deleted,
 	payment_recorded: m.done_payment_recorded,
 	payment_skipped: m.done_payment_skipped,

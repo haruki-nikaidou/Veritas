@@ -57,8 +57,6 @@
 	"done_payout_recorded": "Payout recorded.",
 	"done_notice_given": "Notice given.",
 	"done_notice_cancelled": "Notice cancelled.",
-	"done_payment_created": "Recurring payment added.",
-	"done_payment_updated": "Recurring payment saved.",
 	"done_payment_deleted": "Recurring payment deleted.",
 	"done_payment_recorded": "Payment recorded.",
 	"done_payment_skipped": "Payment skipped.",
