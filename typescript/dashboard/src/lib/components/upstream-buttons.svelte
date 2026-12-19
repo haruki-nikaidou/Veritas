@@ -1,24 +1,35 @@
 <script lang="ts">
+	import type { RemoteFormField } from '$app/server';
+	import type { Snippet } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { keepValues, type FormInstance } from '#lib/remote-form.js';
 
 	/**
-	 * One button per upstream provider, posting the page's `upstream` action
-	 * with the chosen `provider` (and `return_to`, for a page that begins the
-	 * flow). The action redirects to the provider, so the form isn't enhanced.
+	 * One button per upstream provider, submitting the page's remote form
+	 * `form` with the chosen `provider` (and the hidden fields in `children`,
+	 * for a page that begins the flow). The form redirects to the provider;
+	 * why it was refused is the page's to show.
 	 */
-	let { providers, returnTo }: { providers: { id: string; displayName: string }[]; returnTo?: string } =
-		$props();
+	let {
+		providers,
+		form,
+		provider,
+		children
+	}: {
+		providers: { id: string; displayName: string }[];
+		form: FormInstance;
+		provider: RemoteFormField<string>;
+		children?: Snippet;
+	} = $props();
 </script>
 
 {#if providers.length > 0}
-	<form method="POST" action="?/upstream" class="flex flex-col gap-3">
-		{#if returnTo !== undefined}
-			<input type="hidden" name="return_to" value={returnTo} />
-		{/if}
-		{#each providers as provider (provider.id)}
-			<Button type="submit" variant="outline" name="provider" value={provider.id}>
-				{m.upstream_continue_with({ provider: provider.displayName })}
+	<form {...form.enhance(keepValues)} class="flex flex-col gap-3">
+		{@render children?.()}
+		{#each providers as { id, displayName } (id)}
+			<Button {...provider.as('submit', id)} variant="outline">
+				{m.upstream_continue_with({ provider: displayName })}
 			</Button>
 		{/each}
 	</form>

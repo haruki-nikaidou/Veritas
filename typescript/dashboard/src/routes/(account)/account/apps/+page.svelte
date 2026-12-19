@@ -9,22 +9,14 @@
 	import * as Item from '#lib/components/ui/item/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
-
-	let { data, form }: PageProps = $props();
-
-	toastResults(
-		() => form,
-		() => m.apps_revoked()
-	);
+	import { consents, launchableApplications, revokeConsent } from '#lib/portal.remote.js';
 </script>
 
 <div class="flex flex-col gap-8">
 	<h1 class="text-2xl font-semibold">{m.apps_title()}</h1>
 
 	<section class="flex flex-col gap-4">
-		<LaunchableApps applications={data.applications} />
+		<LaunchableApps applications={launchableApplications()} />
 	</section>
 
 	<section class="flex flex-col gap-4">
@@ -32,7 +24,7 @@
 			<h2 class="text-xl font-semibold">{m.apps_consents()}</h2>
 			<p class="text-sm text-muted-foreground">{m.apps_consents_hint()}</p>
 		</div>
-		<Deferred value={data.consents}>
+		<Deferred value={consents()}>
 			{#snippet skeleton()}
 				<div class="flex flex-col gap-2.5">
 					{#each { length: 3 }, row (row)}
@@ -68,11 +60,11 @@
 								</Item.Content>
 								<Item.Actions>
 									<ConfirmForm
-										action="?/revoke"
+										form={revokeConsent.for(consent.applicationId)}
 										label={m.apps_revoke()}
 										title={m.apps_revoke_title({ application: consent.applicationName })}
 										description={m.apps_revoke_description()}
-										fields={{ application_id: consent.applicationId }}
+										success={() => m.apps_revoked()}
 									/>
 								</Item.Actions>
 							</Item.Root>

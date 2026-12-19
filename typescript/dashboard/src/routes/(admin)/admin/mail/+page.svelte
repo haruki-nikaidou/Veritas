@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import type { RemoteFormField } from '$app/server';
 	import { IconMail } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
@@ -15,63 +15,96 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formAction } from '#lib/form-action.js';
+	import {
+		createMailSender,
+		mailSenders,
+		mailSettings,
+		removeMailSenderLogin,
+		setMailSenderEnabled,
+		setMailSenderLogin,
+		testMailSender,
+		updateMailSender,
+		updateMailSettings
+	} from '#lib/mail.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
+	const settings = $derived(await mailSettings());
 	const mayWrite = $derived(can(data.abilities, 'notification.mail.write'));
-	const tested = $derived(form?.tested ?? null);
+	// A test's result stays on the page: the relay's reply is for reading.
+	let tested = $state<{ accepted: boolean; reply: string } | null>(null);
 
-	type Sender = Awaited<typeof data.senders>[number];
+	type Sender = Awaited<ReturnType<typeof mailSenders>>[number];
 
-	const DONE = {
-		saved: m.mail_saved,
-		created: m.mail_sender_created,
-		updated: m.mail_sender_updated,
-		enabled: m.mail_sender_enabled_done,
-		disabled: m.mail_sender_disabled_done,
-		login: m.mail_sender_login_done
-	};
+	/** The fields of a sender's form. */
+	interface SenderFields {
+		name: RemoteFormField<string>;
+		address: RemoteFormField<string>;
+		host: RemoteFormField<string>;
+		port: RemoteFormField<number>;
+		tls_mode: RemoteFormField<string>;
+		remark: RemoteFormField<string>;
+	}
+
+	/** The fields of a sender's login. */
+	interface LoginFields {
+		username: RemoteFormField<string>;
+		_password: RemoteFormField<string>;
+	}
+
 	const TLS = {
 		starttls: m.mail_tls_starttls,
 		implicit_tls: m.mail_tls_implicit,
 		plaintext: m.mail_tls_plaintext
 	};
 
-	// A test's result stays on the page: the relay's reply is for reading.
-	toastResults(
-		() => form,
-		(result) => (result.done === undefined ? null : DONE[result.done]())
+	toastForm(
+		() => updateMailSettings,
+		() => m.mail_saved()
 	);
 </script>
 
-{#snippet senderFields(id: string, sender?: Sender)}
+{#snippet senderFields(id: string, fields: SenderFields, sender?: Sender)}
 	<Field.Field>
 		<Field.FieldLabel for="{id}-name">{m.mail_sender_name()}</Field.FieldLabel>
-		<Input id="{id}-name" name="name" value={sender?.name ?? ''} autocomplete="off" required />
+		<Input id="{id}-name" {...fields.name.as('text', sender?.name ?? '')} autocomplete="off" required />
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="{id}-address">{m.mail_sender_address()}</Field.FieldLabel>
-		<Input id="{id}-address" name="address" type="email" value={sender?.address ?? ''} autocomplete="off" required />
+		<Input id="{id}-address" {...fields.address.as('email', sender?.address ?? '')} autocomplete="off" required />
 	</Field.Field>
 	<div class="grid grid-cols-[1fr_8rem] gap-3">
 		<Field.Field>
 			<Field.FieldLabel for="{id}-host">{m.mail_sender_host()}</Field.FieldLabel>
-			<Input id="{id}-host" name="host" value={sender?.host ?? ''} autocomplete="off" spellcheck="false" required />
+			<Input
+				id="{id}-host"
+				{...fields.host.as('text', sender?.host ?? '')}
+				autocomplete="off"
+				spellcheck="false"
+				required
+			/>
 		</Field.Field>
 		<Field.Field>
 			<Field.FieldLabel for="{id}-port">{m.mail_sender_port()}</Field.FieldLabel>
-			<Input id="{id}-port" name="port" type="number" min="1" max="65535" step="1" value={sender?.port ?? 587} required />
+			<Input
+				id="{id}-port"
+				{...fields.port.as('number', sender?.port ?? 587)}
+				min="1"
+				max="65535"
+				step="1"
+				required
+			/>
 		</Field.Field>
 	</div>
 	<Field.Field>
 		<Field.FieldLabel for="{id}-tls">{m.mail_sender_tls()}</Field.FieldLabel>
 		<FormSelect
 			id="{id}-tls"
-			name="tls_mode"
+			name={fields.tls_mode.as('text').name}
 			value={sender?.tlsMode ?? 'starttls'}
 			items={[
 				{ value: 'starttls', label: m.mail_tls_starttls() },
@@ -82,25 +115,32 @@
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="{id}-remark">{m.mail_sender_remark()}</Field.FieldLabel>
-		<Input id="{id}-remark" name="remark" value={sender?.remark ?? ''} autocomplete="off" />
+		<Input id="{id}-remark" {...fields.remark.as('text', sender?.remark ?? '')} autocomplete="off" />
 	</Field.Field>
 {/snippet}
 
-{#snippet loginFields(id: string, required: boolean)}
+{#snippet loginFields(id: string, fields: LoginFields, required: boolean)}
 	<Field.Field>
 		<Field.FieldLabel for="{id}-username">{m.mail_sender_username()}</Field.FieldLabel>
-		<Input id="{id}-username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" {required} />
+		<Input
+			id="{id}-username"
+			{...fields.username.as('text')}
+			autocomplete="off"
+			autocapitalize="none"
+			spellcheck="false"
+			{required}
+		/>
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="{id}-password">{m.mail_sender_password()}</Field.FieldLabel>
-		<Input id="{id}-password" name="password" type="password" autocomplete="new-password" />
+		<Input id="{id}-password" {...fields._password.as('password')} autocomplete="new-password" />
 	</Field.Field>
 {/snippet}
 
 <div class="flex flex-col gap-8">
 	<h1 class="text-2xl font-semibold">{m.admin_mail()}</h1>
 
-	{#if !data.settings.secretKeySet}
+	{#if !settings.secretKeySet}
 		<Alert.Root variant="destructive"><Alert.Description>{m.error_no_login_key()}</Alert.Description></Alert.Root>
 	{/if}
 	{#if tested !== null}
@@ -117,20 +157,16 @@
 			<Card.Title><h2>{m.mail_settings()}</h2></Card.Title>
 		</Card.Header>
 		<Card.Content>
-			<Deferred value={data.senders} rows={2}>
+			<Deferred value={mailSenders()} rows={2}>
 				{#snippet children(senders)}
-					<form
-						method="POST"
-						action={formAction('settings')}
-						use:enhance={() => ({ update }) => update({ reset: false })}
-					>
+					<form {...updateMailSettings.enhance(keepValues)}>
 						<Field.FieldGroup>
 							<Field.Field>
 								<Field.FieldLabel for="mode">{m.mail_mode()}</Field.FieldLabel>
 								<FormSelect
 									id="mode"
-									name="mode"
-									value={data.settings.mode ?? ''}
+									name={updateMailSettings.fields.mode.as('text').name}
+									value={settings.mode ?? ''}
 									disabled={!mayWrite}
 									items={[
 										{ value: 'mocked', label: m.mail_mode_mocked() },
@@ -143,8 +179,8 @@
 								<Field.FieldLabel for="notice_sender">{m.mail_notice_sender()}</Field.FieldLabel>
 								<FormSelect
 									id="notice_sender"
-									name="notice_sender"
-									value={data.settings.noticeSender ?? ''}
+									name={updateMailSettings.fields.notice_sender.as('text').name}
+									value={settings.noticeSender ?? ''}
 									disabled={!mayWrite}
 									items={[
 										{ value: '', label: m.mail_notice_sender_none() },
@@ -171,17 +207,18 @@
 			{#if mayWrite}
 				<div class="ms-auto">
 					<FormDialog
-						action="?/create"
+						form={createMailSender}
 						label={m.mail_sender_create()}
 						title={m.mail_sender_create()}
 						submit={m.mail_sender_create()}
+						success={() => m.mail_sender_created()}
 						variant="default"
 					>
-						{@render senderFields('create')}
-						{@render loginFields('create', false)}
+						{@render senderFields('create', createMailSender.fields)}
+						{@render loginFields('create', createMailSender.fields, false)}
 						<Field.FieldDescription>{m.mail_sender_login_hint()}</Field.FieldDescription>
 						<Field.Field orientation="horizontal">
-							<Checkbox id="create-enabled" name="enabled" checked />
+							<Checkbox id="create-enabled" name={createMailSender.fields.enabled.as('checkbox').name} checked />
 							<Field.FieldLabel for="create-enabled">{m.mail_sender_enabled()}</Field.FieldLabel>
 						</Field.Field>
 					</FormDialog>
@@ -189,7 +226,7 @@
 			{/if}
 		</div>
 
-		<Deferred value={data.senders}>
+		<Deferred value={mailSenders()}>
 			{#snippet children(senders)}
 				{#if senders.length === 0}
 					<Empty.Root class="border border-dashed">
@@ -212,7 +249,10 @@
 						</Table.Header>
 						<Table.Body>
 							{#each senders as sender (sender.id)}
-								{@const fields = { id: sender.id }}
+								{@const update = updateMailSender.for(sender.id)}
+								{@const login = setMailSenderLogin.for(sender.id)}
+								{@const test = testMailSender.for(sender.id)}
+								{@const enable = setMailSenderEnabled.for(sender.id)}
 								<Table.Row>
 									<Table.Cell class="font-medium">{sender.name}</Table.Cell>
 									<Table.Cell>{sender.address}</Table.Cell>
@@ -234,63 +274,69 @@
 										<Table.Cell>
 											<div class="flex flex-wrap justify-end gap-2">
 												<FormDialog
-													action="?/update"
+													form={update}
 													label={m.mail_sender_edit()}
 													title={m.mail_sender_edit_title({ name: sender.name })}
 													submit={m.save()}
-													{fields}
+													success={() => m.mail_sender_updated()}
 												>
-													{@render senderFields(`edit-${sender.id}`, sender)}
+													{@render senderFields(`edit-${sender.id}`, update.fields, sender)}
 												</FormDialog>
 												<FormDialog
-													action="?/login"
+													form={login}
 													label={m.mail_sender_set_login()}
 													title={m.mail_sender_set_login_title({ name: sender.name })}
 													submit={m.save()}
-													{fields}
+													success={() => m.mail_sender_login_done()}
 												>
-													{@render loginFields(`login-${sender.id}`, true)}
+													{@render loginFields(`login-${sender.id}`, login.fields, true)}
 												</FormDialog>
 												{#if sender.hasLogin}
 													<ConfirmForm
-														action="?/login"
+														form={removeMailSenderLogin.for(sender.id)}
 														label={m.mail_sender_remove_login()}
 														title={m.mail_sender_remove_login_title({ name: sender.name })}
 														description={m.mail_sender_remove_login_description()}
-														{fields}
+														success={() => m.mail_sender_login_done()}
 													/>
 												{/if}
 												<FormDialog
-													action="?/test"
+													form={test}
 													label={m.mail_sender_test()}
 													title={m.mail_sender_test_title({ name: sender.name })}
 													description={m.mail_sender_test_description()}
 													submit={m.mail_sender_test_send()}
-													{fields}
+													success={(result) => {
+														tested = result.tested;
+														return null;
+													}}
 												>
 													<Field.Field>
 														<Field.FieldLabel for="test-{sender.id}">{m.mail_sender_test_to()}</Field.FieldLabel>
-														<Input id="test-{sender.id}" name="to_address" type="email" autocomplete="off" required />
+														<Input
+															id="test-{sender.id}"
+															{...test.fields.to_address.as('email')}
+															autocomplete="off"
+															required
+														/>
 													</Field.Field>
 												</FormDialog>
-												{#if sender.enabled}
-													<ConfirmForm
-														action="?/enable"
-														label={m.mail_sender_disable()}
-														title={m.mail_sender_disable_title({ name: sender.name })}
-														description={m.mail_sender_disable_description()}
-														fields={{ id: sender.id, enabled: 'false' }}
-													/>
-												{:else}
-													<ConfirmForm
-														action="?/enable"
-														label={m.mail_sender_enable()}
-														title={m.mail_sender_enable_title({ name: sender.name })}
-														description={m.mail_sender_enable_description()}
-														fields={{ id: sender.id, enabled: 'true' }}
-														variant="outline"
-													/>
-												{/if}
+												<!-- One component for both: a remounted one would toast the instance's last result again. -->
+												<ConfirmForm
+													form={enable}
+													label={sender.enabled ? m.mail_sender_disable() : m.mail_sender_enable()}
+													title={sender.enabled
+														? m.mail_sender_disable_title({ name: sender.name })
+														: m.mail_sender_enable_title({ name: sender.name })}
+													description={sender.enabled
+														? m.mail_sender_disable_description()
+														: m.mail_sender_enable_description()}
+													success={(result) =>
+														result.done === 'enabled' ? m.mail_sender_enabled_done() : m.mail_sender_disabled_done()}
+													variant={sender.enabled ? 'destructive' : 'outline'}
+												>
+													<input {...enable.fields.enabled.as('hidden', String(!sender.enabled))} />
+												</ConfirmForm>
 											</div>
 										</Table.Cell>
 									{/if}

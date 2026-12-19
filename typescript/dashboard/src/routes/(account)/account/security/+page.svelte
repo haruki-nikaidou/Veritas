@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { IconFingerprint, IconLink } from '@tabler/icons-svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -18,47 +18,65 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Item from '#lib/components/ui/item/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
-	import { formErrorMessage } from '#lib/form-error.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
+	import {
+		addPasskey,
+		confirmTotp,
+		deletePasskey,
+		deleteTotp,
+		linkUpstream,
+		passkeyRegistrationOptions,
+		passkeys,
+		regenerateRecoveryCodes,
+		renamePasskey,
+		securityOverview,
+		setPassword,
+		startTotp,
+		unlinkUpstream,
+		upstreamIdentities
+	} from '#lib/security.remote.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
+	/** How a link to an upstream account ended, as `proto/auth/edge/upstream.proto` names it. */
+	const OUTCOMES = ['accepted', 'rejected', 'taken', 'cancelled', 'failed'] as const;
+
+	const overview = $derived(await securityOverview());
+
+	// This page's own instances, dropped when it unmounts: what they show once is gone when the member comes back.
+	const totpStart = startTotp.for('page');
+	const totpConfirm = confirmTotp.for('page');
+	const regenerate = regenerateRecoveryCodes.for('page');
+	const link = linkUpstream.for('page');
 
 	/** The authenticator being enrolled; it stays while a wrong code is retried. */
 	let enrolment = $state<{ uri: string; secret: string; qr: string } | null>(null);
+	/** The recovery codes just made, shown once. */
+	let recoveryCodes = $state<string[] | null>(null);
 	$effect(() => {
-		if (form?.totp) enrolment = form.totp;
-		else if (form?.recoveryCodes) enrolment = null;
+		const started = totpStart.result;
+		if (started) enrolment = started.totp;
+	});
+	$effect(() => {
+		const confirmed = totpConfirm.result;
+		if (!confirmed) return;
+		enrolment = null;
+		recoveryCodes = confirmed.recoveryCodes;
+	});
+	$effect(() => {
+		const regenerated = regenerate.result;
+		if (regenerated) recoveryCodes = regenerated.recoveryCodes;
 	});
 
-	toastResults(
-		() => form,
-		(result) => {
-			switch (result.done) {
-				case 'passkey_added':
-					return m.security_passkey_added();
-				case 'passkey_renamed':
-					return m.security_passkey_renamed();
-				case 'passkey_removed':
-					return m.security_passkey_removed();
-				case 'password_set':
-					return m.security_password_saved({ count: result.sessionsEnded ?? 0 });
-				case 'totp_removed':
-					return m.security_totp_removed();
-				case 'upstream_unlinked':
-					return m.security_upstream_unlinked();
-				default:
-					// A new authenticator or recovery codes: shown on the page.
-					return null;
-			}
-		}
-	);
+	// A new authenticator or recovery codes are shown on the page; only refusals toast.
+	toastForm(() => totpStart, () => null);
+	toastForm(() => totpConfirm, () => null);
+	toastForm(() => link, () => null);
 
 	// How linking an upstream account ended, once, as the provider sent the browser back.
 	onMount(() => {
-		switch (data.upstreamMessage) {
-			case null:
+		switch (OUTCOMES.find((outcome) => outcome === page.url.searchParams.get('upstream'))) {
+			case undefined:
 				return;
 			case 'accepted':
 				toast.success(m.security_upstream_accepted());
@@ -76,8 +94,6 @@
 				toast.error(m.upstream_failed());
 		}
 	});
-
-	const recoveryCodes = $derived(form?.recoveryCodes ?? null);
 
 	/** `date` for the reader, or that it never happened. */
 	function whenText(date: Date | null): string {
@@ -116,7 +132,7 @@
 			<Card.Description>{m.security_passkeys_description()}</Card.Description>
 		</Card.Header>
 		<Card.Content>
-			<Deferred value={data.passkeys}>
+			<Deferred value={passkeys()}>
 				{#snippet skeleton()}{@render rows(2)}{/snippet}
 				{#snippet children(passkeys)}
 					{#if passkeys.length === 0}
@@ -129,7 +145,7 @@
 					{:else}
 						<Item.Group>
 							{#each passkeys as passkey (passkey.id)}
-								{@const fields = { passkey_id: passkey.id }}
+								{@const rename = renamePasskey.for(passkey.id)}
 								<Item.Root variant="outline" size="sm">
 									<Item.Media variant="icon"><IconFingerprint /></Item.Media>
 									<Item.Content>
@@ -143,25 +159,25 @@
 									</Item.Content>
 									<Item.Actions>
 										<FormDialog
-											action="?/rename_passkey"
+											form={rename}
 											label={m.security_passkey_rename()}
 											title={m.security_passkey_rename_title({ name: passkey.name })}
 											submit={m.save()}
-											{fields}
+											success={() => m.security_passkey_renamed()}
 										>
 											<Field.Field>
 												<Field.FieldLabel for="passkey-name-{passkey.id}">
 													{m.security_passkey_name()}
 												</Field.FieldLabel>
-												<Input id="passkey-name-{passkey.id}" name="name" value={passkey.name} required />
+												<Input id="passkey-name-{passkey.id}" {...rename.fields.name.as('text', passkey.name)} required />
 											</Field.Field>
 										</FormDialog>
 										<ConfirmForm
-											action="?/delete_passkey"
+											form={deletePasskey.for(passkey.id)}
 											label={m.security_passkey_remove()}
 											title={m.security_passkey_remove_title({ name: passkey.name })}
 											description={m.security_passkey_remove_description()}
-											{fields}
+											success={() => m.security_passkey_removed()}
 										/>
 									</Item.Actions>
 								</Item.Root>
@@ -176,9 +192,12 @@
 				<PasskeyButton
 					mode="enrol"
 					label={m.security_passkey_add()}
-					onerror={(e) => {
-						if (e !== null) toast.error(formErrorMessage(e));
+					begin={passkeyRegistrationOptions}
+					finish={addPasskey}
+					onerror={(message) => {
+						if (message !== null) toast.error(message);
 					}}
+					ondone={() => toast.success(m.security_passkey_added())}
 				/>
 			</div>
 		</Card.Footer>
@@ -188,26 +207,27 @@
 		<Card.Header>
 			<Card.Title><h2>{m.security_password()}</h2></Card.Title>
 			<Card.Description>
-				{data.passwordChangedAt
-					? m.security_password_set_at({ date: formatDate(data.passwordChangedAt) })
+				{overview.passwordChangedAt
+					? m.security_password_set_at({ date: formatDate(overview.passwordChangedAt) })
 					: m.security_password_none()}
 			</Card.Description>
 		</Card.Header>
 		<Card.Footer>
 			<FormDialog
-				action="?/set_password"
-				label={data.passwordChangedAt ? m.security_password_change() : m.security_password_create()}
+				form={setPassword}
+				label={overview.passwordChangedAt ? m.security_password_change() : m.security_password_create()}
 				title={m.security_password()}
 				description={m.security_password_description()}
 				submit={m.save()}
+				success={(result) => m.security_password_saved({ count: result.sessionsEnded ?? 0 })}
 			>
 				<Field.Field>
 					<Field.FieldLabel for="password">{m.security_password_new()}</Field.FieldLabel>
-					<Input id="password" name="password" type="password" autocomplete="new-password" required />
+					<Input id="password" {...setPassword.fields._password.as('password')} autocomplete="new-password" required />
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="confirm">{m.security_password_confirm()}</Field.FieldLabel>
-					<Input id="confirm" name="confirm" type="password" autocomplete="new-password" required />
+					<Input id="confirm" {...setPassword.fields._confirm.as('password')} autocomplete="new-password" required />
 				</Field.Field>
 			</FormDialog>
 		</Card.Footer>
@@ -223,10 +243,10 @@
 				<div class="flex flex-col gap-1">
 					<h3 class="font-medium">{m.security_totp()}</h3>
 					<p class="text-sm text-muted-foreground">
-						{#if data.totp}
-							{m.security_totp_enrolled({ date: formatDate(data.totp.enrolledAt) })}
-							{#if data.totp.lastUsedAt}
-								{m.security_totp_last_used({ date: formatDate(data.totp.lastUsedAt) })}
+						{#if overview.totp}
+							{m.security_totp_enrolled({ date: formatDate(overview.totp.enrolledAt) })}
+							{#if overview.totp.lastUsedAt}
+								{m.security_totp_last_used({ date: formatDate(overview.totp.lastUsedAt) })}
 							{/if}
 						{:else}
 							{m.security_totp_none()}
@@ -234,17 +254,18 @@
 					</p>
 				</div>
 				<div class="ms-auto flex gap-2">
-					<form method="POST" action="?/totp_start" use:enhance>
+					<form {...totpStart.enhance(keepValues)}>
 						<Button type="submit" variant="outline" size="sm">
-							{data.totp ? m.security_totp_replace() : m.security_totp_add()}
+							{overview.totp ? m.security_totp_replace() : m.security_totp_add()}
 						</Button>
 					</form>
-					{#if data.totp}
+					{#if overview.totp}
 						<ConfirmForm
-							action="?/totp_delete"
+							form={deleteTotp}
 							label={m.security_totp_remove()}
 							title={m.security_totp_remove_title()}
 							description={m.security_totp_remove_description()}
+							success={() => m.security_totp_removed()}
 						/>
 					{/if}
 				</div>
@@ -262,13 +283,13 @@
 							<CopyButton value={enrolment.secret} />
 						</div>
 					</Field.Field>
-					<form method="POST" action="?/totp_confirm" use:enhance>
+					<form {...totpConfirm}>
 						<Field.FieldGroup>
 							<Field.Field>
 								<Field.FieldLabel for="totp-code">{m.security_totp_code()}</Field.FieldLabel>
 								<Input
 									id="totp-code"
-									name="code"
+									{...totpConfirm.fields.code.as('text')}
 									autocomplete="one-time-code"
 									inputmode="numeric"
 									required
@@ -284,12 +305,12 @@
 				<div class="flex flex-col gap-1">
 					<h3 class="font-medium">{m.security_recovery()}</h3>
 					<p class="text-sm text-muted-foreground">
-						{m.security_recovery_left({ count: data.recoveryCodesLeft })}
+						{m.security_recovery_left({ count: overview.recoveryCodesLeft })}
 					</p>
 				</div>
 				<div class="ms-auto">
 					<ConfirmForm
-						action="?/recovery_regenerate"
+						form={regenerate}
 						label={m.security_recovery_regenerate()}
 						title={m.security_recovery_regenerate_title()}
 						description={m.security_recovery_regenerate_description()}
@@ -305,12 +326,12 @@
 			<Card.Title><h2>{m.security_upstream()}</h2></Card.Title>
 			<Card.Description>{m.security_upstream_description()}</Card.Description>
 		</Card.Header>
-		<Deferred value={data.identities}>
+		<Deferred value={upstreamIdentities()}>
 			{#snippet skeleton()}
 				<Card.Content>{@render rows(1)}</Card.Content>
 			{/snippet}
 			{#snippet children(identities)}
-				{@const unlinked = data.providers.filter(
+				{@const unlinked = overview.providers.filter(
 					({ id }) => !identities.some(({ providerId }) => providerId === id)
 				)}
 				<Card.Content>
@@ -340,11 +361,11 @@
 									</Item.Content>
 									<Item.Actions>
 										<ConfirmForm
-											action="?/unlink_upstream"
+											form={unlinkUpstream.for(identity.id)}
 											label={m.security_upstream_unlink()}
 											title={m.security_upstream_unlink_title({ provider: identity.providerName })}
 											description={m.security_upstream_unlink_description()}
-											fields={{ identity_id: identity.id }}
+											success={() => m.security_upstream_unlinked()}
 										/>
 									</Item.Actions>
 								</Item.Root>
@@ -354,10 +375,10 @@
 				</Card.Content>
 				{#if unlinked.length > 0}
 					<Card.Footer>
-						<!-- Not enhanced: the action redirects to the provider. -->
-						<form method="POST" action="?/link_upstream" class="flex flex-wrap gap-2">
+						<!-- The form redirects to the provider. -->
+						<form {...link.enhance(keepValues)} class="flex flex-wrap gap-2">
 							{#each unlinked as provider (provider.id)}
-								<Button type="submit" variant="outline" name="provider" value={provider.id}>
+								<Button {...link.fields.provider.as('submit', provider.id)} variant="outline">
 									{m.security_upstream_link({ provider: provider.displayName })}
 								</Button>
 							{/each}

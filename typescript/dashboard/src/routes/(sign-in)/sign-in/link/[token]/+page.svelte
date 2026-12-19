@@ -1,12 +1,17 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { confirmMagicLink } from '#lib/sign-in.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
+
+	// This page's own instance, dropped when it unmounts: coming back shows none of its old refusals.
+	const confirm = confirmMagicLink.for('page');
+	const issues = $derived(confirm.fields.allIssues());
 
 	const message = $derived(
 		{
@@ -28,9 +33,10 @@
 		{/if}
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-6">
-		<FormAlert {form} />
-		{#if data.state === 'confirm' && !form}
-			<form method="POST" action="?/confirm" use:enhance>
+		<FormAlert {issues} />
+		{#if data.state === 'confirm' && !issues?.length}
+			<form {...confirm}>
+				<input {...confirm.fields.token.as('hidden', page.params.token ?? '')} />
 				<Button type="submit" class="w-full">{m.magic_link_confirm_button()}</Button>
 			</form>
 		{/if}

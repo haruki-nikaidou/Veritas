@@ -1,10 +1,16 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { IconKey } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import type { SamlFormValues } from '#lib/applications.js';
+	import {
+		applicationDetail,
+		deleteApplication,
+		importSamlMetadata,
+		rotateClientSecret,
+		updateApplication
+	} from '#lib/applications.remote.js';
 	import ApplicationFormFields from '#lib/components/application-form-fields.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import CopyButton from '#lib/components/copy-button.svelte';
@@ -21,27 +27,34 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data, params }: PageProps = $props();
 
-	const application = $derived(data.application);
+	const detail = $derived(await applicationDetail(params.id));
+	const application = $derived(detail.application);
 	const mayWrite = $derived(can(data.abilities, 'connection.applications.write'));
-	const rotated = $derived(form?.rotated ?? null);
 
-	/** The SAML settings last read from SP metadata, until the form is saved; kept when it is refused. */
+	// This application's own instances: a rotated secret (shown only once)
+	// and imported metadata leave with the page.
+	const save = $derived(updateApplication.for(application.id));
+	const rotate = $derived(rotateClientSecret.for(application.id));
+	const importer = $derived(importSamlMetadata.for(application.id));
+
+	const rotated = $derived(rotate.result?.rotated ?? null);
+
+	/** The SAML settings last read from SP metadata, until the form is saved; kept when an import is refused. */
 	let imported = $state<SamlFormValues | null>(null);
 	$effect(() => {
-		if (form?.imported) imported = form.imported;
-		else if (form?.done === 'saved') imported = null;
+		const result = importer.result;
+		if (result) imported = result.imported;
 	});
 
-	toastResults(
-		() => form,
-		(result) => (result.done === 'saved' ? m.application_saved() : null)
+	toastForm(
+		() => save,
+		() => m.application_saved()
 	);
 </script>
 
@@ -73,7 +86,7 @@
 			</Button>
 			{#if mayWrite}
 				<ConfirmForm
-					action="?/delete"
+					form={deleteApplication.for(application.id)}
 					label={m.application_delete()}
 					title={m.application_delete_title({ application: application.name })}
 					description={m.application_delete_description()}
@@ -111,18 +124,18 @@
 				{#if application.protocol === 'proxy'}
 					<ForwardAuthEndpoints
 						id="application"
-						endpoint={data.forwardAuthEndpoint}
-						nginxEndpoint={data.forwardAuthNginxEndpoint}
+						endpoint={detail.forwardAuthEndpoint}
+						nginxEndpoint={detail.forwardAuthNginxEndpoint}
 					/>
 				{:else if application.protocol === 'saml'}
 					<SamlIdpEndpoints
 						id="application"
-						entityId={data.samlEntityId}
-						metadataUrl={data.samlMetadataUrl}
-						ssoUrl={data.samlSsoUrl}
-						sloUrl={data.samlSloUrl}
+						entityId={detail.samlEntityId}
+						metadataUrl={detail.samlMetadataUrl}
+						ssoUrl={detail.samlSsoUrl}
+						sloUrl={detail.samlSloUrl}
 					/>
-				{:else if data.sample !== null}
+				{:else if detail.sample !== null}
 					<Field.Field>
 						<Field.FieldLabel for="client-id">{m.application_client_id()}</Field.FieldLabel>
 						<div class="flex w-full gap-2">
@@ -133,14 +146,14 @@
 					<Field.Field>
 						<Field.FieldLabel for="discovery-url">{m.application_discovery_url()}</Field.FieldLabel>
 						<div class="flex w-full gap-2">
-							<Input id="discovery-url" value={data.discoveryUrl} readonly />
-							<CopyButton value={data.discoveryUrl} />
+							<Input id="discovery-url" value={detail.discoveryUrl} readonly />
+							<CopyButton value={detail.discoveryUrl} />
 						</div>
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel>{m.application_sample()}</Field.FieldLabel>
-						<pre class="overflow-x-auto rounded-md bg-muted p-3 text-xs">{data.sample}</pre>
-						<div><CopyButton value={data.sample} /></div>
+						<pre class="overflow-x-auto rounded-md bg-muted p-3 text-xs">{detail.sample}</pre>
+						<div><CopyButton value={detail.sample} /></div>
 					</Field.Field>
 				{/if}
 			</Field.FieldGroup>
@@ -155,7 +168,7 @@
 				{#if mayWrite}
 					<Card.Action>
 						<FormDialog
-							action="?/rotate"
+							form={rotate}
 							label={m.application_rotate()}
 							title={m.application_rotate_title({ application: application.name })}
 							description={m.application_rotate_description()}
@@ -165,7 +178,7 @@
 								<Field.FieldLabel for="overlap-secs">{m.application_overlap()}</Field.FieldLabel>
 								<FormSelect
 									id="overlap-secs"
-									name="overlap_secs"
+									name={rotate.fields.overlap_secs.as('text').name}
 									value="86400"
 									items={[
 										{ value: '0', label: m.application_overlap_none() },
@@ -217,7 +230,7 @@
 			{#if application.protocol === 'saml' && mayWrite}
 				<Card.Action>
 					<FormDialog
-						action="?/import"
+						form={importer}
 						label={m.application_saml_import()}
 						title={m.application_saml_import()}
 						description={m.application_saml_import_description()}
@@ -227,7 +240,7 @@
 							<Field.FieldLabel for="saml-metadata">{m.application_saml_metadata_xml()}</Field.FieldLabel>
 							<Textarea
 								id="saml-metadata"
-								name="metadata"
+								{...importer.fields.metadata.as('text')}
 								rows={12}
 								class="max-h-72 font-mono text-xs"
 								required
@@ -238,9 +251,14 @@
 			{/if}
 		</Card.Header>
 		<Card.Content>
-			<form method="POST" action={formAction('update')} use:enhance={() => ({ update }) => update({ reset: false })}>
+			<form
+				{...save.enhance(async ({ submit }) => {
+					// What was saved replaces what was imported; the fields keep showing it.
+					if (await submit()) imported = null;
+				})}
+			>
 				<Field.FieldGroup>
-					<ApplicationFormFields application={application.values} disabled={!mayWrite} {imported} />
+					<ApplicationFormFields fields={save.fields} application={application.values} disabled={!mayWrite} {imported} />
 					{#if mayWrite}
 						<Button type="submit" class="self-start">{m.save()}</Button>
 					{/if}

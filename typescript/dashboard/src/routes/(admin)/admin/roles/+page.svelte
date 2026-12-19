@@ -10,6 +10,7 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { createRole, roleMatrices } from '#lib/roles.remote.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -23,7 +24,7 @@
 		{#if can(data.abilities, 'membership.roles.write')}
 			<div class="ms-auto">
 				<FormDialog
-					action="?/create"
+					form={createRole}
 					label={m.role_create()}
 					title={m.role_create()}
 					description={m.role_create_description()}
@@ -34,7 +35,7 @@
 						<Field.FieldLabel for="create-scope">{m.grant_scope()}</Field.FieldLabel>
 						<FormSelect
 							id="create-scope"
-							name="scope"
+							name={createRole.fields.scope.as('text').name}
 							value="organization"
 							class="w-full"
 							items={[
@@ -43,13 +44,13 @@
 							]}
 						/>
 					</Field.Field>
-					<RoleFormFields id="create" />
+					<RoleFormFields id="create" fields={createRole.fields} />
 				</FormDialog>
 			</div>
 		{/if}
 	</div>
 
-	<Deferred value={data.matrices} rows={8}>
+	<Deferred value={roleMatrices()} rows={8}>
 		{#snippet children(matrices)}
 			{#each matrices as matrix (matrix.scope)}
 				<section class="flex flex-col gap-3">

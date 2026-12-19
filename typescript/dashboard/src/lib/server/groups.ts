@@ -1,8 +1,9 @@
-import { GroupServiceDefinition, type Group } from 'app-protobuf/membership/api/group';
+import { GroupServiceDefinition, type Group, type GroupCandidate } from 'app-protobuf/membership/api/group';
 import { RoleServiceDefinition } from 'app-protobuf/membership/api/role';
 import { ClientError, Status } from 'grpc-client';
 import type { TreeGroup, TreePage } from '#lib/admin.js';
 import { allowed, PAGE_SIZE, required } from '#lib/server/admin.js';
+import { statusOf } from '#lib/server/sign-in.js';
 
 function treeGroup({ id, name, slug }: Group): TreeGroup {
 	return { id, name, slug };
@@ -35,4 +36,17 @@ export async function treePage(locals: App.Locals, parentId: string | null, page
 		.map(({ groupId }) => groupId);
 	const found = await Promise.all(anchors.map((groupId) => allowed(groups.getGroup({ groupId }))));
 	return { groups: found.flatMap((group) => (group === null ? [] : [treeGroup(group)])), next: null };
+}
+
+/**
+ * The active member named `username`, as one who may add members to the
+ * group or grant roles in it may look it up; `null` for no such member.
+ */
+export async function candidate(locals: App.Locals, groupId: string, username: string): Promise<GroupCandidate | null> {
+	try {
+		return await locals.grpc.api(GroupServiceDefinition).findGroupCandidate({ groupId, username });
+	} catch (e) {
+		if (statusOf(e) === Status.NOT_FOUND) return null;
+		throw e;
+	}
 }

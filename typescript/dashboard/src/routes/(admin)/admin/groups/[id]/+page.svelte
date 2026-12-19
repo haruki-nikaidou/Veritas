@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { IconHierarchy2 } from '@tabler/icons-svelte';
 	import { can, canInGroup } from '#lib/abilities.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
@@ -16,28 +16,29 @@
 	import * as Item from '#lib/components/ui/item/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import { formAction } from '#lib/form-action.js';
+	import { createGroup, deleteGroup, groupDetails, moveGroup, subgroups, updateGroup } from '#lib/groups.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data, params }: PageProps = $props();
 
-	const group = $derived(data.group);
+	const details = $derived(await groupDetails(params.id));
+	const group = $derived(details.group);
 	const mayWrite = $derived(
-		can(data.abilities, 'membership.groups.write') || canInGroup(data.abilities, 'membership.group.write', data.path)
+		can(data.abilities, 'membership.groups.write') ||
+			canInGroup(data.abilities, 'membership.group.write', details.path)
 	);
 	const mayInvite = $derived(can(data.abilities, 'membership.members.write'));
 	const mayDecide = $derived(
 		can(data.abilities, 'membership.groups.write') ||
-			canInGroup(data.abilities, 'membership.group.members.write', data.path)
+			canInGroup(data.abilities, 'membership.group.members.write', details.path)
 	);
-	const parent = $derived(data.ancestors.at(-1));
+	const parent = $derived(details.ancestors.at(-1));
+	const update = $derived(updateGroup.for(params.id));
 
-	toastResults(
-		() => form,
-		(result) => (result.done === 'updated' ? m.group_updated() : m.group_moved())
-	);
+	toastForm(() => update, () => m.group_updated());
 </script>
 
 <div class="flex flex-col gap-8">
@@ -53,14 +54,16 @@
 			</Button>
 		{/if}
 		{#if mayWrite}
+			{@const move = moveGroup.for(group.id)}
 			<FormDialog
-				action="?/move"
+				form={move}
 				label={m.group_move()}
 				title={m.group_move_title({ group: group.name })}
 				submit={m.group_move()}
+				success={() => m.group_moved()}
 			>
 				<GroupField
-					name="parent_id"
+					name={move.fields.parent_id.as('text').name}
 					label={m.group_move_to()}
 					group={parent && parent.id === group.parentId
 						? { id: parent.id, name: parent.name, slug: '' }
@@ -70,7 +73,7 @@
 				/>
 			</FormDialog>
 			<ConfirmForm
-				action="?/delete"
+				form={deleteGroup.for(group.id)}
 				label={m.group_delete()}
 				title={m.group_delete_title({ group: group.name })}
 				description={m.group_delete_description()}
@@ -84,11 +87,15 @@
 		</Card.Header>
 		<Card.Content>
 			{#if mayWrite}
-				<form method="POST" action={formAction('update')} use:enhance={() => ({ update }) => update({ reset: false })}>
+				<form {...update.enhance(keepValues)}>
 					<Field.FieldGroup>
-						<GroupFormFields id="group" {group} />
+						<GroupFormFields id="group" fields={update.fields} {group} />
 						<Field.Field orientation="horizontal">
-							<Switch id="accepts" name="accepts_join_requests" checked={group.acceptsJoinRequests} />
+							<Switch
+								id="accepts"
+								name={update.fields.accepts_join_requests.as('checkbox').name}
+								checked={group.acceptsJoinRequests}
+							/>
 							<Field.FieldLabel for="accepts">{m.group_accepts_join_requests()}</Field.FieldLabel>
 						</Field.Field>
 						<Button type="submit" class="self-start">{m.save()}</Button>
@@ -111,19 +118,19 @@
 			{#if mayWrite}
 				<div class="ms-auto">
 					<FormDialog
-						action="{resolve('/(admin)/admin/groups')}?/create"
+						form={createGroup}
 						label={m.group_create_child()}
 						title={m.group_create_child()}
 						description={m.group_create_child_description({ group: group.name })}
 						submit={m.group_create()}
 					>
-						<input type="hidden" name="parent_id" value={group.id} />
-						<GroupFormFields id="child" />
+						<input {...createGroup.fields.parent_id.as('hidden', group.id)} />
+						<GroupFormFields id="child" fields={createGroup.fields} />
 					</FormDialog>
 				</div>
 			{/if}
 		</div>
-		<Deferred value={data.subgroups}>
+		<Deferred value={subgroups({ groupId: group.id, pageToken: page.url.searchParams.get('page') ?? '' })}>
 			{#snippet skeleton()}
 				<div class="flex flex-col gap-2">
 					{#each { length: 3 }, row (row)}

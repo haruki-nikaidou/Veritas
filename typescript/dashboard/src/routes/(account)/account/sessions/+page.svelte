@@ -4,28 +4,23 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { revokeOtherSessions, revokeSession, sessions } from '#lib/sessions.remote.js';
 
-	let { data, form }: PageProps = $props();
-
-	toastResults(
-		() => form,
-		(result) => ('done' in result ? m.sessions_revoked() : m.sessions_revoked_others({ count: result.revoked }))
-	);
+	const list = $derived(await sessions());
 </script>
 
 <div class="flex flex-col gap-6">
 	<div class="flex flex-wrap items-center gap-3">
 		<h1 class="text-2xl font-semibold">{m.sessions_title()}</h1>
-		{#if data.sessions.some((session) => !session.current)}
+		{#if list.some((session) => !session.current)}
 			<div class="ms-auto">
 				<ConfirmForm
-					action="?/revoke_others"
+					form={revokeOtherSessions}
 					label={m.sessions_revoke_others()}
 					title={m.sessions_revoke_others_title()}
 					description={m.sessions_revoke_others_description()}
 					variant="outline"
+					success={(result) => m.sessions_revoked_others({ count: result.revoked })}
 				/>
 			</div>
 		{/if}
@@ -42,7 +37,8 @@
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
-			{#each data.sessions as session (session.id)}
+			{#each list as session (session.id)}
+				{@const revoke = revokeSession.for(session.id)}
 				<Table.Row>
 					<Table.Cell>
 						<span class="font-medium">{session.device}</span>
@@ -60,20 +56,23 @@
 					<Table.Cell>
 						{#if session.current}
 							<ConfirmForm
-								action="?/revoke"
+								form={revoke}
 								label={m.sessions_sign_out()}
 								title={m.sessions_sign_out_title()}
 								description={m.sessions_sign_out_description()}
-								fields={{ session_id: session.id, current: 'true' }}
-							/>
+							>
+								<input {...revoke.fields.current.as('hidden', 'true')} />
+							</ConfirmForm>
 						{:else}
 							<ConfirmForm
-								action="?/revoke"
+								form={revoke}
 								label={m.sessions_revoke()}
 								title={m.sessions_revoke_title()}
 								description={m.sessions_revoke_description({ device: session.device })}
-								fields={{ session_id: session.id, current: 'false' }}
-							/>
+								success={() => m.sessions_revoked()}
+							>
+								<input {...revoke.fields.current.as('hidden', 'false')} />
+							</ConfirmForm>
 						{/if}
 					</Table.Cell>
 				</Table.Row>

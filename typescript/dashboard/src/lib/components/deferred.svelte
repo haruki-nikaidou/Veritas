@@ -1,6 +1,6 @@
 <script lang="ts" generics="T">
 	import type { Snippet } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { IconAlertCircle } from '@tabler/icons-svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -8,10 +8,10 @@
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * Part of a page that its load streams (an unawaited promise in the
-	 * load's result): `skeleton` (by default `rows` bars) until `value`
-	 * resolves, then `children` with it. Once shown, a reload keeps it until
-	 * the new value is in. A rejected `value` shows why, with a retry.
+	 * Part of a page that loads after the rest (a remote `query` it does not
+	 * wait for): `skeleton` (by default `rows` bars) until `value` resolves,
+	 * then `children` with it. Once shown, a refresh keeps it until the new
+	 * value is in. A rejected `value` shows why, with a retry.
 	 */
 	let {
 		value,
@@ -20,7 +20,7 @@
 		children
 	}: { value: Promise<T>; rows?: number; skeleton?: Snippet; children: Snippet<[T]> } = $props();
 
-	/** The message of a streamed load's error (`App.Error`), when it has one. */
+	/** The message of a query's error (`App.Error`), when it has one. */
 	function messageOf(error: unknown): string | null {
 		return typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
 			? error.message
@@ -52,7 +52,7 @@
 				<Alert.Description>{message}</Alert.Description>
 			{/if}
 			<Alert.Action>
-				<Button variant="outline" size="sm" onclick={() => invalidateAll().then(reset)}>{m.load_retry()}</Button>
+				<Button variant="outline" size="sm" onclick={() => refreshAll().then(reset)}>{m.load_retry()}</Button>
 			</Alert.Action>
 		</Alert.Root>
 	{/snippet}

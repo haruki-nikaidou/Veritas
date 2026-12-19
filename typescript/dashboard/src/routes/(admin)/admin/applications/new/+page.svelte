@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import type { SamlFormValues } from '#lib/applications.js';
+	import { createApplication, importSamlMetadata } from '#lib/applications.remote.js';
 	import ApplicationFormFields from '#lib/components/application-form-fields.svelte';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
@@ -14,24 +14,26 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { form }: PageProps = $props();
+	// This page's own instances: what was created (its secret is shown only
+	// once) and what was imported leave with the page.
+	const create = createApplication.for('new');
+	const importer = importSamlMetadata.for('new');
 
-	const created = $derived(form?.created ?? null);
-
-	/** The SAML settings last read from SP metadata; kept when the form is refused. */
+	const created = $derived(create.result?.created ?? null);
+	/** The SAML settings last read from SP metadata; kept when an import is refused. */
 	let imported = $state<SamlFormValues | null>(null);
 	$effect(() => {
-		if (form?.imported) imported = form.imported;
+		const result = importer.result;
+		if (result) imported = result.imported;
 	});
 
 	// What was created stays on the page: its secret is shown only once.
-	toastResults(
-		() => form,
+	toastForm(
+		() => create,
 		() => null
 	);
 </script>
@@ -139,7 +141,7 @@
 	{:else}
 		<div>
 			<FormDialog
-				action="?/import"
+				form={importer}
 				label={m.application_saml_import()}
 				title={m.application_saml_import()}
 				description={m.application_saml_import_description()}
@@ -147,13 +149,19 @@
 			>
 				<Field.Field>
 					<Field.FieldLabel for="saml-metadata">{m.application_saml_metadata_xml()}</Field.FieldLabel>
-					<Textarea id="saml-metadata" name="metadata" rows={12} class="max-h-72 font-mono text-xs" required />
+					<Textarea
+						id="saml-metadata"
+						{...importer.fields.metadata.as('text')}
+						rows={12}
+						class="max-h-72 font-mono text-xs"
+						required
+					/>
 				</Field.Field>
 			</FormDialog>
 		</div>
-		<form method="POST" action={formAction('create')} use:enhance={() => ({ update }) => update({ reset: false })}>
+		<form {...create.enhance(keepValues)}>
 			<Field.FieldGroup>
-				<ApplicationFormFields {imported} />
+				<ApplicationFormFields fields={create.fields} {imported} />
 				<Button type="submit" class="self-start">{m.applications_create()}</Button>
 			</Field.FieldGroup>
 		</form>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { RemoteFormField } from '$app/server';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -8,15 +9,18 @@
 	/**
 	 * The fields of a webhook endpoint's form: its URL, the event types it
 	 * gets, and, for an existing endpoint, whether it is enabled. `id`
-	 * prefixes the controls' IDs.
+	 * prefixes the controls' IDs; `fields` are the remote form's.
 	 */
 	let {
 		id,
+		fields,
 		eventTypes,
 		endpoint,
 		disabled = false
 	}: {
 		id: string;
+		/** `enabled` is read only with an `endpoint`. */
+		fields: { url: RemoteFormField<string>; event_types: RemoteFormField<string[]>; enabled?: RemoteFormField<boolean> };
 		/** Every event type an endpoint can subscribe to. */
 		eventTypes: readonly string[];
 		endpoint?: { url: string; eventTypes: readonly string[]; enabled: boolean } | undefined;
@@ -28,10 +32,8 @@
 	<Field.FieldLabel for="{id}-url">{m.webhook_url()}</Field.FieldLabel>
 	<Input
 		id="{id}-url"
-		name="url"
-		type="url"
+		{...fields.url.as('url', endpoint?.url ?? '')}
 		placeholder="https://"
-		value={endpoint?.url ?? ''}
 		autocomplete="off"
 		required
 		{disabled}
@@ -46,7 +48,7 @@
 			<Field.Field orientation="horizontal">
 				<Checkbox
 					id="{id}-event-{type}"
-					name="event_types"
+					name={fields.event_types.as('checkbox', type).name}
 					value={type}
 					checked={endpoint?.eventTypes.includes(type) ?? false}
 					{disabled}
@@ -56,9 +58,9 @@
 		{/each}
 	</Field.FieldGroup>
 </Field.FieldSet>
-{#if endpoint !== undefined}
+{#if endpoint !== undefined && fields.enabled}
 	<Field.Field orientation="horizontal">
-		<Switch id="{id}-enabled" name="enabled" checked={endpoint.enabled} {disabled} />
+		<Switch id="{id}-enabled" name={fields.enabled.as('checkbox').name} checked={endpoint.enabled} {disabled} />
 		<Field.FieldContent>
 			<Field.FieldLabel for="{id}-enabled">{m.webhook_enabled()}</Field.FieldLabel>
 			<Field.FieldDescription>{m.webhook_enabled_hint()}</Field.FieldDescription>

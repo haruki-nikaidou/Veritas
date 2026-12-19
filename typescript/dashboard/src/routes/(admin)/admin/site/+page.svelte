@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { can } from '#lib/abilities.js';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -7,18 +6,20 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { keepValues } from '#lib/remote-form.js';
+	import { siteSettings, updateSiteSettings } from '#lib/site.remote.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
-	const settings = $derived(data.settings);
+	const settings = $derived(await siteSettings());
 	const mayWrite = $derived(can(data.abilities, 'membership.site.write'));
+	const { fields } = updateSiteSettings;
 
-	toastResults(
-		() => form,
+	toastForm(
+		() => updateSiteSettings,
 		() => m.site_saved()
 	);
 </script>
@@ -29,18 +30,17 @@
 		<p class="text-muted-foreground">{m.site_description()}</p>
 	</div>
 
-	<form method="POST" action={formAction('update')} use:enhance={() => ({ update }) => update({ reset: false })}>
+	<form {...updateSiteSettings.enhance(keepValues)}>
 		<Field.FieldGroup>
 			<Field.Field>
 				<Field.FieldLabel for="site-name">{m.site_name()}</Field.FieldLabel>
-				<Input id="site-name" name="site_name" value={settings.siteName} required disabled={!mayWrite} />
+				<Input id="site-name" {...fields.site_name.as('text', settings.siteName)} required disabled={!mayWrite} />
 			</Field.Field>
 			<Field.Field>
 				<Field.FieldLabel for="site-description">{m.site_site_description()}</Field.FieldLabel>
 				<Textarea
 					id="site-description"
-					name="site_description"
-					value={settings.siteDescription}
+					{...fields.site_description.as('text', settings.siteDescription)}
 					disabled={!mayWrite}
 				/>
 			</Field.Field>
@@ -48,7 +48,7 @@
 				<Field.FieldLabel for="register-mode">{m.site_register_mode()}</Field.FieldLabel>
 				<FormSelect
 					id="register-mode"
-					name="register_mode"
+					name={fields.register_mode.as('text').name}
 					value={settings.registerMode ?? 'only_invited'}
 					disabled={!mayWrite}
 					items={[
@@ -62,8 +62,7 @@
 				<Field.FieldLabel for="default-locale">{m.site_default_locale()}</Field.FieldLabel>
 				<Input
 					id="default-locale"
-					name="default_locale"
-					value={settings.defaultLocale}
+					{...fields.default_locale.as('text', settings.defaultLocale)}
 					required
 					autocapitalize="none"
 					spellcheck="false"
@@ -75,9 +74,7 @@
 				<Field.FieldLabel for="web-origin">{m.site_web_origin()}</Field.FieldLabel>
 				<Input
 					id="web-origin"
-					name="web_origin"
-					type="url"
-					value={settings.webOrigin}
+					{...fields.web_origin.as('url', settings.webOrigin)}
 					required
 					disabled={!mayWrite}
 				/>
@@ -85,7 +82,7 @@
 			</Field.Field>
 			{#if mayWrite}
 				<Field.Field orientation="horizontal">
-					<Checkbox id="confirm-origin" name="confirm_origin" value="on" />
+					<Checkbox id="confirm-origin" name={fields.confirm_origin.as('checkbox').name} />
 					<Field.FieldContent>
 						<Field.FieldLabel for="confirm-origin">{m.site_confirm_origin()}</Field.FieldLabel>
 						<Field.FieldDescription>{m.site_confirm_origin_hint()}</Field.FieldDescription>

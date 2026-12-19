@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { IconClipboardList, IconKey, IconUserPlus, IconUsersGroup } from '@tabler/icons-svelte';
+	import { joining, myMemberships, myRoles, requestToJoin } from '#lib/account-groups.remote.js';
 	import { formatDate } from '#lib/admin.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
@@ -10,15 +11,15 @@
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import WindowText from '#lib/components/window-text.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
-
-	toastResults(
-		() => form,
+	toastForm(
+		() => requestToJoin,
 		(result) => (result.requested ? m.groups_requested({ group: result.requested }) : null)
 	);
+
+	/** The joinable groups and the member's requests, shown by two sections. */
+	const joiningPage = $derived(joining(page.url.searchParams.get('page') ?? ''));
 
 	const STATE_LABELS = {
 		pending: m.join_request_state_pending,
@@ -47,7 +48,7 @@
 
 	<section class="flex flex-col gap-4">
 		<h2 class="text-xl font-semibold">{m.groups_your_groups()}</h2>
-		<Deferred value={data.memberships}>
+		<Deferred value={myMemberships()}>
 			{#snippet skeleton()}{@render rows(2)}{/snippet}
 			{#snippet children(memberships)}
 				{#if memberships.length === 0}
@@ -76,7 +77,7 @@
 
 	<section class="flex flex-col gap-4">
 		<h2 class="text-xl font-semibold">{m.groups_your_roles()}</h2>
-		<Deferred value={data.roles}>
+		<Deferred value={myRoles()}>
 			{#snippet skeleton()}{@render rows(2)}{/snippet}
 			{#snippet children(roles)}
 				{#if roles.length === 0}
@@ -114,7 +115,7 @@
 
 	<section class="flex flex-col gap-4">
 		<h2 class="text-xl font-semibold">{m.groups_joinable()}</h2>
-		<Deferred value={data.joining}>
+		<Deferred value={joiningPage}>
 			{#snippet skeleton()}{@render rows(3)}{/snippet}
 			{#snippet children({ groups, nextPage, requests })}
 				{@const pending = new Set(
@@ -139,12 +140,15 @@
 									{/if}
 								</Item.Content>
 								<Item.Actions>
-									<form method="POST" action="?/request" use:enhance>
-										<input type="hidden" name="group_id" value={group.id} />
-										<Button type="submit" variant="outline" size="sm" disabled={pending.has(group.id)}>
-											{pending.has(group.id) ? m.groups_pending() : m.groups_request()}
-										</Button>
-									</form>
+									<Button
+										form="request-to-join"
+										{...requestToJoin.fields.group_id.as('submit', group.id)}
+										variant="outline"
+										size="sm"
+										disabled={pending.has(group.id)}
+									>
+										{pending.has(group.id) ? m.groups_pending() : m.groups_request()}
+									</Button>
 								</Item.Actions>
 							</Item.Root>
 						{/each}
@@ -157,11 +161,12 @@
 				{/if}
 			{/snippet}
 		</Deferred>
+		<form id="request-to-join" {...requestToJoin}></form>
 	</section>
 
 	<section class="flex flex-col gap-4">
 		<h2 class="text-xl font-semibold">{m.groups_your_requests()}</h2>
-		<Deferred value={data.joining}>
+		<Deferred value={joiningPage}>
 			{#snippet skeleton()}{@render rows(2)}{/snippet}
 			{#snippet children({ requests })}
 				{#if requests.length === 0}

@@ -1,7 +1,20 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import type { RemoteFormField } from '$app/server';
 	import { IconSparkles } from '@tabler/icons-svelte';
 	import { formatDate } from '#lib/admin.js';
+	import {
+		aiProviders,
+		aiVendors,
+		createModel,
+		createProvider,
+		deleteMemoryBackend,
+		deleteModel,
+		deleteProvider,
+		memoryBackend,
+		setMemoryBackend,
+		updateModel,
+		updateProvider
+	} from '#lib/ai-agent.remote.js';
 	import AiModelImport from '#lib/components/ai-model-import.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
@@ -15,41 +28,31 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { formatPrice, microToUsdInput } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
-
-	type Provider = Awaited<typeof data.providers>[number];
+	type Provider = Awaited<ReturnType<typeof aiProviders>>[number];
 	type Model = Provider['models'][number];
 
-	toastResults(
-		() => form,
-		(result) => {
-			switch (result.done) {
-				case 'provider_created':
-					return m.ai_provider_created();
-				case 'provider_updated':
-					return m.ai_provider_updated();
-				case 'provider_deleted':
-					return m.ai_provider_deleted();
-				case 'model_created':
-					return m.ai_model_created();
-				case 'model_updated':
-					return m.ai_model_updated();
-				case 'model_deleted':
-					return m.ai_model_deleted();
-				case 'models_imported':
-					return m.ai_models_imported({ count: result.count });
-				case 'memory':
-					return m.ai_memory_saved();
-				case 'memory_deleted':
-					return m.ai_memory_deleted();
-			}
-		}
+	/** The fields a provider's base URL and API key are entered in. */
+	type ProviderFields = { base_url: RemoteFormField<string>; _api_key: RemoteFormField<string> };
+	/** The fields a model's name, prices and state are entered in. */
+	type ModelFields = {
+		display_name: RemoteFormField<string>;
+		price_input: RemoteFormField<string>;
+		price_output: RemoteFormField<string>;
+		price_cached_input: RemoteFormField<string>;
+		price_cache_write: RemoteFormField<string>;
+		enabled: RemoteFormField<boolean>;
+	};
+
+	const [vendors, memory] = $derived(await Promise.all([aiVendors(), memoryBackend()]));
+
+	toastForm(
+		() => setMemoryBackend,
+		() => m.ai_memory_saved()
 	);
 
 	const PRICES = [
@@ -60,32 +63,30 @@
 	] as const;
 </script>
 
-{#snippet providerFields(id: string, provider?: Provider)}
+{#snippet providerFields(id: string, fields: ProviderFields, provider?: Provider)}
 	<Field.Field>
 		<Field.FieldLabel for="{id}-base-url">{m.ai_provider_base_url()}</Field.FieldLabel>
-		<Input id="{id}-base-url" name="base_url" type="url" placeholder="https://" value={provider?.baseUrl ?? ''} />
+		<Input id="{id}-base-url" {...fields.base_url.as('url', provider?.baseUrl ?? '')} placeholder="https://" />
 		<Field.FieldDescription>{m.ai_provider_base_url_hint()}</Field.FieldDescription>
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="{id}-api-key">{m.ai_provider_api_key()}</Field.FieldLabel>
-		<Input id="{id}-api-key" name="api_key" type="password" autocomplete="off" required={provider === undefined} />
+		<Input
+			id="{id}-api-key"
+			{...fields._api_key.as('password')}
+			autocomplete="off"
+			required={provider === undefined}
+		/>
 		{#if provider !== undefined}
 			<Field.FieldDescription>{m.ai_provider_api_key_keep()}</Field.FieldDescription>
 		{/if}
 	</Field.Field>
 {/snippet}
 
-{#snippet modelFields(id: string, model?: Model)}
-	{#if model === undefined}
-		<Field.Field>
-			<Field.FieldLabel for="{id}-model">{m.ai_model_id()}</Field.FieldLabel>
-			<Input id="{id}-model" name="model" autocomplete="off" spellcheck="false" required />
-			<Field.FieldDescription>{m.ai_model_id_hint()}</Field.FieldDescription>
-		</Field.Field>
-	{/if}
+{#snippet modelFields(id: string, fields: ModelFields, model?: Model)}
 	<Field.Field>
 		<Field.FieldLabel for="{id}-display-name">{m.ai_model_display_name()}</Field.FieldLabel>
-		<Input id="{id}-display-name" name="display_name" value={model?.displayName ?? ''} required />
+		<Input id="{id}-display-name" {...fields.display_name.as('text', model?.displayName ?? '')} required />
 	</Field.Field>
 	<Field.Set>
 		<Field.Legend variant="label">{m.ai_model_prices()}</Field.Legend>
@@ -96,10 +97,9 @@
 					<Field.FieldLabel for="{id}-{price.name}">{price.label()}</Field.FieldLabel>
 					<Input
 						id="{id}-{price.name}"
-						name={price.name}
+						{...fields[price.name].as('text', model === undefined ? '0' : microToUsdInput(BigInt(model[price.key])))}
 						inputmode="decimal"
 						pattern={'\\d+(\\.\\d{1,6})?'}
-						value={model === undefined ? '0' : microToUsdInput(BigInt(model[price.key]))}
 						required
 					/>
 				</Field.Field>
@@ -107,7 +107,7 @@
 		</div>
 	</Field.Set>
 	<Field.Field orientation="horizontal">
-		<Switch id="{id}-enabled" name="enabled" checked={model?.enabled ?? true} />
+		<Switch id="{id}-enabled" name={fields.enabled.as('checkbox').name} checked={model?.enabled ?? true} />
 		<Field.FieldContent>
 			<Field.FieldLabel for="{id}-enabled">{m.ai_model_enabled()}</Field.FieldLabel>
 			<Field.FieldDescription>{m.ai_model_enabled_hint()}</Field.FieldDescription>
@@ -129,10 +129,11 @@
 			</div>
 			<div class="ms-auto">
 				<FormDialog
-					action="?/create_provider"
+					form={createProvider}
 					label={m.ai_provider_create()}
 					title={m.ai_provider_create()}
 					submit={m.ai_provider_create_submit()}
+					success={() => m.ai_provider_created()}
 					variant="default"
 					size="default"
 				>
@@ -140,17 +141,17 @@
 						<Field.FieldLabel for="create-provider-vendor">{m.ai_provider_vendor()}</Field.FieldLabel>
 						<FormSelect
 							id="create-provider-vendor"
-							name="vendor"
+							name={createProvider.fields.vendor.as('text').name}
 							required
-							items={data.vendors.map((vendor) => ({ value: vendor, label: vendor }))}
+							items={vendors.map((vendor) => ({ value: vendor, label: vendor }))}
 						/>
 					</Field.Field>
-					{@render providerFields('create-provider')}
+					{@render providerFields('create-provider', createProvider.fields)}
 				</FormDialog>
 			</div>
 		</div>
 
-		<Deferred value={data.providers}>
+		<Deferred value={aiProviders()}>
 			{#snippet children(providers)}
 				{#if providers.length === 0}
 					<Empty.Root class="border border-dashed">
@@ -161,6 +162,8 @@
 					</Empty.Root>
 				{:else}
 					{#each providers as provider (provider.id)}
+						{@const addModel = createModel.for(provider.id)}
+						{@const editProvider = updateProvider.for(provider.id)}
 						<Card.Root>
 							<Card.Header>
 								<Card.Title><h4>{provider.vendor}</h4></Card.Title>
@@ -173,29 +176,40 @@
 								<Card.Action class="flex flex-wrap justify-end gap-2">
 									<AiModelImport providerId={provider.id} vendor={provider.vendor} />
 									<FormDialog
-										action="?/create_model"
+										form={addModel}
 										label={m.ai_model_create()}
 										title={m.ai_model_create_title({ provider: provider.vendor })}
 										submit={m.ai_model_create_submit()}
-										fields={{ provider_id: provider.id }}
+										success={() => m.ai_model_created()}
 									>
-										{@render modelFields(`create-model-${provider.id}`)}
+										<Field.Field>
+											<Field.FieldLabel for="create-model-{provider.id}-model">{m.ai_model_id()}</Field.FieldLabel>
+											<Input
+												id="create-model-{provider.id}-model"
+												{...addModel.fields.model.as('text')}
+												autocomplete="off"
+												spellcheck="false"
+												required
+											/>
+											<Field.FieldDescription>{m.ai_model_id_hint()}</Field.FieldDescription>
+										</Field.Field>
+										{@render modelFields(`create-model-${provider.id}`, addModel.fields)}
 									</FormDialog>
 									<FormDialog
-										action="?/update_provider"
+										form={editProvider}
 										label={m.upstream_edit()}
 										title={m.ai_provider_edit_title({ provider: provider.vendor })}
 										submit={m.save()}
-										fields={{ id: provider.id }}
+										success={() => m.ai_provider_updated()}
 									>
-										{@render providerFields(`edit-provider-${provider.id}`, provider)}
+										{@render providerFields(`edit-provider-${provider.id}`, editProvider.fields, provider)}
 									</FormDialog>
 									<ConfirmForm
-										action="?/delete_provider"
+										form={deleteProvider.for(provider.id)}
 										label={m.upstream_delete()}
 										title={m.ai_provider_delete_title({ provider: provider.vendor })}
 										description={m.ai_provider_delete_description()}
-										fields={{ id: provider.id }}
+										success={() => m.ai_provider_deleted()}
 									/>
 								</Card.Action>
 							</Card.Header>
@@ -217,6 +231,7 @@
 										</Table.Header>
 										<Table.Body>
 											{#each provider.models as model (model.id)}
+												{@const editModel = updateModel.for(model.id)}
 												<Table.Row>
 													<Table.Cell class="font-medium">{model.displayName}</Table.Cell>
 													<Table.Cell><code class="text-xs">{model.model}</code></Table.Cell>
@@ -235,20 +250,20 @@
 													<Table.Cell>
 														<div class="flex justify-end gap-2">
 															<FormDialog
-																action="?/update_model"
+																form={editModel}
 																label={m.upstream_edit()}
 																title={m.ai_model_edit_title({ model: model.displayName })}
 																submit={m.save()}
-																fields={{ id: model.id }}
+																success={() => m.ai_model_updated()}
 															>
-																{@render modelFields(`edit-model-${model.id}`, model)}
+																{@render modelFields(`edit-model-${model.id}`, editModel.fields, model)}
 															</FormDialog>
 															<ConfirmForm
-																action="?/delete_model"
+																form={deleteModel.for(model.id)}
 																label={m.upstream_delete()}
 																title={m.ai_model_delete_title({ model: model.displayName })}
 																description={m.ai_model_delete_description()}
-																fields={{ id: model.id }}
+																success={() => m.ai_model_deleted()}
 															/>
 														</div>
 													</Table.Cell>
@@ -272,14 +287,15 @@
 				<h3 class="text-lg font-semibold">{m.ai_memory_title()}</h3>
 				<p class="text-sm text-muted-foreground">{m.ai_memory_hint()}</p>
 			</div>
-			{#if data.memory.configured}
+			{#if memory.configured}
 				<Badge variant="secondary">{m.ai_memory_on()}</Badge>
 				<div class="ms-auto">
 					<ConfirmForm
-						action="?/delete_memory"
+						form={deleteMemoryBackend}
 						label={m.ai_memory_delete()}
 						title={m.ai_memory_delete_title()}
 						description={m.ai_memory_delete_description()}
+						success={() => m.ai_memory_deleted()}
 						size="default"
 					/>
 				</div>
@@ -287,41 +303,32 @@
 				<Badge variant="outline">{m.ai_memory_off()}</Badge>
 			{/if}
 		</div>
-		<form
-			method="POST"
-			action={formAction('memory')}
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-		>
+		<form {...setMemoryBackend.enhance(keepValues)}>
 			<Field.FieldGroup>
 				<Field.Field>
 					<Field.FieldLabel for="memory-base-url">{m.ai_memory_base_url()}</Field.FieldLabel>
 					<Input
 						id="memory-base-url"
-						name="base_url"
-						type="url"
+						{...setMemoryBackend.fields.base_url.as('url', memory.baseUrl)}
 						placeholder="https://"
-						value={data.memory.baseUrl}
 						required
 					/>
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="memory-api-key">{m.ai_provider_api_key()}</Field.FieldLabel>
-					<Input id="memory-api-key" name="api_key" type="password" autocomplete="off" />
+					<Input id="memory-api-key" {...setMemoryBackend.fields._api_key.as('password')} autocomplete="off" />
 					<Field.FieldDescription>
-						{data.memory.hasApiKey ? m.ai_provider_api_key_keep() : m.ai_memory_api_key_hint()}
+						{memory.hasApiKey ? m.ai_provider_api_key_keep() : m.ai_memory_api_key_hint()}
 					</Field.FieldDescription>
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="memory-bank-prefix">{m.ai_memory_bank_prefix()}</Field.FieldLabel>
 					<Input
 						id="memory-bank-prefix"
-						name="bank_prefix"
+						{...setMemoryBackend.fields.bank_prefix.as('text', memory.bankPrefix || 'veritas')}
 						pattern={'[a-z0-9\\-]{1,32}'}
 						autocapitalize="none"
 						spellcheck="false"
-						value={data.memory.bankPrefix || 'veritas'}
 						required
 					/>
 					<Field.FieldDescription>{m.ai_memory_bank_prefix_hint()}</Field.FieldDescription>

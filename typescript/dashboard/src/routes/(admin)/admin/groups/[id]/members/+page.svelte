@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { IconUsers } from '@tabler/icons-svelte';
 	import { can, canInGroup } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
@@ -12,44 +13,47 @@
 	import WindowText from '#lib/components/window-text.svelte';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import {
+		addGroupMember,
+		groupDetails,
+		groupMembers,
+		removeGroupMember,
+		setGroupMembershipWindow
+	} from '#lib/groups.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data, params }: PageProps = $props();
 
+	const { group, path } = $derived(await groupDetails(params.id));
 	const mayWrite = $derived(
 		can(data.abilities, 'membership.groups.write') ||
-			canInGroup(data.abilities, 'membership.group.members.write', data.path)
+			canInGroup(data.abilities, 'membership.group.members.write', path)
 	);
-
-	// The list shows what changed.
-	toastResults(
-		() => form,
-		() => null
-	);
+	const add = $derived(addGroupMember.for(params.id));
 </script>
 
+<!-- The list shows what changed: the forms toast only why one was refused. -->
 <section class="flex flex-col gap-4">
 	<div class="flex items-center gap-3">
 		<h2 class="text-xl font-semibold">{m.group_tab_members()}</h2>
 		{#if mayWrite}
 			<div class="ms-auto">
 				<FormDialog
-					action="?/add"
+					form={add}
 					label={m.group_member_add()}
-					title={m.group_member_add_title({ group: data.group.name })}
+					title={m.group_member_add_title({ group: group.name })}
 					submit={m.group_member_add()}
 					variant="default"
 				>
-					<UsernameField id="add-username" />
-					<WindowFields id="add" />
+					<UsernameField id="add-username" field={add.fields.username} />
+					<WindowFields id="add" fields={add.fields} />
 				</FormDialog>
 			</div>
 		{/if}
 	</div>
 
-	<Deferred value={data.listing}>
+	<Deferred value={groupMembers({ groupId: params.id, pageToken: page.url.searchParams.get('page') ?? '' })}>
 		{#snippet children({ memberships, nextPage })}
 			{#if memberships.length === 0}
 				<Empty.Root class="border border-dashed">
@@ -77,28 +81,33 @@
 									{membership.createdAt ? formatDate(membership.createdAt) : ''}
 								</Table.Cell>
 								{#if mayWrite && membership.subject !== null}
-									{@const fields = { subject_kind: membership.subject.kind, subject_id: membership.subject.id }}
+									{@const subject = membership.subject}
+									{@const key = `${subject.kind}:${subject.id}`}
+									{@const setWindow = setGroupMembershipWindow.for(key)}
+									{@const remove = removeGroupMember.for(key)}
 									<Table.Cell>
 										<div class="flex justify-end gap-2">
 											<FormDialog
-												action="?/set_window"
+												form={setWindow}
 												label={m.window_edit()}
-												title={m.window_edit_title({ name: membership.subject.name })}
+												title={m.window_edit_title({ name: subject.name })}
 												submit={m.save()}
-												{fields}
 											>
-												<WindowFields id="window-{i}" window={membership.window} />
+												<input {...setWindow.fields.group_id.as('hidden', group.id)} />
+												<input {...setWindow.fields.subject_kind.as('hidden', subject.kind)} />
+												<input {...setWindow.fields.subject_id.as('hidden', subject.id)} />
+												<WindowFields id="window-{i}" fields={setWindow.fields} window={membership.window} />
 											</FormDialog>
 											<ConfirmForm
-												action="?/remove"
+												form={remove}
 												label={m.group_member_remove()}
-												title={m.group_member_remove_title({
-													name: membership.subject.name,
-													group: data.group.name
-												})}
+												title={m.group_member_remove_title({ name: subject.name, group: group.name })}
 												description={m.group_member_remove_description()}
-												{fields}
-											/>
+											>
+												<input {...remove.fields.group_id.as('hidden', group.id)} />
+												<input {...remove.fields.subject_kind.as('hidden', subject.kind)} />
+												<input {...remove.fields.subject_id.as('hidden', subject.id)} />
+											</ConfirmForm>
 										</div>
 									</Table.Cell>
 								{/if}

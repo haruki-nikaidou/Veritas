@@ -1,20 +1,17 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { createSkill } from '#lib/ai-skills.remote.js';
 	import SkillFormFields from '#lib/components/skill-form-fields.svelte';
 	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
-
-	let { form }: PageProps = $props();
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
 	// A created skill opens its own page; only a refusal comes back here.
-	toastResults(
-		() => form,
+	toastForm(
+		() => createSkill,
 		() => null
 	);
 </script>
@@ -34,9 +31,9 @@
 
 	<h2 class="text-xl font-semibold">{m.ai_skill_new()}</h2>
 
-	<form method="POST" action={formAction('create')} use:enhance={() => ({ update }) => update({ reset: false })}>
+	<form {...createSkill.enhance(keepValues)}>
 		<Field.FieldGroup>
-			<SkillFormFields id="skill" />
+			<SkillFormFields id="skill" fields={createSkill.fields} />
 			<Button type="submit" class="self-start">{m.ai_skill_create_submit()}</Button>
 		</Field.FieldGroup>
 	</form>

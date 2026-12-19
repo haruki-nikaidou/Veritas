@@ -1,15 +1,18 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { acceptInvitation, invitation } from '#lib/enrol.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	const token = $derived(page.params.token ?? '');
+	const data = $derived(await invitation(token));
+
+	// This page's own instance, dropped when it unmounts: coming back shows none of its old refusals.
+	const accept = acceptInvitation.for('page');
 
 	const expires = $derived(
 		data.expiresAt === null
@@ -40,10 +43,11 @@
 				<Alert.Description>{m.invitation_signed_in_as({ name: data.signedInAs })}</Alert.Description>
 			</Alert.Root>
 		{/if}
-		<FormAlert {form} />
+		<FormAlert issues={accept.fields.allIssues()} />
 	</Card.Content>
 	<Card.Footer>
-		<form method="POST" action="?/accept" use:enhance class="w-full">
+		<form {...accept} class="w-full">
+			<input {...accept.fields.token.as('hidden', token)} />
 			<Button type="submit" class="w-full">{m.invitation_accept()}</Button>
 		</form>
 	</Card.Footer>

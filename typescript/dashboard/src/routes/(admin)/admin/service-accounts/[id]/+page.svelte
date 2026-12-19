@@ -1,5 +1,7 @@
 <script lang="ts">
+	import type { RemoteFormField } from '$app/server';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { IconKey } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
@@ -18,39 +20,42 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import {
+		changeServiceAccountUsername,
+		createServiceAccountSecret,
+		deleteServiceAccount,
+		reinstateServiceAccount,
+		renameServiceAccount,
+		restoreServiceAccount,
+		revokeServiceAccountSecret,
+		rotateServiceAccountSecret,
+		serviceAccount,
+		serviceAccountSecrets,
+		suspendServiceAccount
+	} from '#lib/service-accounts.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
-	const account = $derived(data.account);
+	const account = $derived(await serviceAccount(page.params.id ?? ''));
 	const mayWrite = $derived(can(data.abilities, 'membership.service_accounts.write'));
 	const mayWriteSecrets = $derived(
 		can(data.abilities, 'auth.service_account_secrets.write') && account.state !== 'deleted'
 	);
-	const issued = $derived(form?.issued ?? null);
-
-	const DONE = {
-		renamed: m.service_account_renamed,
-		username: m.service_account_username_changed,
-		suspended: m.service_account_suspended,
-		reinstated: m.service_account_reinstated,
-		deleted: m.service_account_deleted,
-		restored: m.service_account_restored,
-		revoked: m.service_account_secret_revoked
-	};
-
 	// A new secret stays on the page: it is shown only once.
-	toastResults(
-		() => form,
-		(result) => (result.done === undefined ? null : DONE[result.done]())
-	);
+	let issued = $state<{ name: string; value: string } | null>(null);
+
+	/** Show a new secret instead of toasting it. */
+	function show(result: { issued: { name: string; value: string } }): null {
+		issued = result.issued;
+		return null;
+	}
 </script>
 
-{#snippet expiry(id: string)}
+{#snippet expiry(id: string, field: RemoteFormField<string>)}
 	<Field.Field class="w-full">
 		<Field.FieldLabel for={id}>{m.service_account_secret_expires()}</Field.FieldLabel>
-		<DateTimePicker {id} name="expires_at" />
+		<DateTimePicker {id} name={field.as('text').name} />
 		<Field.FieldDescription>{m.service_account_secret_expiry_hint()}</Field.FieldDescription>
 	</Field.Field>
 {/snippet}
@@ -74,35 +79,37 @@
 		{#if mayWrite}
 			<div class="ms-auto flex flex-wrap gap-2">
 				{#if account.state !== 'deleted'}
+					{@const rename = renameServiceAccount.for(account.id)}
+					{@const changeUsername = changeServiceAccountUsername.for(account.id)}
 					<FormDialog
-						action="?/rename"
+						form={rename}
 						label={m.service_account_rename()}
 						title={m.service_account_rename_title({ name: account.name })}
 						submit={m.save()}
+						success={() => m.service_account_renamed()}
 					>
 						<Field.Field>
 							<Field.FieldLabel for="rename-display-name">{m.member_display_name()}</Field.FieldLabel>
 							<Input
 								id="rename-display-name"
-								name="display_name"
-								value={account.displayName}
+								{...rename.fields.display_name.as('text', account.displayName)}
 								autocomplete="off"
 								required
 							/>
 						</Field.Field>
 					</FormDialog>
 					<FormDialog
-						action="?/username"
+						form={changeUsername}
 						label={m.service_account_username()}
 						title={m.service_account_username_title({ name: account.name })}
 						submit={m.save()}
+						success={() => m.service_account_username_changed()}
 					>
 						<Field.Field>
 							<Field.FieldLabel for="change-username">{m.members_username()}</Field.FieldLabel>
 							<Input
 								id="change-username"
-								name="username"
-								value={account.username}
+								{...changeUsername.fields.username.as('text', account.username)}
 								autocomplete="off"
 								autocapitalize="none"
 								spellcheck="false"
@@ -113,14 +120,16 @@
 				{/if}
 				{#if account.state === 'active'}
 					<ConfirmForm
-						action="?/suspend"
+						form={suspendServiceAccount.for(account.id)}
+						success={() => m.service_account_suspended()}
 						label={m.service_account_suspend()}
 						title={m.service_account_suspend_title({ name: account.name })}
 						description={m.service_account_suspend_description()}
 					/>
 				{:else if account.state === 'suspended'}
 					<ConfirmForm
-						action="?/reinstate"
+						form={reinstateServiceAccount.for(account.id)}
+						success={() => m.service_account_reinstated()}
 						label={m.service_account_reinstate()}
 						title={m.service_account_reinstate_title({ name: account.name })}
 						description={m.service_account_reinstate_description()}
@@ -129,7 +138,8 @@
 				{/if}
 				{#if account.state === 'deleted'}
 					<ConfirmForm
-						action="?/restore"
+						form={restoreServiceAccount.for(account.id)}
+						success={() => m.service_account_restored()}
 						label={m.service_account_restore()}
 						title={m.service_account_restore_title({ name: account.name })}
 						description={m.service_account_restore_description()}
@@ -137,7 +147,8 @@
 					/>
 				{:else}
 					<ConfirmForm
-						action="?/delete"
+						form={deleteServiceAccount.for(account.id)}
+						success={() => m.service_account_deleted()}
 						label={m.service_account_delete()}
 						title={m.service_account_delete_title({ name: account.name })}
 						description={m.service_account_delete_description()}
@@ -180,16 +191,18 @@
 		</Card.Content>
 	</Card.Root>
 
-	<Deferred value={data.secrets} rows={3}>
+	<Deferred value={serviceAccountSecrets(account.id)} rows={3}>
 		{#snippet children(secrets)}
 			{#if secrets !== null}
 				<section class="flex flex-col gap-3">
 					<div class="flex items-center gap-3">
 						<h2 class="text-xl font-semibold">{m.service_account_secrets()}</h2>
 						{#if mayWriteSecrets}
+							{@const create = createServiceAccountSecret.for(account.id)}
 							<div class="ms-auto">
 								<FormDialog
-									action="?/create_secret"
+									form={create}
+									success={show}
 									label={m.service_account_secret_create()}
 									title={m.service_account_secret_create()}
 									description={m.service_account_secret_create_description()}
@@ -198,9 +211,9 @@
 								>
 									<Field.Field>
 										<Field.FieldLabel for="secret-name">{m.service_account_secret_name()}</Field.FieldLabel>
-										<Input id="secret-name" name="name" autocomplete="off" required />
+										<Input id="secret-name" {...create.fields.name.as('text')} autocomplete="off" required />
 									</Field.Field>
-									{@render expiry('secret-expires')}
+									{@render expiry('secret-expires', create.fields.expires_at)}
 								</FormDialog>
 							</div>
 						{/if}
@@ -225,6 +238,8 @@
 							</Table.Header>
 							<Table.Body>
 								{#each secrets as secret (secret.id)}
+									{@const rotate = rotateServiceAccountSecret.for(secret.id)}
+									{@const revoke = revokeServiceAccountSecret.for(secret.id)}
 									<Table.Row>
 										<Table.Cell class="font-medium">{secret.name}</Table.Cell>
 										<Table.Cell class="text-muted-foreground">
@@ -237,24 +252,24 @@
 											{secret.lastUsedAt ? formatDate(secret.lastUsedAt) : m.service_account_secret_unused()}
 										</Table.Cell>
 										{#if mayWriteSecrets}
-											{@const fields = { secret_id: secret.id }}
 											<Table.Cell>
 												<div class="flex justify-end gap-2">
 													<FormDialog
-														action="?/rotate_secret"
+														form={rotate}
+														success={show}
 														label={m.service_account_secret_rotate()}
 														title={m.service_account_secret_rotate_title({ name: secret.name })}
 														description={m.service_account_secret_rotate_description()}
 														submit={m.service_account_secret_rotate()}
-														{fields}
 													>
+														<input {...rotate.fields.service_account_id.as('hidden', account.id)} />
 														<Field.Field>
 															<Field.FieldLabel for="overlap-{secret.id}">
 																{m.service_account_secret_overlap()}
 															</Field.FieldLabel>
 															<FormSelect
 																id="overlap-{secret.id}"
-																name="overlap"
+																name={rotate.fields.overlap.as('text').name}
 																value="86400"
 																items={[
 																	{ value: '0', label: m.service_account_overlap_none() },
@@ -263,15 +278,17 @@
 																]}
 															/>
 														</Field.Field>
-														{@render expiry(`rotate-expires-${secret.id}`)}
+														{@render expiry(`rotate-expires-${secret.id}`, rotate.fields.expires_at)}
 													</FormDialog>
 													<ConfirmForm
-														action="?/revoke_secret"
+														form={revoke}
 														label={m.service_account_secret_revoke()}
 														title={m.service_account_secret_revoke_title({ name: secret.name })}
 														description={m.service_account_secret_revoke_description()}
-														{fields}
-													/>
+														success={() => m.service_account_secret_revoked()}
+													>
+														<input {...revoke.fields.service_account_id.as('hidden', account.id)} />
+													</ConfirmForm>
 												</div>
 											</Table.Cell>
 										{/if}

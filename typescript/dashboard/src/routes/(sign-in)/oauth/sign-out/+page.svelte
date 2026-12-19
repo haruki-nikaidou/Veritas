@@ -2,9 +2,11 @@
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { answerLogout, logoutRequest } from '#lib/oauth.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 
-	let { data } = $props();
+	const request = $derived(page.url.searchParams.get('request') ?? '');
+	const data = $derived(await logoutRequest(request));
 </script>
 
 <Card.Root>
@@ -20,15 +22,16 @@
 				: m.oauth_sign_out_description({ application: data.applicationName })}
 		</Card.Description>
 	</Card.Header>
-	<!-- No `use:enhance`: the answer may be a redirect to the application's origin. -->
-	<Card.Footer class="flex flex-col gap-2">
-		<form method="POST" action="?/confirm" class="w-full">
-			<input type="hidden" name="request" value={data.request} />
-			<Button type="submit" class="w-full">{m.oauth_sign_out_confirm()}</Button>
-		</form>
-		<form method="POST" action="?/decline" class="w-full">
-			<input type="hidden" name="request" value={data.request} />
-			<Button type="submit" variant="outline" class="w-full">{m.oauth_sign_out_decline()}</Button>
+	<!-- The answer may be a redirect to the application's origin. -->
+	<Card.Footer>
+		<form {...answerLogout} class="flex w-full flex-col gap-2">
+			<input {...answerLogout.fields.request.as('hidden', request)} />
+			<Button {...answerLogout.fields.answer.as('submit', 'confirm')} class="w-full">
+				{m.oauth_sign_out_confirm()}
+			</Button>
+			<Button {...answerLogout.fields.answer.as('submit', 'decline')} variant="outline" class="w-full">
+				{m.oauth_sign_out_decline()}
+			</Button>
 		</form>
 	</Card.Footer>
 </Card.Root>

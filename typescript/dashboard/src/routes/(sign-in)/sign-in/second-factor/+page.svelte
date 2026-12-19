@@ -1,17 +1,30 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import type { FormError } from '#lib/form-error.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { alertIssues } from '#lib/passkey.js';
+	import {
+		checkRecoveryCode,
+		checkTotp,
+		finishPasskeySignIn,
+		passkeySignInOptions
+	} from '#lib/sign-in.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
-	let clientError = $state<FormError | null>(null);
+	let { data }: PageProps = $props();
+
+	// This page's own instances, dropped when it unmounts: coming back shows none of their old refusals.
+	const totp = checkTotp.for('page');
+	const recoveryCode = checkRecoveryCode.for('page');
+
+	let ceremonyError = $state<string | null>(null);
+	/** The form submitted last on this page. */
+	let submitted = $state<EventTarget | null>(null);
+	const issues = $derived(alertIssues(ceremonyError, [totp, recoveryCode], submitted));
 </script>
 
 <Card.Root>
@@ -19,21 +32,27 @@
 		<Card.Title><h1>{m.second_factor_title()}</h1></Card.Title>
 		<Card.Description>{m.second_factor_description()}</Card.Description>
 	</Card.Header>
-	<Card.Content class="flex flex-col gap-6" onsubmitcapture={() => (clientError = null)}>
-		<FormAlert form={clientError ?? form} />
+	<Card.Content
+		class="flex flex-col gap-6"
+		onsubmitcapture={(event) => {
+			ceremonyError = null;
+			submitted = event.target;
+		}}
+	>
+		<FormAlert {issues} />
 		{#each data.methods as method, index (method)}
 			{#if index > 0}
 				<Field.FieldSeparator>{m.sign_in_or()}</Field.FieldSeparator>
 			{/if}
 			{#if method === 'totp'}
-				<form method="POST" action="?/totp" use:enhance>
+				<form {...totp}>
 					<Field.FieldGroup>
 						<Field.Field>
 							<Field.FieldLabel for="totp">{m.second_factor_totp()}</Field.FieldLabel>
 							<!-- svelte-ignore a11y_autofocus -->
 							<Input
 								id="totp"
-								name="code"
+								{...totp.fields.code.as('text')}
 								inputmode="numeric"
 								autocomplete="one-time-code"
 								required
@@ -44,14 +63,14 @@
 					</Field.FieldGroup>
 				</form>
 			{:else if method === 'recovery_code'}
-				<form method="POST" action="?/recoveryCode" use:enhance>
+				<form {...recoveryCode}>
 					<Field.FieldGroup>
 						<Field.Field>
 							<Field.FieldLabel for="recovery">{m.second_factor_recovery_code()}</Field.FieldLabel>
 							<!-- svelte-ignore a11y_autofocus -->
 							<Input
 								id="recovery"
-								name="code"
+								{...recoveryCode.fields.code.as('text')}
 								autocomplete="one-time-code"
 								autocapitalize="none"
 								spellcheck="false"
@@ -64,7 +83,13 @@
 					</Field.FieldGroup>
 				</form>
 			{:else if method === 'passkey'}
-				<PasskeyButton mode="sign-in" label={m.passkey_sign_in()} onerror={(e) => (clientError = e)} />
+				<PasskeyButton
+					mode="sign-in"
+					label={m.passkey_sign_in()}
+					begin={passkeySignInOptions}
+					finish={finishPasskeySignIn}
+					onerror={(message) => (ceremonyError = message)}
+				/>
 			{/if}
 		{/each}
 	</Card.Content>

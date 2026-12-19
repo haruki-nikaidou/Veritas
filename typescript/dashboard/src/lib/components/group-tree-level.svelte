@@ -24,9 +24,8 @@
 	let more = $state(false);
 </script>
 
-{#await groupChildren({ parentId, pageToken })}
-	<li class="ps-8"><Skeleton class="h-6 w-40" /></li>
-{:then level}
+<svelte:boundary>
+	{@const level = await groupChildren({ parentId, pageToken })}
 	{#if level.groups.length === 0 && pageToken === ''}
 		<li class="py-1 ps-8 text-sm text-muted-foreground">{m.groups_tree_empty()}</li>
 	{/if}
@@ -44,6 +43,12 @@
 			</li>
 		{/if}
 	{/if}
-{:catch}
-	<li class="py-1 ps-8 text-sm text-destructive">{m.groups_tree_failed()}</li>
-{/await}
+
+	{#snippet pending()}
+		<li class="ps-8"><Skeleton class="h-6 w-40" /></li>
+	{/snippet}
+
+	{#snippet failed()}
+		<li class="py-1 ps-8 text-sm text-destructive">{m.groups_tree_failed()}</li>
+	{/snippet}
+</svelte:boundary>

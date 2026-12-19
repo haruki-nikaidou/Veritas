@@ -1,22 +1,20 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
+	import { verifyContactLink } from '#lib/account.remote.js';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { form }: PageProps = $props();
+	/** The link's form, `verifyContactLink.for(token)`: dropped when the page is left, with its outcome. */
+	const verify = $derived(verifyContactLink.for(page.params.token ?? ''));
 
 	// The outcome replaces the button below; only a failure needs a toast.
-	toastResults(
-		() => form,
-		() => null
-	);
+	toastForm(() => verify, () => null);
 
 	/** Set once verified: the address, when the page knows it. */
-	const verified = $derived(form && 'verified' in form ? { address: form.verified ?? null } : null);
+	const verified = $derived(verify.result ? { address: verify.result.verified } : null);
 </script>
 
 <Card.Root class="mx-auto max-w-md">
@@ -32,7 +30,7 @@
 				</Alert.Description>
 			</Alert.Root>
 		{:else}
-			<form method="POST" action="?/verify" use:enhance>
+			<form {...verify}>
 				<Button type="submit" class="w-full">{m.verify_confirm()}</Button>
 			</form>
 		{/if}

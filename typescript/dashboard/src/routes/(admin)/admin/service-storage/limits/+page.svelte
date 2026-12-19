@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import type { RemoteFormField } from '$app/server';
 	import { IconDatabase } from '@tabler/icons-svelte';
 	import { bytesToGibInput, formatBytes, percentUsed } from '#lib/bytes.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
@@ -13,32 +13,27 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
+	import {
+		clearMemberLimit,
+		defaultLimit,
+		memberUsage,
+		setDefaultLimit,
+		setLimitByUsername,
+		setMemberLimit
+	} from '#lib/storage.remote.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
+	const defaultLimitBytes = $derived(await defaultLimit());
 
-	toastResults(
-		() => form,
-		(result) => {
-			switch (result.done) {
-				case 'default_limit':
-					return m.storage_limits_default_saved();
-				case 'limit_set':
-					return m.storage_limits_limit_set();
-				case 'limit_cleared':
-					return m.storage_limits_cleared();
-			}
-		}
-	);
+	toastForm(() => setDefaultLimit, () => m.storage_limits_default_saved());
 </script>
 
-{#snippet limitField(id: string, value: string)}
+{#snippet limitField(id: string, field: RemoteFormField<string>, value: string)}
 	<Field.Field>
 		<Field.FieldLabel for={id}>{m.storage_limits_limit()}</Field.FieldLabel>
-		<Input {id} name="limit" inputmode="decimal" pattern={'\\d+(\\.\\d{1,3})?'} {value} required />
+		<Input {id} {...field.as('text', value)} inputmode="decimal" pattern={'\\d+(\\.\\d{1,3})?'} required />
 		<Field.FieldDescription>{m.storage_limits_limit_hint()}</Field.FieldDescription>
 	</Field.Field>
 {/snippet}
@@ -51,22 +46,14 @@
 
 	<section class="flex flex-col gap-4">
 		<h3 class="text-lg font-semibold">{m.storage_limits_default()}</h3>
-		<form
-			method="POST"
-			action={formAction('default_limit')}
-			class="flex flex-wrap items-end gap-3"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-		>
+		<form {...setDefaultLimit.enhance(keepValues)} class="flex flex-wrap items-end gap-3">
 			<Field.Field class="w-48">
 				<Field.FieldLabel for="default-limit">{m.storage_limits_limit()}</Field.FieldLabel>
 				<Input
 					id="default-limit"
-					name="limit"
+					{...setDefaultLimit.fields.limit.as('text', bytesToGibInput(BigInt(defaultLimitBytes)))}
 					inputmode="decimal"
 					pattern={'\\d+(\\.\\d{1,3})?'}
-					value={bytesToGibInput(BigInt(data.defaultLimitBytes))}
 					required
 				/>
 			</Field.Field>
@@ -80,20 +67,21 @@
 			<h3 class="text-lg font-semibold">{m.storage_limits_members()}</h3>
 			<div class="ms-auto">
 				<FormDialog
-					action="?/set_limit_for"
+					form={setLimitByUsername}
 					label={m.storage_limits_set_for()}
 					title={m.storage_limits_set_for()}
 					submit={m.save()}
+					success={() => m.storage_limits_limit_set()}
 					variant="default"
 					size="default"
 				>
-					<UsernameField id="set-limit-for-username" />
-					{@render limitField('set-limit-for-limit', '')}
+					<UsernameField id="set-limit-for-username" field={setLimitByUsername.fields.username} />
+					{@render limitField('set-limit-for-limit', setLimitByUsername.fields.limit, '')}
 				</FormDialog>
 			</div>
 		</div>
 
-		<Deferred value={data.members}>
+		<Deferred value={memberUsage()}>
 			{#snippet children(members)}
 				{#if members.length === 0}
 					<Empty.Root class="border border-dashed">
@@ -115,6 +103,7 @@
 						</Table.Header>
 						<Table.Body>
 							{#each members as member (member.memberId)}
+								{@const setLimit = setMemberLimit.for(member.memberId)}
 								<Table.Row>
 									<Table.Cell>
 										<div class="flex flex-col">
@@ -139,21 +128,25 @@
 									<Table.Cell>
 										<div class="flex justify-end gap-2">
 											<FormDialog
-												action="?/set_limit"
+												form={setLimit}
 												label={m.storage_limits_set()}
 												title={m.storage_limits_set_title({ member: member.name })}
 												submit={m.save()}
-												fields={{ member_id: member.memberId }}
+												success={() => m.storage_limits_limit_set()}
 											>
-												{@render limitField(`set-limit-${member.memberId}`, bytesToGibInput(BigInt(member.limitBytes)))}
+												{@render limitField(
+													`set-limit-${member.memberId}`,
+													setLimit.fields.limit,
+													bytesToGibInput(BigInt(member.limitBytes))
+												)}
 											</FormDialog>
 											{#if member.limitOverridden}
 												<ConfirmForm
-													action="?/clear_limit"
+													form={clearMemberLimit.for(member.memberId)}
 													label={m.storage_limits_clear()}
 													title={m.storage_limits_clear_title({ member: member.name })}
 													description={m.storage_limits_clear_description()}
-													fields={{ member_id: member.memberId }}
+													success={() => m.storage_limits_cleared()}
 												/>
 											{/if}
 										</div>

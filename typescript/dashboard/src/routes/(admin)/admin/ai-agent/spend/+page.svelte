@@ -1,6 +1,14 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import type { RemoteFormField } from '$app/server';
 	import { IconCoin } from '@tabler/icons-svelte';
+	import {
+		clearMemberBudget,
+		defaultBudget,
+		memberSpend,
+		setBudgetByUsername,
+		setDefaultBudget,
+		setMemberBudget
+	} from '#lib/ai-spend.remote.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
@@ -12,26 +20,16 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { formatUsd, microToUsdInput } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
+	const defaultBudgetMicroUsd = $derived(await defaultBudget());
 
-	toastResults(
-		() => form,
-		(result) => {
-			switch (result.done) {
-				case 'default_budget':
-					return m.ai_spend_default_budget_saved();
-				case 'budget_set':
-					return m.ai_spend_budget_set();
-				case 'budget_cleared':
-					return m.ai_spend_budget_cleared();
-			}
-		}
+	toastForm(
+		() => setDefaultBudget,
+		() => m.ai_spend_default_budget_saved()
 	);
 
 	/** The share of `budgetMicroUsd` spent, in percent, at most 100; a zero budget is used up. */
@@ -41,10 +39,10 @@
 	}
 </script>
 
-{#snippet budgetField(id: string, value: string)}
+{#snippet budgetField(id: string, field: RemoteFormField<string>, value: string)}
 	<Field.Field>
 		<Field.FieldLabel for={id}>{m.ai_spend_budget()}</Field.FieldLabel>
-		<Input {id} name="budget" inputmode="decimal" pattern={'\\d+(\\.\\d{1,6})?'} {value} required />
+		<Input {id} {...field.as('text', value)} inputmode="decimal" pattern={'\\d+(\\.\\d{1,6})?'} required />
 		<Field.FieldDescription>{m.ai_spend_budget_hint()}</Field.FieldDescription>
 	</Field.Field>
 {/snippet}
@@ -60,22 +58,14 @@
 			<h3 class="text-lg font-semibold">{m.ai_spend_default_budget()}</h3>
 			<p class="text-sm text-muted-foreground">{m.ai_spend_description()}</p>
 		</div>
-		<form
-			method="POST"
-			action={formAction('default_budget')}
-			class="flex flex-wrap items-end gap-3"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-		>
+		<form {...setDefaultBudget.enhance(keepValues)} class="flex flex-wrap items-end gap-3">
 			<Field.Field class="w-48">
 				<Field.FieldLabel for="default-budget">{m.ai_spend_budget()}</Field.FieldLabel>
 				<Input
 					id="default-budget"
-					name="budget"
+					{...setDefaultBudget.fields.budget.as('text', microToUsdInput(BigInt(defaultBudgetMicroUsd)))}
 					inputmode="decimal"
 					pattern={'\\d+(\\.\\d{1,6})?'}
-					value={microToUsdInput(BigInt(data.defaultBudgetMicroUsd))}
 					required
 				/>
 			</Field.Field>
@@ -89,20 +79,21 @@
 			<h3 class="text-lg font-semibold">{m.ai_spend_members()}</h3>
 			<div class="ms-auto">
 				<FormDialog
-					action="?/set_budget_for"
+					form={setBudgetByUsername}
 					label={m.ai_spend_set_budget_for()}
 					title={m.ai_spend_set_budget_for()}
 					submit={m.save()}
+					success={() => m.ai_spend_budget_set()}
 					variant="default"
 					size="default"
 				>
-					<UsernameField id="set-budget-for-username" />
-					{@render budgetField('set-budget-for-budget', '')}
+					<UsernameField id="set-budget-for-username" field={setBudgetByUsername.fields.username} />
+					{@render budgetField('set-budget-for-budget', setBudgetByUsername.fields.budget, '')}
 				</FormDialog>
 			</div>
 		</div>
 
-		<Deferred value={data.members}>
+		<Deferred value={memberSpend()}>
 			{#snippet children(members)}
 				{#if members.length === 0}
 					<Empty.Root class="border border-dashed">
@@ -124,6 +115,7 @@
 						</Table.Header>
 						<Table.Body>
 							{#each members as member (member.memberId)}
+								{@const setBudget = setMemberBudget.for(member.memberId)}
 								<Table.Row>
 									<Table.Cell>
 										<div class="flex flex-col">
@@ -148,24 +140,25 @@
 									<Table.Cell>
 										<div class="flex justify-end gap-2">
 											<FormDialog
-												action="?/set_budget"
+												form={setBudget}
 												label={m.ai_spend_set_budget()}
 												title={m.ai_spend_set_budget_title({ member: member.name })}
 												submit={m.save()}
-												fields={{ member_id: member.memberId }}
+												success={() => m.ai_spend_budget_set()}
 											>
 												{@render budgetField(
 													`set-budget-${member.memberId}`,
+													setBudget.fields.budget,
 													microToUsdInput(BigInt(member.budgetMicroUsd))
 												)}
 											</FormDialog>
 											{#if member.budgetOverridden}
 												<ConfirmForm
-													action="?/clear_budget"
+													form={clearMemberBudget.for(member.memberId)}
 													label={m.ai_spend_clear_budget()}
 													title={m.ai_spend_clear_budget_title({ member: member.name })}
 													description={m.ai_spend_clear_budget_description()}
-													fields={{ member_id: member.memberId }}
+													success={() => m.ai_spend_budget_cleared()}
 												/>
 											{/if}
 										</div>

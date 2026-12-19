@@ -9,10 +9,17 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import {
+		activateSamlCertificate,
+		cancelSamlCertificateRotation,
+		rotateSigningKey,
+		samlCertificates,
+		signingKeys,
+		startSamlCertificateRotation
+	} from '#lib/signing-keys.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
 	const mayWrite = $derived(can(data.abilities, 'connection.signing_keys.write'));
 
@@ -28,24 +35,6 @@
 		retiring: 'outline',
 		retired: 'outline'
 	};
-
-	toastResults(
-		() => form,
-		(result) => {
-			switch (result.done) {
-				case 'rotated':
-					return m.signing_keys_rotated();
-				case 'saml_started':
-					return m.saml_certificates_started();
-				case 'saml_activated':
-					return m.saml_certificates_activated();
-				case 'saml_cancelled':
-					return m.saml_certificates_cancelled();
-				default:
-					return null;
-			}
-		}
-	);
 </script>
 
 <div class="flex flex-col gap-6">
@@ -57,7 +46,8 @@
 		{#if mayWrite}
 			<div class="ms-auto">
 				<ConfirmForm
-					action="?/rotate"
+					form={rotateSigningKey}
+					success={() => m.signing_keys_rotated()}
 					label={m.signing_keys_rotate()}
 					title={m.signing_keys_rotate_title()}
 					description={m.signing_keys_rotate_description()}
@@ -67,7 +57,7 @@
 		{/if}
 	</div>
 
-	<Deferred value={data.keys}>
+	<Deferred value={signingKeys()}>
 		{#snippet children(keys)}
 			{#if keys.length === 0}
 				<Empty.Root class="border border-dashed">
@@ -128,12 +118,13 @@
 				<p class="text-sm text-muted-foreground">{m.saml_certificates_hint()}</p>
 			</div>
 		</div>
-		<Deferred value={data.samlCertificates}>
+		<Deferred value={samlCertificates()}>
 			{#snippet children(certificates)}
 				{#if mayWrite && !certificates.some((certificate) => certificate.state === 'pending')}
 					<div>
 						<ConfirmForm
-							action="?/saml_start"
+							form={startSamlCertificateRotation}
+							success={() => m.saml_certificates_started()}
 							label={m.saml_certificates_start()}
 							title={m.saml_certificates_start_title()}
 							description={m.saml_certificates_start_description()}
@@ -179,16 +170,16 @@
 										{/if}
 										{#if certificate.state === 'pending' && mayWrite}
 											<ConfirmForm
-												action="?/saml_activate"
-												fields={{ id: certificate.id }}
+												form={activateSamlCertificate.for(certificate.id)}
+												success={() => m.saml_certificates_activated()}
 												label={m.saml_certificates_activate()}
 												title={m.saml_certificates_activate_title()}
 												description={m.saml_certificates_activate_description()}
 												variant="default"
 											/>
 											<ConfirmForm
-												action="?/saml_cancel"
-												fields={{ id: certificate.id }}
+												form={cancelSamlCertificateRotation.for(certificate.id)}
+												success={() => m.saml_certificates_cancelled()}
 												label={m.saml_certificates_cancel()}
 												title={m.saml_certificates_cancel_title()}
 												description={m.saml_certificates_cancel_description()}

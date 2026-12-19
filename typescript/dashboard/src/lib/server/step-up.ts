@@ -2,10 +2,9 @@
  * Step-up: an `api` call that needs a recent authentication fails until the
  * member proves who they are again, after which they come back to the page.
  */
-import type { ActionFailure, RequestEvent } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
 import { SignInServiceDefinition } from 'app-protobuf/auth/edge/sign_in';
 import { ClientError, Status } from 'grpc-client';
-import type { FormError } from '#lib/form-error.js';
 import { refused } from '#lib/server/admin.js';
 import { continueFlow, setFlow } from '#lib/server/sign-in.js';
 
@@ -27,16 +26,20 @@ export async function stepUp(event: RequestEvent): Promise<never> {
 	return continueFlow(event, flow, step);
 }
 
-/** As `attempt`, but a missing recent authentication sends the member to prove it, then back here. */
+/**
+ * As `attempt`, but a missing recent authentication sends the member to
+ * prove it, then back here. Call it in a remote form, whose redirect the
+ * page follows; `event` is `getRequestEvent()`.
+ */
 export async function guarded<T>(
 	event: RequestEvent,
 	call: () => Promise<T>,
-	refuse: (e: unknown) => ActionFailure<FormError> = refused
-): Promise<T | ActionFailure<FormError>> {
+	refuse: (e: unknown) => never = refused
+): Promise<T> {
 	try {
 		return await call();
 	} catch (e) {
 		if (needsStepUp(e)) return stepUp(event);
-		return refuse(e);
+		refuse(e);
 	}
 }

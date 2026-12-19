@@ -1,8 +1,8 @@
 /**
  * The admin console's applications, on the web server's side: reading the
  * application form, and the settings a relying party is configured with.
- * Imported by `+page.server.ts` files only (it reads forms with the server's
- * helpers).
+ * Imported by server code only (it reads forms with the server's helpers);
+ * components import its types.
  */
 import {
 	ClientType,
@@ -17,8 +17,7 @@ import {
 	type SamlSettings
 } from 'app-protobuf/connection/api/application';
 import { m } from '#lib/paraglide/messages.js';
-import { optional } from '#lib/server/admin.js';
-import { field } from '#lib/server/sign-in.js';
+import { checked, field, optional, values } from '#lib/server/form.js';
 
 export type ProtocolName = 'oidc' | 'proxy' | 'saml';
 export type ClientTypeName = 'confidential' | 'public';
@@ -99,6 +98,40 @@ export interface ApplicationForm {
 	saml: SamlSettings | undefined;
 }
 
+/**
+ * The fields of the application form, as a remote form submits them: text
+ * fields, the `scopes` checked, and the switches that are on.
+ */
+export type ApplicationFormInput = {
+	protocol: string;
+	name: string;
+	icon_url: string;
+	launch_url: string;
+	hosts: string;
+	entity_id: string;
+	acs_urls: string;
+	name_id_format: string;
+	attributes: string;
+	sp_certificate: string;
+	slo_url: string;
+	slo_binding: string;
+	client_type: string;
+	require_pkce: boolean;
+	redirect_uris: string;
+	post_logout_redirect_uris: string;
+	backchannel_logout_uri: string;
+	scopes: string[];
+	groups_claim: string;
+	roles_claim: string;
+	group_filter: string;
+	profile_in_id_token: boolean;
+	consent_policy: string;
+	access_token_lifetime_secs: string;
+	id_token_lifetime_secs: string;
+	refresh_token_lifetime_secs: string;
+	jwt_access_tokens: boolean;
+};
+
 export type NameIdFormatName = 'persistent' | 'email_address' | 'transient';
 
 /** A SAML service provider as the application form shows it. */
@@ -146,7 +179,7 @@ export function samlFormValues(saml: SamlSettings | undefined): SamlFormValues {
 }
 
 /** The attributes field's lines as the RPCs take them; `null` when a line is not `name source[ uri|basic]`. */
-function samlAttributes(data: FormData): SamlAttribute[] | null {
+function samlAttributes(data: ApplicationFormInput): SamlAttribute[] | null {
 	const attributes: SamlAttribute[] = [];
 	for (const line of lines(data, 'attributes')) {
 		const [name = '', source = '', format, ...rest] = line.split(/\s+/);
@@ -166,7 +199,7 @@ function samlAttributes(data: FormData): SamlAttribute[] | null {
 }
 
 /** The lines of a textarea field, trimmed, without blank ones. */
-function lines(data: FormData, name: string): string[] {
+function lines(data: ApplicationFormInput, name: keyof ApplicationFormInput & string): string[] {
 	return field(data, name)
 		.split(/\r?\n/)
 		.map((line) => line.trim())
@@ -174,7 +207,7 @@ function lines(data: FormData, name: string): string[] {
 }
 
 /** An optional whole number of seconds; `null` when it is not one. */
-function seconds(data: FormData, name: string): number | undefined | null {
+function seconds(data: ApplicationFormInput, name: keyof ApplicationFormInput & string): number | undefined | null {
 	const value = optional(data, name);
 	if (value === undefined) return undefined;
 	const secs = Number(value);
@@ -186,7 +219,7 @@ function seconds(data: FormData, name: string): number | undefined | null {
  * names; `null` when a lifetime is not a whole number of seconds or a SAML
  * attribute line is malformed.
  */
-export function applicationForm(data: FormData): ApplicationForm | null {
+export function applicationForm(data: ApplicationFormInput): ApplicationForm | null {
 	const name = field(data, 'name').trim();
 	const iconUrl = optional(data, 'icon_url');
 	const launchUrl = optional(data, 'launch_url');
@@ -235,7 +268,7 @@ export function applicationForm(data: FormData): ApplicationForm | null {
 	if (accessTokenLifetimeSecs === null || idTokenLifetimeSecs === null || refreshTokenLifetimeSecs === null) {
 		return null;
 	}
-	const scopes = data.getAll('scopes').filter((scope) => typeof scope === 'string');
+	const scopes = values(data, 'scopes');
 	return {
 		name,
 		iconUrl,
@@ -253,9 +286,9 @@ export function applicationForm(data: FormData): ApplicationForm | null {
 			groupsClaim: optional(data, 'groups_claim'),
 			rolesClaim: optional(data, 'roles_claim'),
 			groupFilter: lines(data, 'group_filter'),
-			profileInIdToken: data.get('profile_in_id_token') === 'true',
-			requirePkce: data.get('require_pkce') === 'true',
-			jwtAccessTokens: data.get('jwt_access_tokens') === 'true',
+			profileInIdToken: checked(data, 'profile_in_id_token'),
+			requirePkce: checked(data, 'require_pkce'),
+			jwtAccessTokens: checked(data, 'jwt_access_tokens'),
 			backchannelLogoutUri: optional(data, 'backchannel_logout_uri')
 		},
 		proxy: undefined,

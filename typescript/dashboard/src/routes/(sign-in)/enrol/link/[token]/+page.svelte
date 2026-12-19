@@ -1,12 +1,15 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { startEnrolmentFromLink } from '#lib/enrol.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import type { PageProps } from './$types';
 
-	let { form }: PageProps = $props();
+	// Nothing is loaded: a link previewer opening the page must not use the link up.
+
+	// This page's own instance, dropped when it unmounts: coming back shows none of its old refusals.
+	const start = startEnrolmentFromLink.for('page');
 </script>
 
 <Card.Root>
@@ -15,8 +18,9 @@
 		<Card.Description>{m.enrolment_link_description()}</Card.Description>
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-6">
-		<FormAlert {form} />
-		<form method="POST" action="?/start" use:enhance>
+		<FormAlert issues={start.fields.allIssues()} />
+		<form {...start}>
+			<input {...start.fields.token.as('hidden', page.params.token ?? '')} />
 			<Button type="submit" class="w-full">{m.enrolment_link_continue()}</Button>
 		</form>
 	</Card.Content>

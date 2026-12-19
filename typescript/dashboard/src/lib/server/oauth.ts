@@ -2,13 +2,14 @@
  * The pages of an authorization or logout request, on the web server's
  * side. The request and its rules live in app-server
  * (`proto/connection/edge/authorization.proto`, `logout.proto`): a page
- * renders what it is given, and each action calls one RPC and goes where
+ * renders what it is given, and each form calls one RPC and goes where
  * the answer says.
  */
 import { redirect } from '@sveltejs/kit';
 import { Status } from 'grpc-client';
+import { field } from '#lib/server/form.js';
 import { SIGN_IN_PAGE } from '#lib/server/session.js';
-import { field, statusOf } from '#lib/server/sign-in.js';
+import { statusOf } from '#lib/server/sign-in.js';
 
 export const ERROR_PAGE = '/oauth/error';
 
@@ -23,11 +24,16 @@ export function requestOf(url: URL): string {
 }
 
 /**
- * The request an action is about, from the form's hidden `request` field: a
- * `?/action` URL drops the page's query. Without one, `expired()`.
+ * The request a query is about, its argument: the page's `?request=`.
+ * Without one, `expired()`.
  */
-export async function submittedRequest(request: Request): Promise<string> {
-	return field(await request.formData(), 'request') || expired();
+export function requestArg(request: unknown): string {
+	return (typeof request === 'string' && request) || expired();
+}
+
+/** The request a form is about, from its hidden `request` field. Without one, `expired()`. */
+export function submittedRequest(data: { request: string }): string {
+	return field(data, 'request') || expired();
 }
 
 /** The page that goes on with `request` once the member is signed in. */

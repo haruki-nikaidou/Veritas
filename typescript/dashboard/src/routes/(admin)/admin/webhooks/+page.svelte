@@ -15,18 +15,16 @@
 	import WebhookFormFields from '#lib/components/webhook-form-fields.svelte';
 	import WebhookStateBadge from '#lib/components/webhook-state-badge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { createWebhookEndpoint, webhookEndpoints, webhookEventTypes } from '#lib/webhooks.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
-	const created = $derived(form?.created ?? null);
-
-	// A new endpoint's secret stays on the page: it is shown only once.
-	toastResults(
-		() => form,
-		() => null
-	);
+	const eventTypes = $derived(await webhookEventTypes());
+	// An instance of its own, dropped when the page is left: the new
+	// endpoint's secret stays on the page until then, and is shown only once.
+	const create = createWebhookEndpoint.for('new');
+	const created = $derived(create.result?.created ?? null);
 </script>
 
 <div class="flex flex-col gap-6">
@@ -38,7 +36,7 @@
 		{#if can(data.abilities, 'connection.webhooks.write')}
 			<div class="ms-auto">
 				<FormDialog
-					action="?/create"
+					form={create}
 					label={m.webhooks_create()}
 					title={m.webhooks_create()}
 					description={m.webhooks_create_description()}
@@ -46,7 +44,7 @@
 					variant="default"
 					size="default"
 				>
-					<WebhookFormFields id="create" eventTypes={data.eventTypes} />
+					<WebhookFormFields id="create" fields={create.fields} {eventTypes} />
 				</FormDialog>
 			</div>
 		{/if}
@@ -70,7 +68,7 @@
 		</Alert.Root>
 	{/if}
 
-	<Deferred value={data.endpoints}>
+	<Deferred value={webhookEndpoints()}>
 		{#snippet children(endpoints)}
 			{#if endpoints.length === 0}
 				<Empty.Root class="border border-dashed">

@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { IconAlertCircle } from '@tabler/icons-svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { scanModels, type ModelCandidate } from '#lib/ai-models.remote.js';
+	import { importModels, scanModels, type ModelCandidate } from '#lib/ai-models.remote.js';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -14,28 +13,36 @@
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { formatPrice } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
 	/**
 	 * A button that opens the models provider `providerId` lists, asked of
 	 * the provider as the dialog opens, and adds the checked ones through
-	 * this page's `import_models` action. Each name is led by a prefix, the
-	 * vendor's name unless changed, so a model several providers offer can
-	 * be told apart.
+	 * `importModels`. Each name is led by a prefix, the vendor's name unless
+	 * changed, so a model several providers offer can be told apart.
 	 */
 	let { providerId, vendor }: { providerId: string; vendor: string } = $props();
 
+	const importer = $derived(importModels.for(providerId));
+
 	let open = $state(false);
-	let failure = $state<Record<string, unknown> | null>(null);
+	/** Whether the form was submitted since the dialog opened: only then are its issues this opening's. */
+	let tried = $state(false);
 	let search = $state('');
 	let prefix = $state('');
 	const selected = new SvelteSet<string>();
 
+	toastForm(
+		() => importer,
+		(result) => m.ai_models_imported({ count: result.count }),
+		{ failures: false }
+	);
+
 	/** A fresh dialog: nothing checked, the vendor's prefix. */
 	function reset() {
-		failure = null;
+		tried = false;
 		search = '';
 		prefix = `${vendor}: `;
 		selected.clear();
@@ -70,35 +77,22 @@
 	</Dialog.Trigger>
 	<Dialog.Content class="sm:max-w-3xl">
 		<form
-			method="POST"
-			action={formAction('import_models')}
+			{...importer.enhance(async ({ submit }) => {
+				tried = true;
+				if (await submit()) open = false;
+			})}
 			class="flex min-w-0 flex-col gap-6"
-			use:enhance={() =>
-				async ({ result, update }) => {
-					if (result.type === 'failure') {
-						failure = result.data ?? null;
-						return;
-					}
-					open = false;
-					await update();
-				}}
 		>
 			<Dialog.Header>
 				<Dialog.Title>{m.ai_model_import_title({ provider: vendor })}</Dialog.Title>
 				<Dialog.Description>{m.ai_model_import_description()}</Dialog.Description>
 			</Dialog.Header>
-			<FormAlert form={failure} />
-			<input type="hidden" name="provider_id" value={providerId} />
+			<FormAlert issues={tried ? importer.fields.allIssues() : undefined} />
 			{#each selected as model (model)}
-				<input type="hidden" name="model" value={model} />
+				<input type="hidden" name={importer.fields.models.as('checkbox', model).name} value={model} />
 			{/each}
-			{#await scanModels(providerId)}
-				<div class="flex flex-col gap-2">
-					<Skeleton class="h-9 w-full" />
-					<Skeleton class="h-9 w-full" />
-					<Skeleton class="h-9 w-full" />
-				</div>
-			{:then candidates}
+			<svelte:boundary>
+				{@const candidates = await scanModels(providerId)}
 				{@const shown = candidates.filter((candidate) => matches(candidate, search))}
 				{@const selectable = shown.filter((candidate) => !candidate.added)}
 				{@const checkedCount = selectable.filter((candidate) => selected.has(candidate.model)).length}
@@ -108,7 +102,7 @@
 						<Field.FieldLabel for="{id}-prefix">{m.ai_model_import_prefix()}</Field.FieldLabel>
 						<Input
 							id="{id}-prefix"
-							name="display_name_prefix"
+							name={importer.fields.display_name_prefix.as('text').name}
 							autocomplete="off"
 							spellcheck="false"
 							bind:value={prefix}
@@ -121,7 +115,7 @@
 						</Field.FieldDescription>
 					</Field.Field>
 					<Field.Field orientation="horizontal">
-						<Switch id="{id}-enabled" name="enabled" checked />
+						<Switch id="{id}-enabled" name={importer.fields.enabled.as('checkbox').name} checked />
 						<Field.FieldContent>
 							<Field.FieldLabel for="{id}-enabled">{m.ai_model_import_enabled()}</Field.FieldLabel>
 							<Field.FieldDescription>{m.ai_model_import_enabled_hint()}</Field.FieldDescription>
@@ -211,12 +205,22 @@
 						<Field.FieldDescription>{m.ai_model_price_hint()}</Field.FieldDescription>
 					{/if}
 				</Field.FieldGroup>
-			{:catch}
-				<Alert.Root variant="destructive">
-					<IconAlertCircle />
-					<Alert.Description>{m.ai_model_scan_failed()}</Alert.Description>
-				</Alert.Root>
-			{/await}
+
+				{#snippet pending()}
+					<div class="flex flex-col gap-2">
+						<Skeleton class="h-9 w-full" />
+						<Skeleton class="h-9 w-full" />
+						<Skeleton class="h-9 w-full" />
+					</div>
+				{/snippet}
+
+				{#snippet failed()}
+					<Alert.Root variant="destructive">
+						<IconAlertCircle />
+						<Alert.Description>{m.ai_model_scan_failed()}</Alert.Description>
+					</Alert.Root>
+				{/snippet}
+			</svelte:boundary>
 			<Dialog.Footer>
 				<Button type="submit" disabled={selected.size === 0}>
 					{m.ai_model_import_submit({ count: selected.size })}

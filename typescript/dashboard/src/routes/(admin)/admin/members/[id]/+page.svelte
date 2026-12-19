@@ -15,23 +15,25 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import {
+		issueEnrolmentLink,
+		memberAccess,
+		memberDetails,
+		reinstateMember,
+		revokeMemberSessions,
+		suspendMember
+	} from '#lib/members.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data, params }: PageProps = $props();
 
-	const member = $derived(data.member);
+	const member = $derived(await memberDetails(params.id));
 	const mayWrite = $derived(can(data.abilities, 'membership.members.write'));
 	const mayRevoke = $derived(can(data.abilities, 'auth.sessions.write'));
 	const mayLink = $derived(can(data.abilities, 'auth.enrolment_links.write'));
-	const issued = $derived(form && 'link' in form && form.link ? { link: form.link, expiresAt: form.expiresAt } : null);
-
-	// The enrolment link stays below until the next result: it is shown only once.
-	toastResults(
-		() => form,
-		(result) => (result.revoked !== undefined ? m.member_sessions_revoked({ count: result.revoked }) : null)
-	);
+	/** The enrolment link stays below until the next result: it is shown only once. */
+	let issued = $state<{ link: string; expiresAt: Date | null } | null>(null);
 </script>
 
 <div class="flex flex-col gap-8">
@@ -42,35 +44,39 @@
 		<div class="ms-auto flex gap-2">
 			{#if mayWrite && member.state === 'active'}
 				<ConfirmForm
-					action="?/suspend"
+					form={suspendMember.for(member.id)}
 					label={m.member_suspend()}
 					title={m.member_suspend_title({ name: member.name })}
 					description={m.member_suspend_description()}
+					success={() => ((issued = null), null)}
 				/>
 			{:else if mayWrite && member.state === 'suspended'}
 				<ConfirmForm
-					action="?/reinstate"
+					form={reinstateMember.for(member.id)}
 					label={m.member_reinstate()}
 					title={m.member_reinstate_title({ name: member.name })}
 					description={m.member_reinstate_description()}
+					success={() => ((issued = null), null)}
 					variant="outline"
 				/>
 			{/if}
 			{#if mayLink && member.state === 'invited'}
 				<ConfirmForm
-					action="?/enrolment_link"
+					form={issueEnrolmentLink.for(member.id)}
 					label={m.member_enrolment_link()}
 					title={m.member_enrolment_link_title({ name: member.name })}
 					description={m.member_enrolment_link_description()}
+					success={(result) => ((issued = result), null)}
 					variant="default"
 				/>
 			{/if}
 			{#if mayRevoke}
 				<ConfirmForm
-					action="?/revoke_sessions"
+					form={revokeMemberSessions.for(member.id)}
 					label={m.member_revoke_sessions()}
 					title={m.member_revoke_sessions_title({ name: member.name })}
 					description={m.member_revoke_sessions_description()}
+					success={(result) => ((issued = null), m.member_sessions_revoked({ count: result.revoked }))}
 				/>
 			{/if}
 		</div>
@@ -127,7 +133,7 @@
 		</Card.Content>
 	</Card.Root>
 
-	<Deferred value={data.access} rows={4}>
+	<Deferred value={memberAccess(params.id)} rows={4}>
 		{#snippet children({ memberships, organizationGrants, groupGrants })}
 			{#if memberships !== null}
 				<section class="flex flex-col gap-3">

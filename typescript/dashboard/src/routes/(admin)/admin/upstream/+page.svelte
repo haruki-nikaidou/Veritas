@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { RemoteFormField } from '$app/server';
 	import { IconCloudLock } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
@@ -16,28 +17,30 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import {
+		createUpstreamProvider,
+		deleteUpstreamProvider,
+		updateUpstreamProvider,
+		upstreamProviders,
+		upstreamRedirectUri
+	} from '#lib/upstream.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
+	const redirectUri = $derived(await upstreamRedirectUri());
 	const mayWrite = $derived(can(data.abilities, 'auth.upstream_providers.write'));
 
-	toastResults(
-		() => form,
-		(result) => {
-			switch (result.done) {
-				case 'created':
-					return m.upstream_created();
-				case 'updated':
-					return m.upstream_updated();
-				case 'deleted':
-					return m.upstream_deleted();
-			}
-		}
-	);
+	/** The fields a provider's forms share. */
+	interface ProviderFields {
+		display_name: RemoteFormField<string>;
+		client_id: RemoteFormField<string>;
+		_client_secret: RemoteFormField<string>;
+		link_by_verified_email: RemoteFormField<boolean>;
+		enabled: RemoteFormField<boolean>;
+	}
 
-	function kindLabel(kind: Awaited<typeof data.providers>[number]['kind']): string {
+	function kindLabel(kind: Awaited<ReturnType<typeof upstreamProviders>>[number]['kind']): string {
 		switch (kind) {
 			case 'oidc':
 				return m.upstream_kind_oidc();
@@ -55,23 +58,23 @@
 
 {#snippet commonFields(
 	id: string,
+	fields: ProviderFields,
 	provider?: { displayName: string; clientId: string; linkByVerifiedEmail: boolean; enabled: boolean }
 )}
 	<Field.Field>
 		<Field.FieldLabel for="{id}-display-name">{m.upstream_display_name()}</Field.FieldLabel>
-		<Input id="{id}-display-name" name="display_name" value={provider?.displayName ?? ''} required />
+		<Input id="{id}-display-name" {...fields.display_name.as('text', provider?.displayName ?? '')} required />
 		<Field.FieldDescription>{m.upstream_display_name_hint()}</Field.FieldDescription>
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="{id}-client-id">{m.upstream_client_id()}</Field.FieldLabel>
-		<Input id="{id}-client-id" name="client_id" value={provider?.clientId ?? ''} autocomplete="off" required />
+		<Input id="{id}-client-id" {...fields.client_id.as('text', provider?.clientId ?? '')} autocomplete="off" required />
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="{id}-client-secret">{m.upstream_client_secret()}</Field.FieldLabel>
 		<Input
 			id="{id}-client-secret"
-			name="client_secret"
-			type="password"
+			{...fields._client_secret.as('password')}
 			autocomplete="off"
 			required={provider === undefined}
 		/>
@@ -82,7 +85,7 @@
 	<Field.Field orientation="horizontal">
 		<Checkbox
 			id="{id}-link-by-email"
-			name="link_by_verified_email"
+			name={fields.link_by_verified_email.as('checkbox').name}
 			checked={provider?.linkByVerifiedEmail ?? false}
 		/>
 		<Field.FieldContent>
@@ -91,7 +94,7 @@
 		</Field.FieldContent>
 	</Field.Field>
 	<Field.Field orientation="horizontal">
-		<Switch id="{id}-enabled" name="enabled" checked={provider?.enabled ?? true} />
+		<Switch id="{id}-enabled" name={fields.enabled.as('checkbox').name} checked={provider?.enabled ?? true} />
 		<Field.FieldContent>
 			<Field.FieldLabel for="{id}-enabled">{m.upstream_enabled()}</Field.FieldLabel>
 			<Field.FieldDescription>{m.upstream_enabled_hint()}</Field.FieldDescription>
@@ -108,7 +111,8 @@
 		{#if mayWrite}
 			<div class="ms-auto">
 				<FormDialog
-					action="?/create"
+					form={createUpstreamProvider}
+					success={() => m.upstream_created()}
 					label={m.upstream_create()}
 					title={m.upstream_create()}
 					submit={m.upstream_create_submit()}
@@ -119,7 +123,7 @@
 						<Field.FieldLabel for="create-kind">{m.upstream_kind()}</Field.FieldLabel>
 						<FormSelect
 							id="create-kind"
-							name="kind"
+							name={createUpstreamProvider.fields.kind.as('text').name}
 							value="oidc"
 							items={[
 								{ value: 'oidc', label: m.upstream_kind_oidc() },
@@ -131,29 +135,29 @@
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="create-issuer">{m.upstream_issuer()}</Field.FieldLabel>
-						<Input id="create-issuer" name="issuer" type="url" placeholder="https://" />
+						<Input id="create-issuer" {...createUpstreamProvider.fields.issuer.as('url')} placeholder="https://" />
 						<Field.FieldDescription>{m.upstream_issuer_hint()}</Field.FieldDescription>
 					</Field.Field>
-					{@render commonFields('create')}
+					{@render commonFields('create', createUpstreamProvider.fields)}
 				</FormDialog>
 			</div>
 		{/if}
 	</div>
 
-	{#if data.redirectUri !== null}
+	{#if redirectUri !== null}
 		<Alert.Root>
 			<Alert.Title>{m.upstream_redirect_uri()}</Alert.Title>
 			<Alert.Description class="flex flex-col gap-3">
 				<p>{m.upstream_redirect_uri_hint()}</p>
 				<div class="flex w-full gap-2">
-					<Input value={data.redirectUri} readonly aria-label={m.upstream_redirect_uri()} />
-					<CopyButton value={data.redirectUri} />
+					<Input value={redirectUri} readonly aria-label={m.upstream_redirect_uri()} />
+					<CopyButton value={redirectUri} />
 				</div>
 			</Alert.Description>
 		</Alert.Root>
 	{/if}
 
-	<Deferred value={data.providers}>
+	<Deferred value={upstreamProviders()}>
 		{#snippet children(providers)}
 			{#if providers.length === 0}
 				<Empty.Root class="border border-dashed">
@@ -176,6 +180,7 @@
 					</Table.Header>
 					<Table.Body>
 						{#each providers as provider (provider.id)}
+							{@const update = updateUpstreamProvider.for(provider.id)}
 							<Table.Row>
 								<Table.Cell class="font-medium">{provider.displayName}</Table.Cell>
 								<Table.Cell>
@@ -206,20 +211,20 @@
 									<Table.Cell>
 										<div class="flex justify-end gap-2">
 											<FormDialog
-												action="?/update"
+												form={update}
 												label={m.upstream_edit()}
 												title={m.upstream_edit_title({ provider: provider.displayName })}
 												submit={m.save()}
-												fields={{ id: provider.id }}
+												success={() => m.upstream_updated()}
 											>
-												{@render commonFields(`edit-${provider.id}`, provider)}
+												{@render commonFields(`edit-${provider.id}`, update.fields, provider)}
 											</FormDialog>
 											<ConfirmForm
-												action="?/delete"
+												form={deleteUpstreamProvider.for(provider.id)}
 												label={m.upstream_delete()}
 												title={m.upstream_delete_title({ provider: provider.displayName })}
 												description={m.upstream_delete_description()}
-												fields={{ id: provider.id }}
+												success={() => m.upstream_deleted()}
 											/>
 										</div>
 									</Table.Cell>

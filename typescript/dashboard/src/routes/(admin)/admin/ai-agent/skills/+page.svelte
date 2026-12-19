@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { IconBook } from '@tabler/icons-svelte';
+	import { aiSkills, deleteSkill } from '#lib/ai-skills.remote.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -8,15 +9,6 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
-
-	let { data, form }: PageProps = $props();
-
-	toastResults(
-		() => form,
-		(result) => (result.done === 'skill_deleted' ? m.ai_skill_deleted() : null)
-	);
 </script>
 
 <div class="flex flex-col gap-6">
@@ -30,7 +22,7 @@
 		</div>
 	</div>
 
-	<Deferred value={data.skills}>
+	<Deferred value={aiSkills()}>
 		{#snippet children(skills)}
 			{#if skills.length === 0}
 				<Empty.Root class="border border-dashed">
@@ -68,11 +60,11 @@
 									<div class="flex justify-end gap-2">
 										<Button {href} variant="outline" size="sm">{m.upstream_edit()}</Button>
 										<ConfirmForm
-											action="?/delete"
+											form={deleteSkill.for(skill.id)}
 											label={m.upstream_delete()}
 											title={m.ai_skill_delete_title({ skill: skill.name })}
 											description={m.ai_skill_delete_description()}
-											fields={{ id: skill.id }}
+											success={() => m.ai_skill_deleted()}
 										/>
 									</div>
 								</Table.Cell>

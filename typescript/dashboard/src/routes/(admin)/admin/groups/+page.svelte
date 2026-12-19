@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { IconHierarchy2 } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import Deferred from '#lib/components/deferred.svelte';
@@ -8,6 +9,7 @@
 	import GroupTreeNode from '#lib/components/group-tree-node.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import * as Empty from '#lib/components/ui/empty/index.js';
+	import { createGroup, groupChildren } from '#lib/groups.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -20,20 +22,21 @@
 		{#if can(data.abilities, 'membership.groups.write')}
 			<div class="ms-auto">
 				<FormDialog
-					action="?/create"
+					form={createGroup}
 					label={m.group_create()}
 					title={m.group_create()}
 					description={m.group_create_top_description()}
 					submit={m.group_create()}
 					variant="default"
 				>
-					<GroupFormFields id="create" />
+					<GroupFormFields id="create" fields={createGroup.fields} />
 				</FormDialog>
 			</div>
 		{/if}
 	</div>
 
-	<Deferred value={data.roots}>
+	<!-- The top of the tree of groups the member may read; the tree opens from there. -->
+	<Deferred value={groupChildren({ parentId: null, pageToken: page.url.searchParams.get('page') ?? '' })}>
 		{#snippet children(roots)}
 			{#if roots.groups.length === 0}
 				<Empty.Root class="border border-dashed">

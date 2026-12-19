@@ -2,16 +2,15 @@
  * The admin console's pages, on the web server's side: thin adapters over
  * the `api` RPCs, which check every permission themselves.
  */
-import { error, fail, type ActionFailure } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import type { Subject, Window, PageRequest } from 'app-protobuf/membership/api/common';
 import { GroupServiceDefinition } from 'app-protobuf/membership/api/group';
 import { MemberServiceDefinition, MemberState, type Member } from 'app-protobuf/membership/api/member';
 import { ServiceAccountServiceDefinition, type ServiceAccount } from 'app-protobuf/membership/api/service_account';
 import { ClientError, Status, httpStatus, type Clients } from 'grpc-client';
 import type { MemberStateName, SubjectView } from '#lib/admin.js';
-import type { FormError } from '#lib/form-error.js';
 import { m } from '#lib/paraglide/messages.js';
-import { field } from '#lib/server/sign-in.js';
+import { field, refuse } from '#lib/server/form.js';
 import { STEP_UP_REQUIRED } from '#lib/server/step-up.js';
 
 /** Rows per page of a list. */
@@ -53,66 +52,61 @@ export async function allowed<T>(call: Promise<T>): Promise<T | null> {
 }
 
 /**
- * The failure an action shows for a call app-server refused; anything else
- * is the request's. app-server's messages are for developers, and
+ * Refuse a form for a call app-server refused; anything else is the
+ * request's. app-server's messages are for developers, and
  * INVALID_ARGUMENT means a bad value as often as a state that forbids the
  * change (a group that still has subgroups), so the page explains both.
  */
-export function refused(e: unknown): ActionFailure<FormError> {
+export function refused(e: unknown): never {
 	if (!(e instanceof ClientError)) throw e;
 	switch (e.code) {
 		case Status.PERMISSION_DENIED:
-			return fail(403, { error: 'denied' });
+			refuse({ error: 'denied' });
 		case Status.NOT_FOUND:
-			return fail(404, { error: 'not_found' });
+			refuse({ error: 'not_found' });
 		case Status.INVALID_ARGUMENT:
 		case Status.FAILED_PRECONDITION:
 		case Status.ALREADY_EXISTS:
 		case Status.ABORTED:
-			return fail(409, { error: 'conflict' });
+			refuse({ error: 'conflict' });
 		case Status.RESOURCE_EXHAUSTED:
-			return fail(429, { error: 'rate_limited' });
+			refuse({ error: 'rate_limited' });
 		default:
 			throw e;
 	}
 }
 
-/** Run an action's call; what app-server refuses is the action's failure. */
-export async function attempt<T>(call: () => Promise<T>): Promise<T | ActionFailure<FormError>> {
+/** Run a form's call; what app-server refuses refuses the form. */
+export async function attempt<T>(call: () => Promise<T>): Promise<T> {
 	try {
 		return await call();
 	} catch (e) {
-		return refused(e);
+		refused(e);
 	}
 }
 
-/** The failure of a form app-server refused, where INVALID_ARGUMENT is a bad value. */
-export function refusedForm(e: unknown): ActionFailure<FormError> {
-	if (e instanceof ClientError && e.code === Status.INVALID_ARGUMENT) return fail(400, { error: 'invalid' });
-	return refused(e);
+/** Refuse a form app-server refused, where INVALID_ARGUMENT is a bad value. */
+export function refusedForm(e: unknown): never {
+	if (e instanceof ClientError && e.code === Status.INVALID_ARGUMENT) refuse({ error: 'invalid' });
+	refused(e);
 }
 
 /**
- * The failure of removing a way to sign in: FAILED_PRECONDITION (other than
- * a missing step-up) means it is the member's last one.
+ * Refuse removing a way to sign in: FAILED_PRECONDITION (other than a
+ * missing step-up) means it is the member's last one.
  */
-export function lastMethod(e: unknown): ActionFailure<FormError> {
+export function lastMethod(e: unknown): never {
 	if (e instanceof ClientError && e.code === Status.FAILED_PRECONDITION && e.details !== STEP_UP_REQUIRED) {
-		return fail(409, { error: 'last_method' });
+		refuse({ error: 'last_method' });
 	}
-	return refused(e);
-}
-
-/** A form's optional text field: `undefined` when empty. */
-export function optional(data: FormData, name: string): string | undefined {
-	return field(data, name).trim() || undefined;
+	refused(e);
 }
 
 /**
  * The date of a form's `datetime-local` field `name`, entered in UTC:
  * `undefined` when empty, `null` when not a date.
  */
-export function dateOf(data: FormData, name: string): Date | undefined | null {
+export function dateOf(data: Record<string, unknown>, name: string): Date | undefined | null {
 	const value = field(data, name);
 	if (value === '') return undefined;
 	const date = new Date(`${value}Z`);
@@ -123,18 +117,18 @@ export function dateOf(data: FormData, name: string): Date | undefined | null {
  * The validity window of a form's `valid_from` and `valid_until` (empty is
  * open); `null` when one is not a date.
  */
-export function windowOf(data: FormData): Window | null {
+export function windowOf(data: Record<string, unknown>): Window | null {
 	const validFrom = dateOf(data, 'valid_from');
 	const validUntil = dateOf(data, 'valid_until');
 	if (validFrom === null || validUntil === null) return null;
 	return { validFrom, validUntil };
 }
 
-/** The failure of a form whose dates are not dates. */
-export const BAD_WINDOW = () => fail(400, { error: 'invalid' } satisfies FormError);
+/** Refuse a form whose dates are not dates. */
+export const BAD_WINDOW = (): never => refuse({ error: 'invalid' });
 
 /** The subject a form's hidden `subject_kind` and `subject_id` name. */
-export function subjectOf(data: FormData): Subject {
+export function subjectOf(data: Record<string, unknown>): Subject {
 	const id = field(data, 'subject_id');
 	return field(data, 'subject_kind') === 'service_account' ? { serviceAccountId: id } : { memberId: id };
 }
@@ -174,8 +168,8 @@ export async function memberByUsername(grpc: Clients, username: string): Promise
 	return members.find((member) => member.username?.toLowerCase() === wanted) ?? null;
 }
 
-/** The failure of a form naming no member. */
-export const NO_SUCH_MEMBER = () => fail(404, { error: 'no_such_member' } satisfies FormError);
+/** Refuse a form naming no member. */
+export const NO_SUCH_MEMBER = (): never => refuse({ error: 'no_such_member' });
 
 /**
  * The service account named `username`, found through ListServiceAccounts,
@@ -190,8 +184,8 @@ export async function serviceAccountByUsername(grpc: Clients, username: string):
 	return serviceAccounts.find((account) => account.username.toLowerCase() === wanted) ?? null;
 }
 
-/** The failure of a form naming no service account. */
-export const NO_SUCH_SERVICE_ACCOUNT = () => fail(404, { error: 'no_such_service_account' } satisfies FormError);
+/** Refuse a form naming no service account. */
+export const NO_SUCH_SERVICE_ACCOUNT = (): never => refuse({ error: 'no_such_service_account' });
 
 /**
  * Look up the name of each of `ids` with `get`; an ID the member may not

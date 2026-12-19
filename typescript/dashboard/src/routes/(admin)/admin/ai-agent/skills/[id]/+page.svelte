@@ -1,24 +1,25 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatDate } from '#lib/admin.js';
+	import { aiSkill, deleteOpenSkill, updateSkill } from '#lib/ai-skills.remote.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import SkillFormFields from '#lib/components/skill-form-fields.svelte';
 	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { params }: PageProps = $props();
 
-	const skill = $derived(data.skill);
+	const skill = $derived(await aiSkill(params.id));
+	const save = $derived(updateSkill.for(skill.id));
 
-	toastResults(
-		() => form,
-		(result) => (result.done === 'saved' ? m.ai_skill_updated() : null)
+	toastForm(
+		() => save,
+		() => m.ai_skill_updated()
 	);
 </script>
 
@@ -44,7 +45,7 @@
 		</div>
 		<div class="ms-auto">
 			<ConfirmForm
-				action="?/delete"
+				form={deleteOpenSkill.for(skill.id)}
 				label={m.upstream_delete()}
 				title={m.ai_skill_delete_title({ skill: skill.name })}
 				description={m.ai_skill_delete_description()}
@@ -52,9 +53,9 @@
 		</div>
 	</div>
 
-	<form method="POST" action={formAction('update')} use:enhance={() => ({ update }) => update({ reset: false })}>
+	<form {...save.enhance(keepValues)}>
 		<Field.FieldGroup>
-			<SkillFormFields id="skill" {skill} />
+			<SkillFormFields id="skill" fields={save.fields} {skill} />
 			<Button type="submit" class="self-start">{m.save()}</Button>
 		</Field.FieldGroup>
 	</form>

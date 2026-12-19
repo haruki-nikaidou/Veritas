@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import UpstreamButtons from '#lib/components/upstream-buttons.svelte';
@@ -7,40 +6,63 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import type { FormError } from '#lib/form-error.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { alertIssues } from '#lib/passkey.js';
+	import {
+		checkEmailCode,
+		checkPassword,
+		continueUpstream,
+		finishPasskeySignIn,
+		passkeySignInOptions,
+		requestEmailCode
+	} from '#lib/sign-in.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
-	let clientError = $state<FormError | null>(null);
+	let { data }: PageProps = $props();
+
+	// This page's own instances, dropped when it unmounts: coming back shows none of their old refusals.
+	const password = checkPassword.for('page');
+	const emailCode = checkEmailCode.for('page');
+	const requestCode = requestEmailCode.for('page');
+	const upstream = continueUpstream.for('page');
+
+	let ceremonyError = $state<string | null>(null);
+	/** The form submitted last on this page. */
+	let submitted = $state<EventTarget | null>(null);
+	const issues = $derived(alertIssues(ceremonyError, [password, emailCode, requestCode, upstream], submitted));
 
 	/** One section per method, in the configured order; a mailed code and a link share one. */
 	const sections = $derived([
 		...new Set(data.methods.map((method) => (method === 'magic_link' ? 'email_code' : method)))
 	]);
-	const codeSent = $derived(form !== null && form !== undefined && 'codeSent' in form);
+	const codeSent = $derived(requestCode.result !== undefined);
 </script>
 
 <Card.Root>
 	<Card.Header>
 		<Card.Title><h1>{m.method_title()}</h1></Card.Title>
 	</Card.Header>
-	<Card.Content class="flex flex-col gap-6" onsubmitcapture={() => (clientError = null)}>
-		<FormAlert form={clientError ?? form} />
+	<Card.Content
+		class="flex flex-col gap-6"
+		onsubmitcapture={(event) => {
+			ceremonyError = null;
+			submitted = event.target;
+		}}
+	>
+		<FormAlert {issues} />
 		{#each sections as section, index (section)}
 			{#if index > 0}
 				<Field.FieldSeparator>{m.sign_in_or()}</Field.FieldSeparator>
 			{/if}
 			{#if section === 'password'}
-				<form method="POST" action="?/password" use:enhance>
+				<form {...password}>
 					<Field.FieldGroup>
 						<Field.Field>
 							<Field.FieldLabel for="password">{m.method_password()}</Field.FieldLabel>
 							<!-- svelte-ignore a11y_autofocus -->
 							<Input
 								id="password"
-								name="password"
-								type="password"
+								{...password.fields._password.as('password')}
 								autocomplete="current-password"
 								required
 								autofocus={index === 0}
@@ -50,18 +72,24 @@
 					</Field.FieldGroup>
 				</form>
 			{:else if section === 'passkey'}
-				<PasskeyButton mode="sign-in" label={m.passkey_sign_in()} onerror={(e) => (clientError = e)} />
+				<PasskeyButton
+					mode="sign-in"
+					label={m.passkey_sign_in()}
+					begin={passkeySignInOptions}
+					finish={finishPasskeySignIn}
+					onerror={(message) => (ceremonyError = message)}
+				/>
 			{:else if section === 'email_code'}
 				{#if codeSent}
 					{#if data.methods.includes('email_code')}
-						<form method="POST" action="?/emailCode" use:enhance>
+						<form {...emailCode}>
 							<Field.FieldGroup>
 								<Field.Field>
 									<Field.FieldLabel for="code">{m.method_email_code()}</Field.FieldLabel>
 									<!-- svelte-ignore a11y_autofocus -->
 									<Input
 										id="code"
-										name="code"
+										{...emailCode.fields.code.as('text')}
 										inputmode="numeric"
 										autocomplete="one-time-code"
 										required
@@ -77,13 +105,13 @@
 						<p class="text-sm text-muted-foreground">{m.method_link_sent()}</p>
 					{/if}
 				{/if}
-				<form method="POST" action="?/requestCode" use:enhance>
+				<form {...requestCode}>
 					<Button type="submit" variant="outline" class="w-full">
 						{codeSent ? m.method_email_again() : m.method_email_me()}
 					</Button>
 				</form>
 			{:else if section === 'upstream'}
-				<UpstreamButtons providers={data.providers} />
+				<UpstreamButtons providers={data.providers} form={upstream} provider={upstream.fields.provider} />
 			{/if}
 		{/each}
 	</Card.Content>

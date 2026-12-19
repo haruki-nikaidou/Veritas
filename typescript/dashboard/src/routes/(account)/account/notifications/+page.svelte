@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { untrack } from 'svelte';
+	import { page } from '$app/state';
 	import { IconBell } from '@tabler/icons-svelte';
 	import { formatDate } from '#lib/admin.js';
 	import Deferred from '#lib/components/deferred.svelte';
@@ -11,20 +12,22 @@
 	import * as Item from '#lib/components/ui/item/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formAction } from '#lib/form-action.js';
+	import { inbox, markAllRead, markRead, preferences, setPreference } from '#lib/notifications.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
+	const settings = $derived(await preferences());
 
-	toastResults(
-		() => form,
-		(result) => {
-			if ('marked' in result) return m.notifications_marked({ count: result.marked ?? 0 });
-			return result.done === 'saved' ? m.notifications_saved() : null;
-		}
-	);
+	/** The key of a preference's form: `setPreference.for(key)`. */
+	const keyOf = ({ category, channel }: { category: string; channel: string }) => `${category}:${channel}`;
+
+	toastForm(() => markAllRead, (result) => m.notifications_marked({ count: result.marked ?? 0 }));
+	toastForm(() => markRead, () => null);
+	// One form per preference; the kinds of notice and channels are app-server's, fixed while the page is open.
+	for (const preference of untrack(() => settings)) {
+		toastForm(() => setPreference.for(keyOf(preference)), () => m.notifications_saved());
+	}
 
 	const CATEGORY_LABELS = {
 		security: m.notifications_category_security,
@@ -49,7 +52,7 @@
 
 	<section class="flex flex-col gap-4">
 		<h2 class="text-xl font-semibold">{m.notifications_inbox()}</h2>
-		<Deferred value={data.inbox}>
+		<Deferred value={inbox(page.url.searchParams.get('page') ?? '')}>
 			{#snippet skeleton()}
 				<div class="flex flex-col gap-2.5">
 					{#each { length: 4 }, row (row)}
@@ -67,7 +70,7 @@
 					</Empty.Root>
 				{:else}
 					{#if items.some((item) => item.unread)}
-						<form method="POST" action={formAction('read_all')} use:enhance class="self-end">
+						<form {...markAllRead} class="self-end">
 							<Button type="submit" variant="outline" size="sm">{m.notifications_mark_all_read()}</Button>
 						</form>
 					{/if}
@@ -89,10 +92,14 @@
 								</Item.Content>
 								{#if item.unread}
 									<Item.Actions>
-										<form method="POST" action={formAction('read')} use:enhance>
-											<input type="hidden" name="item_id" value={item.id} />
-											<Button type="submit" variant="ghost" size="sm">{m.notifications_mark_read()}</Button>
-										</form>
+										<Button
+											form="mark-read"
+											{...markRead.fields.item_id.as('submit', item.id)}
+											variant="ghost"
+											size="sm"
+										>
+											{m.notifications_mark_read()}
+										</Button>
 									</Item.Actions>
 								{/if}
 							</Item.Root>
@@ -102,6 +109,7 @@
 				<Pager next={nextPage} />
 			{/snippet}
 		</Deferred>
+		<form id="mark-read" {...markRead}></form>
 	</section>
 
 	<section class="flex flex-col gap-4">
@@ -118,20 +126,14 @@
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
-				{#each data.preferences as preference (`${preference.category}/${preference.channel}`)}
+				{#each settings as preference (keyOf(preference))}
 					{@const id = `preference-${preference.category}-${preference.channel}`}
+					{@const save = setPreference.for(keyOf(preference))}
 					<Table.Row>
 						<Table.Cell class="font-medium">{CATEGORY_LABELS[preference.category]()}</Table.Cell>
 						<Table.Cell>{channelLabel(preference.channel)}</Table.Cell>
 						<Table.Cell>
-							<form
-								method="POST"
-								action={formAction('preference')}
-								use:enhance={() =>
-									({ update }) =>
-										update({ reset: false })}
-								class="flex items-center gap-2"
-							>
+							<form {...save.enhance(keepValues)} class="flex items-center gap-2">
 								<label for={id} class="sr-only">
 									{m.notifications_setting_label({
 										category: CATEGORY_LABELS[preference.category](),
@@ -140,7 +142,7 @@
 								</label>
 								<FormSelect
 									{id}
-									name="setting"
+									name={save.fields.setting.as('text').name}
 									value={preference.setting}
 									items={[
 										{ value: 'default', label: m.notifications_default() },

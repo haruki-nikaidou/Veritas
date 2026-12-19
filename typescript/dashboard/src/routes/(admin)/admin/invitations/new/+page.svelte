@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import type { RemoteFormField } from '$app/server';
+	import { page } from '$app/state';
 	import { dateInputValue, formatDate } from '#lib/admin.js';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import DateTimePicker from '#lib/components/date-time-picker.svelte';
@@ -9,26 +10,32 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { formAction } from '#lib/form-action.js';
+	import {
+		createIndividualInvitation,
+		createPublicInvitation,
+		invitationDefaults
+	} from '#lib/invitations.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
+	const defaults = $derived(await invitationDefaults(page.url.searchParams.get('group')));
 
-	const created = $derived(form?.link && form.expiresAt ? { link: form.link, expiresAt: form.expiresAt } : null);
+	/** The last invitation either form created. */
+	let created = $state<{ link: string; expiresAt: Date } | null>(null);
 
 	// The new link shows below, to copy before it is gone.
-	toastResults(
-		() => form,
-		() => null
-	);
+	function show(result: { link: string; expiresAt: Date }) {
+		created = result;
+		return null;
+	}
+	toastForm(() => createIndividualInvitation, show);
+	toastForm(() => createPublicInvitation, show);
 </script>
 
-{#snippet expiry(id: string)}
+{#snippet expiry(id: string, field: RemoteFormField<string>)}
 	<Field.Field>
 		<Field.FieldLabel for={id}>{m.invitation_expiry()}</Field.FieldLabel>
-		<DateTimePicker {id} name="expires_at" value={dateInputValue(data.defaultExpiry)} required />
+		<DateTimePicker {id} name={field.as('text').name} value={dateInputValue(defaults.defaultExpiry)} required />
 		<Field.FieldDescription>{m.date_hint()}</Field.FieldDescription>
 	</Field.Field>
 {/snippet}
@@ -56,23 +63,29 @@
 				<Card.Description>{m.invitation_individual_description()}</Card.Description>
 			</Card.Header>
 			<Card.Content>
-				<form method="POST" action={formAction('individual')} use:enhance>
+				<form {...createIndividualInvitation}>
 					<Field.FieldGroup>
 						<Field.Field>
 							<Field.FieldLabel for="email">{m.invitation_email()}</Field.FieldLabel>
-							<Input id="email" name="email" type="email" autocomplete="off" />
+							<Input id="email" {...createIndividualInvitation.fields.email.as('email')} autocomplete="off" />
 							<Field.FieldDescription>{m.invitation_email_hint()}</Field.FieldDescription>
 						</Field.Field>
 						<Field.Field>
 							<Field.FieldLabel for="username">{m.members_username()}</Field.FieldLabel>
-							<Input id="username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" />
+							<Input
+								id="username"
+								{...createIndividualInvitation.fields.username.as('text')}
+								autocomplete="off"
+								autocapitalize="none"
+								spellcheck="false"
+							/>
 							<Field.FieldDescription>{m.invitation_username_hint()}</Field.FieldDescription>
 						</Field.Field>
 						<Field.Field>
 							<Field.FieldLabel for="display_name">{m.member_display_name()}</Field.FieldLabel>
-							<Input id="display_name" name="display_name" autocomplete="off" />
+							<Input id="display_name" {...createIndividualInvitation.fields.display_name.as('text')} autocomplete="off" />
 						</Field.Field>
-						{@render expiry('individual-expires')}
+						{@render expiry('individual-expires', createIndividualInvitation.fields.expires_at)}
 						<Button type="submit" class="self-start">{m.invitation_create()}</Button>
 					</Field.FieldGroup>
 				</form>
@@ -85,15 +98,19 @@
 				<Card.Description>{m.invitation_public_description()}</Card.Description>
 			</Card.Header>
 			<Card.Content>
-				<form method="POST" action={formAction('public')} use:enhance>
+				<form {...createPublicInvitation}>
 					<Field.FieldGroup>
-						<GroupField name="group_id" label={m.grant_group()} group={data.group} />
+						<GroupField
+							name={createPublicInvitation.fields.group_id.as('text').name}
+							label={m.grant_group()}
+							group={defaults.group}
+						/>
 						<Field.Field>
 							<Field.FieldLabel for="max_uses">{m.invitation_max_uses()}</Field.FieldLabel>
-							<Input id="max_uses" name="max_uses" type="number" min="1" step="1" />
+							<Input id="max_uses" {...createPublicInvitation.fields.max_uses.as('text')} type="number" min="1" step="1" />
 							<Field.FieldDescription>{m.invitation_max_uses_hint()}</Field.FieldDescription>
 						</Field.Field>
-						{@render expiry('public-expires')}
+						{@render expiry('public-expires', createPublicInvitation.fields.expires_at)}
 						<Button type="submit" class="self-start">{m.invitation_create()}</Button>
 					</Field.FieldGroup>
 				</form>

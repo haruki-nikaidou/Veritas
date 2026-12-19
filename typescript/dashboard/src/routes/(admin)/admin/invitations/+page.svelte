@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { IconMailPlus } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
@@ -11,11 +12,11 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import { invitationList, revokeInvitation } from '#lib/invitations.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
 	const mayWrite = $derived(can(data.abilities, 'membership.members.write'));
 
@@ -33,14 +34,9 @@
 		revoked: 'destructive',
 		used_up: 'outline'
 	};
-
-	// A revoked invitation shows its new status in the list.
-	toastResults(
-		() => form,
-		() => null
-	);
 </script>
 
+<!-- A revoked invitation shows its new status in the list: its form toasts only why it was refused. -->
 <div class="flex flex-col gap-6">
 	<div class="flex items-center gap-3">
 		<h1 class="text-2xl font-semibold">{m.admin_invitations()}</h1>
@@ -49,7 +45,7 @@
 		{/if}
 	</div>
 
-	<Deferred value={data.listing}>
+	<Deferred value={invitationList(page.url.searchParams.get('page') ?? '')}>
 		{#snippet children({ invitations, nextPage })}
 			{#if invitations.length === 0}
 				<Empty.Root class="border border-dashed">
@@ -116,13 +112,12 @@
 									<Table.Cell>
 										{#if invitation.status === 'pending'}
 											<ConfirmForm
-												action="?/revoke"
+												form={revokeInvitation.for(invitation.id)}
 												label={m.invitation_revoke()}
 												title={m.invitation_revoke_title()}
 												description={invitation.kind === 'public'
 													? m.invitation_revoke_public_description()
 													: m.invitation_revoke_individual_description()}
-												fields={{ invitation_id: invitation.id }}
 											/>
 										{/if}
 									</Table.Cell>

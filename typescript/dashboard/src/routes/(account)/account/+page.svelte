@@ -1,6 +1,17 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { IconMail } from '@tabler/icons-svelte';
+	import {
+		account,
+		addAddress,
+		changeUsername,
+		notifyAllAddresses,
+		removeAddress,
+		requestVerification,
+		saveProfile,
+		setNotificationAddress,
+		setPrimaryAddress,
+		verifyCode
+	} from '#lib/account.remote.js';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import DatePicker from '#lib/components/date-picker.svelte';
@@ -15,36 +26,20 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Item from '#lib/components/ui/item/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 
-	let { data, form }: PageProps = $props();
+	const data = $derived(await account());
 
-	toastResults(
-		() => form,
+	toastForm(() => saveProfile, () => m.account_profile_saved());
+	toastForm(() => changeUsername, () => m.account_username_saved());
+	toastForm(
+		() => requestVerification,
 		(result) => {
-			if ('requested' in result) {
-				const address = data.addresses.find(({ id }) => id === result.requested)?.address ?? '';
-				return result.expiresAt
-					? m.account_address_code_sent({ address, date: formatDate(result.expiresAt) })
-					: m.account_address_code_sent_now({ address });
-			}
-			switch (result.done) {
-				case 'profile':
-					return m.account_profile_saved();
-				case 'username':
-					return m.account_username_saved();
-				case 'address_added':
-					return m.account_address_added();
-				case 'address_removed':
-					return m.account_address_removed();
-				case 'primary':
-					return m.account_address_primary_set();
-				case 'notification':
-					return m.account_address_notification_set();
-				case 'verified':
-					return m.account_address_verified_done();
-			}
+			const address = data.addresses.find(({ id }) => id === result.requested)?.address ?? '';
+			return result.expiresAt
+				? m.account_address_code_sent({ address, date: formatDate(result.expiresAt) })
+				: m.account_address_code_sent_now({ address });
 		}
 	);
 	/** The languages the member may pick; a locale set elsewhere stays listed. */
@@ -72,15 +67,14 @@
 				<Card.Description>{m.account_profile_description()}</Card.Description>
 			</Card.Header>
 			<Card.Content>
-				<form method="POST" action="?/profile" use:enhance={() => ({ update }) => update({ reset: false })}>
+				<form {...saveProfile.enhance(keepValues)}>
 					<Field.FieldGroup>
 						<Field.Field>
 							<Field.FieldLabel for="display_name">{m.member_display_name()}</Field.FieldLabel>
 							<Input
 								id="display_name"
-								name="display_name"
+								{...saveProfile.fields.display_name.as('text', data.profile.displayName)}
 								autocomplete="name"
-								value={data.profile.displayName}
 								required
 							/>
 						</Field.Field>
@@ -88,7 +82,7 @@
 							<Field.FieldLabel for="locale">{m.account_locale()}</Field.FieldLabel>
 							<FormSelect
 								id="locale"
-								name="locale"
+								name={saveProfile.fields.locale.as('text').name}
 								value={data.profile.locale}
 								class="w-full"
 								items={[{ value: '', label: m.account_locale_default() }, ...locales]}
@@ -105,11 +99,9 @@
 								/>
 								<Input
 									id="avatar_url"
-									name="avatar_url"
-									type="url"
+									{...saveProfile.fields.avatar_url.as('url', data.profile.avatarUrl)}
 									autocomplete="photo"
 									placeholder="https://"
-									value={data.profile.avatarUrl}
 									oninput={(event) => (avatarDraft = event.currentTarget.value)}
 								/>
 							</div>
@@ -119,7 +111,7 @@
 							<Field.FieldLabel for="birthday">{m.member_birthday()}</Field.FieldLabel>
 							<DatePicker
 								id="birthday"
-								name="birthday"
+								name={saveProfile.fields.birthday.as('text').name}
 								min="1900-01-01"
 								max={today}
 								value={data.profile.birthday}
@@ -138,17 +130,16 @@
 				<Card.Description>{m.account_username_description()}</Card.Description>
 			</Card.Header>
 			<Card.Content>
-				<form method="POST" action="?/username" use:enhance={() => ({ update }) => update({ reset: false })}>
+				<form {...changeUsername.enhance(keepValues)}>
 					<Field.FieldGroup>
 						<Field.Field>
 							<Field.FieldLabel for="username">{m.members_username()}</Field.FieldLabel>
 							<Input
 								id="username"
-								name="username"
+								{...changeUsername.fields.username.as('text', data.profile.username)}
 								autocomplete="username"
 								autocapitalize="none"
 								spellcheck="false"
-								value={data.profile.username}
 								required
 							/>
 						</Field.Field>
@@ -167,16 +158,17 @@
 			</div>
 			<div class="ms-auto">
 				<FormDialog
-					action="?/add_address"
+					form={addAddress}
 					label={m.account_address_add()}
 					title={m.account_address_add_title()}
 					description={m.account_address_add_description()}
 					submit={m.account_address_add()}
+					success={() => m.account_address_added()}
 					variant="default"
 				>
 					<Field.Field>
 						<Field.FieldLabel for="add-address">{m.account_address()}</Field.FieldLabel>
-						<Input id="add-address" name="address" type="email" autocomplete="email" required />
+						<Input id="add-address" {...addAddress.fields.address.as('email')} autocomplete="email" required />
 					</Field.Field>
 				</FormDialog>
 			</div>
@@ -192,7 +184,7 @@
 		{:else}
 			<Item.Group>
 				{#each data.addresses as address (address.id)}
-					{@const fields = { address_id: address.id }}
+					{@const verify = verifyCode.for(address.id)}
 					<Item.Root variant="outline" size="sm">
 						<Item.Media variant="icon"><IconMail /></Item.Media>
 						<Item.Content>
@@ -209,23 +201,28 @@
 						</Item.Content>
 						<Item.Actions class="flex-wrap justify-end">
 							{#if !address.verified}
-								<form method="POST" action="?/request_verification" use:enhance>
-									<input type="hidden" name="address_id" value={address.id} />
-									<Button type="submit" variant="outline" size="sm">{m.account_address_send_code()}</Button>
-								</form>
+								<Button
+									form="request-verification"
+									{...requestVerification.fields.address_id.as('submit', address.id)}
+									variant="outline"
+									size="sm"
+									disabled={requestVerification.pending > 0}
+								>
+									{m.account_address_send_code()}
+								</Button>
 								<FormDialog
-									action="?/verify_code"
+									form={verify}
 									label={m.account_address_enter_code()}
 									title={m.account_address_code_title({ address: address.address })}
 									description={m.account_address_code_description()}
 									submit={m.account_address_verify()}
-									{fields}
+									success={() => m.account_address_verified_done()}
 								>
 									<Field.Field>
 										<Field.FieldLabel for="code-{address.id}">{m.account_address_code()}</Field.FieldLabel>
 										<Input
 											id="code-{address.id}"
-											name="code"
+											{...verify.fields.code.as('text')}
 											autocomplete="one-time-code"
 											inputmode="numeric"
 											required
@@ -235,45 +232,46 @@
 							{:else}
 								{#if !address.isPrimary}
 									<ConfirmForm
-										action="?/set_primary"
+										form={setPrimaryAddress.for(address.id)}
 										label={m.account_address_make_primary()}
 										title={m.account_address_make_primary_title({ address: address.address })}
 										description={m.account_address_make_primary_description()}
 										variant="outline"
-										{fields}
+										success={() => m.account_address_primary_set()}
 									/>
 								{/if}
 								{#if address.isNotification}
 									<ConfirmForm
-										action="?/set_notification"
+										form={notifyAllAddresses}
 										label={m.account_address_notify_all()}
 										title={m.account_address_notify_all_title()}
 										description={m.account_address_notify_all_description()}
 										variant="outline"
-										fields={{ address_id: '' }}
+										success={() => m.account_address_notification_set()}
 									/>
 								{:else}
 									<ConfirmForm
-										action="?/set_notification"
+										form={setNotificationAddress.for(address.id)}
 										label={m.account_address_notify()}
 										title={m.account_address_notify_title({ address: address.address })}
 										description={m.account_address_notify_description()}
 										variant="outline"
-										{fields}
+										success={() => m.account_address_notification_set()}
 									/>
 								{/if}
 							{/if}
 							<ConfirmForm
-								action="?/remove_address"
+								form={removeAddress.for(address.id)}
 								label={m.account_address_remove()}
 								title={m.account_address_remove_title({ address: address.address })}
 								description={m.account_address_remove_description()}
-								{fields}
+								success={() => m.account_address_removed()}
 							/>
 						</Item.Actions>
 					</Item.Root>
 				{/each}
 			</Item.Group>
 		{/if}
+		<form id="request-verification" {...requestVerification}></form>
 	</section>
 </div>

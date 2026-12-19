@@ -10,6 +10,7 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { formErrorMessage } from '#lib/form-error.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -79,7 +80,7 @@
 	<Deferred value={data.listing}>
 		{#snippet children({ problem, records, nextPage })}
 			{#if problem !== null}
-				<FormAlert form={{ error: problem }} />
+				<FormAlert issues={[{ message: formErrorMessage({ error: problem }), path: [] }]} />
 			{:else if records.length === 0}
 				<Empty.Root class="border border-dashed">
 					<Empty.Header>

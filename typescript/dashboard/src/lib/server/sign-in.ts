@@ -1,10 +1,10 @@
 /**
  * The sign-in flow's pages, on the web server's side. The flow and its
  * rules live in app-server (`proto/auth/edge/sign_in.proto`): a page renders
- * the step it is given, and each action calls one RPC and goes where the
+ * the step it is given, and each form calls one RPC and goes where the
  * answer says.
  */
-import { error, fail, redirect, type ActionFailure, type Cookies, type RequestEvent } from '@sveltejs/kit';
+import { error, isHttpError, isRedirect, isValidationError, redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import { AuthMethod } from 'app-protobuf/auth/api/session';
 import { PasskeySignInServiceDefinition } from 'app-protobuf/auth/edge/passkey';
 import {
@@ -15,8 +15,9 @@ import {
 } from 'app-protobuf/auth/edge/sign_in';
 import { UpstreamSignInServiceDefinition, type UpstreamAuthorization } from 'app-protobuf/auth/edge/upstream';
 import { ClientError, RetryAfter, Status } from 'grpc-client';
-import type { FormError } from '#lib/form-error.js';
 import { m } from '#lib/paraglide/messages.js';
+import type { PasskeyDetour } from '#lib/passkey.js';
+import { refuse } from '#lib/server/form.js';
 import { setSessionCookie, SIGN_IN_PAGE } from '#lib/server/session.js';
 
 /**
@@ -35,6 +36,9 @@ const FLOW_TOKEN = /^flw_[A-Za-z0-9_-]{43}$/;
 
 /** Where an upstream provider sends the browser back to, with `?upstream=<outcome>`. */
 export const UPSTREAM_LANDING = '/sign-in/upstream';
+
+/** The page that lands a flow at COMPLETE. */
+export const COMPLETE_PAGE = '/sign-in/complete';
 
 const COOKIE = { path: '/', httpOnly: true, secure: true, sameSite: 'lax', maxAge: FLOW_MAX_AGE } as const;
 
@@ -68,7 +72,7 @@ export function pageOf(step: SignInStep | undefined): string {
 		case SignInStepKind.SECOND_FACTOR:
 			return '/sign-in/second-factor';
 		case SignInStepKind.COMPLETE:
-			return '/sign-in/complete';
+			return COMPLETE_PAGE;
 		default:
 			return '/sign-in/method';
 	}
@@ -119,28 +123,45 @@ export async function completeSignIn(event: RequestEvent, flow: string): Promise
 }
 
 /**
- * The failure a flow action shows for a refusal it expects; anything else
- * is the request's. `wait` is the call's {@link RetryAfter}.
+ * Refuse a flow form for a refusal it expects; anything else is the
+ * request's. `wait` is the call's {@link RetryAfter}.
  */
-export function refusal(e: unknown, wait: RetryAfter, cookies: Cookies): ActionFailure<FormError> {
+export function refusal(e: unknown, wait: RetryAfter, cookies: Cookies): never {
 	switch (statusOf(e)) {
 		case Status.RESOURCE_EXHAUSTED:
-			return fail(429, { error: 'rate_limited', retryAfter: wait.seconds });
+			refuse({ error: 'rate_limited', retryAfter: wait.seconds });
 		case Status.NOT_FOUND:
 			flowExpired(cookies);
 		case Status.INVALID_ARGUMENT:
-			return fail(400, { error: 'invalid' });
+			refuse({ error: 'invalid' });
 		case Status.FAILED_PRECONDITION:
-			return fail(409, { error: 'rejected' });
+			refuse({ error: 'rejected' });
 		default:
 			throw e;
 	}
 }
 
-/** A text field of a submitted form; `''` when it is missing. */
-export function field(data: FormData, name: string): string {
-	const value = data.get(name);
-	return typeof value === 'string' ? value : '';
+/**
+ * Run one step of a passkey ceremony in a remote `command`, which may not
+ * redirect: where the step goes (a redirect) or why it was refused (a
+ * refusal, or an HTTP error for the visitor) comes back for the browser to
+ * follow or show. Anything else is the request's.
+ */
+export async function passkeyStep<T>(step: () => Promise<T>): Promise<T | PasskeyDetour> {
+	try {
+		return await step();
+	} catch (e) {
+		if (isRedirect(e)) return { location: e.location };
+		if (isValidationError(e)) return { refused: e.issues.map((issue) => issue.message).join('\n') };
+		if (isHttpError(e) && e.status < 500) return { refused: e.body.message };
+		throw e;
+	}
+}
+
+/** A command's text argument; anything else is a bad request. */
+export function textArg(arg: unknown): string {
+	if (typeof arg !== 'string') error(400, 'Bad request');
+	return arg;
 }
 
 /** Begin a passkey sign-in in `flow`: the options for `navigator.credentials.get()`. */
@@ -149,13 +170,13 @@ export async function passkeyOptions(event: RequestEvent, flow: string) {
 		const { options } = await event.locals.grpc.edge(PasskeySignInServiceDefinition).startPasskeySignIn({ flow });
 		return { options };
 	} catch (e) {
-		return refusal(e, new RetryAfter(), event.cookies);
+		refusal(e, new RetryAfter(), event.cookies);
 	}
 }
 
 /** Finish it with the browser's `credential`, and go on. */
-export async function passkeyFinish(event: RequestEvent, flow: string, credential: string) {
-	if (credential === '') return fail(400, { error: 'passkey_failed' } satisfies FormError);
+export async function passkeyFinish(event: RequestEvent, flow: string, credential: string): Promise<never> {
+	if (credential === '') refuse({ error: 'passkey_failed' });
 	return reportFactor(event, flow, (options) =>
 		event.locals.grpc.edge(PasskeySignInServiceDefinition).finishPasskeySignIn({ flow, credential }, options)
 	);
@@ -171,23 +192,29 @@ export async function reportFactor(
 	event: RequestEvent,
 	flow: string,
 	check: (options: RetryAfter['options']) => Promise<{ accepted: boolean; step?: SignInStep | undefined }>,
-	refused: (e: unknown, wait: RetryAfter) => ActionFailure<FormError> = (e, wait) =>
-		refusal(e, wait, event.cookies)
-) {
+	refused: (e: unknown, wait: RetryAfter) => never = (e, wait) => refusal(e, wait, event.cookies)
+): Promise<never> {
 	const wait = new RetryAfter();
 	let reply;
 	try {
 		reply = await check(wait.options);
 	} catch (e) {
-		return refused(e, wait);
+		refused(e, wait);
 	}
-	if (!reply.accepted) return fail(400, { error: 'rejected' } satisfies FormError);
+	if (!reply.accepted) refuse({ error: 'rejected' });
 	return continueFlow(event, flow, reply.step);
 }
 
-/** The flow an action works on; without one, the visitor begins again. */
+/** The flow a form works on; without one, the visitor begins again. */
 export function heldFlow(cookies: Cookies): string {
 	return flowOf(cookies) ?? flowExpired(cookies);
+}
+
+/** The enrolment flow the browser holds; without one, the visitor signs in. */
+export function enrolmentFlow(cookies: Cookies): string {
+	const flow = flowOf(cookies);
+	if (flow === null) redirect(303, SIGN_IN_PAGE);
+	return flow;
 }
 
 /** A sign-in method, as the pages name it. */
@@ -239,8 +266,8 @@ export async function offered(event: RequestEvent, methods: MethodName[]) {
 }
 
 /** Send the browser to `provider` for `flow`. */
-export async function upstreamBegin(event: RequestEvent, flow: string, provider: string) {
-	if (provider === '') return fail(400, { error: 'invalid' } satisfies FormError);
+export async function upstreamBegin(event: RequestEvent, flow: string, provider: string): Promise<never> {
+	if (provider === '') refuse({ error: 'invalid' });
 	const wait = new RetryAfter();
 	let authorization: UpstreamAuthorization;
 	try {
@@ -248,7 +275,7 @@ export async function upstreamBegin(event: RequestEvent, flow: string, provider:
 			.edge(UpstreamSignInServiceDefinition)
 			.beginUpstreamSignIn({ flow, providerId: provider, returnTo: UPSTREAM_LANDING }, wait.options);
 	} catch (e) {
-		return refusal(e, wait, event.cookies);
+		refusal(e, wait, event.cookies);
 	}
 	setUpstreamBinding(event.cookies, authorization.binding);
 	// The provider's authorization endpoint, as app-server built it.

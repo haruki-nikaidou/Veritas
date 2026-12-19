@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { answerConsent, consentRequest } from '#lib/oauth.remote.js';
 	import { scopeLabel } from '#lib/oauth.js';
 	import { m } from '#lib/paraglide/messages.js';
 
-	let { data } = $props();
+	const request = $derived(page.url.searchParams.get('request') ?? '');
+	const data = $derived(await consentRequest(request));
 </script>
 
 <Card.Root>
@@ -24,15 +27,14 @@
 			{/each}
 		</ul>
 	</Card.Content>
-	<!-- No `use:enhance`: the answer is a redirect to the application's origin. -->
-	<Card.Footer class="flex flex-col gap-2">
-		<form method="POST" action="?/approve" class="w-full">
-			<input type="hidden" name="request" value={data.request} />
-			<Button type="submit" class="w-full">{m.oauth_consent_allow()}</Button>
-		</form>
-		<form method="POST" action="?/deny" class="w-full">
-			<input type="hidden" name="request" value={data.request} />
-			<Button type="submit" variant="outline" class="w-full">{m.oauth_consent_deny()}</Button>
+	<!-- The answer is a redirect to the application's origin. -->
+	<Card.Footer>
+		<form {...answerConsent} class="flex w-full flex-col gap-2">
+			<input {...answerConsent.fields.request.as('hidden', request)} />
+			<Button {...answerConsent.fields.answer.as('submit', 'allow')} class="w-full">{m.oauth_consent_allow()}</Button>
+			<Button {...answerConsent.fields.answer.as('submit', 'deny')} variant="outline" class="w-full">
+				{m.oauth_consent_deny()}
+			</Button>
 		</form>
 	</Card.Footer>
 </Card.Root>

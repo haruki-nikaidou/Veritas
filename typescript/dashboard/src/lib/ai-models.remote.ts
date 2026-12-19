@@ -1,7 +1,9 @@
 import { error } from '@sveltejs/kit';
-import { getRequestEvent, query } from '$app/server';
+import { form, getRequestEvent, query } from '$app/server';
 import { ProviderServiceDefinition } from 'app-protobuf/ai_agent/api/provider';
-import { required } from '#lib/server/admin.js';
+import { ClientError, Status } from 'grpc-client';
+import { refusedForm, required } from '#lib/server/admin.js';
+import { checked, field, refuse, values } from '#lib/server/form.js';
 
 /** Prices in micro-USD per million tokens, as decimal strings. */
 export type CandidatePrices = {
@@ -48,3 +50,28 @@ export const scanModels = query('unchecked', async (providerId: string): Promise
 		added: candidate.added
 	}));
 });
+
+/**
+ * Add the checked models provider `importModels.for(providerId)` lists,
+ * each named the prefix (kept as entered) followed by its name; one rig's
+ * catalog doesn't price is added disabled.
+ */
+export const importModels = form(
+	'unchecked',
+	async (data: { id: string; models: string[]; display_name_prefix: string; enabled: boolean }) => {
+		try {
+			const { models } = await getRequestEvent()
+				.locals.grpc.api(ProviderServiceDefinition)
+				.importModels({
+					providerId: field(data, 'id'),
+					models: values(data, 'models'),
+					displayNamePrefix: field(data, 'display_name_prefix'),
+					enabled: checked(data, 'enabled')
+				});
+			return { done: 'models_imported' as const, count: models.length };
+		} catch (e) {
+			if (e instanceof ClientError && e.code === Status.UNAVAILABLE) refuse({ error: 'unavailable' });
+			refusedForm(e);
+		}
+	}
+);

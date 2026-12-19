@@ -1,17 +1,19 @@
 <script lang="ts">
+	import type { RemoteFormField } from '$app/server';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
-	/** The `role_id` field: one of `roles`. */
-	let { id, roles }: { id: string; roles: { id: string; name: string }[] } = $props();
+	/** A form's role field (`role_id`): one of `roles`. */
+	let { id, field, roles }: { id: string; field: RemoteFormField<string>; roles: { id: string; name: string }[] } =
+		$props();
 </script>
 
 <Field.Field>
 	<Field.FieldLabel for={id}>{m.grant_role()}</Field.FieldLabel>
 	<FormSelect
 		{id}
-		name="role_id"
+		name={field.as('text').name}
 		required
 		class="w-full"
 		value={roles[0]?.id}

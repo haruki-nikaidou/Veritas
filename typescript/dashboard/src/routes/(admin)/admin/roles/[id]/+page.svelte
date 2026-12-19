@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { IconShield } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
@@ -20,22 +20,34 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { keepValues } from '#lib/remote-form.js';
+	import {
+		deleteRole,
+		grantRoleToGroup,
+		grantRoleToMember,
+		grantRoleToServiceAccount,
+		revokeRoleGrant,
+		roleDetails,
+		roleHolders,
+		setRoleGrantWindow,
+		updateRole
+	} from '#lib/roles.remote.js';
+	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data, params }: PageProps = $props();
 
-	const role = $derived(data.role);
+	const { role, permissions } = $derived(await roleDetails(params.id));
 	const mayEdit = $derived(role.editable && can(data.abilities, 'membership.roles.write'));
 	const mayGrant = $derived(can(data.abilities, 'membership.grants.write'));
+	const update = $derived(updateRole.for(params.id));
+	const grantMember = $derived(grantRoleToMember.for(params.id));
+	const grantServiceAccount = $derived(grantRoleToServiceAccount.for(params.id));
+	const grantGroup = $derived(grantRoleToGroup.for(params.id));
 
-	// Grants show in the list of holders.
-	toastResults(
-		() => form,
-		(result) => (result.done === 'updated' ? m.role_updated() : null)
-	);
+	// Grants show in the list of holders: their forms toast only why one was refused.
+	toastForm(() => update, () => m.role_updated());
 </script>
 
 <div class="flex flex-col gap-8">
@@ -46,7 +58,7 @@
 		{#if mayEdit}
 			<div class="ms-auto">
 				<ConfirmForm
-					action="?/delete"
+					form={deleteRole.for(role.id)}
 					label={m.role_delete()}
 					title={m.role_delete_title({ role: role.name })}
 					description={m.role_delete_description()}
@@ -66,19 +78,19 @@
 			{#if role.privileged}
 				<p class="text-sm text-muted-foreground">{m.role_privileged_permissions()}</p>
 			{:else}
-				<form method="POST" action={formAction('update')} use:enhance={() => ({ update }) => update({ reset: false })}>
+				<form {...update.enhance(keepValues)}>
 					<Field.FieldGroup>
 						{#if mayEdit}
-							<RoleFormFields id="role" {role} />
+							<RoleFormFields id="role" fields={update.fields} {role} />
 						{/if}
 						<Field.FieldSet>
 							<Field.FieldLegend variant="label">{m.role_permissions()}</Field.FieldLegend>
 							<Field.FieldGroup class="gap-3">
-								{#each data.permissions as permission (permission.name)}
+								{#each permissions as permission (permission.name)}
 									<Field.Field orientation="horizontal">
 										<Checkbox
 											id="permission-{permission.name}"
-											name="permissions"
+											name={update.fields.permissions.as('checkbox', permission.name).name}
 											value={permission.name}
 											checked={role.permissions.includes(permission.name)}
 											disabled={!mayEdit}
@@ -104,8 +116,8 @@
 
 	{#if role.scope === 'group'}
 		<p class="text-muted-foreground">{m.role_group_grants_elsewhere()}</p>
-	{:else if data.holders !== null}
-		<Deferred value={data.holders}>
+	{:else}
+		<Deferred value={roleHolders({ roleId: params.id, pageToken: page.url.searchParams.get('page') ?? '' })}>
 			{#snippet children(holders)}
 				{#if holders !== null}
 					<section class="flex flex-col gap-4">
@@ -116,39 +128,39 @@
 									<!-- Naming the member takes a member lookup: `membership.members.read`. -->
 									{#if can(data.abilities, 'membership.members.read')}
 										<FormDialog
-											action="?/grant_member"
+											form={grantMember}
 											label={m.role_grant_member()}
 											title={m.role_grant_member_title({ role: role.name })}
 											description={role.privileged ? m.role_privileged_grant() : undefined}
 											submit={m.grant_create()}
 										>
-											<UsernameField id="grant-username" />
+											<UsernameField id="grant-username" field={grantMember.fields.username} />
 											{#if !role.privileged}
-												<WindowFields id="grant-member" />
+												<WindowFields id="grant-member" fields={grantMember.fields} />
 											{/if}
 										</FormDialog>
 									{/if}
 									{#if !role.privileged && can(data.abilities, 'membership.service_accounts.read')}
 										<FormDialog
-											action="?/grant_service_account"
+											form={grantServiceAccount}
 											label={m.role_grant_service_account()}
 											title={m.role_grant_service_account_title({ role: role.name })}
 											submit={m.grant_create()}
 										>
-											<UsernameField id="grant-service-account-username" />
-											<WindowFields id="grant-service-account" />
+											<UsernameField id="grant-service-account-username" field={grantServiceAccount.fields.username} />
+											<WindowFields id="grant-service-account" fields={grantServiceAccount.fields} />
 										</FormDialog>
 									{/if}
 									{#if !role.privileged}
 										<FormDialog
-											action="?/grant_group"
+											form={grantGroup}
 											label={m.role_grant_group()}
 											title={m.role_grant_group_title({ role: role.name })}
 											description={m.group_roles_organization_description()}
 											submit={m.grant_create()}
 										>
-											<GroupField name="group_id" label={m.grant_group()} />
-											<WindowFields id="grant-group" />
+											<GroupField name={grantGroup.fields.group_id.as('text').name} label={m.grant_group()} />
+											<WindowFields id="grant-group" fields={grantGroup.fields} />
 										</FormDialog>
 									{/if}
 								</div>
@@ -188,27 +200,34 @@
 											</Table.Cell>
 											<Table.Cell><WindowText window={grant.window} /></Table.Cell>
 											{#if mayGrant && grant.holder !== null}
-												{@const fields = { subject_kind: grant.holder.kind, subject_id: grant.holder.id }}
+												{@const holder = grant.holder}
+												{@const setWindow = setRoleGrantWindow.for(grant.id)}
+												{@const revoke = revokeRoleGrant.for(grant.id)}
 												<Table.Cell>
 													<div class="flex justify-end gap-2">
 														{#if !role.privileged}
 															<FormDialog
-																action="?/set_window"
+																form={setWindow}
 																label={m.window_edit()}
-																title={m.window_edit_title({ name: grant.holder.name })}
+																title={m.window_edit_title({ name: holder.name })}
 																submit={m.save()}
-																{fields}
 															>
-																<WindowFields id="window-{i}" window={grant.window} />
+																<input {...setWindow.fields.role_id.as('hidden', role.id)} />
+																<input {...setWindow.fields.subject_kind.as('hidden', holder.kind)} />
+																<input {...setWindow.fields.subject_id.as('hidden', holder.id)} />
+																<WindowFields id="window-{i}" fields={setWindow.fields} window={grant.window} />
 															</FormDialog>
 														{/if}
 														<ConfirmForm
-															action="?/revoke"
+															form={revoke}
 															label={m.grant_revoke()}
-															title={m.grant_revoke_title({ role: role.name, holder: grant.holder.name })}
+															title={m.grant_revoke_title({ role: role.name, holder: holder.name })}
 															description={m.grant_revoke_description()}
-															{fields}
-														/>
+														>
+															<input {...revoke.fields.role_id.as('hidden', role.id)} />
+															<input {...revoke.fields.subject_kind.as('hidden', holder.kind)} />
+															<input {...revoke.fields.subject_id.as('hidden', holder.id)} />
+														</ConfirmForm>
 													</div>
 												</Table.Cell>
 											{/if}

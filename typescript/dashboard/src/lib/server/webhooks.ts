@@ -7,7 +7,7 @@ import {
 	type WebhookDelivery,
 	type WebhookEndpoint
 } from 'app-protobuf/connection/api/webhook';
-import { field } from '#lib/server/sign-in.js';
+import { field, values } from '#lib/server/form.js';
 
 export type DeliveryStatusName = 'pending' | 'delivered' | 'failed';
 
@@ -48,9 +48,9 @@ export function deliveryView(delivery: WebhookDelivery) {
 }
 
 /** The URL and event types of an endpoint's form; app-server checks both. */
-export function endpointForm(data: FormData) {
+export function endpointForm(data: { url: string; event_types: string[] }) {
 	return {
 		url: field(data, 'url').trim(),
-		eventTypes: data.getAll('event_types').filter((type) => typeof type === 'string')
+		eventTypes: values(data, 'event_types')
 	};
 }

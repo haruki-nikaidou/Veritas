@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { IconRobot, IconSearch } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
@@ -14,16 +15,13 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { createServiceAccount, serviceAccountList } from '#lib/service-accounts.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
-	// A created account opens its page; only failures are left to show.
-	toastResults(
-		() => form,
-		() => null
-	);
+	const search = $derived(page.url.searchParams.get('q') ?? '');
+	const state = $derived(page.url.searchParams.get('state') ?? '');
 </script>
 
 <div class="flex flex-col gap-6">
@@ -32,7 +30,7 @@
 		{#if can(data.abilities, 'membership.service_accounts.write')}
 			<div class="ms-auto">
 				<FormDialog
-					action="?/create"
+					form={createServiceAccount}
 					label={m.service_accounts_create()}
 					title={m.service_accounts_create()}
 					description={m.service_accounts_create_description()}
@@ -43,7 +41,7 @@
 						<Field.FieldLabel for="create-username">{m.members_username()}</Field.FieldLabel>
 						<Input
 							id="create-username"
-							name="username"
+							{...createServiceAccount.fields.username.as('text')}
 							autocomplete="off"
 							autocapitalize="none"
 							spellcheck="false"
@@ -52,7 +50,12 @@
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="create-display-name">{m.member_display_name()}</Field.FieldLabel>
-						<Input id="create-display-name" name="display_name" autocomplete="off" required />
+						<Input
+							id="create-display-name"
+							{...createServiceAccount.fields.display_name.as('text')}
+							autocomplete="off"
+							required
+						/>
 					</Field.Field>
 				</FormDialog>
 			</div>
@@ -62,14 +65,14 @@
 	<form method="GET" class="flex flex-wrap items-end gap-3">
 		<Field.Field class="w-64">
 			<Field.FieldLabel for="q">{m.members_search()}</Field.FieldLabel>
-			<Input id="q" name="q" type="search" value={data.query} placeholder={m.members_search_hint()} />
+			<Input id="q" name="q" type="search" value={search} placeholder={m.members_search_hint()} />
 		</Field.Field>
 		<Field.Field class="w-48">
 			<Field.FieldLabel for="state">{m.members_state()}</Field.FieldLabel>
 			<FormSelect
 				id="state"
 				name="state"
-				value={data.state ?? ''}
+				value={state}
 				class="w-full"
 				items={[
 					{ value: '', label: m.members_state_any() },
@@ -85,7 +88,9 @@
 		</Button>
 	</form>
 
-	<Deferred value={data.listing}>
+	<Deferred
+		value={serviceAccountList({ query: search, state, pageToken: page.url.searchParams.get('page') ?? '' })}
+	>
 		{#snippet children({ accounts, nextPage })}
 			{#if accounts.length === 0}
 				<Empty.Root class="border border-dashed">

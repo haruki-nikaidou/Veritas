@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { IconUserQuestion } from '@tabler/icons-svelte';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
@@ -10,38 +11,33 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import {
+		approveJoinRequest,
+		joinRequestGroup,
+		joinRequests,
+		rejectJoinRequest
+	} from '#lib/join-requests.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
-	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
-
-	toastResults(
-		() => form,
-		(result) =>
-			result.approved !== undefined
-				? m.join_request_approved({ name: result.approved })
-				: result.rejected !== undefined
-					? m.join_request_rejected({ name: result.rejected })
-					: null
-	);
+	const groupId = $derived(page.url.searchParams.get('group') || null);
+	const group = $derived(await joinRequestGroup(groupId));
 </script>
 
 <div class="flex flex-col gap-6">
 	<div class="flex flex-col gap-1">
 		<h1 class="text-2xl font-semibold">
-			{data.group === null ? m.admin_join_requests() : m.join_requests_of({ group: data.group.name })}
+			{group === null ? m.admin_join_requests() : m.join_requests_of({ group: group.name })}
 		</h1>
-		{#if data.group !== null}
+		{#if group !== null}
 			<Button href={resolve('/(admin)/admin/join-requests')} variant="link" size="sm" class="self-start px-0">
 				{m.join_requests_all()}
 			</Button>
 		{/if}
 	</div>
 
-	<Deferred value={data.listing}>
+	<Deferred value={joinRequests({ groupId, pageToken: page.url.searchParams.get('page') ?? '' })}>
 		{#snippet children({ groups, nextPage })}
-			{#if groups.every((group) => group.requests.length === 0)}
+			{#if groups.every((listed) => listed.requests.length === 0)}
 				<Empty.Root class="border border-dashed">
 					<Empty.Header>
 						<Empty.Media variant="icon"><IconUserQuestion /></Empty.Media>
@@ -49,15 +45,15 @@
 					</Empty.Header>
 				</Empty.Root>
 			{:else}
-				{#each groups as group (group.id)}
+				{#each groups as listed (listed.id)}
 					<section class="flex flex-col gap-3">
-						{#if data.group === null}
+						{#if group === null}
 							<h2 class="text-xl font-semibold">
 								<a
-									href={resolve('/(admin)/admin/groups/[id]', { id: group.id })}
+									href={resolve('/(admin)/admin/groups/[id]', { id: listed.id })}
 									class="underline-offset-4 hover:underline"
 								>
-									{group.name}
+									{listed.name}
 								</a>
 							</h2>
 						{/if}
@@ -71,8 +67,10 @@
 								</Table.Row>
 							</Table.Header>
 							<Table.Body>
-								{#each group.requests as request (request.memberId)}
-									{@const fields = { group_id: group.id, member_id: request.memberId }}
+								{#each listed.requests as request (request.memberId)}
+									{@const key = `${listed.id}:${request.memberId}`}
+									{@const approve = approveJoinRequest.for(key)}
+									{@const reject = rejectJoinRequest.for(key)}
 									<Table.Row>
 										<Table.Cell>
 											<a
@@ -91,32 +89,37 @@
 										<Table.Cell>
 											<div class="flex justify-end gap-2">
 												<FormDialog
-													action="?/approve"
+													form={approve}
 													label={m.join_request_approve()}
-													title={m.join_request_approve_title({ name: request.name, group: group.name })}
+													title={m.join_request_approve_title({ name: request.name, group: listed.name })}
 													description={m.join_request_approve_description()}
 													submit={m.join_request_approve()}
+													success={(result) => m.join_request_approved({ name: result.approved })}
 													variant="default"
-													{fields}
 												>
-													<WindowFields id="approve-{group.id}-{request.memberId}" />
+													<input {...approve.fields.group_id.as('hidden', listed.id)} />
+													<input {...approve.fields.member_id.as('hidden', request.memberId)} />
+													<WindowFields id="approve-{listed.id}-{request.memberId}" fields={approve.fields} />
 												</FormDialog>
 												<ConfirmForm
-													action="?/reject"
+													form={reject}
 													label={m.join_request_reject()}
-													title={m.join_request_reject_title({ name: request.name, group: group.name })}
+													title={m.join_request_reject_title({ name: request.name, group: listed.name })}
 													description={m.join_request_reject_description()}
-													{fields}
-												/>
+													success={(result) => m.join_request_rejected({ name: result.rejected })}
+												>
+													<input {...reject.fields.group_id.as('hidden', listed.id)} />
+													<input {...reject.fields.member_id.as('hidden', request.memberId)} />
+												</ConfirmForm>
 											</div>
 										</Table.Cell>
 									</Table.Row>
 								{/each}
 							</Table.Body>
 						</Table.Root>
-						{#if group.more}
+						{#if listed.more}
 							<Button
-								href={`${resolve('/(admin)/admin/join-requests')}?group=${group.id}`}
+								href={`${resolve('/(admin)/admin/join-requests')}?group=${listed.id}`}
 								variant="link"
 								size="sm"
 								class="self-start px-0"

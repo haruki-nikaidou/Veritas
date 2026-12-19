@@ -1,6 +1,6 @@
 import { m } from '#lib/paraglide/messages.js';
 
-/** Why a form action failed, as the page explains it. */
+/** Why a form was refused, as the page explains it. */
 export type FormErrorCode =
 	| 'rejected'
 	| 'rate_limited'
@@ -26,7 +26,7 @@ export type FormErrorCode =
 	| 'no_login_key'
 	| 'storage_unreachable';
 
-/** What a failed form action returns (`fail(status, FormError)`). */
+/** Why a form was refused: `refuse(FormError)` in `#lib/server/form.ts` throws its sentence. */
 export type FormError = {
 	error: FormErrorCode;
 	/** Seconds to wait, for `rate_limited`, when app-server said. */

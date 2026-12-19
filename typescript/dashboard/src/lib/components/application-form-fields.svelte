@@ -1,5 +1,12 @@
 <script lang="ts">
-	import type { ApplicationFormValues, ProtocolName, SamlFormValues } from '#lib/applications.js';
+	import { untrack } from 'svelte';
+	import type { RemoteFormField } from '$app/server';
+	import type {
+		ApplicationFormInput,
+		ApplicationFormValues,
+		ProtocolName,
+		SamlFormValues
+	} from '#lib/applications.js';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -9,16 +16,19 @@
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * The fields of an application's form (`applicationForm` reads them).
-	 * Without `application` it is a new one's, whose protocol and client type
-	 * are picked here; an existing one's never change. `imported` are SAML
-	 * settings read from SP metadata, shown instead of the stored ones.
+	 * The fields of an application's form, bound through `fields` of its
+	 * remote form (`applicationForm` reads them). Without `application` it is
+	 * a new one's, whose protocol and client type are picked here; an
+	 * existing one's never change. `imported` are SAML settings read from SP
+	 * metadata, shown instead of the stored ones.
 	 */
 	let {
+		fields,
 		application,
 		disabled = false,
 		imported = null
 	}: {
+		fields: { [K in keyof ApplicationFormInput]-?: RemoteFormField<ApplicationFormInput[K]> };
 		application?: ApplicationFormValues | undefined;
 		disabled?: boolean;
 		imported?: SamlFormValues | null;
@@ -35,9 +45,18 @@
 		application === undefined ? clientType === 'confidential' : application.clientType !== 'public'
 	);
 
-	// Imported SP metadata is for a SAML application.
+	// Imported SP metadata is for a SAML application, and replaces what its fields hold.
 	$effect(() => {
-		if (imported !== null) chosen = 'saml';
+		if (imported === null) return;
+		const saml = imported;
+		untrack(() => {
+			chosen = 'saml';
+			fields.entity_id.set(saml.entityId);
+			fields.acs_urls.set(saml.acsUrls.join('\n'));
+			fields.attributes.set(saml.attributes.join('\n'));
+			fields.sp_certificate.set(saml.spCertificate);
+			fields.slo_url.set(saml.sloUrl);
+		});
 	});
 
 	/** The SAML settings shown: imported ones first. */
@@ -61,7 +80,7 @@
 	{#if application === undefined}
 		<FormSelect
 			id="application-protocol"
-			name="protocol"
+			name={fields.protocol.as('text').name}
 			bind:value={chosen}
 			items={[
 				{ value: 'oidc', label: m.application_protocol_oidc() },
@@ -71,7 +90,7 @@
 		/>
 		<Field.FieldDescription>{m.application_protocol_hint()}</Field.FieldDescription>
 	{:else}
-		<input type="hidden" name="protocol" value={application.protocol} />
+		<input {...fields.protocol.as('hidden', application.protocol)} />
 		<p id="application-protocol">
 			<Badge variant="secondary">
 				{PROTOCOL_LABELS[application.protocol]()}
@@ -81,24 +100,23 @@
 </Field.Field>
 <Field.Field>
 	<Field.FieldLabel for="application-name">{m.application_name()}</Field.FieldLabel>
-	<Input id="application-name" name="name" value={application?.name ?? ''} required {disabled} />
+	<Input id="application-name" {...fields.name.as('text', application?.name ?? '')} required {disabled} />
 </Field.Field>
 <Field.Field>
 	<Field.FieldLabel for="application-launch-url">{m.application_launch_url()}</Field.FieldLabel>
-	<Input id="application-launch-url" name="launch_url" type="url" value={application?.launchUrl ?? ''} {disabled} />
+	<Input id="application-launch-url" {...fields.launch_url.as('url', application?.launchUrl ?? '')} {disabled} />
 	<Field.FieldDescription>{m.application_launch_url_hint()}</Field.FieldDescription>
 </Field.Field>
 <Field.Field>
 	<Field.FieldLabel for="application-icon-url">{m.application_icon_url()}</Field.FieldLabel>
-	<Input id="application-icon-url" name="icon_url" type="url" value={application?.iconUrl ?? ''} {disabled} />
+	<Input id="application-icon-url" {...fields.icon_url.as('url', application?.iconUrl ?? '')} {disabled} />
 </Field.Field>
 {#if protocol === 'proxy'}
 	<Field.Field>
 		<Field.FieldLabel for="application-hosts">{m.application_hosts()}</Field.FieldLabel>
 		<Textarea
 			id="application-hosts"
-			name="hosts"
-			value={application?.hosts.join('\n') ?? ''}
+			{...fields.hosts.as('text', application?.hosts.join('\n') ?? '')}
 			placeholder="app.example.com"
 			required
 			{disabled}
@@ -110,8 +128,7 @@
 		<Field.FieldLabel for="application-entity-id">{m.application_saml_entity_id()}</Field.FieldLabel>
 		<Input
 			id="application-entity-id"
-			name="entity_id"
-			value={saml?.entityId ?? ''}
+			{...fields.entity_id.as('text', saml?.entityId ?? '')}
 			placeholder="https://sp.example.com/metadata"
 			required
 			{disabled}
@@ -122,8 +139,7 @@
 		<Field.FieldLabel for="application-acs-urls">{m.application_saml_acs_urls()}</Field.FieldLabel>
 		<Textarea
 			id="application-acs-urls"
-			name="acs_urls"
-			value={saml?.acsUrls.join('\n') ?? ''}
+			{...fields.acs_urls.as('text', saml?.acsUrls.join('\n') ?? '')}
 			placeholder="https://sp.example.com/acs"
 			required
 			{disabled}
@@ -134,7 +150,7 @@
 		<Field.FieldLabel for="application-name-id-format">{m.application_saml_name_id_format()}</Field.FieldLabel>
 		<FormSelect
 			id="application-name-id-format"
-			name="name_id_format"
+			name={fields.name_id_format.as('text').name}
 			value={saml?.nameIdFormat ?? 'persistent'}
 			{disabled}
 			items={[
@@ -148,8 +164,7 @@
 		<Field.FieldLabel for="application-attributes">{m.application_saml_attributes()}</Field.FieldLabel>
 		<Textarea
 			id="application-attributes"
-			name="attributes"
-			value={saml?.attributes.join('\n') ?? ''}
+			{...fields.attributes.as('text', saml?.attributes.join('\n') ?? '')}
 			placeholder="urn:oid:0.9.2342.19200300.100.1.3 email uri"
 			{disabled}
 		/>
@@ -159,9 +174,8 @@
 		<Field.FieldLabel for="application-sp-certificate">{m.application_saml_sp_certificate()}</Field.FieldLabel>
 		<Textarea
 			id="application-sp-certificate"
-			name="sp_certificate"
+			{...fields.sp_certificate.as('text', saml?.spCertificate ?? '')}
 			class="font-mono text-xs"
-			value={saml?.spCertificate ?? ''}
 			placeholder="-----BEGIN CERTIFICATE-----"
 			{disabled}
 		/>
@@ -171,9 +185,7 @@
 		<Field.FieldLabel for="application-slo-url">{m.application_saml_slo_url()}</Field.FieldLabel>
 		<Input
 			id="application-slo-url"
-			name="slo_url"
-			type="url"
-			value={saml?.sloUrl ?? ''}
+			{...fields.slo_url.as('url', saml?.sloUrl ?? '')}
 			placeholder="https://sp.example.com/slo"
 			{disabled}
 		/>
@@ -183,7 +195,7 @@
 		<Field.FieldLabel for="application-slo-binding">{m.application_saml_slo_binding()}</Field.FieldLabel>
 		<FormSelect
 			id="application-slo-binding"
-			name="slo_binding"
+			name={fields.slo_binding.as('text').name}
 			value={saml?.sloBinding ?? 'redirect'}
 			{disabled}
 			items={[
@@ -198,7 +210,7 @@
 		{#if application === undefined}
 			<FormSelect
 				id="application-client-type"
-				name="client_type"
+				name={fields.client_type.as('text').name}
 				bind:value={clientType}
 				items={[
 					{ value: 'confidential', label: m.application_client_confidential() },
@@ -218,8 +230,7 @@
 		<Field.Field orientation="horizontal">
 			<Checkbox
 				id="application-require-pkce"
-				name="require_pkce"
-				value="true"
+				name={fields.require_pkce.as('checkbox').name}
 				checked={application?.requirePkce ?? true}
 				{disabled}
 			/>
@@ -229,14 +240,13 @@
 			</Field.FieldContent>
 		</Field.Field>
 	{:else}
-		<input type="hidden" name="require_pkce" value="true" />
+		<input {...fields.require_pkce.as('hidden', true)} />
 	{/if}
 	<Field.Field>
 		<Field.FieldLabel for="application-redirect-uris">{m.application_redirect_uris()}</Field.FieldLabel>
 		<Textarea
 			id="application-redirect-uris"
-			name="redirect_uris"
-			value={application?.redirectUris.join('\n') ?? ''}
+			{...fields.redirect_uris.as('text', application?.redirectUris.join('\n') ?? '')}
 			required
 			{disabled}
 		/>
@@ -248,8 +258,7 @@
 		</Field.FieldLabel>
 		<Textarea
 			id="application-post-logout-redirect-uris"
-			name="post_logout_redirect_uris"
-			value={application?.postLogoutRedirectUris.join('\n') ?? ''}
+			{...fields.post_logout_redirect_uris.as('text', application?.postLogoutRedirectUris.join('\n') ?? '')}
 			{disabled}
 		/>
 		<Field.FieldDescription>{m.application_uris_one_per_line()}</Field.FieldDescription>
@@ -258,9 +267,7 @@
 		<Field.FieldLabel for="application-backchannel-logout-uri">{m.application_backchannel_logout_uri()}</Field.FieldLabel>
 		<Input
 			id="application-backchannel-logout-uri"
-			name="backchannel_logout_uri"
-			type="url"
-			value={application?.backchannelLogoutUri ?? ''}
+			{...fields.backchannel_logout_uri.as('url', application?.backchannelLogoutUri ?? '')}
 			{disabled}
 		/>
 		<Field.FieldDescription>{m.application_backchannel_logout_uri_hint()}</Field.FieldDescription>
@@ -273,7 +280,7 @@
 				<Field.Field orientation="horizontal">
 					<Checkbox
 						id="application-scope-{scope}"
-						name="scopes"
+						name={fields.scopes.as('checkbox', scope).name}
 						value={scope}
 						checked={application === undefined
 							? scope === 'profile' || scope === 'email'
@@ -291,9 +298,8 @@
 			<Field.FieldLabel for="application-groups-claim">{m.application_groups_claim()}</Field.FieldLabel>
 			<Input
 				id="application-groups-claim"
-				name="groups_claim"
+				{...fields.groups_claim.as('text', application?.groupsClaim ?? '')}
 				placeholder="groups"
-				value={application?.groupsClaim ?? ''}
 				{disabled}
 			/>
 		</Field.Field>
@@ -301,9 +307,8 @@
 			<Field.FieldLabel for="application-roles-claim">{m.application_roles_claim()}</Field.FieldLabel>
 			<Input
 				id="application-roles-claim"
-				name="roles_claim"
+				{...fields.roles_claim.as('text', application?.rolesClaim ?? '')}
 				placeholder="roles"
-				value={application?.rolesClaim ?? ''}
 				{disabled}
 			/>
 		</Field.Field>
@@ -311,8 +316,7 @@
 			<Field.FieldLabel for="application-group-filter">{m.application_group_filter()}</Field.FieldLabel>
 			<Textarea
 				id="application-group-filter"
-				name="group_filter"
-				value={application?.groupFilter.join('\n') ?? ''}
+				{...fields.group_filter.as('text', application?.groupFilter.join('\n') ?? '')}
 				{disabled}
 			/>
 			<Field.FieldDescription>{m.application_group_filter_hint()}</Field.FieldDescription>
@@ -320,8 +324,7 @@
 		<Field.Field orientation="horizontal">
 			<Checkbox
 				id="application-profile-in-id-token"
-				name="profile_in_id_token"
-				value="true"
+				name={fields.profile_in_id_token.as('checkbox').name}
 				checked={application?.profileInIdToken ?? false}
 				{disabled}
 			/>
@@ -332,7 +335,7 @@
 		<Field.FieldLabel for="application-consent-policy">{m.application_consent_policy()}</Field.FieldLabel>
 		<FormSelect
 			id="application-consent-policy"
-			name="consent_policy"
+			name={fields.consent_policy.as('text').name}
 			value={application?.consentPolicy ?? 'explicit'}
 			{disabled}
 			items={[
@@ -349,11 +352,10 @@
 				<Field.FieldLabel for="application-access-token">{m.application_access_token_lifetime()}</Field.FieldLabel>
 				<Input
 					id="application-access-token"
-					name="access_token_lifetime_secs"
+					{...fields.access_token_lifetime_secs.as('text', lifetime(application?.accessTokenLifetimeSecs))}
 					type="number"
 					min="60"
 					step="1"
-					value={lifetime(application?.accessTokenLifetimeSecs)}
 					{disabled}
 				/>
 			</Field.Field>
@@ -361,11 +363,10 @@
 				<Field.FieldLabel for="application-id-token">{m.application_id_token_lifetime()}</Field.FieldLabel>
 				<Input
 					id="application-id-token"
-					name="id_token_lifetime_secs"
+					{...fields.id_token_lifetime_secs.as('text', lifetime(application?.idTokenLifetimeSecs))}
 					type="number"
 					min="60"
 					step="1"
-					value={lifetime(application?.idTokenLifetimeSecs)}
 					{disabled}
 				/>
 			</Field.Field>
@@ -373,11 +374,10 @@
 				<Field.FieldLabel for="application-refresh-token">{m.application_refresh_token_lifetime()}</Field.FieldLabel>
 				<Input
 					id="application-refresh-token"
-					name="refresh_token_lifetime_secs"
+					{...fields.refresh_token_lifetime_secs.as('text', lifetime(application?.refreshTokenLifetimeSecs))}
 					type="number"
 					min="60"
 					step="1"
-					value={lifetime(application?.refreshTokenLifetimeSecs)}
 					{disabled}
 				/>
 			</Field.Field>
@@ -386,8 +386,7 @@
 	<Field.Field orientation="horizontal">
 		<Checkbox
 			id="application-jwt-access-tokens"
-			name="jwt_access_tokens"
-			value="true"
+			name={fields.jwt_access_tokens.as('checkbox').name}
 			checked={application?.jwtAccessTokens ?? false}
 			{disabled}
 		/>

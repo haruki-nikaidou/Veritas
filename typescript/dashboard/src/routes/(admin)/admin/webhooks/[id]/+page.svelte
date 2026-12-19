@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { IconAlertTriangle, IconHistory, IconSend } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
@@ -20,28 +20,44 @@
 	import * as Table from '#lib/components/ui/table/index.js';
 	import WebhookFormFields from '#lib/components/webhook-form-fields.svelte';
 	import WebhookStateBadge from '#lib/components/webhook-state-badge.svelte';
-	import { formAction } from '#lib/form-action.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toastResults } from '#lib/toast.svelte.js';
+	import { keepValues } from '#lib/remote-form.js';
+	import { toastForm } from '#lib/toast.svelte.js';
+	import {
+		deleteWebhookEndpoint,
+		rotateWebhookSecret,
+		testWebhook,
+		updateWebhookEndpoint,
+		webhookDeliveries,
+		webhookEndpoint,
+		webhookEventTypes
+	} from '#lib/webhooks.remote.js';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
-	type Delivery = Awaited<PageProps['data']['deliveries']>['deliveries'][number];
+	type Delivery = Awaited<ReturnType<typeof webhookDeliveries>>['deliveries'][number];
 
-	const endpoint = $derived(data.endpoint);
+	const id = $derived(page.params.id ?? '');
+	const [endpoint, eventTypes] = $derived(await Promise.all([webhookEndpoint(id), webhookEventTypes()]));
 	const mayWrite = $derived(can(data.abilities, 'connection.webhooks.write'));
-	const rotated = $derived(form?.rotated ?? null);
-	const tested = $derived(form?.tested ?? null);
+	// Instances of the endpoint's forms, dropped when the page is left: a new
+	// secret and a test's outcome stay on the page until then.
+	const update = $derived(updateWebhookEndpoint.for(id));
+	const rotate = $derived(rotateWebhookSecret.for(id));
+	const test = $derived(testWebhook.for(id));
+	const rotated = $derived(rotate.result?.rotated ?? null);
+	const tested = $derived(test.result?.tested ?? null);
 	// Read by a block inside `{#if tested}`, which can re-run once `tested` is null again.
 	const testError = $derived(tested?.error ?? null);
 
-	let testing = $state(false);
-
-	// A new secret and a test's outcome stay on the page.
-	toastResults(
-		() => form,
-		(result) => (result.done === 'saved' ? m.webhook_saved() : null)
+	toastForm(
+		() => update,
+		() => m.webhook_saved()
+	);
+	toastForm(
+		() => test,
+		() => null
 	);
 
 	function statusLabel(status: Delivery['status']): string {
@@ -102,31 +118,21 @@
 		</div>
 		{#if mayWrite}
 			<div class="ms-auto flex flex-wrap gap-2">
-				<form
-					method="POST"
-					action={formAction('test')}
-					use:enhance={() => {
-						testing = true;
-						return async ({ update }) => {
-							await update();
-							testing = false;
-						};
-					}}
-				>
-					<Button type="submit" variant="outline" size="sm" disabled={testing}>
+				<form {...test.enhance(keepValues)}>
+					<Button type="submit" variant="outline" size="sm" disabled={test.pending > 0}>
 						<IconSend data-icon="inline-start" />
 						{m.webhook_test()}
 					</Button>
 				</form>
 				<ConfirmForm
-					action="?/rotate"
+					form={rotate}
 					label={m.webhook_rotate()}
 					title={m.webhook_rotate_title()}
 					description={m.webhook_rotate_description()}
 					variant="outline"
 				/>
 				<ConfirmForm
-					action="?/delete"
+					form={deleteWebhookEndpoint.for(id)}
 					label={m.webhook_delete()}
 					title={m.webhook_delete_title()}
 					description={m.webhook_delete_description()}
@@ -175,9 +181,9 @@
 			<Card.Title><h2>{m.webhook_settings()}</h2></Card.Title>
 		</Card.Header>
 		<Card.Content>
-			<form method="POST" action={formAction('update')} use:enhance={() => ({ update }) => update({ reset: false })}>
+			<form {...update.enhance(keepValues)}>
 				<Field.FieldGroup>
-					<WebhookFormFields id="endpoint" eventTypes={data.eventTypes} {endpoint} disabled={!mayWrite} />
+					<WebhookFormFields id="endpoint" fields={update.fields} {eventTypes} {endpoint} disabled={!mayWrite} />
 					{#if mayWrite}
 						<Button type="submit" class="self-start">{m.save()}</Button>
 					{/if}
@@ -191,7 +197,7 @@
 			<h2 class="text-xl font-semibold">{m.webhook_deliveries()}</h2>
 			<p class="text-sm text-muted-foreground">{m.webhook_deliveries_hint()}</p>
 		</div>
-		<Deferred value={data.deliveries}>
+		<Deferred value={webhookDeliveries({ endpointId: id, pageToken: page.url.searchParams.get('page') ?? '' })}>
 			{#snippet children({ deliveries, nextPage })}
 				{#if deliveries.length === 0}
 					<Empty.Root class="border border-dashed">
