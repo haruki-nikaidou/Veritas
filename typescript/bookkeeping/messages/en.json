@@ -297,5 +297,8 @@
 	"share_shared_view": "Shared with you, read-only.",
 	"share_transaction": "Transaction",
 	"date_picker_placeholder": "Pick a date",
-	"date_picker_clear": "Clear the date"
+	"date_picker_clear": "Clear the date",
+	"combobox_placeholder": "Choose one",
+	"combobox_search": "Search",
+	"combobox_empty": "Nothing matches."
 }

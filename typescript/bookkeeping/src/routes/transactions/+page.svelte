@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import DatePicker from '#lib/components/date-picker.svelte';
+	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import ShareDialog from '#lib/components/share-dialog.svelte';
@@ -76,7 +77,7 @@
 			{/if}
 			<Field.Field class="w-48">
 				<Field.FieldLabel for="filter-account">{m.tx_account()}</Field.FieldLabel>
-				<FormSelect
+				<FormCombobox
 					id="filter-account"
 					name="account"
 					items={[{ value: '', label: m.tx_filter_any_account() }, ...data.accounts.map((a) => ({ value: a.id, label: accountLabel(a) }))]}

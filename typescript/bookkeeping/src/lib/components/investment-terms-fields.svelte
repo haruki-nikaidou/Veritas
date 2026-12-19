@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { RemoteFormField } from '$app/server';
 	import DatePicker from '#lib/components/date-picker.svelte';
+	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -81,7 +82,7 @@
 </div>
 <Field.Field>
 	<Field.FieldLabel for="inv-payout">{m.investment_payout_account()}</Field.FieldLabel>
-	<FormSelect
+	<FormCombobox
 		id="inv-payout"
 		name={fields.payout_account.as('text').name}
 		items={[
@@ -89,7 +90,6 @@
 			...payoutAccounts.map((a) => ({ value: a.id, label: accountLabel(a) }))
 		]}
 		bind:value={payoutAccountId}
-		class="w-full"
 	/>
 	<Field.FieldDescription>{m.investment_payout_account_hint()}</Field.FieldDescription>
 </Field.Field>

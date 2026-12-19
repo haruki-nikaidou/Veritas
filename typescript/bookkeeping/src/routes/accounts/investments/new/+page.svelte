@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import InvestmentTermsFields from '#lib/components/investment-terms-fields.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -92,7 +93,7 @@
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="new-funding">{m.investment_funding()}</Field.FieldLabel>
-					<FormSelect
+					<FormCombobox
 						id="new-funding"
 						name={fields.funding_account.as('text').name}
 						items={[
@@ -100,7 +101,6 @@
 							...data.accounts.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))
 						]}
 						bind:value={() => fundingId, fund}
-						class="w-full"
 					/>
 					<Field.FieldDescription>
 						{funding === undefined ? m.investment_funding_none_hint() : m.investment_funding_hint()}
@@ -139,7 +139,7 @@
 					</Field.Field>
 					<Field.Field>
 						<Field.FieldLabel for="new-currency">{m.account_currency()}</Field.FieldLabel>
-						<FormSelect
+						<FormCombobox
 							id="new-currency"
 							name={fields.currency.as('text').name}
 							items={data.currencies.map((c) => ({ value: c.code, label: c.code }))}
@@ -152,7 +152,6 @@
 							}
 							disabled={funding !== undefined}
 							required
-							class="w-full"
 						/>
 					</Field.Field>
 				</div>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
-	import FormSelect from '#lib/components/form-select.svelte';
+	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { accountLabel, exponentOf, type AccountView, type CurrencyView, type InvestmentView } from '#lib/books.js';
@@ -79,13 +79,12 @@
 	</Field.Field>
 	<Field.Field>
 		<Field.FieldLabel for="payout-account">{m.investment_payout_account()}</Field.FieldLabel>
-		<FormSelect
+		<FormCombobox
 			id="payout-account"
 			name={record.fields.payout_account.as('text').name}
 			items={targets.map((a) => ({ value: a.id, label: accountLabel(a) }))}
 			bind:value={payoutAccountId}
 			required
-			class="w-full"
 		/>
 	</Field.Field>
 </FormDialog>

@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -123,13 +124,12 @@
 				</Field.Field>
 				<Field.Field>
 					<Field.FieldLabel for="rp-account">{m.recurring_account()}</Field.FieldLabel>
-					<FormSelect
+					<FormCombobox
 						id="rp-account"
 						name={fields.account.as('text').name}
 						items={usable.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))}
 						bind:value={accountId}
 						required
-						class="w-full"
 					/>
 				</Field.Field>
 				<Field.Field orientation="horizontal">
@@ -163,7 +163,7 @@
 				{/if}
 				<Field.Field>
 					<Field.FieldLabel for="rp-target">{m.recurring_pays_off()}</Field.FieldLabel>
-					<FormSelect
+					<FormCombobox
 						id="rp-target"
 						name={fields.transfer_account.as('text').name}
 						items={[
@@ -171,7 +171,6 @@
 							...targets.map((a) => ({ value: a.id, label: accountLabel(a) }))
 						]}
 						bind:value={targetId}
-						class="w-full"
 					/>
 				</Field.Field>
 				{#if !transfer}

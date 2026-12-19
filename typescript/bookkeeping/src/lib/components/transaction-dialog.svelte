@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -112,7 +113,7 @@
 	</Tabs.Root>
 	<Field.Field>
 		<Field.FieldLabel for="tx-account">{kind === 'transfer' ? m.tx_from_account() : m.tx_account()}</Field.FieldLabel>
-		<FormSelect id="tx-account" name={fields.account.as('text').name} items={accountItems} bind:value={accountId} required class="w-full" />
+		<FormCombobox id="tx-account" name={fields.account.as('text').name} items={accountItems} bind:value={accountId} required />
 	</Field.Field>
 	<div class="grid grid-cols-2 gap-4">
 		<Field.Field>
@@ -127,13 +128,12 @@
 	{#if kind === 'transfer'}
 		<Field.Field>
 			<Field.FieldLabel for="tx-target">{m.tx_to_account()}</Field.FieldLabel>
-			<FormSelect
+			<FormCombobox
 				id="tx-target"
 				name={fields.transfer_account.as('text').name}
 				items={targets.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))}
 				bind:value={targetId}
 				required
-				class="w-full"
 			/>
 		</Field.Field>
 		{#if target !== undefined && account !== undefined && target.currency !== account.currency}

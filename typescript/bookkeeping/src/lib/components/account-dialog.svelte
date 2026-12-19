@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -97,14 +98,13 @@
 		</Field.Field>
 		<Field.Field>
 			<Field.FieldLabel for="account-currency">{m.account_currency()}</Field.FieldLabel>
-			<FormSelect
+			<FormCombobox
 				id="account-currency"
 				name={update === null ? createAccount.fields.currency.as('text').name : undefined}
 				items={currencies.map((c) => ({ value: c.code, label: c.code }))}
 				bind:value={currency}
 				disabled={account !== null}
 				required
-				class="w-full"
 			/>
 		</Field.Field>
 	</div>

@@ -2,7 +2,7 @@
 	import { IconPlus } from '@tabler/icons-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
-	import FormSelect from '#lib/components/form-select.svelte';
+	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -106,7 +106,7 @@
 					<div class="flex flex-wrap items-end gap-3">
 						<Field.Field class="w-36">
 							<Field.FieldLabel for="new-code">{m.settings_code()}</Field.FieldLabel>
-							<FormSelect
+							<FormCombobox
 								id="new-code"
 								name={createCurrency.fields.code.as('text').name}
 								items={codes}
