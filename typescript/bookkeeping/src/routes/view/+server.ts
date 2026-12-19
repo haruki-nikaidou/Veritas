@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 
 /**
  * Switch everyone's books on (`all=1`) or off, and go back to the page the
- * switch was on. The pages ask for `all` only when the member holds
+ * member switched them on. The pages ask for `all` only when the member holds
  * `bookkeeping.spend_control`, and the RPCs check it again.
  */
 export const POST: RequestHandler = async ({ request, cookies, url }) => {

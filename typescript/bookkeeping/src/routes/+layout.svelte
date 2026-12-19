@@ -13,6 +13,7 @@
 		IconSunMoon,
 		IconUser,
 		IconUserCircle,
+		IconUsers,
 		IconWallet,
 		type Icon
 	} from '@tabler/icons-svelte';
@@ -21,7 +22,6 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
@@ -50,7 +50,7 @@
 		return tab === '/' ? route === '/' : route === tab || route.startsWith(`${tab}/`);
 	}
 
-	// Follows the page's data, which the switch's post reloads.
+	// Follows the page's data, which the menu item's post reloads.
 	let all = $derived(data.all);
 </script>
 
@@ -60,6 +60,12 @@
 </svelte:head>
 
 <form bind:this={signOut} method="POST" action={resolve('/sign-out')} class="hidden"></form>
+{#if data.can.control}
+	<!-- A full page load: every page loads again with the other books. -->
+	<form bind:this={viewForm} method="POST" action={resolve('/view')} class="hidden">
+		<input type="hidden" name="all" value={all ? '1' : ''} />
+	</form>
+{/if}
 
 <Tooltip.Provider>
 	<div class="flex h-svh flex-col">
@@ -85,27 +91,10 @@
 					</Button>
 				{/each}
 			</nav>
-			{#if data.can.control}
-				<!-- A full page load: every page loads again with the other books. -->
-				<form bind:this={viewForm} method="POST" action={resolve('/view')} class="ms-auto flex shrink-0 items-center gap-2">
-					<input type="hidden" name="all" value={all ? '1' : ''} />
-					<Switch
-						id="view-all"
-						bind:checked={
-							() => all,
-							(next) => {
-								all = next;
-								queueMicrotask(() => viewForm?.requestSubmit());
-							}
-						}
-					/>
-					<label for="view-all" class="text-sm max-md:sr-only">{m.nav_everyone()}</label>
-				</form>
-			{/if}
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="sm" class={data.can.control ? 'max-w-56' : 'ms-auto max-w-56'}>
+						<Button {...props} variant="ghost" size="sm" class="ms-auto max-w-56">
 							<Avatar.Root size="sm" data-icon="inline-start">
 								{#if data.memberAvatar !== null}
 									<!-- A member-given URL on another origin. -->
@@ -122,6 +111,23 @@
 						<DropdownMenu.Label class="truncate">{data.memberName}</DropdownMenu.Label>
 					</DropdownMenu.Group>
 					<DropdownMenu.Separator />
+					{#if data.can.control}
+						<DropdownMenu.Group>
+							<DropdownMenu.CheckboxItem
+								bind:checked={
+									() => all,
+									(next) => {
+										all = next;
+										queueMicrotask(() => viewForm?.requestSubmit());
+									}
+								}
+							>
+								<IconUsers />
+								{m.nav_everyone()}
+							</DropdownMenu.CheckboxItem>
+						</DropdownMenu.Group>
+						<DropdownMenu.Separator />
+					{/if}
 					<DropdownMenu.Group>
 						<DropdownMenu.Item>
 							{#snippet child({ props })}

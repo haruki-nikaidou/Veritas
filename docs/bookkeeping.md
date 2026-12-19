@@ -159,17 +159,17 @@ once.
 
 ## Everyone's books
 
-A member holding `bookkeeping.spend_control` sees a switch, *Everyone's
-books*, in the top bar. The browser remembers it. With it on, every page
-covers every member's accounts, transactions, payments and statistics, each
-row naming its owner, and every one of them can be changed. *Add account*
-then takes the username of the member to open it for. With it off, the
-member sees their own books like anyone else.
+A member holding `bookkeeping.spend_control` sees a checkbox item,
+*Everyone's books*, in the menu under their name. The browser remembers it.
+With it on, every page covers every member's accounts, transactions,
+payments and statistics, each row naming its owner, and every one of them
+can be changed. *Add account* then takes the username of the member to open
+it for. With it off, the member sees their own books like anyone else.
 
 ## Statistics
 
 The Statistics page sums the member's incomes and expenses (or everyone's,
-with the switch on) over up to 36 months: by month, by category (with
+with *Everyone's books* on) over up to 36 months: by month, by category (with
 subcategories counted in their parent), and by currency. The totals by month
 and by category are in the base currency at today's rates. Transfers are not
 counted.
@@ -193,7 +193,7 @@ switch to everyone's books, and can't record transfers.
 | Sign-in ends with an error instead of returning to Bookkeeping | Its origin is not in `app_origins`. |
 | "You don't have access to Bookkeeping." (403) | The member does not hold `bookkeeping.base`. |
 | *Add account* offers no currency | No currency exists yet: a spend-control holder adds one on the Settings page. |
-| No Settings page, no *Everyone's books* switch | The member does not hold `bookkeeping.spend_control`. |
+| No Settings page, no *Everyone's books* in the member menu | The member does not hold `bookkeeping.spend_control`. |
 | "That payment is not due on that date" | Someone, or the `cron` worker, already recorded or skipped that occurrence. Reload the page. |
 | A payment marked *Record automatically* stays due | No process runs the `cron` worker (`APP_MODE` `cron` or `all`). |
 | `seed-role` fails | `permissions sync` has not run yet, or a role named "Spend control" exists that is not an organization custom role. |
