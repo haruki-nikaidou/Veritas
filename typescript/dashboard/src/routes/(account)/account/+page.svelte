@@ -3,6 +3,7 @@
 	import { IconMail } from '@tabler/icons-svelte';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import MemberAvatar from '#lib/components/member-avatar.svelte';
@@ -116,11 +117,9 @@
 						</Field.Field>
 						<Field.Field>
 							<Field.FieldLabel for="birthday">{m.member_birthday()}</Field.FieldLabel>
-							<Input
+							<DatePicker
 								id="birthday"
 								name="birthday"
-								type="date"
-								autocomplete="bday"
 								min="1900-01-01"
 								max={today}
 								value={data.profile.birthday}
