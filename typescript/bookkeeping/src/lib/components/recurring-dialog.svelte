@@ -6,6 +6,7 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import {
+		accountLabel,
 		categoryItems,
 		exponentOf,
 		INTERVAL_UNITS,
@@ -20,9 +21,14 @@
 	import { localToday } from '#lib/done.js';
 	import { decimalOf } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { paymentsPath } from '#lib/paths.js';
 
-	/** Add a bill or subscription, or edit `payment`. Posts to `/recurring`. */
+	/**
+	 * Add a bill or a subscription (`kind`), or edit `payment`, which keeps
+	 * its kind. Posts to that kind's page.
+	 */
 	let {
+		kind: adding,
 		accounts,
 		categories,
 		currencies,
@@ -31,6 +37,8 @@
 		label,
 		open = $bindable(false)
 	}: {
+		/** The kind a new payment is. */
+		kind: RecurringKind;
 		accounts: AccountView[];
 		categories: CategoryView[];
 		currencies: CurrencyView[];
@@ -40,7 +48,7 @@
 		open?: boolean;
 	} = $props();
 
-	let kind = $state<RecurringKind>('bill');
+	const kind = $derived(payment?.kind ?? adding);
 	let platform = $state('');
 	let name = $state('');
 	let accountId = $state('');
@@ -54,7 +62,6 @@
 	// Each opening starts from `payment` (or a blank one).
 	$effect(() => {
 		if (!open) return;
-		kind = payment?.kind ?? 'bill';
 		platform = payment?.platform ?? '';
 		name = payment?.name ?? '';
 		accountId = payment?.accountId ?? usable[0]?.id ?? '';
@@ -85,48 +92,39 @@
 </script>
 
 <FormDialog
-	action={payment === null ? '/recurring?/create' : '/recurring?/update'}
+	action={`${paymentsPath(kind)}?/${payment === null ? 'create' : 'update'}`}
 	{label}
 	variant="default"
-	title={payment === null ? m.recurring_add() : m.recurring_edit()}
+	title={kind === 'bill'
+		? payment === null
+			? m.recurring_add_bill()
+			: m.recurring_edit_bill()
+		: payment === null
+			? m.recurring_add_subscription()
+			: m.recurring_edit_subscription()}
 	submit={m.save()}
-	fields={payment === null ? {} : { id: payment.id }}
+	fields={payment === null ? { kind } : { id: payment.id, kind }}
 	bind:open
 >
-	<div class="grid grid-cols-2 gap-4">
+	{#if kind === 'subscription'}
 		<Field.Field>
-			<Field.FieldLabel for="rp-kind">{m.recurring_kind()}</Field.FieldLabel>
+			<Field.FieldLabel for="rp-platform">{m.recurring_platform()}</Field.FieldLabel>
 			<FormSelect
-				id="rp-kind"
-				name="kind"
-				items={[
-					{ value: 'bill', label: m.recurring_kind_bill() },
-					{ value: 'subscription', label: m.recurring_kind_subscription() }
-				]}
-				bind:value={kind}
+				id="rp-platform"
+				name="platform"
+				items={[...platforms.map((p) => ({ value: p.key, label: p.name })), { value: '', label: m.recurring_platform_other() }]}
+				bind:value={
+					() => platform,
+					(next) => {
+						const before = platforms.find((p) => p.key === platform)?.name ?? '';
+						platform = next;
+						if (name === '' || name === before) name = platforms.find((p) => p.key === next)?.name ?? '';
+					}
+				}
 				class="w-full"
 			/>
 		</Field.Field>
-		{#if kind === 'subscription'}
-			<Field.Field>
-				<Field.FieldLabel for="rp-platform">{m.recurring_platform()}</Field.FieldLabel>
-				<FormSelect
-					id="rp-platform"
-					name="platform"
-					items={[...platforms.map((p) => ({ value: p.key, label: p.name })), { value: '', label: m.recurring_platform_other() }]}
-					bind:value={
-						() => platform,
-						(next) => {
-							const before = platforms.find((p) => p.key === platform)?.name ?? '';
-							platform = next;
-							if (name === '' || name === before) name = platforms.find((p) => p.key === next)?.name ?? '';
-						}
-					}
-					class="w-full"
-				/>
-			</Field.Field>
-		{/if}
-	</div>
+	{/if}
 	<Field.Field>
 		<Field.FieldLabel for="rp-name">{m.recurring_name()}</Field.FieldLabel>
 		<Input id="rp-name" name="name" bind:value={name} required maxlength={64} autocomplete="off" />
@@ -136,7 +134,7 @@
 		<FormSelect
 			id="rp-account"
 			name="account"
-			items={usable.map((a) => ({ value: a.id, label: `${a.name} (${a.currency})` }))}
+			items={usable.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))}
 			bind:value={accountId}
 			required
 			class="w-full"
@@ -167,7 +165,7 @@
 		<FormSelect
 			id="rp-target"
 			name="transfer_account"
-			items={[{ value: '', label: m.recurring_pays_off_none() }, ...targets.map((a) => ({ value: a.id, label: a.name }))]}
+			items={[{ value: '', label: m.recurring_pays_off_none() }, ...targets.map((a) => ({ value: a.id, label: accountLabel(a) }))]}
 			bind:value={targetId}
 			class="w-full"
 		/>

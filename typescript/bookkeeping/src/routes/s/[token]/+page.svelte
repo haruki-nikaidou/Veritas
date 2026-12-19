@@ -2,7 +2,7 @@
 	import Pager from '#lib/components/pager.svelte';
 	import TransactionTable from '#lib/components/transaction-table.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import { exponentOf } from '#lib/books.js';
+	import { accountLabel, exponentOf } from '#lib/books.js';
 	import { accountKindLabel } from '#lib/labels.js';
 	import { formatAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -10,8 +10,8 @@
 
 	let { data }: PageProps = $props();
 
-	// A shared view names only the shared account.
-	const accountName = () => data.accountName;
+	// A shared view names only the shared account; a shared transaction's comes without its institution.
+	const accountName = () => (data.account === null ? data.accountName : accountLabel(data.account));
 </script>
 
 <div class="overflow-y-auto">
@@ -24,7 +24,7 @@
 						{accountKindLabel(data.account.kind)} · {data.account.currency}
 						{#if data.account.ownerName}· {data.account.ownerName}{/if}
 					</Card.Description>
-					<Card.Title><h1 class="text-2xl font-semibold">{data.account.name}</h1></Card.Title>
+					<Card.Title><h1 class="text-2xl font-semibold">{accountLabel(data.account)}</h1></Card.Title>
 				</Card.Header>
 				<Card.Content>
 					<span class="text-3xl font-semibold tabular-nums">

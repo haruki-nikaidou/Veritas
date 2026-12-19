@@ -2,6 +2,7 @@
 	import { IconArchive, IconShare } from '@tabler/icons-svelte';
 	import AccountDialog from '#lib/components/account-dialog.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import InvestmentCard from '#lib/components/investment-card.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import ShareDialog from '#lib/components/share-dialog.svelte';
 	import TransactionDialog from '#lib/components/transaction-dialog.svelte';
@@ -9,7 +10,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import { exponentOf, type TransactionView } from '#lib/books.js';
+	import { accountLabel, exponentOf, type TransactionView } from '#lib/books.js';
 	import { doneMessage } from '#lib/done.js';
 	import { accountKindLabel } from '#lib/labels.js';
 	import { decimalOf, formatAmount } from '#lib/money.js';
@@ -28,7 +29,10 @@
 	let shareOpen = $state(false);
 
 	const exponent = $derived(exponentOf(data.currencies, data.account.currency));
-	const accountName = (id: string) => data.accounts.find((a) => a.id === id)?.name;
+	const accountName = (id: string) => {
+		const account = data.accounts.find((a) => a.id === id);
+		return account && accountLabel(account);
+	};
 	/** Every field `update` takes, so Archive changes nothing else. */
 	const accountFields = $derived({
 		id: data.account.id,
@@ -36,6 +40,7 @@
 		kind: data.account.kind,
 		opening_balance: decimalOf(data.account.openingBalance, exponent),
 		note: data.account.note,
+		institution: data.account.institutionId ?? '',
 		archived: String(!data.account.archived)
 	});
 </script>
@@ -45,6 +50,7 @@
 		<Card.Root>
 			<Card.Header>
 				<Card.Description class="flex flex-wrap items-center gap-2">
+					{#if data.account.institutionName}{data.account.institutionName} ·{/if}
 					{accountKindLabel(data.account.kind)} · {data.account.currency}
 					{#if data.account.ownerName}· {data.account.ownerName}{/if}
 					{#if data.account.archived}<Badge variant="outline">{m.account_archived()}</Badge>{/if}
@@ -54,7 +60,13 @@
 					<Button variant="outline" size="sm" onclick={() => (shareAccountOpen = true)}>
 						<IconShare data-icon="inline-start" />{m.share()}
 					</Button>
-					<AccountDialog action="?/update" label={m.edit()} account={data.account} currencies={data.currencies} />
+					<AccountDialog
+						action="?/update"
+						label={m.edit()}
+						account={data.account}
+						currencies={data.currencies}
+						institutions={data.institutions}
+					/>
 					<ConfirmForm
 						action="?/archive"
 						label={data.account.archived ? m.account_unarchive() : m.account_archive()}
@@ -84,6 +96,15 @@
 				{#if data.account.note}<p class="pt-2 text-sm whitespace-pre-line">{data.account.note}</p>{/if}
 			</Card.Content>
 		</Card.Root>
+
+		{#if data.investment !== null}
+			<InvestmentCard
+				investment={data.investment}
+				accounts={data.accounts}
+				categories={data.categories}
+				currencies={data.currencies}
+			/>
+		{/if}
 
 		<div class="flex items-center justify-between gap-4">
 			<h2 class="text-lg font-semibold">{m.nav_transactions()}</h2>

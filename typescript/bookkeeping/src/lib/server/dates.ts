@@ -1,4 +1,7 @@
 /** Calendar days as the API takes them: `YYYY-MM-DD`. */
+import { addDays } from '#lib/days.js';
+
+export { addDays };
 
 export const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const MONTH = /^\d{4}-\d{2}$/;
@@ -9,13 +12,6 @@ const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 export function today(): string {
 	const now = new Date();
 	return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-/** `day` moved by `n` days. */
-export function addDays(day: string, n: number): string {
-	const date = new Date(`${day}T00:00:00Z`);
-	date.setUTCDate(date.getUTCDate() + n);
-	return date.toISOString().slice(0, 10);
 }
 
 /** `month` (`YYYY-MM`) moved by `n` months. */

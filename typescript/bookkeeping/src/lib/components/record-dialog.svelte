@@ -5,8 +5,9 @@
 	import { exponentOf, type CurrencyView, type RecurringView } from '#lib/books.js';
 	import { decimalOf } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { paymentsPath } from '#lib/paths.js';
 
-	/** Record `payment`'s due occurrence as a transaction. Posts to `/recurring?/record`. */
+	/** Record `payment`'s due occurrence as a transaction. Posts to its kind's page. */
 	let {
 		payment,
 		currencies,
@@ -19,7 +20,7 @@
 </script>
 
 <FormDialog
-	action="/recurring?/record"
+	action={`${paymentsPath(payment.kind)}?/record`}
 	title={m.recurring_record_title({ name: payment.name })}
 	submit={m.recurring_record()}
 	fields={{ id: payment.id, due_on: payment.nextDueOn ?? '', currency: payment.currency }}

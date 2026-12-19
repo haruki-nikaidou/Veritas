@@ -1,4 +1,4 @@
-import type { AccountKind } from '#lib/books.js';
+import type { AccountKind, InvestmentKind } from '#lib/books.js';
 import { m } from '#lib/paraglide/messages.js';
 
 const ACCOUNT_KIND_LABELS: Record<AccountKind, () => string> = {
@@ -13,4 +13,15 @@ const ACCOUNT_KIND_LABELS: Record<AccountKind, () => string> = {
 /** What an account kind is called. */
 export function accountKindLabel(kind: AccountKind): string {
 	return ACCOUNT_KIND_LABELS[kind]();
+}
+
+const INVESTMENT_KIND_LABELS: Record<InvestmentKind, () => string> = {
+	term_deposit: m.investment_kind_term_deposit,
+	notice_deposit: m.investment_kind_notice_deposit,
+	bond: m.investment_kind_bond
+};
+
+/** What an investment kind is called. */
+export function investmentKindLabel(kind: InvestmentKind): string {
+	return INVESTMENT_KIND_LABELS[kind]();
 }

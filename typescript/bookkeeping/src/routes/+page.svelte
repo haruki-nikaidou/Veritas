@@ -4,6 +4,7 @@
 	import { IconAlertTriangle, IconReceipt, IconWallet } from '@tabler/icons-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PaymentList from '#lib/components/payment-list.svelte';
+	import PayoutList from '#lib/components/payout-list.svelte';
 	import RecordDialog from '#lib/components/record-dialog.svelte';
 	import TransactionDialog from '#lib/components/transaction-dialog.svelte';
 	import TransactionTable from '#lib/components/transaction-table.svelte';
@@ -11,10 +12,11 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
-	import { exponentOf, type RecurringView } from '#lib/books.js';
+	import { accountLabel, exponentOf, type RecurringView } from '#lib/books.js';
 	import { doneMessage } from '#lib/done.js';
 	import { formatAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { paymentsPath } from '#lib/paths.js';
 	import { toastResults } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
@@ -29,7 +31,10 @@
 
 	const base = $derived(data.currencies.find((c) => c.isBase));
 	const total = $derived(data.accounts.reduce((sum, a) => sum + a.baseBalance, 0));
-	const accountName = (id: string) => data.accounts.find((a) => a.id === id)?.name;
+	const accountName = (id: string) => {
+		const account = data.accounts.find((a) => a.id === id) ?? data.archived.find((a) => a.id === id);
+		return account && accountLabel(account);
+	};
 </script>
 
 <div class="overflow-y-auto">
@@ -44,14 +49,14 @@
 
 		<section class="flex flex-col gap-3">
 			<h2 class="text-lg font-semibold">{m.home_incoming()}</h2>
-			{#if data.payments.length === 0}
+			{#if data.payments.length === 0 && data.payouts.length === 0}
 				<Empty.Root class="border border-dashed">
 					<Empty.Header>
 						<Empty.Media variant="icon"><IconReceipt /></Empty.Media>
 						<Empty.Title>{m.home_incoming_none()}</Empty.Title>
 					</Empty.Header>
 				</Empty.Root>
-			{:else}
+			{:else if data.payments.length > 0}
 				<PaymentList
 					payments={data.payments}
 					platforms={data.platforms}
@@ -67,6 +72,9 @@
 						skipOpen = true;
 					}}
 				/>
+			{/if}
+			{#if data.payouts.length > 0}
+				<PayoutList investments={data.payouts} currencies={data.currencies} memberId={data.memberId} />
 			{/if}
 		</section>
 
@@ -95,7 +103,7 @@
 						<a href={resolve('/accounts/[id]', { id: account.id })}>
 							<Card.Root class="hover:bg-accent/50">
 								<Card.Header>
-									<Card.Description>{account.name}</Card.Description>
+									<Card.Description>{accountLabel(account)}</Card.Description>
 									<Card.Title class="text-xl tabular-nums">
 										{formatAmount(account.balance, account.currency, exponentOf(data.currencies, account.currency))}
 									</Card.Title>
@@ -135,7 +143,7 @@
 		<RecordDialog payment={selected} currencies={data.currencies} bind:open={recordOpen} />
 	{/key}
 	<ConfirmForm
-		action="/recurring?/skip"
+		action={`${paymentsPath(selected.kind)}?/skip`}
 		title={m.recurring_skip_title({ name: selected.name })}
 		description={m.recurring_skip_description({ day: selected.nextDueOn ?? '' })}
 		confirm={m.recurring_skip()}

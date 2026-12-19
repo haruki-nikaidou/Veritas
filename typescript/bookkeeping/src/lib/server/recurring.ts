@@ -1,3 +1,5 @@
+/** The loader and the form actions of the Bills and Subscriptions pages. */
+import type { Actions } from '@sveltejs/kit';
 import { AccountServiceDefinition } from 'app-protobuf/bookkeeping/api/account';
 import {
 	IntervalUnit,
@@ -5,6 +7,7 @@ import {
 	RecurringServiceDefinition,
 	type RecurringPaymentInput
 } from 'app-protobuf/bookkeeping/api/recurring';
+import type { RecurringKind as RecurringKindName } from '#lib/books.js';
 import { m } from '#lib/paraglide/messages.js';
 import { parseAmount } from '#lib/money.js';
 import { accountsOf, reference } from '#lib/server/books.js';
@@ -13,18 +16,19 @@ import { isDay } from '#lib/server/dates.js';
 import { currencies, exponentIn } from '#lib/server/forms.js';
 import { PLATFORMS } from '#lib/server/platforms.js';
 import { recurringView, valueOf } from '#lib/server/views.js';
-import type { Actions, PageServerLoad } from './$types';
 
-/** The member's bills and subscriptions, or with everyone's books everyone's. */
-export const load: PageServerLoad = async ({ locals, parent }) => {
+type LoadEvent = { locals: App.Locals; parent: () => Promise<{ all: boolean }> };
+
+/** The member's recurring payments of `kind`, or with everyone's books everyone's. */
+export async function loadPayments({ locals, parent }: LoadEvent, kind: RecurringKindName) {
 	const { all } = await parent();
 	const [{ payments }, accounts, books] = await Promise.all([
 		required(locals.grpc.api(RecurringServiceDefinition).listRecurringPayments({ all })),
 		accountsOf(locals, { all }),
 		reference(locals)
 	]);
-	return { payments: payments.map(recurringView), accounts, ...books };
-};
+	return { payments: payments.map(recurringView).filter((p) => p.kind === kind), accounts, ...books };
+}
 
 /**
  * The payment a form describes; `create` requires its next due date. The
@@ -84,7 +88,8 @@ async function inputOf(locals: App.Locals, data: FormData, create: boolean) {
 	return payment;
 }
 
-export const actions = {
+/** The actions of a page of recurring payments; they take a payment of either kind. */
+export const recurringActions = {
 	create: async ({ locals, request }) => {
 		const data = await request.formData();
 		return attempt(async () => {

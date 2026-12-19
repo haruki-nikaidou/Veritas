@@ -10,7 +10,7 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import type { TransactionView } from '#lib/books.js';
+	import { accountLabel, type TransactionView } from '#lib/books.js';
 	import { doneMessage } from '#lib/done.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toastResults } from '#lib/toast.svelte.js';
@@ -26,7 +26,10 @@
 	let shareOpen = $state(false);
 
 	const owners = $derived([...new Map(data.accounts.map((a) => [a.ownerId, a.ownerName])).entries()]);
-	const accountName = (id: string) => data.accounts.find((a) => a.id === id)?.name;
+	const accountName = (id: string) => {
+		const account = data.accounts.find((a) => a.id === id);
+		return account && accountLabel(account);
+	};
 	const categoryOptions = $derived([
 		{ value: '', label: m.tx_filter_any_category() },
 		...data.categories
@@ -76,7 +79,7 @@
 				<FormSelect
 					id="filter-account"
 					name="account"
-					items={[{ value: '', label: m.tx_filter_any_account() }, ...data.accounts.map((a) => ({ value: a.id, label: a.name }))]}
+					items={[{ value: '', label: m.tx_filter_any_account() }, ...data.accounts.map((a) => ({ value: a.id, label: accountLabel(a) }))]}
 					bind:value={account}
 				/>
 			</Field.Field>

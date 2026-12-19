@@ -13,7 +13,8 @@ const PRECONDITIONS: Partial<Record<string, FormErrorCode>> = {
 	'currency in use': 'currency_in_use',
 	'category has subcategories': 'category_has_children',
 	'account has transactions': 'account_in_use',
-	'payment not due': 'not_due'
+	'payment not due': 'not_due',
+	'payout not due': 'payout_not_due'
 };
 
 /**

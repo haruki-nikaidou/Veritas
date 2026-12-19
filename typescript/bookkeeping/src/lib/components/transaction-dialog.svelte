@@ -7,6 +7,7 @@
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import {
+		accountLabel,
 		categoryItems,
 		exponentOf,
 		type AccountView,
@@ -64,7 +65,7 @@
 	const targets = $derived(usable.filter((a) => a.ownerId === account?.ownerId && a.id !== accountId));
 	const target = $derived(targets.find((a) => a.id === targetId));
 	const accountItems = $derived(
-		usable.map((a) => ({ value: a.id, label: a.ownerId === account?.ownerId || !a.ownerName ? `${a.name} (${a.currency})` : `${a.ownerName} · ${a.name} (${a.currency})` }))
+		usable.map((a) => ({ value: a.id, label: a.ownerId === account?.ownerId || !a.ownerName ? `${accountLabel(a)} (${a.currency})` : `${a.ownerName} · ${accountLabel(a)} (${a.currency})` }))
 	);
 	const categoryOptions = $derived(
 		kind === 'transfer' ? [] : [{ value: '', label: m.tx_uncategorized() }, ...categoryItems(categories, kind)]
@@ -124,7 +125,7 @@
 			<FormSelect
 				id="tx-target"
 				name="transfer_account"
-				items={targets.map((a) => ({ value: a.id, label: `${a.name} (${a.currency})` }))}
+				items={targets.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))}
 				bind:value={targetId}
 				required
 				class="w-full"

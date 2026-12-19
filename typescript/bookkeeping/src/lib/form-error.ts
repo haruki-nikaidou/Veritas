@@ -9,7 +9,9 @@ export type FormErrorCode =
 	| 'currency_in_use'
 	| 'category_has_children'
 	| 'account_in_use'
-	| 'not_due';
+	| 'not_due'
+	| 'payout_not_due'
+	| 'institution_clash';
 
 /** What a failed form action returns (`fail(status, FormError)`). */
 export type FormError = {
@@ -37,5 +39,9 @@ export function formErrorMessage(e: FormError): string {
 			return m.error_account_in_use();
 		case 'not_due':
 			return m.error_not_due();
+		case 'payout_not_due':
+			return m.error_payout_not_due();
+		case 'institution_clash':
+			return m.error_institution_clash();
 	}
 }

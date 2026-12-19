@@ -3,12 +3,12 @@
 	import { asset, resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
+		IconCalendarEvent,
 		IconCategory,
 		IconChartBar,
 		IconHome,
 		IconListDetails,
 		IconLogout,
-		IconRepeat,
 		IconSettings,
 		IconSunMoon,
 		IconUser,
@@ -33,14 +33,14 @@
 	let signOut: HTMLFormElement;
 	let viewForm = $state<HTMLFormElement>();
 
-	type Tab = '/' | '/transactions' | '/accounts' | '/recurring' | '/categories' | '/statistics' | '/settings';
+	type Tab = '/' | '/transactions' | '/accounts' | '/scheduled' | '/categories' | '/statistics' | '/settings';
 
 	/** The application's tabs; Settings only for a member who manages currencies. */
 	const tabs = $derived<{ href: Tab; label: string; icon: Icon }[]>([
 		{ href: '/', label: m.nav_home(), icon: IconHome },
 		{ href: '/transactions', label: m.nav_transactions(), icon: IconListDetails },
 		{ href: '/accounts', label: m.nav_accounts(), icon: IconWallet },
-		{ href: '/recurring', label: m.nav_recurring(), icon: IconRepeat },
+		{ href: '/scheduled', label: m.nav_scheduled(), icon: IconCalendarEvent },
 		{ href: '/categories', label: m.nav_categories(), icon: IconCategory },
 		{ href: '/statistics', label: m.nav_statistics(), icon: IconChartBar },
 		...(data.can.control ? [{ href: '/settings' as const, label: m.nav_settings(), icon: IconSettings }] : [])

@@ -68,7 +68,11 @@ export async function transactionInputOf(
 	};
 }
 
-/** Change an account to what the form says (`archived` overrides the form's). */
+/**
+ * Change an account to what the form says (`archived` overrides the form's).
+ * `institution` replaces the account's: a form without it moves the account
+ * to no institution.
+ */
 export async function updateAccount(locals: App.Locals, data: FormData, archived?: boolean) {
 	const id = field(data, 'id');
 	const kind = valueOf(AccountKind, field(data, 'kind'));
@@ -86,6 +90,7 @@ export async function updateAccount(locals: App.Locals, data: FormData, archived
 			kind,
 			openingBalance: BigInt(openingBalance),
 			note: field(data, 'note'),
+			institutionId: field(data, 'institution') || undefined,
 			archived: archived ?? field(data, 'archived') === 'true'
 		});
 		return { done: 'account_updated' as const };

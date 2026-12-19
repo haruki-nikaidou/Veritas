@@ -1,10 +1,11 @@
 # Bookkeeping
 
 Veritas Bookkeeping is the family's books, behind Veritas's login. Each
-member keeps their own accounts and transactions. Bills everyone shares,
-such as rent or electricity, can be made public. Recurring bills and
-subscriptions show up before they are due. Totals and statistics are
-converted to one base currency.
+member keeps their own accounts and transactions, grouped by the bank or
+broker that holds them. Bills everyone shares, such as rent or electricity,
+can be made public. Bills, subscriptions and the payouts of term and notice
+deposits show up before they are due. Totals and statistics are converted
+to one base currency.
 
 ## How it works
 
@@ -19,8 +20,8 @@ flowchart LR
 The web app is one more program beside the
 [dashboard](deployment.md), on a host of its own, sharing the dashboard's
 login. Everything else runs in `app-server`. The `grpc` worker serves the
-web app. The `cron` worker records the recurring payments marked *Record
-automatically*, once an hour.
+web app. The `cron` worker records the recurring payments and the
+investment payouts marked *Record automatically*, once an hour.
 
 ## Permissions
 
@@ -29,8 +30,8 @@ console. The first administrator (root) holds everything.
 
 | Permission | Lets a member |
 |---|---|
-| `bookkeeping.base` | Open Bookkeeping, keep accounts, transactions and recurring payments of their own, add and edit categories, and see every member's public transactions and payments. Without it every page answers 403. |
-| `bookkeeping.spend_control` | Switch to *Everyone's books*, then see and change every member's accounts, transactions and recurring payments. Also: open an account for another member, delete categories, and manage the currencies on the Settings page. Needs `bookkeeping.base` too. |
+| `bookkeeping.base` | Open Bookkeeping, keep accounts, institutions, investments, transactions and recurring payments of their own, add and edit categories, and see every member's public transactions and payments. Without it every page answers 403. |
+| `bookkeeping.spend_control` | Switch to *Everyone's books*, then see and change every member's accounts, institutions, investments, transactions and recurring payments. Also: open an account or add an institution for another member, delete categories, and manage the currencies on the Settings page. Needs `bookkeeping.base` too. |
 
 To give `bookkeeping.spend_control` without root, add it to the role "Spend
 control" after `permissions sync`:
@@ -101,7 +102,27 @@ A transaction is one of three kinds:
 
 An account with transactions can't be deleted. Archive it instead: it keeps
 its transactions but is no longer offered for new ones. Deleting an account
-with no transactions also deletes its recurring payments and share links.
+with no transactions also deletes its recurring payments, its investment
+terms and its share links.
+
+### Institutions
+
+An **institution** is where a member holds accounts: a bank, a broker, an
+exchange. It groups that member's accounts on the Accounts page, under its
+name and their total in the base currency, and has no balance of its own. A
+bank account held in several currencies is one account per currency at the
+same institution, and changing money between them is a transfer.
+
+An account is at one institution or at none, chosen when adding or editing
+it. Its name is unique at its institution, so two banks can each have an
+account named "USD"; the accounts at no institution count as one more
+group. Outside the Accounts page an account is shown as
+*Institution · Name*.
+
+Deleting an institution keeps its accounts, at no institution. It is refused
+while one of them has the name of an account that is at none already:
+rename one first. An institution whose accounts are all archived is not
+listed until archived accounts are shown.
 
 ### Public transactions
 
@@ -119,6 +140,52 @@ account shows its transactions too. A link expires after 1, 7 or 30 days, or
 never, and its owner can revoke it at any time. An expired or revoked link
 says it doesn't exist.
 
+## Investments
+
+*Add investment* on the Accounts page opens a deposit or a bond that pays
+interest on what it holds. An investment is an account of kind *Investment*,
+which holds the principal, plus its terms. It is one of:
+
+- a **term deposit**, or a **bond** held to maturity: everything is paid
+  out on the maturity date;
+- a **notice deposit**: no maturity. Money comes back after a notice, a
+  set number of days later, and not before a minimum holding period ends.
+
+The page asks for the kind, a name, the institution, and where the
+principal comes from: a **funding account** of the same currency, from
+which it is transferred on the opening date, or none, for a deposit that
+already exists: the principal is then the new account's opening balance. It
+also takes the annual rate, the opening date, the maturity date or the
+notice and holding days, the account payouts go to (same currency), and an
+income category for the interest. A member opens investments for
+themself.
+
+The account's page shows the terms, the **book value** (the balance) and an
+**estimated value**: the balance plus the interest earned so far. Interest
+is always an estimate, simple interest at the annual rate over 365 days a
+year, rounded down. Statistics and totals count the book value.
+
+- **Give notice** (notice deposits) asks for the notice date and an amount.
+  Leave the amount empty to withdraw everything; an amount takes part of
+  the deposit and leaves the rest. A new notice replaces a pending one, and
+  *Cancel notice* withdraws it.
+- **Record payout** records what came back: the interest, filled in with
+  the estimate and to be replaced by what the institution paid, as an
+  income of the investment's account, then a transfer of the principal paid
+  out and the interest to the payout account. A payout of everything closes
+  the investment and archives its account. A partial one leaves the rest,
+  with no notice pending. A term deposit broken early is recorded the same
+  way, before its maturity.
+
+A term deposit or a bond with a payout account may be set to **Record
+automatically at maturity**. The `cron` worker then records the payout on
+the maturity date (in UTC), dated that day, with the estimated interest;
+correct the interest transaction if the institution paid something else.
+Notice deposits are always recorded by hand.
+
+An account of kind *Investment* without terms stays what it was: an account
+kept by hand.
+
 ## Categories
 
 Categories are shared by the family, in two trees, one for expenses and one
@@ -129,7 +196,16 @@ can add and edit categories. Deleting one takes
 `bookkeeping.spend_control`, and a category with subcategories can't be
 deleted. Its transactions and payments become uncategorized.
 
-## Recurring payments
+## Scheduled
+
+The Scheduled page has a tab, each with its own address, for each kind of
+payment that comes due: **Bills**, **Subscriptions** and **Investments**.
+The Investments tab lists the maturities of term deposits and bonds and
+the withdrawals of notice deposits, soonest first, each with the principal
+it pays out and the estimated interest; *Record* is the investment's
+[Record payout](#investments).
+
+### Recurring payments
 
 A recurring payment is a **bill** (electricity, a card's monthly statement)
 or a **subscription** (Netflix, Spotify). A subscription may name its
@@ -145,8 +221,9 @@ platform, and the list then shows the platform's icon. A payment has:
 - *Public*: every member sees it, and the transactions it records are
   public.
 
-**Incoming bills** on Home lists what is due in the next 30 days, overdue
-included: the member's own, and every member's public ones. *Record* asks
+**Upcoming** on Home lists what is due in the next 30 days, overdue
+included: the member's own bills, subscriptions and investment payouts, and
+every member's public bills and subscriptions. *Record* asks
 for the amount (when it varies) and the date paid, records the transaction,
 and moves the payment to its next due date. *Skip* moves it on without a
 transaction. Deleting a payment keeps the transactions it recorded.
@@ -161,10 +238,11 @@ once.
 
 A member holding `bookkeeping.spend_control` sees a checkbox item,
 *Everyone's books*, in the menu under their name. The browser remembers it.
-With it on, every page covers every member's accounts, transactions,
-payments and statistics, each row naming its owner, and every one of them
-can be changed. *Add account* then takes the username of the member to open
-it for. With it off, the member sees their own books like anyone else.
+With it on, every page covers every member's accounts, institutions,
+investments, transactions, payments and statistics, each row naming its
+owner, and every one of them can be changed. *Add account* and *Add
+institution* then take the username of the member to add it for. With it
+off, the member sees their own books like anyone else.
 
 ## Statistics
 
@@ -182,8 +260,9 @@ Bookkeeping offers AI one toolset, `bookkeeping`, to members holding
 `bookkeeping_transactions`, `bookkeeping_upcoming` and
 `bookkeeping_add_transaction`. An agent's scripts reach the same operations
 under the global `bookkeeping`. They read the member's own books and the
-public transactions and payments, and add expenses and incomes. They never
-switch to everyone's books, and can't record transfers.
+public transactions and payments, and add expenses and incomes. An account
+is listed with its institution's name. They never switch to everyone's
+books, and can't record transfers, open investments or record payouts.
 
 ## When it does not work
 
@@ -196,4 +275,7 @@ switch to everyone's books, and can't record transfers.
 | No Settings page, no *Everyone's books* in the member menu | The member does not hold `bookkeeping.spend_control`. |
 | "That payment is not due on that date" | Someone, or the `cron` worker, already recorded or skipped that occurrence. Reload the page. |
 | A payment marked *Record automatically* stays due | No process runs the `cron` worker (`APP_MODE` `cron` or `all`). |
+| "That payout is not due on that date" | Someone, or the `cron` worker, already recorded that payout, or the notice it belonged to was changed or cancelled. Reload the page. |
+| A deposit marked *Record automatically at maturity* stays due | No process runs the `cron` worker, or its payout account was deleted: record the payout by hand and choose an account. |
+| An institution can't be deleted: "One of its accounts has the same name…" | Its accounts would join those at no institution, where the name is taken. Rename one of the two accounts. |
 | `seed-role` fails | `permissions sync` has not run yet, or a role named "Spend control" exists that is not an organization custom role. |
