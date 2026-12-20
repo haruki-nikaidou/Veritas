@@ -5,6 +5,7 @@ use crate::error::Error;
 use crate::model::{AgentHello, AgentMessage};
 use crate::services::AgentGuard;
 use crate::services::catalog::{CatalogService, SyncCatalog};
+use crate::services::copy::{CopyEnded, CopyProgressed, CopyService};
 use crate::services::hub::{self, AgentHub, Attached, LinkId};
 use kanau::processor::Processor;
 
@@ -13,11 +14,16 @@ use kanau::processor::Processor;
 pub struct AgentLinkService {
     hub: AgentHub,
     catalog: CatalogService,
+    copies: CopyService,
 }
 
 impl AgentLinkService {
-    pub const fn new(hub: AgentHub, catalog: CatalogService) -> Self {
-        Self { hub, catalog }
+    pub const fn new(hub: AgentHub, catalog: CatalogService, copies: CopyService) -> Self {
+        Self {
+            hub,
+            catalog,
+            copies,
+        }
     }
 }
 
@@ -69,6 +75,32 @@ impl Processor<Receive> for AgentLinkService {
             }
             AgentMessage::Result { id, outcome } => {
                 self.hub.process(hub::Resolve { link, id, outcome }).await
+            }
+            // A copy outlives the link it began on: its messages are kept
+            // whichever link carries them, and a failure to keep one ends
+            // neither the copy nor the link (the lost-copy job ends it).
+            AgentMessage::CopyProgress {
+                copy_id,
+                bytes_done,
+            } => {
+                let progressed = CopyProgressed {
+                    copy_id,
+                    bytes_done,
+                };
+                if let Err(error) = self.copies.process(progressed).await {
+                    tracing::warn!(%error, %copy_id, "the progress of a copy was not kept");
+                }
+                Ok(())
+            }
+            AgentMessage::CopyResult { copy_id, outcome } => {
+                let ended = CopyEnded {
+                    copy_id,
+                    outcome: outcome.map_err(Into::into),
+                };
+                if let Err(error) = self.copies.process(ended).await {
+                    tracing::warn!(%error, %copy_id, "the end of a copy was not kept");
+                }
+                Ok(())
             }
             AgentMessage::Hello(_) => Err(base::Error::InvalidInput.into()),
         }

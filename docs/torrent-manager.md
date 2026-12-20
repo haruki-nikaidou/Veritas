@@ -76,10 +76,27 @@ manage-tool search provision
 | `QBITTORRENT_URL` | `http://127.0.0.1:8080` | qBittorrent's Web UI |
 | `POLL_INTERVAL_MS` | `1000` | time between two polls of qBittorrent; at least 250 |
 | `LOG_FORMAT` | `text` | `text` or `json`; the filter is `RUST_LOG` (default `info`) |
+| `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_PATH_STYLE`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | unset (region `us-east-1`, path-style `true`) | the storage bucket, for [copies](#copying-files-into-storage); without them every copy fails |
 
 The agent reconnects by itself, waiting from one second up to thirty between
 attempts. A second agent connecting with the same permission replaces the
 first.
+
+### Copying files into storage
+
+The home agent can copy downloaded files of a torrent into a member's
+storage, keeping the torrent's folders: `torrents.files` lists a torrent's
+files, `torrents.copy` takes the chosen ones and a write grant from
+`files.grant`, and the agent is told when the copy ends. `torrents.base` is
+enough. The torrent agent uploads the files itself, one copy at a time, so
+it needs a key that may write to the bucket `service_storage` uses. A name
+that cannot be stored as it is (anything but `A-Z a-z 0-9 . _ -`) is stored
+cleaned, with a hash of the original name. A copy the agent stops reporting
+on for ten minutes fails, and what it stored is deleted.
+
+Give the bucket a lifecycle rule that aborts incomplete multipart uploads:
+an agent stopped mid-upload leaves parts behind. Deploy `app-server` before
+the agent: an older server ends the link on a copy's messages.
 
 ### The web app
 

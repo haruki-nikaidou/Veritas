@@ -1,13 +1,16 @@
 //! `torrents`: the torrents of the torrent manager.
 
 use super::dto::{
-    AddTorrentArgs, Added, Done, HashesArgs, RemoveTorrentsArgs, Torrent, Torrents as TorrentsDto,
+    AddTorrentArgs, Added, CopiedFileDto, CopyArgs, CopyIdArgs, CopyStartedDto, CopyStatus, Done,
+    HashesArgs, InfoHashArgs, RemoveTorrentsArgs, Torrent, TorrentFileDto, TorrentFiles,
+    Torrents as TorrentsDto,
 };
 use crate::error::Error;
 use crate::model::{AddOptions, InfoHash, ManageAction, ManageKind, TorrentSource};
+use crate::services::copy::{CopyFiles, CopyService, GetCopy};
 use crate::services::source::{Classified, Classify, SourceService};
 use crate::services::torrent::{
-    AddArbitrary, AddKnown, ListTorrents, Manage as ManageTorrents, TorrentService,
+    AddArbitrary, AddKnown, GetDetail, ListTorrents, Manage as ManageTorrents, TorrentService,
 };
 use crate::services::{AddArbitraryRule, AddKnownRule, Base, Manage};
 use ai_toolset::{Effect, OpSpec, ToolError, ToolFuture, Toolset, decode, encode};
@@ -18,16 +21,21 @@ use membership::services::resolver::PermissionResolver;
 use rebac::{Caller, Organization};
 use serde_json::Value;
 use url::Url;
+use uuid::Uuid;
 
 const LIST: &str = "list";
 const ADD: &str = "add";
 const START: &str = "start";
 const STOP: &str = "stop";
 const REMOVE: &str = "remove";
+const FILES: &str = "files";
+const COPY: &str = "copy";
+const COPY_STATUS: &str = "copy_status";
 
 pub struct Torrents {
     torrents: TorrentService,
     sources: SourceService,
+    copies: CopyService,
     resolver: PermissionResolver,
     ops: Vec<OpSpec>,
 }
@@ -36,7 +44,9 @@ pub struct Torrents {
 /// one.
 fn tool_error(error: Error) -> ToolError {
     match error {
-        Error::Internal(error) => error.into(),
+        Error::Internal(error) | Error::Storage(service_storage::error::Error::Internal(error)) => {
+            error.into()
+        }
         error => ToolError::new(error.to_string()),
     }
 }
@@ -53,11 +63,13 @@ impl Torrents {
     pub fn new(
         torrents: TorrentService,
         sources: SourceService,
+        copies: CopyService,
         resolver: PermissionResolver,
     ) -> Self {
         Self {
             torrents,
             sources,
+            copies,
             resolver,
             ops: vec![
                 OpSpec::new(
@@ -86,8 +98,101 @@ impl Torrents {
                 )
                 .input::<RemoveTorrentsArgs>()
                 .output::<Done>(),
+                OpSpec::new(
+                    FILES,
+                    "The files of one torrent, with the index `copy` takes.",
+                    Effect::Read,
+                )
+                .input::<InfoHashArgs>()
+                .output::<TorrentFiles>(),
+                OpSpec::new(
+                    COPY,
+                    "Copy downloaded files of a torrent into the directory a write grant from \
+                     files.grant names, keeping the torrent's folders. Returns at once with where \
+                     each file will be stored; you are told when the copy ends. The torrent is \
+                     not changed.",
+                    Effect::Create,
+                )
+                .input::<CopyArgs>()
+                .output::<CopyStartedDto>(),
+                OpSpec::new(
+                    COPY_STATUS,
+                    "How far a copy is: its state and the bytes uploaded.",
+                    Effect::Read,
+                )
+                .input::<CopyIdArgs>()
+                .output::<CopyStatus>(),
             ],
         }
+    }
+
+    #[tracing::instrument(skip_all)]
+    async fn files(&self, caller: &Caller, args: InfoHashArgs) -> Result<Value, ToolError> {
+        let info_hash =
+            InfoHash::parse(&args.info_hash).ok_or_else(|| ToolError::new("invalid input"))?;
+        let guard = guard::<_, Base>(&self.resolver, caller.clone(), Organization).await?;
+        let detail = self
+            .torrents
+            .process(GetDetail { guard, info_hash })
+            .await
+            .map_err(tool_error)?;
+        encode(TorrentFiles {
+            files: detail
+                .files
+                .into_iter()
+                .map(|file| TorrentFileDto {
+                    index: file.index,
+                    path: file.name,
+                    size: file.size,
+                    complete: file.progress >= 1.0,
+                })
+                .collect(),
+        })
+    }
+
+    #[tracing::instrument(skip_all)]
+    async fn copy(&self, caller: &Caller, args: CopyArgs) -> Result<Value, ToolError> {
+        let info_hash =
+            InfoHash::parse(&args.info_hash).ok_or_else(|| ToolError::new("invalid input"))?;
+        let guard = guard::<_, Base>(&self.resolver, caller.clone(), Organization).await?;
+        let started = self
+            .copies
+            .process(CopyFiles {
+                guard,
+                info_hash,
+                indexes: args.files,
+                grant: args.grant,
+            })
+            .await
+            .map_err(tool_error)?;
+        encode(CopyStartedDto {
+            copy_id: started.id.to_string(),
+            files: started
+                .files
+                .into_iter()
+                .map(|file| CopiedFileDto {
+                    index: file.index,
+                    path: file.path,
+                })
+                .collect(),
+        })
+    }
+
+    #[tracing::instrument(skip_all)]
+    async fn copy_status(&self, caller: &Caller, args: CopyIdArgs) -> Result<Value, ToolError> {
+        let id = Uuid::parse_str(&args.copy_id).map_err(|_| ToolError::new("invalid input"))?;
+        let guard = guard::<_, Base>(&self.resolver, caller.clone(), Organization).await?;
+        let copy = self
+            .copies
+            .process(GetCopy { guard, id })
+            .await
+            .map_err(tool_error)?;
+        encode(CopyStatus {
+            state: copy.state.as_str().to_owned(),
+            bytes_done: copy.bytes_done,
+            bytes_total: copy.bytes_total,
+            failure: copy.failure.map(|reason| reason.sentence().to_owned()),
+        })
     }
 
     #[tracing::instrument(skip_all)]
@@ -199,15 +304,16 @@ impl Toolset for Torrents {
         &self.ops
     }
 
-    /// Every rule includes [`Base`]. `add` is listed for a caller who may
-    /// add from a known source: whether a URL is one is known only once it
-    /// is given.
+    /// Every rule includes [`Base`], and `files`, `copy` and
+    /// `copy_status` need nothing more. `add` is listed for a caller who
+    /// may add from a known source: whether a URL is one is known only
+    /// once it is given.
     fn permitted<'a>(&'a self, caller: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
         Box::pin(async move {
             if !permits::<_, Base>(&self.resolver, caller, Organization).await? {
                 return Ok(Vec::new());
             }
-            let mut ops = vec![LIST];
+            let mut ops = vec![LIST, FILES, COPY, COPY_STATUS];
             if permits::<_, AddKnownRule>(&self.resolver, caller, Organization).await? {
                 ops.push(ADD);
             }
@@ -223,6 +329,9 @@ impl Toolset for Torrents {
             match op {
                 LIST => self.list(caller).await,
                 ADD => self.add(caller, decode(args)?).await,
+                FILES => self.files(caller, decode(args)?).await,
+                COPY => self.copy(caller, decode(args)?).await,
+                COPY_STATUS => self.copy_status(caller, decode(args)?).await,
                 START => {
                     let args: HashesArgs = decode(args)?;
                     self.manage(caller, &args.hashes, ManageKind::Start).await

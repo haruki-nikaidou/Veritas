@@ -12,6 +12,7 @@
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
 
+use bucket_client::BucketArgs;
 use clap::{Parser, ValueEnum};
 use std::process::ExitCode;
 use std::time::Duration;
@@ -49,6 +50,11 @@ struct Settings {
     #[arg(long, env = "POLL_INTERVAL_MS", default_value_t = 1000)]
     poll_interval_ms: u64,
 
+    /// The storage bucket copies of a torrent's files go to. Without it,
+    /// the agent works as before and fails every copy.
+    #[command(flatten)]
+    bucket: BucketArgs,
+
     /// Log line format. The filter comes from `RUST_LOG` (default `info`).
     #[arg(long, env = "LOG_FORMAT", value_enum, default_value_t = LogFormat::Text)]
     log_format: LogFormat,
@@ -74,10 +80,23 @@ async fn main() -> ExitCode {
     let shutdown = CancellationToken::new();
     tokio::spawn(cancel_on_signal(shutdown.clone()));
 
+    let store = match settings
+        .bucket
+        .settings()
+        .map(|bucket| bucket_client::connect(&bucket))
+    {
+        None => None,
+        Some(Ok(store)) => Some(store),
+        Some(Err(error)) => {
+            tracing::error!(%error, "the storage bucket cannot be used");
+            return ExitCode::from(2);
+        }
+    };
     let config = AgentConfig {
         api_url: settings.api_url,
         secret: settings.secret,
         poll_interval: Duration::from_millis(settings.poll_interval_ms).max(MIN_POLL_INTERVAL),
+        store,
     };
     let qbit = match QbitClient::new(&settings.qbittorrent_url) {
         Ok(qbit) => qbit,

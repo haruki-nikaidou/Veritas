@@ -12,6 +12,9 @@ service AgentService {
   // stream replaces an older one. The server ends a stream that sends
   // nothing for 30 s.
   //
+  // A copy outlives a link: its `copy_progress` and `copy_result` may
+  // arrive on a later one.
+  //
   // Not named `Connect`: tonic's generated client has a `connect` of its own.
   rpc Link(stream AgentMessage) returns (stream ServerMessage);
 }
@@ -21,6 +24,8 @@ message AgentMessage {
     AgentHello hello = 1;
     StateUpdate state = 2;
     CommandResult result = 3;
+    CopyProgress copy_progress = 4;
+    CopyResult copy_result = 5;
   }
 }
 
@@ -57,6 +62,7 @@ message Command {
     string get_peers = 5; // info-hash
     google.protobuf.Empty get_preferences = 6;
     QbPreferences set_preferences = 7; // only the fields that are set
+    CopyCommand copy = 8;
   }
 }
 
@@ -68,5 +74,43 @@ message CommandResult {
     TorrentDetail detail = 4;
     PeerList peers = 5;
     QbPreferences preferences = 6; // the answer to `get_preferences`
+  }
+}
+
+// A file of a torrent to upload: `index` in the torrent, `size` as the
+// server last saw it.
+message CopyFile {
+  uint32 index = 1;
+  string bucket_path = 2;
+  int64 size = 3;
+}
+
+// Upload files of one completed torrent to the storage bucket. Answered
+// `done` at once; its end comes as a `copy_result`.
+message CopyCommand {
+  string copy_id = 1;
+  string info_hash = 2;
+  repeated CopyFile files = 3;
+}
+
+// The bytes of a copy uploaded so far.
+message CopyProgress {
+  string copy_id = 1;
+  int64 bytes_done = 2;
+}
+
+enum CopyFailure {
+  COPY_FAILURE_UNSPECIFIED = 0;
+  COPY_FAILURE_NO_STORAGE = 1; // the agent has no key to the bucket
+  COPY_FAILURE_FILE_MISSING = 2;
+  COPY_FAILURE_FILE_CHANGED = 3;
+  COPY_FAILURE_UPLOAD = 4;
+}
+
+message CopyResult {
+  string copy_id = 1;
+  oneof outcome {
+    google.protobuf.Empty done = 2;
+    CopyFailure failed = 3;
   }
 }

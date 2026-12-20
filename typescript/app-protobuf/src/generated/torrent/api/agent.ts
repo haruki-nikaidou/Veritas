@@ -23,10 +23,64 @@ import {
 
 export const protobufPackage = "app.torrent.api";
 
+export enum CopyFailure {
+  UNSPECIFIED = 0,
+  /** NO_STORAGE - the agent has no key to the bucket */
+  NO_STORAGE = 1,
+  FILE_MISSING = 2,
+  FILE_CHANGED = 3,
+  UPLOAD = 4,
+  UNRECOGNIZED = -1,
+}
+
+export function copyFailureFromJSON(object: any): CopyFailure {
+  switch (object) {
+    case 0:
+    case "COPY_FAILURE_UNSPECIFIED":
+      return CopyFailure.UNSPECIFIED;
+    case 1:
+    case "COPY_FAILURE_NO_STORAGE":
+      return CopyFailure.NO_STORAGE;
+    case 2:
+    case "COPY_FAILURE_FILE_MISSING":
+      return CopyFailure.FILE_MISSING;
+    case 3:
+    case "COPY_FAILURE_FILE_CHANGED":
+      return CopyFailure.FILE_CHANGED;
+    case 4:
+    case "COPY_FAILURE_UPLOAD":
+      return CopyFailure.UPLOAD;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return CopyFailure.UNRECOGNIZED;
+  }
+}
+
+export function copyFailureToJSON(object: CopyFailure): string {
+  switch (object) {
+    case CopyFailure.UNSPECIFIED:
+      return "COPY_FAILURE_UNSPECIFIED";
+    case CopyFailure.NO_STORAGE:
+      return "COPY_FAILURE_NO_STORAGE";
+    case CopyFailure.FILE_MISSING:
+      return "COPY_FAILURE_FILE_MISSING";
+    case CopyFailure.FILE_CHANGED:
+      return "COPY_FAILURE_FILE_CHANGED";
+    case CopyFailure.UPLOAD:
+      return "COPY_FAILURE_UPLOAD";
+    case CopyFailure.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
 export interface AgentMessage {
   hello?: AgentHello | undefined;
   state?: StateUpdate | undefined;
   result?: CommandResult | undefined;
+  copyProgress?: CopyProgress | undefined;
+  copyResult?: CopyResult | undefined;
 }
 
 export interface AgentHello {
@@ -81,6 +135,7 @@ export interface Command {
     | undefined;
   /** only the fields that are set */
   setPreferences?: QbPreferences | undefined;
+  copy?: CopyCommand | undefined;
 }
 
 export interface CommandResult {
@@ -96,8 +151,40 @@ export interface CommandResult {
   preferences?: QbPreferences | undefined;
 }
 
+/**
+ * A file of a torrent to upload: `index` in the torrent, `size` as the
+ * server last saw it.
+ */
+export interface CopyFile {
+  index: number;
+  bucketPath: string;
+  size: bigint;
+}
+
+/**
+ * Upload files of one completed torrent to the storage bucket. Answered
+ * `done` at once; its end comes as a `copy_result`.
+ */
+export interface CopyCommand {
+  copyId: string;
+  infoHash: string;
+  files: CopyFile[];
+}
+
+/** The bytes of a copy uploaded so far. */
+export interface CopyProgress {
+  copyId: string;
+  bytesDone: bigint;
+}
+
+export interface CopyResult {
+  copyId: string;
+  done?: Empty | undefined;
+  failed?: CopyFailure | undefined;
+}
+
 function createBaseAgentMessage(): AgentMessage {
-  return { hello: undefined, state: undefined, result: undefined };
+  return { hello: undefined, state: undefined, result: undefined, copyProgress: undefined, copyResult: undefined };
 }
 
 export const AgentMessage: MessageFns<AgentMessage> = {
@@ -110,6 +197,12 @@ export const AgentMessage: MessageFns<AgentMessage> = {
     }
     if (message.result !== undefined) {
       CommandResult.encode(message.result, writer.uint32(26).fork()).join();
+    }
+    if (message.copyProgress !== undefined) {
+      CopyProgress.encode(message.copyProgress, writer.uint32(34).fork()).join();
+    }
+    if (message.copyResult !== undefined) {
+      CopyResult.encode(message.copyResult, writer.uint32(42).fork()).join();
     }
     return writer;
   },
@@ -145,6 +238,22 @@ export const AgentMessage: MessageFns<AgentMessage> = {
           message.result = CommandResult.decode(reader, reader.uint32());
           continue;
         }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.copyProgress = CopyProgress.decode(reader, reader.uint32());
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.copyResult = CopyResult.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -159,6 +268,16 @@ export const AgentMessage: MessageFns<AgentMessage> = {
       hello: isSet(object.hello) ? AgentHello.fromJSON(object.hello) : undefined,
       state: isSet(object.state) ? StateUpdate.fromJSON(object.state) : undefined,
       result: isSet(object.result) ? CommandResult.fromJSON(object.result) : undefined,
+      copyProgress: isSet(object.copyProgress)
+        ? CopyProgress.fromJSON(object.copyProgress)
+        : isSet(object.copy_progress)
+        ? CopyProgress.fromJSON(object.copy_progress)
+        : undefined,
+      copyResult: isSet(object.copyResult)
+        ? CopyResult.fromJSON(object.copyResult)
+        : isSet(object.copy_result)
+        ? CopyResult.fromJSON(object.copy_result)
+        : undefined,
     };
   },
 
@@ -172,6 +291,12 @@ export const AgentMessage: MessageFns<AgentMessage> = {
     }
     if (message.result !== undefined) {
       obj.result = CommandResult.toJSON(message.result);
+    }
+    if (message.copyProgress !== undefined) {
+      obj.copyProgress = CopyProgress.toJSON(message.copyProgress);
+    }
+    if (message.copyResult !== undefined) {
+      obj.copyResult = CopyResult.toJSON(message.copyResult);
     }
     return obj;
   },
@@ -189,6 +314,12 @@ export const AgentMessage: MessageFns<AgentMessage> = {
       : undefined;
     message.result = (object.result !== undefined && object.result !== null)
       ? CommandResult.fromPartial(object.result)
+      : undefined;
+    message.copyProgress = (object.copyProgress !== undefined && object.copyProgress !== null)
+      ? CopyProgress.fromPartial(object.copyProgress)
+      : undefined;
+    message.copyResult = (object.copyResult !== undefined && object.copyResult !== null)
+      ? CopyResult.fromPartial(object.copyResult)
       : undefined;
     return message;
   },
@@ -600,6 +731,7 @@ function createBaseCommand(): Command {
     getPeers: undefined,
     getPreferences: undefined,
     setPreferences: undefined,
+    copy: undefined,
   };
 }
 
@@ -628,6 +760,9 @@ export const Command: MessageFns<Command> = {
     }
     if (message.setPreferences !== undefined) {
       QbPreferences.encode(message.setPreferences, writer.uint32(58).fork()).join();
+    }
+    if (message.copy !== undefined) {
+      CopyCommand.encode(message.copy, writer.uint32(66).fork()).join();
     }
     return writer;
   },
@@ -695,6 +830,14 @@ export const Command: MessageFns<Command> = {
           message.setPreferences = QbPreferences.decode(reader, reader.uint32());
           continue;
         }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.copy = CopyCommand.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -729,6 +872,7 @@ export const Command: MessageFns<Command> = {
         : isSet(object.set_preferences)
         ? QbPreferences.fromJSON(object.set_preferences)
         : undefined,
+      copy: isSet(object.copy) ? CopyCommand.fromJSON(object.copy) : undefined,
     };
   },
 
@@ -755,6 +899,9 @@ export const Command: MessageFns<Command> = {
     if (message.setPreferences !== undefined) {
       obj.setPreferences = QbPreferences.toJSON(message.setPreferences);
     }
+    if (message.copy !== undefined) {
+      obj.copy = CopyCommand.toJSON(message.copy);
+    }
     return obj;
   },
 
@@ -775,6 +922,9 @@ export const Command: MessageFns<Command> = {
       : undefined;
     message.setPreferences = (object.setPreferences !== undefined && object.setPreferences !== null)
       ? QbPreferences.fromPartial(object.setPreferences)
+      : undefined;
+    message.copy = (object.copy !== undefined && object.copy !== null)
+      ? CopyCommand.fromPartial(object.copy)
       : undefined;
     return message;
   },
@@ -929,6 +1079,388 @@ export const CommandResult: MessageFns<CommandResult> = {
   },
 };
 
+function createBaseCopyFile(): CopyFile {
+  return { index: 0, bucketPath: "", size: 0n };
+}
+
+export const CopyFile: MessageFns<CopyFile> = {
+  encode(message: CopyFile, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.index !== 0) {
+      writer.uint32(8).uint32(message.index);
+    }
+    if (message.bucketPath !== "") {
+      writer.uint32(18).string(message.bucketPath);
+    }
+    if (message.size !== 0n) {
+      if (BigInt.asIntN(64, message.size) !== message.size) {
+        throw new globalThis.Error("value provided for field message.size of type int64 too large");
+      }
+      writer.uint32(24).int64(message.size);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CopyFile {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCopyFile();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.index = reader.uint32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.bucketPath = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.size = reader.int64() as bigint;
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CopyFile {
+    return {
+      index: isSet(object.index) ? globalThis.Number(object.index) : 0,
+      bucketPath: isSet(object.bucketPath)
+        ? globalThis.String(object.bucketPath)
+        : isSet(object.bucket_path)
+        ? globalThis.String(object.bucket_path)
+        : "",
+      size: isSet(object.size) ? BigInt(object.size) : 0n,
+    };
+  },
+
+  toJSON(message: CopyFile): unknown {
+    const obj: any = {};
+    if (message.index !== 0) {
+      obj.index = Math.round(message.index);
+    }
+    if (message.bucketPath !== "") {
+      obj.bucketPath = message.bucketPath;
+    }
+    if (message.size !== 0n) {
+      obj.size = message.size.toString();
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CopyFile>): CopyFile {
+    return CopyFile.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CopyFile>): CopyFile {
+    const message = createBaseCopyFile();
+    message.index = object.index ?? 0;
+    message.bucketPath = object.bucketPath ?? "";
+    message.size = (object.size !== undefined && object.size !== null) ? BigInt(object.size) : 0n;
+    return message;
+  },
+};
+
+function createBaseCopyCommand(): CopyCommand {
+  return { copyId: "", infoHash: "", files: [] };
+}
+
+export const CopyCommand: MessageFns<CopyCommand> = {
+  encode(message: CopyCommand, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.copyId !== "") {
+      writer.uint32(10).string(message.copyId);
+    }
+    if (message.infoHash !== "") {
+      writer.uint32(18).string(message.infoHash);
+    }
+    for (const v of message.files) {
+      CopyFile.encode(v!, writer.uint32(26).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CopyCommand {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCopyCommand();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.copyId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.infoHash = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.files.push(CopyFile.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CopyCommand {
+    return {
+      copyId: isSet(object.copyId)
+        ? globalThis.String(object.copyId)
+        : isSet(object.copy_id)
+        ? globalThis.String(object.copy_id)
+        : "",
+      infoHash: isSet(object.infoHash)
+        ? globalThis.String(object.infoHash)
+        : isSet(object.info_hash)
+        ? globalThis.String(object.info_hash)
+        : "",
+      files: globalThis.Array.isArray(object?.files) ? object.files.map((e: any) => CopyFile.fromJSON(e)) : [],
+    };
+  },
+
+  toJSON(message: CopyCommand): unknown {
+    const obj: any = {};
+    if (message.copyId !== "") {
+      obj.copyId = message.copyId;
+    }
+    if (message.infoHash !== "") {
+      obj.infoHash = message.infoHash;
+    }
+    if (message.files?.length) {
+      obj.files = message.files.map((e) => CopyFile.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CopyCommand>): CopyCommand {
+    return CopyCommand.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CopyCommand>): CopyCommand {
+    const message = createBaseCopyCommand();
+    message.copyId = object.copyId ?? "";
+    message.infoHash = object.infoHash ?? "";
+    message.files = object.files?.map((e) => CopyFile.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseCopyProgress(): CopyProgress {
+  return { copyId: "", bytesDone: 0n };
+}
+
+export const CopyProgress: MessageFns<CopyProgress> = {
+  encode(message: CopyProgress, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.copyId !== "") {
+      writer.uint32(10).string(message.copyId);
+    }
+    if (message.bytesDone !== 0n) {
+      if (BigInt.asIntN(64, message.bytesDone) !== message.bytesDone) {
+        throw new globalThis.Error("value provided for field message.bytesDone of type int64 too large");
+      }
+      writer.uint32(16).int64(message.bytesDone);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CopyProgress {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCopyProgress();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.copyId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.bytesDone = reader.int64() as bigint;
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CopyProgress {
+    return {
+      copyId: isSet(object.copyId)
+        ? globalThis.String(object.copyId)
+        : isSet(object.copy_id)
+        ? globalThis.String(object.copy_id)
+        : "",
+      bytesDone: isSet(object.bytesDone)
+        ? BigInt(object.bytesDone)
+        : isSet(object.bytes_done)
+        ? BigInt(object.bytes_done)
+        : 0n,
+    };
+  },
+
+  toJSON(message: CopyProgress): unknown {
+    const obj: any = {};
+    if (message.copyId !== "") {
+      obj.copyId = message.copyId;
+    }
+    if (message.bytesDone !== 0n) {
+      obj.bytesDone = message.bytesDone.toString();
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CopyProgress>): CopyProgress {
+    return CopyProgress.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CopyProgress>): CopyProgress {
+    const message = createBaseCopyProgress();
+    message.copyId = object.copyId ?? "";
+    message.bytesDone = (object.bytesDone !== undefined && object.bytesDone !== null) ? BigInt(object.bytesDone) : 0n;
+    return message;
+  },
+};
+
+function createBaseCopyResult(): CopyResult {
+  return { copyId: "", done: undefined, failed: undefined };
+}
+
+export const CopyResult: MessageFns<CopyResult> = {
+  encode(message: CopyResult, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.copyId !== "") {
+      writer.uint32(10).string(message.copyId);
+    }
+    if (message.done !== undefined) {
+      Empty.encode(message.done, writer.uint32(18).fork()).join();
+    }
+    if (message.failed !== undefined) {
+      writer.uint32(24).int32(message.failed);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CopyResult {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCopyResult();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.copyId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.done = Empty.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.failed = reader.int32() as any;
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CopyResult {
+    return {
+      copyId: isSet(object.copyId)
+        ? globalThis.String(object.copyId)
+        : isSet(object.copy_id)
+        ? globalThis.String(object.copy_id)
+        : "",
+      done: isSet(object.done) ? Empty.fromJSON(object.done) : undefined,
+      failed: isSet(object.failed) ? copyFailureFromJSON(object.failed) : undefined,
+    };
+  },
+
+  toJSON(message: CopyResult): unknown {
+    const obj: any = {};
+    if (message.copyId !== "") {
+      obj.copyId = message.copyId;
+    }
+    if (message.done !== undefined) {
+      obj.done = Empty.toJSON(message.done);
+    }
+    if (message.failed !== undefined) {
+      obj.failed = copyFailureToJSON(message.failed);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CopyResult>): CopyResult {
+    return CopyResult.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CopyResult>): CopyResult {
+    const message = createBaseCopyResult();
+    message.copyId = object.copyId ?? "";
+    message.done = (object.done !== undefined && object.done !== null) ? Empty.fromPartial(object.done) : undefined;
+    message.failed = object.failed ?? undefined;
+    return message;
+  },
+};
+
 /** The link of the torrent agent. Needs `torrents.agent`. */
 export type AgentServiceDefinition = typeof AgentServiceDefinition;
 export const AgentServiceDefinition = {
@@ -940,6 +1472,9 @@ export const AgentServiceDefinition = {
      * every poll, changed or not, and a `result` for every `command`. A newer
      * stream replaces an older one. The server ends a stream that sends
      * nothing for 30 s.
+     *
+     * A copy outlives a link: its `copy_progress` and `copy_result` may
+     * arrive on a later one.
      *
      * Not named `Connect`: tonic's generated client has a `connect` of its own.
      */
@@ -961,6 +1496,9 @@ export interface AgentServiceImplementation<CallContextExt = {}> {
    * stream replaces an older one. The server ends a stream that sends
    * nothing for 30 s.
    *
+   * A copy outlives a link: its `copy_progress` and `copy_result` may
+   * arrive on a later one.
+   *
    * Not named `Connect`: tonic's generated client has a `connect` of its own.
    */
   link(
@@ -975,6 +1513,9 @@ export interface AgentServiceClient<CallOptionsExt = {}> {
    * every poll, changed or not, and a `result` for every `command`. A newer
    * stream replaces an older one. The server ends a stream that sends
    * nothing for 30 s.
+   *
+   * A copy outlives a link: its `copy_progress` and `copy_result` may
+   * arrive on a later one.
    *
    * Not named `Connect`: tonic's generated client has a `connect` of its own.
    */

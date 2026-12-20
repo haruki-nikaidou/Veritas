@@ -13,17 +13,19 @@ server = [
     "dep:base",
     "dep:membership",
     "dep:rebac",
+    "dep:service_storage",
     "dep:wakuwaku",
     "dep:sqlx",
     "dep:serde",
     "dep:schemars",
     "dep:serde_json",
-    "dep:uuid",
     "dep:time",
     "dep:anyhow",
 ]
 # The agent beside qBittorrent. torrent-agent.
 agent = [
+    "dep:bucket_client",
+    "dep:object_store",
     "dep:qbit-rs",
     "dep:reqwest",
     "dep:serde",
@@ -49,6 +51,7 @@ tokio-util = { workspace = true }
 
 # Data types
 url = { workspace = true }
+uuid = { workspace = true }
 
 # Errors
 thiserror = { workspace = true }
@@ -61,16 +64,18 @@ ai_toolset = { path = "../../lib/ai_toolset", optional = true }
 base = { path = "../base", optional = true }
 membership = { path = "../membership", optional = true }
 rebac = { path = "../../lib/rebac", optional = true }
+service_storage = { path = "../service_storage", optional = true }
 wakuwaku = { workspace = true, optional = true }
 sqlx = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-uuid = { workspace = true, optional = true }
 time = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
 
 # agent
+bucket_client = { path = "../../lib/bucket_client", optional = true }
+object_store = { workspace = true, optional = true }
 qbit-rs = { workspace = true, optional = true }
 # `cookies`: qBittorrent's `sync/maindata` answers deltas to a session only.
 reqwest = { workspace = true, optional = true, features = ["cookies"] }

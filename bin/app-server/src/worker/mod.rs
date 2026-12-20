@@ -120,6 +120,7 @@ use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use torrent::services::catalog::CatalogService;
 use torrent::services::category::CategoryService;
+use torrent::services::copy::CopyService;
 use torrent::services::hub::AgentHub;
 use torrent::services::layout::LayoutService;
 use torrent::services::link::AgentLinkService;
@@ -202,12 +203,6 @@ pub type Services = registry![
     Storage<SessionFiles>,
     // ai_background_task
     TaskService,
-    // service_storage
-    GrantService,
-    TransferService,
-    QuotaService,
-    BackendService,
-    Bucket,
     // ai_agent
     AgentService,
     EmbeddingService,
@@ -235,8 +230,15 @@ pub type Services = registry![
     SourceService,
     CategoryService,
     AgentLinkService,
+    CopyService,
     CatalogService,
     AgentHub,
+    // service_storage
+    GrantService,
+    TransferService,
+    QuotaService,
+    BackendService,
+    Bucket,
     // mcp
     McpAccessService,
     // notification
@@ -753,6 +755,40 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<OidcMetadataService, _>().clone(),
         )
     })
+    // service_storage
+    .compose_subservice(|s| {
+        Bucket::configured(
+            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        BackendService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        QuotaService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<ConfigUpdater, _>().clone(),
+            s.provide::<MembershipQueryService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        TransferService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<Bucket, _>().clone(),
+            s.provide::<QuotaService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        GrantService::new(
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            s.provide::<Publisher, _>().clone(),
+        )
+    })
     // torrent
     .compose_subservice(|_| AgentHub::new())
     .compose_subservice(|s| {
@@ -762,9 +798,18 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
         )
     })
     .compose_subservice(|s| {
+        CopyService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<AgentHub, _>().clone(),
+            s.provide::<GrantService, _>().clone(),
+            s.provide::<TransferService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
         AgentLinkService::new(
             s.provide::<AgentHub, _>().clone(),
             s.provide::<CatalogService, _>().clone(),
+            s.provide::<CopyService, _>().clone(),
         )
     })
     .compose_subservice(|s| {
@@ -858,6 +903,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             Arc::new(torrent::ai::Torrents::new(
                 s.provide::<TorrentService, _>().clone(),
                 s.provide::<SourceService, _>().clone(),
+                s.provide::<CopyService, _>().clone(),
                 resolver.clone(),
             )),
             // bookkeeping
@@ -909,7 +955,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     .compose_subservice(|s| {
         EmbeddingService::new(
             s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
-            secret_key.clone(),
+            secret_key,
             s.provide::<ConfigLoader, _>().clone(),
             s.provide::<SpendService, _>().clone(),
             s.provide::<Publisher, _>().clone(),
@@ -922,40 +968,6 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<ModelGateway, _>().clone(),
             s.provide::<SpendService, _>().clone(),
             s.provide::<Toolsets, _>().clone(),
-        )
-    })
-    // service_storage
-    .compose_subservice(|s| {
-        Bucket::configured(
-            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
-            secret_key.clone(),
-        )
-    })
-    .compose_subservice(|s| {
-        BackendService::new(
-            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
-            secret_key,
-        )
-    })
-    .compose_subservice(|s| {
-        QuotaService::new(
-            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
-            s.provide::<ConfigLoader, _>().clone(),
-            s.provide::<ConfigUpdater, _>().clone(),
-            s.provide::<MembershipQueryService, _>().clone(),
-        )
-    })
-    .compose_subservice(|s| {
-        TransferService::new(
-            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
-            s.provide::<Bucket, _>().clone(),
-            s.provide::<QuotaService, _>().clone(),
-        )
-    })
-    .compose_subservice(|s| {
-        GrantService::new(
-            s.provide::<RedisDb<ReadWrite>, _>().clone(),
-            s.provide::<Publisher, _>().clone(),
         )
     })
     // ai_background_task

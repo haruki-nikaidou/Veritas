@@ -5,9 +5,11 @@
 //!
 //! - feature `server`: the tables, the search index, the services, the gRPC
 //!   handlers and the AI toolset `app-server` runs (and `manage-tool`
-//!   provisions);
+//!   provisions), and the copies of a torrent's files into a member's
+//!   storage;
 //! - feature `agent`: the program beside qBittorrent (`bin/torrent-agent`),
-//!   which polls it and holds one bidirectional stream to `app-server`.
+//!   which polls it, holds one bidirectional stream to `app-server`, and
+//!   uploads the files a copy names to the storage bucket.
 //!
 //! [`model`] is what both halves speak, and has no feature: the agent build
 //! pulls in neither the database nor the other modules.
@@ -31,8 +33,12 @@ pub mod entities;
 #[cfg(feature = "server")]
 pub mod error;
 #[cfg(feature = "server")]
+pub mod hooks;
+#[cfg(feature = "server")]
 pub mod permissions;
 #[cfg(feature = "server")]
 pub mod rpc;
 #[cfg(feature = "server")]
 pub mod services;
+#[cfg(feature = "server")]
+pub mod utils;

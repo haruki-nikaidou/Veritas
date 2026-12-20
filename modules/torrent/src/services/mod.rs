@@ -5,6 +5,7 @@
 
 pub mod catalog;
 pub mod category;
+pub mod copy;
 pub mod hub;
 pub mod layout;
 pub mod link;

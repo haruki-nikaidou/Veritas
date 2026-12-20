@@ -7,13 +7,14 @@
 //! decodes with `From`.
 
 use super::{
-    AddOptions, AgentHello, AgentMessage, Command, CommandOutcome, ContentLayout, Encryption,
-    FilePriority, InfoHash, IssuedCommand, LiveTorrent, ManageAction, ManageKind, Peer,
-    PeerProtocol, QbCategory, QbPreferences, QueueMove, ShareLimitAction, StateUpdate,
-    TorrentDetail, TorrentFile, TorrentProperties, TorrentSource, TorrentState, Tracker,
-    TransferInfo,
+    AddOptions, AgentHello, AgentMessage, Command, CommandOutcome, ContentLayout, CopyFailure,
+    CopyFile, CopyOrder, Encryption, FilePriority, InfoHash, IssuedCommand, LiveTorrent,
+    ManageAction, ManageKind, Peer, PeerProtocol, QbCategory, QbPreferences, QueueMove,
+    ShareLimitAction, StateUpdate, TorrentDetail, TorrentFile, TorrentProperties, TorrentSource,
+    TorrentState, Tracker, TransferInfo,
 };
 use app_protobuf::torrent::api as pb;
+use uuid::Uuid;
 
 /// A message that does not say what its type requires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -532,6 +533,48 @@ impl TryFrom<pb::ManageAction> for ManageAction {
     }
 }
 
+mirror_enum!(CopyFailure, CopyFailure {
+    NoStorage => NoStorage,
+    FileMissing => FileMissing,
+    FileChanged => FileChanged,
+    Upload => Upload,
+});
+
+mirror!(
+    CopyFile,
+    CopyFile {
+        index,
+        bucket_path,
+        size
+    }
+);
+
+fn copy_id(id: &str) -> Result<Uuid, InvalidMessage> {
+    Uuid::parse_str(id).map_err(|_| InvalidMessage)
+}
+
+impl From<CopyOrder> for pb::CopyCommand {
+    fn from(order: CopyOrder) -> Self {
+        Self {
+            copy_id: order.copy_id.to_string(),
+            info_hash: order.info_hash.0,
+            files: order.files.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl TryFrom<pb::CopyCommand> for CopyOrder {
+    type Error = InvalidMessage;
+
+    fn try_from(command: pb::CopyCommand) -> Result<Self, InvalidMessage> {
+        Ok(Self {
+            copy_id: copy_id(&command.copy_id)?,
+            info_hash: info_hash(&command.info_hash)?,
+            files: command.files.into_iter().map(Into::into).collect(),
+        })
+    }
+}
+
 impl From<IssuedCommand> for pb::Command {
     fn from(issued: IssuedCommand) -> Self {
         use pb::command::Kind;
@@ -545,6 +588,7 @@ impl From<IssuedCommand> for pb::Command {
             Command::GetPeers(hash) => Kind::GetPeers(hash.0),
             Command::GetPreferences => Kind::GetPreferences(()),
             Command::SetPreferences(preferences) => Kind::SetPreferences(preferences.into()),
+            Command::Copy(order) => Kind::Copy(order.into()),
         };
         Self {
             id: issued.id,
@@ -568,6 +612,7 @@ impl TryFrom<pb::Command> for IssuedCommand {
             Kind::GetPeers(hash) => Command::GetPeers(info_hash(&hash)?),
             Kind::GetPreferences(()) => Command::GetPreferences,
             Kind::SetPreferences(preferences) => Command::SetPreferences(preferences.try_into()?),
+            Kind::Copy(order) => Command::Copy(order.try_into()?),
         };
         Ok(Self {
             id: command.id,
@@ -673,6 +718,20 @@ impl From<AgentMessage> for pb::AgentMessage {
                 id,
                 outcome: Some(outcome.into()),
             }),
+            AgentMessage::CopyProgress {
+                copy_id,
+                bytes_done,
+            } => Body::CopyProgress(pb::CopyProgress {
+                copy_id: copy_id.to_string(),
+                bytes_done,
+            }),
+            AgentMessage::CopyResult { copy_id, outcome } => Body::CopyResult(pb::CopyResult {
+                copy_id: copy_id.to_string(),
+                outcome: Some(match outcome {
+                    Ok(()) => pb::copy_result::Outcome::Done(()),
+                    Err(failure) => pb::copy_result::Outcome::Failed(failure.into()),
+                }),
+            }),
         };
         Self { body: Some(body) }
     }
@@ -689,6 +748,17 @@ impl TryFrom<pb::AgentMessage> for AgentMessage {
             Body::Result(result) => Self::Result {
                 id: result.id,
                 outcome: result.outcome.ok_or(InvalidMessage)?.try_into()?,
+            },
+            Body::CopyProgress(progress) => Self::CopyProgress {
+                copy_id: copy_id(&progress.copy_id)?,
+                bytes_done: progress.bytes_done,
+            },
+            Body::CopyResult(result) => Self::CopyResult {
+                copy_id: copy_id(&result.copy_id)?,
+                outcome: match result.outcome.ok_or(InvalidMessage)? {
+                    pb::copy_result::Outcome::Done(()) => Ok(()),
+                    pb::copy_result::Outcome::Failed(failure) => Err(failure.try_into()?),
+                },
             },
         })
     }

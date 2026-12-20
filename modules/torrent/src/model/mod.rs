@@ -9,6 +9,7 @@ pub mod convert;
 
 use std::fmt;
 use std::time::Duration;
+use uuid::Uuid;
 
 /// The largest `.torrent` file accepted.
 pub const MAX_TORRENT_FILE_BYTES: usize = 8 * 1024 * 1024;
@@ -21,6 +22,10 @@ pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 pub const LINK_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the server waits for the first message of a link.
 pub const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
+/// The most files one copy takes.
+pub const MAX_COPY_FILES: usize = 2000;
+/// How often the agent reports the bytes a copy uploaded.
+pub const COPY_PROGRESS_EVERY: Duration = Duration::from_secs(5);
 
 /// qBittorrent's torrent ID: 40 lowercase hex digits.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -424,6 +429,41 @@ pub enum Command {
     GetPreferences,
     /// Change the preferences that are set; the rest stay as they are.
     SetPreferences(QbPreferences),
+    /// Upload files of a torrent to the bucket; answered at once, ended by
+    /// an [`AgentMessage::CopyResult`].
+    Copy(CopyOrder),
+}
+
+/// A file of a torrent to upload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyFile {
+    /// Its index in the torrent.
+    pub index: u32,
+    /// Where it goes in the bucket.
+    pub bucket_path: String,
+    /// Its size, as the server last saw it.
+    pub size: i64,
+}
+
+/// Files of one completed torrent to upload, in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyOrder {
+    pub copy_id: Uuid,
+    pub info_hash: InfoHash,
+    pub files: Vec<CopyFile>,
+}
+
+/// Why the agent could not finish a copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyFailure {
+    /// The agent has no key to the storage bucket.
+    NoStorage,
+    /// A file is not where qBittorrent says, or not under the torrent's
+    /// folder.
+    FileMissing,
+    /// A file has another size than ordered.
+    FileChanged,
+    Upload,
 }
 
 /// A [`Command`] on the link, with the ID its answer repeats.
@@ -475,7 +515,20 @@ pub struct AgentHello {
 pub enum AgentMessage {
     Hello(AgentHello),
     State(StateUpdate),
-    Result { id: u64, outcome: CommandOutcome },
+    Result {
+        id: u64,
+        outcome: CommandOutcome,
+    },
+    /// The bytes copy `copy_id` uploaded so far.
+    CopyProgress {
+        copy_id: Uuid,
+        bytes_done: i64,
+    },
+    /// How copy `copy_id` ended.
+    CopyResult {
+        copy_id: Uuid,
+        outcome: Result<(), CopyFailure>,
+    },
 }
 
 #[cfg(test)]

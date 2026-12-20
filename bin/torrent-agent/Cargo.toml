@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 # Internal
 torrent = { path = "../../modules/torrent", features = ["agent"] }
+bucket_client = { path = "../../lib/bucket_client", features = ["cli"] }
 
 # Runtime
 tokio = { workspace = true }

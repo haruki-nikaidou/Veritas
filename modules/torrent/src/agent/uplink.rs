@@ -1,6 +1,7 @@
 //! The link to `app-server`: one bidirectional stream, kept up for as long as
 //! the agent runs.
 
+use super::copy::Copies;
 use super::merge::{SyncState, merge};
 use super::qbit::{Poll, Version};
 use super::sync::SyncData;
@@ -10,9 +11,11 @@ use crate::model::{
 };
 use app_protobuf::torrent::api as pb;
 use kanau::processor::Processor;
+use object_store::ObjectStore;
 use pb::agent_service_client::AgentServiceClient;
 use std::convert::Infallible;
 use std::fmt::Display;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::MissedTickBehavior;
@@ -36,6 +39,8 @@ pub struct AgentConfig {
     pub secret: String,
     /// How often qBittorrent is asked, and the state sent.
     pub poll_interval: Duration,
+    /// The storage bucket copies upload to; `None`: copies fail.
+    pub store: Option<Arc<dyn ObjectStore>>,
 }
 
 /// What the agent needs of qBittorrent. Implemented by everything that
@@ -78,7 +83,8 @@ enum LinkError {
 }
 
 /// Runs until `shutdown`: connect, serve the link, reconnect after a
-/// backoff of 1 s doubling to 30 s (back to 1 s once a link was up).
+/// backoff of 1 s doubling to 30 s (back to 1 s once a link was up). The
+/// copies run beside, across links.
 pub async fn run<Q: Qbittorrent>(config: AgentConfig, qbit: Q, shutdown: CancellationToken) {
     let mut token = match MetadataValue::try_from(format!("Bearer {}", config.secret)) {
         Ok(token) => token,
@@ -90,13 +96,19 @@ pub async fn run<Q: Qbittorrent>(config: AgentConfig, qbit: Q, shutdown: Cancell
     };
     token.set_sensitive(true);
     let server = config.api_url.origin().ascii_serialization();
+    let copies = Copies::default();
+    tokio::spawn(
+        copies
+            .clone()
+            .work(qbit.clone(), config.store.clone(), shutdown.clone()),
+    );
 
     let mut backoff = BACKOFF_MIN;
     loop {
         let mut was_up = false;
         let reason = tokio::select! {
             () = shutdown.cancelled() => return,
-            reason = session(&config, &token, &qbit, &mut was_up) => reason,
+            reason = session(&config, &token, &qbit, &copies, &mut was_up) => reason,
         };
         if was_up {
             backoff = BACKOFF_MIN;
@@ -116,6 +128,7 @@ async fn session<Q: Qbittorrent>(
     config: &AgentConfig,
     token: &MetadataValue<Ascii>,
     qbit: &Q,
+    copies: &Copies,
     was_up: &mut bool,
 ) -> LinkError {
     let (up, down) = match open(config, token).await {
@@ -127,15 +140,19 @@ async fn session<Q: Qbittorrent>(
         server = %config.api_url.origin().ascii_serialization(),
         "linked to the server"
     );
+    copies.attach(up.clone()).await;
 
     let (queue, queued) = mpsc::channel(QUEUE);
-    // The three parts share this task: when one ends, the others stop with
-    // it, and dropping `up` and `down` closes the stream.
-    tokio::select! {
+    // The parts share this task: when one ends, the others stop with it,
+    // and dropping `up` and `down` closes the stream.
+    let reason = tokio::select! {
         reason = receive(down, &up, queue) => reason,
         () = poll(qbit, config.poll_interval, &up) => LinkError::Closed,
-        () = work(qbit, queued, &up) => LinkError::Closed,
-    }
+        () = work(qbit, copies, queued, &up) => LinkError::Closed,
+        () = copies.report(&up) => LinkError::Closed,
+    };
+    copies.detach(&up);
+    reason
 }
 
 /// Dial the server and open the stream, `hello` first.
@@ -275,23 +292,37 @@ async fn receive(
 }
 
 /// Carry out the queued commands one at a time, in order, and answer each.
+/// A copy is queued for the copies and answered at once.
 async fn work<Q: Qbittorrent>(
     qbit: &Q,
+    copies: &Copies,
     mut queued: mpsc::Receiver<IssuedCommand>,
     up: &mpsc::Sender<pb::AgentMessage>,
 ) {
     while let Some(IssuedCommand { id, command }) = queued.recv().await {
-        // In a task of its own: qbit-rs panics on some answers of
-        // qBittorrent, and that must cost one command, not the link.
-        let qbit = qbit.clone();
-        let task = tokio::spawn(async move {
-            let Ok(outcome) = Processor::<Command>::process(&qbit, command).await;
-            outcome
-        });
-        let outcome = task.await.unwrap_or_else(|error| {
-            tracing::error!(id, %error, "the qBittorrent client failed on a command");
-            CommandOutcome::Error("qBittorrent client failed".into())
-        });
+        let outcome = match command {
+            Command::Copy(order) => {
+                if copies.queue(order) {
+                    CommandOutcome::Done
+                } else {
+                    CommandOutcome::Error("the agent has too many copies waiting".into())
+                }
+            }
+            command => {
+                // In a task of its own: qbit-rs panics on some answers of
+                // qBittorrent, and that must cost one command, not the
+                // link.
+                let qbit = qbit.clone();
+                let task = tokio::spawn(async move {
+                    let Ok(outcome) = Processor::<Command>::process(&qbit, command).await;
+                    outcome
+                });
+                task.await.unwrap_or_else(|error| {
+                    tracing::error!(id, %error, "the qBittorrent client failed on a command");
+                    CommandOutcome::Error("qBittorrent client failed".into())
+                })
+            }
+        };
         if up
             .send(AgentMessage::Result { id, outcome }.into())
             .await

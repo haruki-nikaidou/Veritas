@@ -1,0 +1,187 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"torrent\".\"file_copy\" SET \"state\" = $2, \"failure\" = $3, \"ended_at\" = $4\n               WHERE \"id\" = $1 AND \"state\" = 'running'\n               RETURNING \"id\", \"member_id\" AS \"member_id: MemberId\",\n                   \"info_hash\" AS \"info_hash: InfoHash\", \"scope\", \"base\", \"label\",\n                   \"files\" AS \"files: Json<Vec<CopiedFile>>\", \"state\" AS \"state: CopyState\",\n                   \"bytes_done\", \"bytes_total\", \"failure\" AS \"failure: CopyFailureReason\",\n                   \"created_at\", \"renewed_at\", \"ended_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "info_hash: InfoHash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "info_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "scope",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "scope"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "base",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "base"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "label",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "files: Json<Vec<CopiedFile>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "files"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "state: CopyState",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "bytes_done",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "bytes_done"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "bytes_total",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "bytes_total"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "failure: CopyFailureReason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "failure"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "renewed_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "renewed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "ended_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.file_copy",
+            "name": "ended_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "22b319325808d194cf72357bd1a9129724701b124d83c085afa948225795c5cb"
+}

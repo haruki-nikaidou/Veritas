@@ -10505,8 +10505,10 @@ dependencies = [
  "anyhow",
  "app_protobuf",
  "base",
+ "bucket_client",
  "kanau",
  "membership",
+ "object_store",
  "qbit-rs",
  "rebac",
  "redis",
@@ -10514,6 +10516,7 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "service_storage",
  "sqlx",
  "thiserror 2.0.21",
  "time",
@@ -10532,6 +10535,7 @@ name = "torrent-agent"
 version = "0.1.0-alpha"
 dependencies = [
  "anyhow",
+ "bucket_client",
  "clap",
  "tokio",
  "tokio-util",

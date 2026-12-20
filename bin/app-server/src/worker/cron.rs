@@ -32,6 +32,8 @@ use notification::hooks::inbox_retention::DeleteOldInboxItems;
 use notification::hooks::retention::DeleteOldDeliveryMessages;
 use service_storage::hooks::stale_uploads::ReleaseStaleUploads;
 use service_storage::services::bucket::Bucket;
+use torrent::hooks::lost_copies::FailLostCopies;
+use torrent::services::copy::CopyService;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 use wakuwaku::iggy::Publisher;
@@ -141,6 +143,8 @@ pub fn start(services: &Services) -> CronRuntime {
                 s.provide::<Bucket, _>().clone(),
             )
         })
+        // torrent
+        .compose_cron_job(|s| FailLostCopies::new(s.provide::<CopyService, _>().clone()))
         .start();
     tracing::info!("cron worker started");
     runtime

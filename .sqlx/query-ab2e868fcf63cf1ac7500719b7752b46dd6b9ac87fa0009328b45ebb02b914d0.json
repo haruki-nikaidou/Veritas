@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"torrent\".\"file_copy\" SET \"renewed_at\" = $2 WHERE \"id\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ab2e868fcf63cf1ac7500719b7752b46dd6b9ac87fa0009328b45ebb02b914d0"
+}

@@ -130,6 +130,8 @@ impl QbitClient {
                 return Ok(CommandOutcome::Preferences(self.preferences().await?));
             }
             Command::SetPreferences(change) => self.set_preferences(change).await?,
+            // The uplink hands copies to the agent's own worker.
+            Command::Copy(_) => return Err(Refused::Invalid("copy is not a qBittorrent command")),
         }
         Ok(CommandOutcome::Done)
     }
