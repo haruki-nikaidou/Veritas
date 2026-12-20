@@ -4,13 +4,14 @@
 
 mod common;
 
-use common::env::{answer, env, results, script, usage};
+use common::env::{Env, answer, env, results, say_then_script, script, usage};
 use common::{member, pg};
 use home_agent::entities::db::message::{AppendMessages, MessageKind, NewMessage};
-use home_agent::entities::db::session::{FindSession, FinishTurn};
+use home_agent::entities::db::session::{FindSession, FinishTurn, SessionId};
+use home_agent::entities::db::turn::StartTurn;
 use home_agent::entities::redis::turn::{TURN_LOCK, TurnChunk};
 use home_agent::error::Error;
-use home_agent::services::session::{GetSession, MessageView, Notice, Part};
+use home_agent::services::session::{GetSession, MessageView, Notice, Part, ToolOutput};
 use home_agent::services::turn::{CancelTurn, DecideApproval, SendMessage, SubscribeTurn, TurnId};
 use kanau::processor::Processor;
 use rig::completion::Message;
@@ -18,6 +19,7 @@ use rig::test_utils::MockStreamEvent;
 use serde_json::json;
 use sqlx::PgPool;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 use time::macros::datetime;
 use uuid::Uuid;
 
@@ -169,62 +171,231 @@ async fn a_destructive_call_waits_for_the_members_approval(pool: PgPool) {
     )));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
-async fn a_cancelled_turn_ends_with_a_notice(pool: PgPool) {
-    let env = env(pool, vec![script("c1", "fake.wait()"), answer("unused")]).await;
-    let session = env.session(env.root).await;
-    let turn = env.send(session.id, "Wait").await.unwrap();
+/// The session's newest messages, as the web app shows them.
+async fn messages(env: &Env, session: SessionId) -> Vec<MessageView> {
     let guard = env.guard(env.root).await;
-    let mut subscription = env
-        .turns
-        .process(SubscribeTurn {
-            guard,
-            session: session.id,
-            turn,
-            from: 0,
-        })
-        .await
-        .unwrap();
-    // Cancel once the slow call is under way.
-    loop {
-        let chunk = subscription
-            .next()
-            .await
-            .unwrap()
-            .expect("the turn ended early");
-        if matches!(chunk, TurnChunk::ToolCall { .. }) {
-            break;
-        }
-    }
-    let guard = env.guard(env.root).await;
-    env.turns
-        .process(CancelTurn {
-            guard,
-            session: session.id,
-        })
-        .await
-        .unwrap();
-    let chunks = env.chunks(session.id, turn).await;
-    assert_eq!(chunks.last(), Some(&TurnChunk::Cancelled));
-    env.settle(session.id).await;
-
-    let guard = env.guard(env.root).await;
-    let detail = env
-        .sessions
+    env.sessions
         .process(GetSession {
             guard,
-            id: session.id,
+            id: session,
             before_seq: None,
         })
         .await
+        .unwrap()
+        .messages
+}
+
+/// Stop `turn` once its script is in `fake.wait`, and wait for its end.
+async fn cancel_while_waiting(env: &Env, session: SessionId, turn: TurnId) {
+    tokio::time::timeout(Duration::from_secs(30), env.waiting.notified())
+        .await
+        .expect("the script never waited");
+    let guard = env.guard(env.root).await;
+    env.turns
+        .process(CancelTurn { guard, session })
+        .await
         .unwrap();
+    let chunks = env.chunks(session, turn).await;
+    assert_eq!(chunks.last(), Some(&TurnChunk::Cancelled));
+    env.settle(session).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_turn_stopped_while_a_script_runs_keeps_its_text(pool: PgPool) {
+    let env = env(
+        pool,
+        vec![
+            say_then_script("Waiting.", "c1", "fake.wait()"),
+            answer("unused"),
+        ],
+    )
+    .await;
+    let session = env.session(env.root).await;
+    let turn = env.send(session.id, "Wait").await.unwrap();
+    cancel_while_waiting(&env, session.id, turn).await;
+
+    // The text before the call is kept, cut off; the call that was running
+    // is not, but the notice names what it started.
+    match messages(&env, session.id).await.as_slice() {
+        [
+            MessageView::User { text, .. },
+            MessageView::Assistant { parts, stopped, .. },
+            MessageView::Notice {
+                notice: Notice::Cancelled,
+                attempted,
+                ..
+            },
+        ] => {
+            assert_eq!(text, "Wait");
+            assert_eq!(parts, &[Part::Text("Waiting.".into())]);
+            assert!(stopped);
+            assert_eq!(attempted, &["fake.wait".to_owned()]);
+        }
+        other => panic!("unexpected messages: {other:?}"),
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_stopped_turn_keeps_what_it_did_for_the_next_one(pool: PgPool) {
+    let env = env(
+        pool,
+        vec![
+            say_then_script("Checking.", "c1", "fake.ping()"),
+            say_then_script("Now waiting.", "c2", "fake.wait() // slow"),
+            answer("I pinged, then waited."),
+        ],
+    )
+    .await;
+    let session = env.session(env.root).await;
+    let turn = env.send(session.id, "Ping, then wait").await.unwrap();
+    cancel_while_waiting(&env, session.id, turn).await;
+
+    match messages(&env, session.id).await.as_slice() {
+        [
+            MessageView::User { .. },
+            MessageView::Assistant {
+                parts: settled,
+                stopped: false,
+                ..
+            },
+            MessageView::Assistant {
+                parts: cut,
+                stopped: true,
+                ..
+            },
+            MessageView::Notice {
+                notice: Notice::Cancelled,
+                attempted,
+                ..
+            },
+        ] => {
+            match settled.as_slice() {
+                [
+                    Part::Text(text),
+                    Part::ToolCall {
+                        result: Some(ToolOutput { output, is_error }),
+                        ..
+                    },
+                ] => {
+                    assert_eq!(text, "Checking.");
+                    assert!(output.contains("pong"));
+                    assert!(!is_error);
+                }
+                other => panic!("unexpected settled batch: {other:?}"),
+            }
+            assert_eq!(cut, &[Part::Text("Now waiting.".into())]);
+            // Only the dropped batch's operations, not the settled one's.
+            assert_eq!(attempted, &["fake.wait".to_owned()]);
+        }
+        other => panic!("unexpected messages: {other:?}"),
+    }
+
+    // The next turn's model reads what the stopped one did.
+    let turn = env.send(session.id, "What did you do?").await.unwrap();
+    assert_eq!(
+        env.chunks(session.id, turn).await.last(),
+        Some(&TurnChunk::Completed)
+    );
+    env.settle(session.id).await;
+    let request = format!("{:?}", env.model.requests().last().unwrap().chat_history);
+    assert!(request.contains("Checking."));
+    assert!(request.contains("pong"));
+    assert!(request.contains("Now waiting."));
+    assert!(
+        !request.contains("// slow"),
+        "the dropped call is not replayed"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_turn_whose_process_stopped_ends_as_interrupted(pool: PgPool) {
+    let env = env(pool, vec![answer("Back.")]).await;
+    let session = env.session(env.root).await;
+    let db = pg(&env.pool);
+    let id = session.id;
+    // A turn left running with its message by a process that stopped.
+    let dead = |text: &'static str| {
+        let db = db.clone();
+        async move {
+            let turn = Uuid::now_v7();
+            db.process(StartTurn {
+                id: turn,
+                session: id,
+                at: datetime!(2026-12-20 10:00),
+            })
+            .await
+            .unwrap();
+            db.process(AppendMessages {
+                session: id,
+                turn,
+                rows: vec![NewMessage {
+                    id: Uuid::now_v7(),
+                    kind: MessageKind::User,
+                    content: Some(serde_json::to_value(Message::user(text)).unwrap()),
+                    display: Some(json!({ "text": text })),
+                }],
+            })
+            .await
+            .unwrap();
+        }
+    };
+    let interrupted = |view: &MessageView| {
+        matches!(
+            view,
+            MessageView::Notice {
+                notice: Notice::Interrupted,
+                ..
+            }
+        )
+    };
+    dead("first").await;
+
+    // While a turn holds the lock, the running turn may be its own.
+    let held = env
+        .redis
+        .process(TURN_LOCK.try_lock(session.id.0.as_bytes()))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!messages(&env, session.id).await.iter().any(interrupted));
+    env.redis.process(held.release()).await.unwrap();
+
+    // Loading the session ends it.
+    let shown = messages(&env, session.id).await;
     assert!(matches!(
-        detail.messages.last(),
-        Some(MessageView::Notice {
-            notice: Notice::Cancelled,
-            ..
-        })
+        shown.as_slice(),
+        [MessageView::User { .. }, last] if interrupted(last)
     ));
+
+    // So does the next turn, before its own message.
+    dead("second").await;
+    let turn = env.send(session.id, "third").await.unwrap();
+    assert_eq!(
+        env.chunks(session.id, turn).await.last(),
+        Some(&TurnChunk::Completed)
+    );
+    env.settle(session.id).await;
+    let shown = messages(&env, session.id).await;
+    let kinds: Vec<&str> = shown
+        .iter()
+        .map(|view| match view {
+            MessageView::User { .. } => "user",
+            MessageView::Assistant { .. } => "assistant",
+            view if interrupted(view) => "interrupted",
+            MessageView::Notice { .. } => "notice",
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "user",
+            "interrupted",
+            "user",
+            "interrupted",
+            "user",
+            "assistant"
+        ]
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]

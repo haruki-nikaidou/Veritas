@@ -24,10 +24,12 @@ flowchart LR
 The web app is one more program beside the [dashboard](deployment.md), on a
 host of its own, sharing the dashboard's login. Everything else runs in
 `app-server`'s `grpc` worker. A conversation and its messages are kept in
-PostgreSQL. The reply being written streams through Redis, so the page
-picks it up again after a reload. A reply is written by the process that
-started it: when that process stops, the reply ends there and is not
-resumed.
+PostgreSQL, step by step as the agent works: each script call once it has
+run, then the reply. The reply being written streams through Redis, so the
+page picks it up again after a reload. A reply is written by the process
+that started it: when that process stops, the reply ends there and is not
+resumed. The chat then shows it was interrupted, with the steps finished
+before kept.
 
 ## Permissions
 
@@ -85,9 +87,12 @@ holds:
 - Delete, which also deletes the conversation's files. A conversation
   can't be deleted while it is answering.
 
-While the agent writes, the send button stops it. A stopped reply is not
-kept: the chat shows that it was stopped, and what its scripts already did
-stays done. A conversation answers one message at a time.
+While the agent writes, the send button stops it. A stopped reply keeps
+what it did up to the stop: every script call that had finished, with its
+result, and the text written so far, marked as cut off. A script still
+running at the stop is left out, but what it already did stays done; the
+notice names the operations it had started. The agent sees all of this in
+its next turn. A conversation answers one message at a time.
 
 The member's message may carry up to 10 files, uploaded with the paperclip
 from the second message on (the first creates the conversation). The agent

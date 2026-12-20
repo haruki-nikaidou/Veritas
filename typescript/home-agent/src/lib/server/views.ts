@@ -6,6 +6,7 @@ import {
 	type ApprovalView,
 	type FileView,
 	type MessageView,
+	type NoticeEnding,
 	type PartView,
 	type SessionView
 } from '#lib/views.js';
@@ -47,11 +48,17 @@ export function messageView(message: Message): MessageView | null {
 	}
 	if (message.assistant !== undefined) {
 		const parts = message.assistant.parts.map(partView).filter((part) => part !== null);
-		return { kind: 'assistant', ...base, parts };
+		return { kind: 'assistant', ...base, parts, stopped: message.assistant.stopped };
 	}
 	if (message.notice !== undefined) {
-		const { failed } = message.notice;
-		return { kind: 'notice', ...base, failed: failed === undefined ? null : failureOf(turnFailureToJSON(failed)) };
+		const { failed, interrupted, attempted } = message.notice;
+		const ending: NoticeEnding =
+			failed !== undefined
+				? { kind: 'failed', reason: failureOf(turnFailureToJSON(failed)) }
+				: interrupted !== undefined
+					? { kind: 'interrupted' }
+					: { kind: 'cancelled' };
+		return { kind: 'notice', ...base, ending, attempted };
 	}
 	return null;
 }

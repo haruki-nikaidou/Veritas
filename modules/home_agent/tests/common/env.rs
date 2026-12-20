@@ -44,13 +44,16 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use time::macros::datetime;
+use tokio::sync::Notify;
 use wakuwaku::entity::ReadWrite;
 use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::proof::{CheckOrder, prove};
 
-/// A toolset counting its `remove`s; `wait` takes three seconds.
+/// A toolset counting its `remove`s; `wait` signals `waiting`, then takes
+/// three seconds.
 pub struct Fake {
     pub removes: Arc<AtomicUsize>,
+    pub waiting: Arc<Notify>,
     ops: Vec<OpSpec>,
 }
 
@@ -79,6 +82,7 @@ impl Toolset for Fake {
                     Ok(json!("removed"))
                 }
                 "wait" => {
+                    self.waiting.notify_one();
                     tokio::time::sleep(Duration::from_secs(3)).await;
                     Ok(json!("waited"))
                 }
@@ -94,6 +98,8 @@ pub struct Env {
     pub resolver: PermissionResolver,
     pub model: MockCompletionModel,
     pub removes: Arc<AtomicUsize>,
+    /// Signalled when a script calls `fake.wait`.
+    pub waiting: Arc<Notify>,
     pub sessions: SessionService,
     pub turns: TurnService,
     pub files: FilesService,
@@ -121,6 +127,15 @@ pub fn answer(text: &str) -> Vec<MockStreamEvent> {
 /// A model turn running `code`.
 pub fn script(id: &str, code: &str) -> Vec<MockStreamEvent> {
     vec![
+        MockStreamEvent::tool_call(id, "run_script", json!({ "code": code })),
+        MockStreamEvent::final_response(usage(10, 2)),
+    ]
+}
+
+/// A model turn saying `text`, then running `code`.
+pub fn say_then_script(text: &str, id: &str, code: &str) -> Vec<MockStreamEvent> {
+    vec![
+        MockStreamEvent::text(text),
         MockStreamEvent::tool_call(id, "run_script", json!({ "code": code })),
         MockStreamEvent::final_response(usage(10, 2)),
     ]
@@ -154,8 +169,10 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
     );
     let publisher = publisher().await;
     let removes = Arc::new(AtomicUsize::new(0));
+    let waiting = Arc::new(Notify::new());
     let toolsets = Toolsets::new(vec![Arc::new(Fake {
         removes: removes.clone(),
+        waiting: waiting.clone(),
         ops: vec![
             OpSpec::new("ping", "Ping.", Effect::Read),
             OpSpec::new("remove", "Remove for good.", Effect::Destroy),
@@ -224,6 +241,7 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
         resolver,
         model,
         removes,
+        waiting,
         sessions,
         turns,
         files,

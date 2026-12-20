@@ -198,15 +198,30 @@
 								{@render userMessage(message.text, message.attachments)}
 							{/if}
 						{:else if message.kind === 'assistant'}
-							<AssistantMessage parts={message.parts} />
-						{:else if message.failed !== null}
-							<Alert.Root variant="destructive">
-								<Alert.Title>{m.notice_failed()}</Alert.Title>
-								<Alert.Description>{failureMessage(message.failed)}</Alert.Description>
-							</Alert.Root>
+							<AssistantMessage parts={message.parts} stopped={message.stopped} />
 						{:else}
-							<Alert.Root>
-								<Alert.Title>{m.notice_cancelled()}</Alert.Title>
+							<Alert.Root variant={message.ending.kind === 'failed' ? 'destructive' : 'default'}>
+								<Alert.Title>
+									{#if message.ending.kind === 'failed'}
+										{m.notice_failed()}
+									{:else if message.ending.kind === 'interrupted'}
+										{m.notice_interrupted()}
+									{:else}
+										{m.notice_cancelled()}
+									{/if}
+								</Alert.Title>
+								{#if message.ending.kind !== 'cancelled' || message.attempted.length > 0}
+									<Alert.Description>
+										{#if message.ending.kind === 'failed'}
+											<p>{failureMessage(message.ending.reason)}</p>
+										{:else if message.ending.kind === 'interrupted'}
+											<p>{m.notice_interrupted_description()}</p>
+										{/if}
+										{#if message.attempted.length > 0}
+											<p>{m.notice_attempted({ operations: message.attempted.join(', ') })}</p>
+										{/if}
+									</Alert.Description>
+								{/if}
 							</Alert.Root>
 						{/if}
 					</MessageScroller.Item>

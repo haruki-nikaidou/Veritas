@@ -8,9 +8,11 @@ use crate::entities::db::session::{
     DeleteSession as DeleteSessionRow, FindSession, InsertSession, ListSessions as ListSessionRows,
     SessionEntity, SessionId, UpdateSession as UpdateSessionRow,
 };
-use crate::entities::redis::turn::{LIVE_TURN, TurnFailure};
+use crate::entities::db::turn::ListRunningTurns;
+use crate::entities::redis::turn::{LIVE_TURN, TURN_LOCK, TurnFailure};
 use crate::error::Error;
 use crate::services::files::FilesService;
+use crate::services::turn::interrupt_stale;
 use crate::services::web::WebService;
 use crate::services::{UseGuard, member_of, now_utc};
 use ai_agent::services::run::{AgentService, UsableModels};
@@ -18,7 +20,7 @@ use ai_toolset::Toolsets;
 use base::entities::redis::RedisDb;
 use kanau::processor::Processor;
 use rig::completion::Message;
-use rig::completion::message::{AssistantContent, UserContent};
+use rig::completion::message::{AssistantContent, StopReason, UserContent};
 use serde_json::Value;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
@@ -85,6 +87,32 @@ impl SessionService {
             toolsets,
             search: self.web.search_configured().await?,
         })
+    }
+
+    /// End session `session`'s turns that are still marked running while
+    /// no turn holds its lock: the process running them stopped. Nothing
+    /// when a turn holds the lock.
+    async fn interrupt_stale(&self, session: SessionId) -> Result<(), Error> {
+        if self
+            .db
+            .process(ListRunningTurns { session })
+            .await?
+            .is_empty()
+        {
+            return Ok(());
+        }
+        let Some(lock) = self
+            .redis
+            .process(TURN_LOCK.try_lock(session.0.as_bytes()))
+            .await?
+        else {
+            return Ok(());
+        };
+        let interrupted = interrupt_stale(&self.db, session, &lock).await;
+        if let Err(error) = self.redis.process(lock.release()).await {
+            tracing::warn!(%error, "a turn lock stays until it expires");
+        }
+        interrupted
     }
 }
 
@@ -220,6 +248,8 @@ pub enum Part {
 pub enum Notice {
     Failed(TurnFailure),
     Cancelled,
+    /// The process running it stopped.
+    Interrupted,
 }
 
 /// A message as the web app shows it.
@@ -237,11 +267,16 @@ pub enum MessageView {
         id: Uuid,
         seq: i64,
         parts: Vec<Part>,
+        /// Cut off when its turn stopped or failed.
+        stopped: bool,
     },
     Notice {
         id: Uuid,
         seq: i64,
         notice: Notice,
+        /// The operations a tool batch the turn dropped had attempted, as
+        /// `<toolset>.<op>`; they may have taken effect.
+        attempted: Vec<String>,
     },
 }
 
@@ -294,6 +329,7 @@ pub fn views(rows: Vec<MessageEntity>) -> Vec<MessageView> {
                 else {
                     continue;
                 };
+                let stopped = matches!(turn.stop, Some(StopReason::Aborted(_)));
                 let parts = turn
                     .content
                     .into_iter()
@@ -315,6 +351,7 @@ pub fn views(rows: Vec<MessageEntity>) -> Vec<MessageView> {
                     id: row.id,
                     seq: row.seq,
                     parts,
+                    stopped,
                 });
             }
             MessageKind::Tool => {
@@ -356,6 +393,7 @@ pub fn views(rows: Vec<MessageEntity>) -> Vec<MessageView> {
                 let display = row.display.unwrap_or(Value::Null);
                 let notice = match display.get("notice").and_then(Value::as_str) {
                     Some("cancelled") => Notice::Cancelled,
+                    Some("interrupted") => Notice::Interrupted,
                     _ => Notice::Failed(
                         display
                             .get("reason")
@@ -364,10 +402,21 @@ pub fn views(rows: Vec<MessageEntity>) -> Vec<MessageView> {
                             .unwrap_or(TurnFailure::Internal),
                     ),
                 };
+                let attempted = display
+                    .get("attempted")
+                    .and_then(Value::as_array)
+                    .map(|ops| {
+                        ops.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 views.push(MessageView::Notice {
                     id: row.id,
                     seq: row.seq,
                     notice,
+                    attempted,
                 });
             }
         }
@@ -387,7 +436,8 @@ pub struct SessionDetail {
 }
 
 /// The guard's member's session `id` with the 300 messages before
-/// `before_seq` (`None`: the newest).
+/// `before_seq` (`None`: the newest). A turn found running that no process
+/// runs any more is ended as interrupted first.
 pub struct GetSession {
     pub guard: UseGuard,
     pub id: SessionId,
@@ -409,6 +459,14 @@ impl Processor<GetSession> for SessionService {
             })
             .await?
             .ok_or(base::Error::NotFound)?;
+        let live_turn = self
+            .redis
+            .process(LIVE_TURN.get(session.id.0.as_bytes()))
+            .await?
+            .map(|live| live.turn_id);
+        if live_turn.is_none() {
+            self.interrupt_stale(session.id).await?;
+        }
         let mut rows = self
             .db
             .process(ListPage {
@@ -424,11 +482,6 @@ impl Processor<GetSession> for SessionService {
                 session: session.id,
             })
             .await?;
-        let live_turn = self
-            .redis
-            .process(LIVE_TURN.get(session.id.0.as_bytes()))
-            .await?
-            .map(|live| live.turn_id);
         Ok(SessionDetail {
             session,
             messages: views(rows),

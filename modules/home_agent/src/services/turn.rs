@@ -1,13 +1,18 @@
 //! `TurnService`: a turn, one message and the agent's reply.
 //!
 //! A turn starts in the request ([`SendMessage`], [`DecideApproval`]): it
-//! takes the session's lock, marks the turn live and answers its ID. The
-//! run then goes on in a task of the process that took the request, and
-//! streams its events through Redis ([`TURN_STREAM`]), so the member can
-//! follow it from any replica ([`SubscribeTurn`]). What the turn said is
-//! kept in PostgreSQL as it ends. A turn is not resumed after a restart:
-//! the lock and the live marker expire within a minute, and the next turn
-//! tells the model that no reply was produced.
+//! takes the session's lock, marks the turn running and live and answers
+//! its ID. The run then goes on in a task of the process that took the
+//! request, and streams its events through Redis ([`TURN_STREAM`]), so the
+//! member can follow it from any replica ([`SubscribeTurn`]). PostgreSQL
+//! keeps what the turn did as it goes: each tool batch once it settles,
+//! then the reply, or on a stop or a failure the text streamed so far, cut
+//! off. A turn is not resumed after a restart: the lock and the live marker
+//! expire within a minute, and whoever takes the lock next ends the turn as
+//! interrupted ([`interrupt_stale`]).
+
+mod follow;
+mod transcript;
 
 use crate::config::HomeAgentConfig;
 use crate::entities::db::approval::{ApprovalState, DecideApproval as DecideApprovalRow};
@@ -17,6 +22,7 @@ use crate::entities::db::message::{
 use crate::entities::db::session::{
     FindSession, FinishTurn, NameSession, SessionEntity, SessionId, SetSummary, TouchSession,
 };
+use crate::entities::db::turn::{EndTurn, ListRunningTurns, StartTurn, TurnState};
 use crate::entities::redis::turn::{
     Cancelled, LIVE_TURN, LiveTurn, TURN_CANCEL, TURN_LOCK, TURN_STREAM, TurnChunk, TurnFailure,
     turn_key,
@@ -38,7 +44,7 @@ use crate::services::{UseGuard, member_of, now_utc};
 use crate::utils::compaction::{self, cut, estimate_tokens, lines};
 use crate::utils::title;
 use ai_agent::services::memory::{Configured, MemoryService, Recall, Retain};
-use ai_agent::services::run::{AgentService, Complete, FailureReason, RunEvent, StartRun};
+use ai_agent::services::run::{AgentService, Complete, FailureReason, MeteredRun, StartRun};
 use automation_script::HostObject;
 use base::entities::redis::RedisDb;
 use base::services::config::{ConfigLoader, LoadConfig};
@@ -48,8 +54,9 @@ use redis::aio::ConnectionManager;
 use rig::completion::Message;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 use time::OffsetDateTime;
+use transcript::{Segment, history_of, notice_row, row_of, stopped_rows};
 use uuid::Uuid;
 use wakuwaku::entity::Db;
 use wakuwaku::entity::ReadWrite;
@@ -60,14 +67,6 @@ use wakuwaku::entity::sqlx::backend::PgSource;
 
 const MAX_TEXT_CHARS: usize = 32_000;
 const MAX_ATTACHMENTS: usize = 10;
-/// How much of a tool result a turn's followers are sent.
-const MAX_RESULT_BYTES: usize = 16 * 1024;
-/// How often a running turn renews its lock and live marker.
-const HEARTBEAT: Duration = Duration::from_secs(20);
-/// How long a turn listens for its cancel signal.
-const CANCEL_WAIT: Duration = Duration::from_secs(3600);
-/// What the model is told in place of a reply that never came.
-const NO_REPLY: &str = "[No reply was produced for the previous message.]";
 /// The longest summary kept, in characters.
 const MAX_SUMMARY_CHARS: usize = 12_000;
 
@@ -76,7 +75,7 @@ const MAX_SUMMARY_CHARS: usize = 12_000;
 pub struct TurnId(pub Uuid);
 
 /// The lock of one session's turns.
-type TurnLock = LockToken<Lock<[u8]>>;
+pub(crate) type TurnLock = LockToken<Lock<[u8]>>;
 
 /// Runs turns.
 #[derive(Clone)]
@@ -148,22 +147,22 @@ struct Start {
 enum Ending {
     Finished {
         output: String,
+        /// What the run added after its last tool batch.
         messages: Vec<Message>,
     },
-    Failed {
-        reason: TurnFailure,
-        messages: Vec<Message>,
-    },
+    Failed(TurnFailure),
     Cancelled,
 }
 
-impl Ending {
-    const fn failed(reason: TurnFailure) -> Self {
-        Self::Failed {
-            reason,
-            messages: Vec::new(),
-        }
-    }
+/// What a turn's run did besides its ending.
+#[derive(Default)]
+struct Progress {
+    /// The tokens its last model call read and wrote.
+    context_tokens: Option<u64>,
+    /// What it streamed since it last committed a tool batch.
+    segment: Segment,
+    /// How many of the turn's operations its committed batches attempted.
+    ops_committed: usize,
 }
 
 /// The turn failure an `ai_agent` failure is.
@@ -185,55 +184,39 @@ const fn turn_failure(reason: FailureReason) -> TurnFailure {
     }
 }
 
-/// `text` cut to at most `bytes` bytes on a character boundary.
-fn cut_bytes(mut text: String, bytes: usize) -> String {
-    if text.len() > bytes {
-        let mut end = bytes;
-        while !text.is_char_boundary(end) {
-            end = end.saturating_sub(1);
-        }
-        text.truncate(end);
-    }
-    text
+/// The operations attempted after the first `committed` of `ops`.
+fn attempted(ops: &Mutex<Vec<String>>, committed: usize) -> Vec<String> {
+    ops.lock()
+        .map(|ops| ops.get(committed..).unwrap_or_default().to_vec())
+        .unwrap_or_default()
 }
 
-/// The model's history from `rows`: each user, assistant and tool row's
-/// content, with a placeholder reply after a member message that got none.
-/// The ID of a row whose content no longer parses.
-fn history_of(rows: &[MessageEntity]) -> Result<Vec<Message>, Uuid> {
-    let mut history = Vec::with_capacity(rows.len());
-    let mut last_user = false;
-    for row in rows {
-        if row.kind == MessageKind::Notice {
-            continue;
+/// End session `session`'s turns still marked running as interrupted, each
+/// with its notice. Holding the session's lock proves no process runs them
+/// any more.
+pub(crate) async fn interrupt_stale(
+    db: &Db<PgSource, ReadWrite>,
+    session: SessionId,
+    _lock: &TurnLock,
+) -> Result<(), Error> {
+    for turn in db.process(ListRunningTurns { session }).await? {
+        let ended = db
+            .process(EndTurn {
+                id: turn,
+                state: TurnState::Interrupted,
+                at: now_utc(),
+            })
+            .await?;
+        if ended {
+            db.process(AppendMessages {
+                session,
+                turn,
+                rows: vec![notice_row(json!({ "notice": "interrupted" }))],
+            })
+            .await?;
         }
-        let content = row.content.clone().ok_or(row.id)?;
-        let message: Message = serde_json::from_value(content).map_err(|_| row.id)?;
-        if row.kind == MessageKind::User && last_user {
-            history.push(Message::assistant(NO_REPLY));
-        }
-        last_user = row.kind == MessageKind::User;
-        history.push(message);
     }
-    if last_user {
-        history.push(Message::assistant(NO_REPLY));
-    }
-    Ok(history)
-}
-
-/// The row a message of a run is kept as; system messages are not kept.
-fn row_of(message: &Message) -> Option<NewMessage> {
-    let kind = match message {
-        Message::Assistant(_) => MessageKind::Assistant,
-        Message::User { .. } => MessageKind::Tool,
-        Message::System { .. } => return None,
-    };
-    Some(NewMessage {
-        id: Uuid::now_v7(),
-        kind,
-        content: serde_json::to_value(message).ok(),
-        display: None,
-    })
+    Ok(())
 }
 
 fn now() -> OffsetDateTime {
@@ -257,7 +240,8 @@ impl TurnService {
             .ok_or(Error::Busy)
     }
 
-    /// Mark the turn live, open its stream and run it in the background.
+    /// End the session's stale turns, mark the turn running and live, open
+    /// its stream and run it in the background.
     async fn start(
         &self,
         guard: UseGuard,
@@ -269,11 +253,19 @@ impl TurnService {
         let turn = TurnId(Uuid::now_v7());
         let key = turn_key(session.id.0, turn.0);
         let opened = async {
+            interrupt_stale(&self.db, session.id, &lock).await?;
             self.redis
                 .process(LIVE_TURN.put(session.id.0.as_bytes(), LiveTurn { turn_id: turn.0 }))
                 .await?;
             self.redis
                 .process(TURN_STREAM.append(&key, TurnChunk::Started))
+                .await?;
+            self.db
+                .process(StartTurn {
+                    id: turn.0,
+                    session: session.id,
+                    at: now_utc(),
+                })
                 .await?;
             Ok::<_, Error>(())
         }
@@ -314,7 +306,22 @@ impl TurnService {
         }
     }
 
-    /// Run the turn to its end, keep what it said, and close it.
+    /// Append `rows` to the session as turn `turn`'s; a failure is logged.
+    async fn keep(&self, session: SessionId, turn: TurnId, rows: Vec<NewMessage>) {
+        let kept = self
+            .db
+            .process(AppendMessages {
+                session,
+                turn: turn.0,
+                rows,
+            })
+            .await;
+        if let Err(error) = kept {
+            tracing::error!(%error, turn = %turn.0, "what a turn did was not kept");
+        }
+    }
+
+    /// Run the turn to its end, keep what it did, and close it.
     async fn drive(self, start: Start) {
         let Start {
             guard,
@@ -326,26 +333,18 @@ impl TurnService {
         } = start;
         let key = turn_key(session.id.0, turn.0);
         let ops = Arc::new(Mutex::new(Vec::new()));
-        let ending = match self
+        let (ending, progress) = match self
             .prepare(guard, member, &session, turn, &origin, &key, ops.clone())
             .await
         {
-            Ok(run) => self.follow(run, &session, &key, &lock).await,
+            Ok(run) => self.follow(run, &session, turn, &key, &lock, &ops).await,
             Err(error) => {
                 tracing::warn!(%error, turn = %turn.0, "a turn failed to start");
-                (Ending::failed(failure_of(&error)), None)
+                (Ending::Failed(failure_of(&error)), Progress::default())
             }
         };
-        let (ending, context_tokens) = ending;
         self.record(
-            member,
-            &session,
-            turn,
-            &key,
-            &origin,
-            ending,
-            context_tokens,
-            &ops,
+            member, &session, turn, &key, &origin, ending, progress, &ops,
         )
         .await;
         if let Err(error) = self.redis.process(TURN_STREAM.finish(&key)).await {
@@ -366,7 +365,7 @@ impl TurnService {
         origin: &Origin,
         key: &[u8; 32],
         ops: Arc<Mutex<Vec<String>>>,
-    ) -> Result<ai_agent::services::run::MeteredRun, Error> {
+    ) -> Result<MeteredRun, Error> {
         let config = self
             .config
             .process(LoadConfig::<HomeAgentConfig>::new())
@@ -580,114 +579,10 @@ impl TurnService {
         Ok(Some((through, new_summary)))
     }
 
-    /// Stream the run's events to the turn's followers until it ends or is
-    /// cancelled, renewing the lock and the live marker meanwhile. The
-    /// ending and the tokens of its last model call.
-    async fn follow(
-        &self,
-        mut run: ai_agent::services::run::MeteredRun,
-        session: &SessionEntity,
-        key: &[u8; 32],
-        lock: &TurnLock,
-    ) -> (Ending, Option<u64>) {
-        // The run makes progress in a task of its own, so neither a tick
-        // nor the cancel signal interrupts it half-way through an event.
-        let (events, mut received) = tokio::sync::mpsc::channel(16);
-        let pump = tokio::spawn(async move {
-            while let Some(event) = run.next().await {
-                if events.send(event).await.is_err() {
-                    break;
-                }
-            }
-        });
-        let cancel = self
-            .redis
-            .process(TURN_CANCEL.wait(key, &self.hub, CANCEL_WAIT));
-        tokio::pin!(cancel);
-        let mut listening = true;
-        let mut heartbeat = tokio::time::interval(HEARTBEAT);
-        heartbeat.tick().await;
-        let mut context_tokens = None;
-        let ending = loop {
-            tokio::select! {
-                event = received.recv() => {
-                    let Some(event) = event else {
-                        break Ending::failed(TurnFailure::Internal);
-                    };
-                    match event {
-                        RunEvent::Text(text) => self.emit(key, TurnChunk::Text(text)).await,
-                        RunEvent::Reasoning(text) => {
-                            self.emit(key, TurnChunk::Reasoning(text)).await;
-                        }
-                        RunEvent::ToolCall { call_id, name, arguments } => {
-                            self.emit(key, TurnChunk::ToolCall {
-                                call_id,
-                                name,
-                                arguments_json: arguments.to_string(),
-                            })
-                            .await;
-                        }
-                        RunEvent::ToolResult { call_id, output, is_error } => {
-                            self.emit(key, TurnChunk::ToolResult {
-                                call_id,
-                                output: cut_bytes(output, MAX_RESULT_BYTES),
-                                is_error,
-                            })
-                            .await;
-                        }
-                        RunEvent::TurnRetried => self.emit(key, TurnChunk::TurnRetried).await,
-                        RunEvent::Usage { input_tokens, output_tokens } => {
-                            context_tokens = Some(input_tokens.saturating_add(output_tokens));
-                        }
-                        RunEvent::Finished { output, messages } => {
-                            break Ending::Finished { output, messages };
-                        }
-                        RunEvent::Failed { reason, messages } => {
-                            break Ending::Failed { reason: turn_failure(reason), messages };
-                        }
-                    }
-                }
-                cancelled = &mut cancel, if listening => {
-                    match cancelled {
-                        Ok(Some(Cancelled)) => break Ending::Cancelled,
-                        Ok(None) => listening = false,
-                        Err(error) => {
-                            tracing::warn!(%error, "a turn can no longer be cancelled");
-                            listening = false;
-                        }
-                    }
-                }
-                _ = heartbeat.tick() => self.renew(session.id, key, lock).await,
-            }
-        };
-        pump.abort();
-        (ending, context_tokens)
-    }
-
-    /// Restart the lock's lease and put the live marker again.
-    async fn renew(&self, session: SessionId, key: &[u8; 32], lock: &TurnLock) {
-        let mut turn = [0; 16];
-        turn.copy_from_slice(&key[16..]);
-        let renewed = async {
-            self.redis.process(lock.extend()).await?;
-            self.redis
-                .process(LIVE_TURN.put(
-                    session.0.as_bytes(),
-                    LiveTurn {
-                        turn_id: Uuid::from_bytes(turn),
-                    },
-                ))
-                .await?;
-            Ok::<_, redis::RedisError>(())
-        }
-        .await;
-        if let Err(error) = renewed {
-            tracing::warn!(%error, "a running turn's lock was not renewed");
-        }
-    }
-
-    /// Keep what the turn said, tell its followers how it ended, and keep
-    /// a finished exchange in long-term memory.
+    /// Keep how the turn ended: its reply, or what it streamed since its
+    /// last batch, cut off, and a notice naming the operations its dropped
+    /// batch attempted. Tell its followers, and keep a finished exchange in
+    /// long-term memory.
     #[allow(clippy::too_many_arguments)]
     async fn record(
         &self,
@@ -697,41 +592,54 @@ impl TurnService {
         key: &[u8; 32],
         origin: &Origin,
         ending: Ending,
-        context_tokens: Option<u64>,
+        progress: Progress,
         ops: &Mutex<Vec<String>>,
     ) {
-        let (messages, notice, chunk) = match &ending {
-            Ending::Finished { messages, .. } => (messages.as_slice(), None, TurnChunk::Completed),
-            Ending::Failed { reason, messages } => (
-                messages.as_slice(),
-                Some(json!({ "notice": "failed", "reason": reason.as_str() })),
+        let Progress {
+            context_tokens,
+            segment,
+            ops_committed,
+        } = progress;
+        let (rows, state, chunk) = match &ending {
+            Ending::Finished { messages, .. } => (
+                messages.iter().filter_map(row_of).collect(),
+                TurnState::Finished,
+                TurnChunk::Completed,
+            ),
+            Ending::Failed(reason) => (
+                stopped_rows(
+                    segment,
+                    "the turn failed",
+                    json!({
+                        "notice": "failed",
+                        "reason": reason.as_str(),
+                        "attempted": attempted(ops, ops_committed),
+                    }),
+                ),
+                TurnState::Failed,
                 TurnChunk::Failed(*reason),
             ),
             Ending::Cancelled => (
-                [].as_slice(),
-                Some(json!({ "notice": "cancelled" })),
+                stopped_rows(
+                    segment,
+                    "the member stopped the turn",
+                    json!({ "notice": "cancelled", "attempted": attempted(ops, ops_committed) }),
+                ),
+                TurnState::Cancelled,
                 TurnChunk::Cancelled,
             ),
         };
-        let mut rows: Vec<NewMessage> = messages.iter().filter_map(row_of).collect();
-        if let Some(display) = notice {
-            rows.push(NewMessage {
-                id: Uuid::now_v7(),
-                kind: MessageKind::Notice,
-                content: None,
-                display: Some(display),
-            });
-        }
-        let kept = self
+        self.keep(session.id, turn, rows).await;
+        let ended = self
             .db
-            .process(AppendMessages {
-                session: session.id,
-                turn: turn.0,
-                rows,
+            .process(EndTurn {
+                id: turn.0,
+                state,
+                at: now_utc(),
             })
             .await;
-        if let Err(error) = kept {
-            tracing::error!(%error, turn = %turn.0, "what a turn said was not kept");
+        if let Err(error) = ended {
+            tracing::warn!(%error, turn = %turn.0, "how a turn ended was not kept");
         }
         if let (Ending::Finished { .. }, Some(tokens)) = (&ending, context_tokens) {
             let finished = self
@@ -959,54 +867,5 @@ impl Processor<SubscribeTurn> for TurnService {
             ))
             .await?;
         Ok(TurnSubscription { inner })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use time::macros::datetime;
-
-    fn row(seq: i64, kind: MessageKind, content: Option<Message>) -> MessageEntity {
-        MessageEntity {
-            id: Uuid::from_u128(seq as u128),
-            session_id: SessionId(Uuid::nil()),
-            seq,
-            turn_id: Uuid::nil(),
-            kind,
-            content: content.map(|message| serde_json::to_value(message).unwrap()),
-            display: None,
-            created_at: datetime!(2026-12-20 10:00),
-        }
-    }
-
-    #[test]
-    fn a_member_message_without_a_reply_gets_a_placeholder() {
-        let rows = [
-            row(1, MessageKind::User, Some(Message::user("one"))),
-            row(2, MessageKind::Notice, None),
-            row(3, MessageKind::User, Some(Message::user("two"))),
-            row(4, MessageKind::Assistant, Some(Message::assistant("ok"))),
-            row(5, MessageKind::User, Some(Message::user("three"))),
-        ];
-        let history = history_of(&rows).unwrap();
-        let placeholder = Message::assistant(NO_REPLY);
-        assert_eq!(
-            history,
-            [
-                Message::user("one"),
-                placeholder.clone(),
-                Message::user("two"),
-                Message::assistant("ok"),
-                Message::user("three"),
-                placeholder,
-            ]
-        );
-    }
-
-    #[test]
-    fn a_result_is_cut_on_a_character_boundary() {
-        assert_eq!(cut_bytes("aé".into(), 2), "a");
-        assert_eq!(cut_bytes("abc".into(), 5), "abc");
     }
 }

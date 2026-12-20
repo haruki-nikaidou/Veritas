@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Streamdown } from 'svelte-streamdown';
+	import { m } from '#lib/paraglide/messages.js';
 	import MarkdownCodeBlock from '#lib/components/chat/markdown-code-block.svelte';
 	import ReasoningPart from '#lib/components/chat/reasoning-part.svelte';
 	import ToolCall from '#lib/components/chat/tool-call.svelte';
@@ -9,9 +10,14 @@
 
 	/**
 	 * The agent's message: its thinking and tool calls as a trace, its text
-	 * as Markdown. `streaming`: the message is still being written.
+	 * as Markdown. `streaming`: the message is still being written;
+	 * `stopped`: it was cut off when its turn stopped.
 	 */
-	let { parts, streaming = false }: { parts: PartView[]; streaming?: boolean } = $props();
+	let {
+		parts,
+		streaming = false,
+		stopped = false
+	}: { parts: PartView[]; streaming?: boolean; stopped?: boolean } = $props();
 
 	type Segment =
 		| { kind: 'trace'; first: number; parts: Exclude<PartView, { kind: 'text' }>[] }
@@ -60,5 +66,8 @@
 				</Streamdown>
 			{/if}
 		{/each}
+		{#if stopped}
+			<p class="text-xs text-muted-foreground">{m.assistant_stopped()}</p>
+		{/if}
 	</Message.Content>
 </Message.Root>

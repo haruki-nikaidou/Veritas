@@ -3,8 +3,9 @@
 //! An application starts a run with [`StartRun`] and drives the
 //! [`MeteredRun`] it gets back: the run makes progress only as the
 //! application asks for its next [`RunEvent`], and its transcript is the
-//! application's to keep. Each model call's usage is published as a
-//! [`UsageRecorded`]; the run fails once it has spent the member's budget.
+//! application's to keep, one settled tool batch at a time. Each model
+//! call's usage is published as a [`UsageRecorded`]; the run fails once it
+//! has spent the member's budget.
 //! [`Complete`] is one model call without tools on the same terms.
 
 use crate::config::AgentConfig;
@@ -14,6 +15,7 @@ use crate::services::gateway::{EnabledModels, ModelGateway, ResolveModel, Resolv
 use crate::services::spend::{Allowance, AllowanceView, SpendService};
 use crate::services::tools::{OpGate, RunScript, globals};
 use crate::services::{UseGuard, now};
+use crate::utils::batch::Batches;
 use crate::utils::cost::{Prices, Tokens, cost_nano_usd, within_budget};
 use crate::utils::period::hour_start_unix;
 use crate::utils::preamble::{Preamble, Slot};
@@ -98,6 +100,11 @@ pub enum FailureReason {
 
 /// What a run did, as it happens. A run ends with exactly one
 /// [`Finished`](Self::Finished) or [`Failed`](Self::Failed).
+///
+/// The run's transcript is handed out in order: each settled tool batch as
+/// [`Committed`](Self::Committed), then what follows the last one in
+/// `Finished`. A run dropped or failed in the middle of a batch hands out
+/// nothing of that batch.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RunEvent {
     /// More of the answer.
@@ -124,17 +131,18 @@ pub enum RunEvent {
         input_tokens: u64,
         output_tokens: u64,
     },
-    /// Terminal. `messages`: what the run added after the prompt.
+    /// Tool batches settled: the assistant message calling the tools, then
+    /// the message with their results, for each. The text and reasoning
+    /// streamed since the last commit are in it.
+    Committed(Vec<Message>),
+    /// Terminal. `messages`: what the run added after the last
+    /// [`Committed`](Self::Committed) (after the prompt without one).
     Finished {
         output: String,
         messages: Vec<Message>,
     },
-    /// Terminal. `messages`: what the run added before failing; empty
-    /// unless `MaxTurns`.
-    Failed {
-        reason: FailureReason,
-        messages: Vec<Message>,
-    },
+    /// Terminal. A run out of turns commits its last batch before.
+    Failed { reason: FailureReason },
 }
 
 /// A run in progress, metered against its member's budget. It makes
@@ -155,6 +163,12 @@ pub struct MeteredRun {
     exhausted: bool,
     /// How many messages of history preceded the prompt.
     history_len: usize,
+    /// The stream folded into the tool batches it settles.
+    batches: Batches,
+    /// How many messages [`RunEvent::Committed`] handed out.
+    committed: usize,
+    /// The event handed out before the run goes on.
+    queued: Option<RunEvent>,
     /// Set after the terminal event.
     done: bool,
 }
@@ -165,7 +179,10 @@ impl MeteredRun {
         if self.done {
             return None;
         }
-        let event = self.advance().await;
+        let event = match self.queued.take() {
+            Some(event) => event,
+            None => self.advance().await,
+        };
         if matches!(event, RunEvent::Finished { .. } | RunEvent::Failed { .. }) {
             self.done = true;
         }
@@ -177,27 +194,46 @@ impl MeteredRun {
             let item = match item {
                 Ok(item) => item,
                 Err(PromptError::MaxTurns { chat_history, .. }) => {
-                    return RunEvent::Failed {
+                    // The last batch settled, but the run ran out of turns
+                    // before it reported its results.
+                    let rest: Vec<Message> = chat_history
+                        .into_iter()
+                        .skip(
+                            self.history_len
+                                .saturating_add(1)
+                                .saturating_add(self.committed),
+                        )
+                        .collect();
+                    let failed = RunEvent::Failed {
                         reason: FailureReason::MaxTurns,
-                        messages: chat_history
-                            .into_iter()
-                            .skip(self.history_len.saturating_add(1))
-                            .collect(),
                     };
+                    if rest.is_empty() {
+                        return failed;
+                    }
+                    self.queued = Some(failed);
+                    return self.commit(rest);
                 }
                 Err(error) => {
                     tracing::warn!(%error, "a run failed");
-                    return failed(failure_of(&error));
+                    return RunEvent::Failed {
+                        reason: failure_of(&error),
+                    };
                 }
             };
             if let MultiTurnStreamItem::FinalResponse(response) = item {
                 return RunEvent::Finished {
                     output: response.output(),
-                    messages: response.messages.into_iter().skip(1).collect(),
+                    messages: response
+                        .messages
+                        .into_iter()
+                        .skip(self.committed.saturating_add(1))
+                        .collect(),
                 };
             }
             if self.exhausted {
-                return failed(FailureReason::BudgetExhausted);
+                return RunEvent::Failed {
+                    reason: FailureReason::BudgetExhausted,
+                };
             }
             if let MultiTurnStreamItem::CompletionCall(call) = &item {
                 if let Some(event) = self.meter(&call.usage).await {
@@ -205,12 +241,32 @@ impl MeteredRun {
                 }
                 continue;
             }
-            if let Some(event) = event_of(item) {
+            let settled = self.batches.fold(&item);
+            let event = event_of(item);
+            if let Some(messages) = settled {
+                let committed = self.commit(messages.into());
+                return match event {
+                    Some(event) => {
+                        self.queued = Some(committed);
+                        event
+                    }
+                    None => committed,
+                };
+            }
+            if let Some(event) = event {
                 return event;
             }
         }
         // The stream ended without a final response or an error.
-        failed(FailureReason::Internal)
+        RunEvent::Failed {
+            reason: FailureReason::Internal,
+        }
+    }
+
+    /// `messages` handed out as [`RunEvent::Committed`].
+    fn commit(&mut self, messages: Vec<Message>) -> RunEvent {
+        self.committed = self.committed.saturating_add(messages.len());
+        RunEvent::Committed(messages)
     }
 
     /// Count one model call: publish its usage, add its cost, and note
@@ -242,14 +298,6 @@ impl MeteredRun {
             input_tokens: tokens.input,
             output_tokens: tokens.output,
         })
-    }
-}
-
-/// A failure that keeps nothing of the run.
-const fn failed(reason: FailureReason) -> RunEvent {
-    RunEvent::Failed {
-        reason,
-        messages: Vec::new(),
     }
 }
 
@@ -393,6 +441,9 @@ impl AgentService {
             run_cost: 0,
             exhausted: false,
             history_len,
+            batches: Batches::default(),
+            committed: 0,
+            queued: None,
             done: false,
         }
     }

@@ -105,23 +105,36 @@ fn message(view: MessageView) -> pb::Message {
                 internal,
             }),
         ),
-        MessageView::Assistant { id, seq, parts } => (
+        MessageView::Assistant {
+            id,
+            seq,
+            parts,
+            stopped,
+        } => (
             id,
             seq,
             Body::Assistant(pb::AssistantMessage {
                 parts: parts.into_iter().map(part).collect(),
+                stopped,
             }),
         ),
-        MessageView::Notice { id, seq, notice } => {
+        MessageView::Notice {
+            id,
+            seq,
+            notice,
+            attempted,
+        } => {
             let notice = match notice {
                 Notice::Failed(reason) => pb::notice::Notice::Failed(failure(reason).into()),
                 Notice::Cancelled => pb::notice::Notice::Cancelled(pb::Cancelled {}),
+                Notice::Interrupted => pb::notice::Notice::Interrupted(pb::Interrupted {}),
             };
             (
                 id,
                 seq,
                 Body::Notice(pb::Notice {
                     notice: Some(notice),
+                    attempted,
                 }),
             )
         }

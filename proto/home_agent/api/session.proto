@@ -115,6 +115,7 @@ message UserMessage {
 
 message AssistantMessage {
   repeated Part parts = 1;
+  bool stopped = 2; // cut off when its turn was stopped or failed
 }
 
 message Part {
@@ -141,10 +142,16 @@ message Notice {
   oneof notice {
     TurnFailure failed = 1;
     Cancelled cancelled = 2;
+    Interrupted interrupted = 3; // the server running the turn stopped
   }
+  // `<toolset>.<op>` of each operation a tool batch the turn dropped had
+  // attempted: they may have taken effect.
+  repeated string attempted = 4;
 }
 
 message Cancelled {}
+
+message Interrupted {}
 
 // A destructive operation the agent asked the member to allow.
 message Approval {

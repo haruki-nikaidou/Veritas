@@ -190,6 +190,8 @@ export interface UserMessage {
 
 export interface AssistantMessage {
   parts: Part[];
+  /** cut off when its turn was stopped or failed */
+  stopped: boolean;
 }
 
 export interface Part {
@@ -213,10 +215,24 @@ export interface ToolOutput {
 
 export interface Notice {
   failed?: TurnFailure | undefined;
-  cancelled?: Cancelled | undefined;
+  cancelled?:
+    | Cancelled
+    | undefined;
+  /** the server running the turn stopped */
+  interrupted?:
+    | Interrupted
+    | undefined;
+  /**
+   * `<toolset>.<op>` of each operation a tool batch the turn dropped had
+   * attempted: they may have taken effect.
+   */
+  attempted: string[];
 }
 
 export interface Cancelled {
+}
+
+export interface Interrupted {
 }
 
 /** A destructive operation the agent asked the member to allow. */
@@ -1649,13 +1665,16 @@ export const UserMessage: MessageFns<UserMessage> = {
 };
 
 function createBaseAssistantMessage(): AssistantMessage {
-  return { parts: [] };
+  return { parts: [], stopped: false };
 }
 
 export const AssistantMessage: MessageFns<AssistantMessage> = {
   encode(message: AssistantMessage, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     for (const v of message.parts) {
       Part.encode(v!, writer.uint32(10).fork()).join();
+    }
+    if (message.stopped !== false) {
+      writer.uint32(16).bool(message.stopped);
     }
     return writer;
   },
@@ -1675,6 +1694,14 @@ export const AssistantMessage: MessageFns<AssistantMessage> = {
           message.parts.push(Part.decode(reader, reader.uint32()));
           continue;
         }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.stopped = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1685,13 +1712,19 @@ export const AssistantMessage: MessageFns<AssistantMessage> = {
   },
 
   fromJSON(object: any): AssistantMessage {
-    return { parts: globalThis.Array.isArray(object?.parts) ? object.parts.map((e: any) => Part.fromJSON(e)) : [] };
+    return {
+      parts: globalThis.Array.isArray(object?.parts) ? object.parts.map((e: any) => Part.fromJSON(e)) : [],
+      stopped: isSet(object.stopped) ? globalThis.Boolean(object.stopped) : false,
+    };
   },
 
   toJSON(message: AssistantMessage): unknown {
     const obj: any = {};
     if (message.parts?.length) {
       obj.parts = message.parts.map((e) => Part.toJSON(e));
+    }
+    if (message.stopped !== false) {
+      obj.stopped = message.stopped;
     }
     return obj;
   },
@@ -1702,6 +1735,7 @@ export const AssistantMessage: MessageFns<AssistantMessage> = {
   fromPartial(object: DeepPartial<AssistantMessage>): AssistantMessage {
     const message = createBaseAssistantMessage();
     message.parts = object.parts?.map((e) => Part.fromPartial(e)) || [];
+    message.stopped = object.stopped ?? false;
     return message;
   },
 };
@@ -2003,7 +2037,7 @@ export const ToolOutput: MessageFns<ToolOutput> = {
 };
 
 function createBaseNotice(): Notice {
-  return { failed: undefined, cancelled: undefined };
+  return { failed: undefined, cancelled: undefined, interrupted: undefined, attempted: [] };
 }
 
 export const Notice: MessageFns<Notice> = {
@@ -2013,6 +2047,12 @@ export const Notice: MessageFns<Notice> = {
     }
     if (message.cancelled !== undefined) {
       Cancelled.encode(message.cancelled, writer.uint32(18).fork()).join();
+    }
+    if (message.interrupted !== undefined) {
+      Interrupted.encode(message.interrupted, writer.uint32(26).fork()).join();
+    }
+    for (const v of message.attempted) {
+      writer.uint32(34).string(v!);
     }
     return writer;
   },
@@ -2040,6 +2080,22 @@ export const Notice: MessageFns<Notice> = {
           message.cancelled = Cancelled.decode(reader, reader.uint32());
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.interrupted = Interrupted.decode(reader, reader.uint32());
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.attempted.push(reader.string());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2053,6 +2109,10 @@ export const Notice: MessageFns<Notice> = {
     return {
       failed: isSet(object.failed) ? turnFailureFromJSON(object.failed) : undefined,
       cancelled: isSet(object.cancelled) ? Cancelled.fromJSON(object.cancelled) : undefined,
+      interrupted: isSet(object.interrupted) ? Interrupted.fromJSON(object.interrupted) : undefined,
+      attempted: globalThis.Array.isArray(object?.attempted)
+        ? object.attempted.map((e: any) => globalThis.String(e))
+        : [],
     };
   },
 
@@ -2063,6 +2123,12 @@ export const Notice: MessageFns<Notice> = {
     }
     if (message.cancelled !== undefined) {
       obj.cancelled = Cancelled.toJSON(message.cancelled);
+    }
+    if (message.interrupted !== undefined) {
+      obj.interrupted = Interrupted.toJSON(message.interrupted);
+    }
+    if (message.attempted?.length) {
+      obj.attempted = message.attempted;
     }
     return obj;
   },
@@ -2076,6 +2142,10 @@ export const Notice: MessageFns<Notice> = {
     message.cancelled = (object.cancelled !== undefined && object.cancelled !== null)
       ? Cancelled.fromPartial(object.cancelled)
       : undefined;
+    message.interrupted = (object.interrupted !== undefined && object.interrupted !== null)
+      ? Interrupted.fromPartial(object.interrupted)
+      : undefined;
+    message.attempted = object.attempted?.map((e) => e) || [];
     return message;
   },
 };
@@ -2119,6 +2189,49 @@ export const Cancelled: MessageFns<Cancelled> = {
   },
   fromPartial(_: DeepPartial<Cancelled>): Cancelled {
     const message = createBaseCancelled();
+    return message;
+  },
+};
+
+function createBaseInterrupted(): Interrupted {
+  return {};
+}
+
+export const Interrupted: MessageFns<Interrupted> = {
+  encode(_: Interrupted, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): Interrupted {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseInterrupted();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(_: any): Interrupted {
+    return {};
+  },
+
+  toJSON(_: Interrupted): unknown {
+    const obj: any = {};
+    return obj;
+  },
+
+  create(base?: DeepPartial<Interrupted>): Interrupted {
+    return Interrupted.fromPartial(base ?? {});
+  },
+  fromPartial(_: DeepPartial<Interrupted>): Interrupted {
+    const message = createBaseInterrupted();
     return message;
   },
 };

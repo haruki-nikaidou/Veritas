@@ -294,8 +294,13 @@ async fn a_run_stops_when_the_budget_runs_out(pool: PgPool) {
         events.last(),
         Some(&RunEvent::Failed {
             reason: FailureReason::BudgetExhausted,
-            messages: vec![],
         })
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, RunEvent::Committed(_))),
+        "the batch never ran: {events:?}"
     );
     assert_eq!(env.model.request_count(), 1);
 }
@@ -336,9 +341,25 @@ async fn a_script_call_reaches_the_host_object(pool: PgPool) {
         })
         .expect("its result");
     assert!(call < result);
+    // The batch is handed out as it settles, right after its result.
+    let Some(RunEvent::Committed(batch)) = events.get(result + 1) else {
+        unreachable!("the batch is committed after its result: {events:?}");
+    };
+    match batch.as_slice() {
+        [Message::Assistant(turn), Message::User { content }] => {
+            assert_eq!(turn.tool_calls().count(), 1);
+            assert!(content.iter().all(|part| part.as_tool_result().is_some()));
+        }
+        other => panic!("unexpected batch: {other:?}"),
+    }
+    // What follows the batch is all `Finished` carries.
+    let Some(RunEvent::Finished { output, messages }) = events.last() else {
+        unreachable!("the run finishes: {events:?}");
+    };
+    assert_eq!(output, "pong");
     assert!(matches!(
-        events.last(),
-        Some(RunEvent::Finished { output, .. }) if output == "pong"
+        messages.as_slice(),
+        [Message::Assistant(turn)] if turn.text() == "pong"
     ));
     assert_eq!(env.pings.load(Ordering::SeqCst), 1);
 }
@@ -397,14 +418,24 @@ async fn a_run_out_of_turns_keeps_what_it_did(pool: PgPool) {
     let env = env(pool, turns, CHEAP).await;
     env.budget(env.root, 1_000_000).await;
     let events = events(env.run("Loop.").await.unwrap()).await;
-    let Some(RunEvent::Failed {
-        reason: FailureReason::MaxTurns,
-        messages,
-    }) = events.last()
-    else {
-        unreachable!("the run runs out of turns: {:?}", events.last());
-    };
-    assert!(matches!(messages.first(), Some(Message::Assistant(_))));
+    assert_eq!(
+        events.last(),
+        Some(&RunEvent::Failed {
+            reason: FailureReason::MaxTurns,
+        })
+    );
+    // Every batch is kept, the last one's too, whose results the run never
+    // reported before it ran out of turns.
+    let committed: Vec<&Message> = events
+        .iter()
+        .filter_map(|event| match event {
+            RunEvent::Committed(messages) => Some(messages),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(committed.len(), 16);
+    assert!(matches!(committed.last(), Some(Message::User { .. })));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

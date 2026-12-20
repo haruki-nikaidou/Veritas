@@ -89,11 +89,16 @@ the script globals) and `Context` (what the application adds: its skills,
 pinned records, a summary), in that order, blank ones skipped. It answers a
 `MeteredRun`, which makes progress only while its `next()` is awaited and is
 cancelled by dropping it. Each `RunEvent` is text, reasoning, a tool call, a
-tool result, `TurnRetried` (drop the text since the last tool result) or
-`Usage`, then exactly one `Finished` or `Failed` (`BudgetExhausted`,
-`Provider`, `MaxTurns`, `Internal`). Both carry the messages the run added
-after the prompt, so the application can store them; a run out of turns
-keeps what it did.
+tool result, `TurnRetried` (drop the text since the last tool result),
+`Usage` or `Committed`, then exactly one `Finished` or `Failed`
+(`BudgetExhausted`, `Provider`, `MaxTurns`, `Internal`). The run hands out
+what it added after the prompt as it goes, so the application can store it
+while the run is still going: each tool batch as `Committed` once every call
+in it is answered (the assistant message calling the tools, then their
+results), and what follows the last batch in `Finished`. A batch still
+running when the run is dropped or fails is never handed out; a run out of
+turns commits its last batch before failing. `utils/batch.rs` folds the
+stream into these batches.
 
 After each model call with non-zero usage the run prices the call
 (`utils/cost.rs`: cached and cache-write tokens at their own rates, the rest

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"home_agent\".\"turn\" SET \"state\" = $2, \"ended_at\" = $3\n               WHERE \"id\" = $1 AND \"state\" = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "34c733341331e99ea255b2d2c52bd413f9d677934684a6d1ccdfb9c50e507e78"
+}

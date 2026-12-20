@@ -57,11 +57,16 @@ export type PartView =
 	| { kind: 'reasoning'; text: string }
 	| { kind: 'tool'; callId: string; name: string; argumentsJson: string; result: ToolResultView | null };
 
+/** How a turn that left a notice ended. */
+export type NoticeEnding = { kind: 'failed'; reason: FailureReason } | { kind: 'cancelled' } | { kind: 'interrupted' };
+
 /** One message of a session. */
 export type MessageView =
 	| { kind: 'user'; id: string; seq: number; text: string; attachments: string[]; internal: boolean }
-	| { kind: 'assistant'; id: string; seq: number; parts: PartView[] }
-	| { kind: 'notice'; id: string; seq: number; failed: FailureReason | null };
+	/** `stopped`: cut off when its turn was stopped or failed. */
+	| { kind: 'assistant'; id: string; seq: number; parts: PartView[]; stopped: boolean }
+	/** `attempted`: operations a dropped tool batch had started, as `<toolset>.<op>`. */
+	| { kind: 'notice'; id: string; seq: number; ending: NoticeEnding; attempted: string[] };
 
 /** A destructive operation the agent asked the member to allow. */
 export interface ApprovalView {
