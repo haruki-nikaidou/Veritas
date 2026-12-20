@@ -325,6 +325,7 @@ async fn a_turn_whose_process_stopped_ends_as_interrupted(pool: PgPool) {
             db.process(StartTurn {
                 id: turn,
                 session: id,
+                sign_in: Uuid::now_v7(),
                 at: datetime!(2026-12-20 10:00),
             })
             .await
@@ -608,4 +609,49 @@ async fn a_title_is_written_again_from_the_whole_conversation(pool: PgPool) {
         refused,
         Err(Error::Internal(base::Error::InvalidInput))
     ));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn tasks_exist_only_while_a_runner_is_connected(pool: PgPool) {
+    use ai_background_task::entities::redis::runner::{RUNNER_KEY, RUNNER_SEEN, RunnerSeen};
+    let probe = "({ tasks: typeof tasks, skills: skills.list().map((skill) => skill.name) })";
+    let env = env(
+        pool,
+        vec![
+            script("c1", probe),
+            answer("No runner."),
+            answer("Checking for a runner"),
+            script("c2", probe),
+            answer("A runner."),
+        ],
+    )
+    .await;
+    env.redis
+        .process(RUNNER_SEEN.remove(RUNNER_KEY))
+        .await
+        .unwrap();
+    let session = env.session(env.root).await;
+    let turn = env.send(session.id, "Is a runner there?").await.unwrap();
+    let without = results(&env.chunks(session.id, turn).await)[0].clone();
+    assert!(without.contains("\"tasks\":\"undefined\""), "{without}");
+    assert!(!without.contains("encode-bluray"), "{without}");
+    env.settle(session.id).await;
+
+    env.redis
+        .process(RUNNER_SEEN.put(
+            RUNNER_KEY,
+            RunnerSeen {
+                version: "test".into(),
+            },
+        ))
+        .await
+        .unwrap();
+    let turn = env.send(session.id, "And now?").await.unwrap();
+    let with = results(&env.chunks(session.id, turn).await)[0].clone();
+    assert!(with.contains("\"tasks\":\"object\""), "{with}");
+    assert!(with.contains("encode-bluray"), "{with}");
+    env.redis
+        .process(RUNNER_SEEN.remove(RUNNER_KEY))
+        .await
+        .unwrap();
 }

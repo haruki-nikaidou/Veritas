@@ -14,9 +14,14 @@
 //!   ([`services::skills`]), structured memory ([`services::memory`]) and
 //!   the web ([`services::web`]);
 //! - the member's approval of every operation that destroys something
-//!   ([`services::approval`]).
+//!   ([`services::approval`]);
+//! - long tool runs as `ai_background_task` tasks ([`services::hosts`]'s
+//!   `tasks`), and the end of each copy or task as a notice to the agent,
+//!   told in a turn of its own even when nobody is there
+//!   ([`services::notice`], [`hooks`]), after which the member is
+//!   notified.
 //!
-//! It has no permission, event or toolset of its own: using it takes
+//! It has no permission or toolset of its own: using it takes
 //! `ai_agent.use`, and its search backend `ai_agent.manage`. A module that
 //! calls `ai_agent` may not offer a toolset, since `ai_agent` calls them.
 
@@ -28,6 +33,8 @@
 pub mod config;
 pub mod entities;
 pub mod error;
+pub mod events;
+pub mod hooks;
 pub mod rpc;
 pub mod services;
 pub mod utils;

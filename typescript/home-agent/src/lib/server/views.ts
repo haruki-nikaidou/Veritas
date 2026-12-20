@@ -45,8 +45,8 @@ function partView(part: Part): PartView | null {
 export function messageView(message: Message): MessageView | null {
 	const base = { id: message.id, seq: Number(message.seq) };
 	if (message.user !== undefined) {
-		const { text, attachments, internal } = message.user;
-		return { kind: 'user', ...base, text, attachments, internal };
+		const { text, attachments, internal, notices } = message.user;
+		return { kind: 'user', ...base, text, attachments, internal, notices };
 	}
 	if (message.assistant !== undefined) {
 		const parts = message.assistant.parts.map(partView).filter((part) => part !== null);

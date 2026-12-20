@@ -172,6 +172,33 @@ impl Execute<PgSource> for ListHistory {
     }
 }
 
+/// The `seq` of session `session`'s last message; 0 without messages.
+#[derive(Debug, Clone, Copy)]
+pub struct LastSeq {
+    pub session: SessionId,
+}
+
+impl Query for LastSeq {
+    type Effect = Read<MessageEntity>;
+}
+
+impl Execute<PgSource> for LastSeq {
+    type Output = i64;
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        let row = sqlx::query!(
+            r#"SELECT COALESCE(MAX("seq"), 0) AS "seq!" FROM "home_agent"."message"
+               WHERE "session_id" = $1"#,
+            self.session as SessionId,
+        )
+        .fetch_one(conn)
+        .await?;
+        Ok(row.seq)
+    }
+}
+
 /// Session `session`'s `limit` messages before `before_seq`, newest first.
 #[derive(Debug, Clone, Copy)]
 pub struct ListPage {

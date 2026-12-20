@@ -1,0 +1,26 @@
+[package]
+name = "ai-background-task-runner"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Internal
+ai_background_task = { path = "../../modules/ai_background_task", features = ["runner"] }
+bucket_client = { path = "../../lib/bucket_client", features = ["cli"] }
+
+# Runtime
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+
+# Configuration
+clap = { workspace = true }
+url = { workspace = true }
+
+# Errors
+anyhow = { workspace = true }
+
+# Observability
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"ai_background_task\".\"task\" SET \"state\" = 'queued', \"lease_id\" = NULL, \"lease_expires_at\" = NULL, \"progress\" = '', \"outputs\" = '[]'\n               WHERE \"id\" = $1 AND \"lease_id\" = $2 AND \"state\" = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cb918161633d27b5c2df761b4cba56eb7016e256aaa82377d87bd8297b5ef55c"
+}

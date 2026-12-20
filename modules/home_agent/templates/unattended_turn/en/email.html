@@ -1,0 +1,5 @@
+{% extends "layout/email.html" %}
+{% block content %}
+<p>{% if let Some(name) = cx.recipient_name %}Hello {{ name }},{% else %}Hello,{% endif %}</p>
+<p>{% if kind.finished %}Your assistant continued “{{ kind.session_title }}” after a copy or task ended.{% else %}Your assistant tried to continue “{{ kind.session_title }}” after a copy or task ended, but its turn did not finish.{% endif %} Open the conversation to read what it did.</p>
+{% endblock %}

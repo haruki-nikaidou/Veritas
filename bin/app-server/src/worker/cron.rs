@@ -5,6 +5,8 @@
 
 use super::Services;
 use ai_agent::hooks::usage::DeleteOldUsageReceipts;
+use ai_background_task::hooks::expired::RequeueExpiredTasks;
+use ai_background_task::services::task::TaskService;
 use auth::hooks::session_expiry::ExpireSessionsJob;
 use auth::services::session::SessionService;
 use base::entities::redis::RedisDb;
@@ -43,6 +45,8 @@ pub fn start(services: &Services) -> CronRuntime {
         .compose_cron_job(|s| {
             DeleteOldUsageReceipts::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone())
         })
+        // ai_background_task
+        .compose_cron_job(|s| RequeueExpiredTasks::new(s.provide::<TaskService, _>().clone()))
         // auth
         .compose_cron_job(|s| ExpireSessionsJob::new(s.provide::<SessionService, _>().clone()))
         // base

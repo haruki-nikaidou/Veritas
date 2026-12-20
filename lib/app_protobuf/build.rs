@@ -51,6 +51,7 @@ const PROTOS: &[&str] = &[
     "../../proto/ai_agent/api/provider.proto",
     "../../proto/ai_agent/api/settings.proto",
     "../../proto/ai_agent/api/spend.proto",
+    "../../proto/ai_background_task/api/runner.proto",
     "../../proto/bookkeeping/api/common.proto",
     "../../proto/bookkeeping/api/currency.proto",
     "../../proto/bookkeeping/api/category.proto",

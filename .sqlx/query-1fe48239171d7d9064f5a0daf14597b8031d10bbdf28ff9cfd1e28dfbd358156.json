@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"id\", \"session_id\" AS \"session_id: SessionId\", \"sign_in\", \"text\",\n                   \"created_at\", \"delivered_at\"\n               FROM \"home_agent\".\"work_notice\"\n               WHERE \"session_id\" = $1 AND \"delivered_at\" IS NULL\n               ORDER BY \"created_at\", \"id\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.work_notice",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "session_id: SessionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.work_notice",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sign_in",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.work_notice",
+            "name": "sign_in"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.work_notice",
+            "name": "text"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.work_notice",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "delivered_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.work_notice",
+            "name": "delivered_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "1fe48239171d7d9064f5a0daf14597b8031d10bbdf28ff9cfd1e28dfbd358156"
+}

@@ -109,7 +109,8 @@ export type NoticeEnding = { kind: 'failed'; reason: FailureReason } | { kind: '
 
 /** One message of a session. */
 export type MessageView =
-	| { kind: 'user'; id: string; seq: number; text: string; attachments: string[]; internal: boolean }
+	/** `notices`: what Veritas told the agent with this message. */
+	| { kind: 'user'; id: string; seq: number; text: string; attachments: string[]; internal: boolean; notices: string[] }
 	/** `stopped`: cut off when its turn was stopped or failed. */
 	| { kind: 'assistant'; id: string; seq: number; parts: PartView[]; stopped: boolean }
 	/** `attempted`: operations a dropped tool batch had started, as `<toolset>.<op>`. */
@@ -130,6 +131,15 @@ export interface SessionDetailView {
 	pending: ApprovalView[];
 	/** Set while the agent is answering. */
 	liveTurnId: string | null;
+	/** Ends of work the agent is told with the member's next message. */
+	waitingNotices: { id: string; text: string }[];
+}
+
+/** Where a session stands, for following turns nobody here started. */
+export interface SessionActivityView {
+	liveTurnId: string | null;
+	lastSeq: number;
+	waitingNotices: number;
 }
 
 /** A file the agent may reach. */

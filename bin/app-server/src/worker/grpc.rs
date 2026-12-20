@@ -24,10 +24,13 @@ use ai_agent::rpc::api::{ProviderRpc, SettingsRpc, SpendRpc};
 use ai_agent::services::provider::ProviderService;
 use ai_agent::services::settings::SettingsService;
 use ai_agent::services::spend::SpendService;
+use ai_background_task::rpc::api::RunnerRpc;
+use ai_background_task::services::task::TaskService;
 use anyhow::Context;
 use app_protobuf::ai_agent::api::provider_service_server::ProviderServiceServer;
 use app_protobuf::ai_agent::api::settings_service_server::SettingsServiceServer;
 use app_protobuf::ai_agent::api::spend_service_server::SpendServiceServer;
+use app_protobuf::ai_background_task::api::runner_service_server::RunnerServiceServer;
 use app_protobuf::auth::api::audit_service_server::AuditServiceServer;
 use app_protobuf::auth::api::contact_verification_service_server::ContactVerificationServiceServer;
 use app_protobuf::auth::api::enrolment_link_service_server::EnrolmentLinkServiceServer;
@@ -521,6 +524,13 @@ fn api_router(
         .compose_grpc_service(|s| {
             QuotaServiceServer::new(QuotaRpc::new(
                 s.provide::<QuotaService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        // ai_background_task
+        .compose_grpc_service(|s| {
+            RunnerServiceServer::new(RunnerRpc::new(
+                s.provide::<TaskService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })

@@ -12,6 +12,7 @@ members = [
     "lib/rebac",
     "lib/type_safe_data",
     "modules/ai_agent",
+    "modules/ai_background_task",
     "modules/bookkeeping",
     "modules/auth",
     "modules/base",
@@ -23,7 +24,8 @@ members = [
     "modules/service_storage",
     "modules/mcp",
     "modules/torrent",
-    "bin/torrent-agent"
+    "bin/torrent-agent",
+    "bin/ai-background-task-runner"
 ]
 
 [workspace.package]
@@ -179,6 +181,11 @@ rig = { version = "0.47", default-features = false, features = ["agent", "derive
 boa_engine = { version = "0.22", default-features = false }
 # HTML to Markdown, for the pages the home agent fetches.
 htmd = "0.8"
+
+# Media
+# Blu-ray disc structure and streams (BDInfo), for the task runner's
+# `bdinfo` tool. LGPL-2.1-or-later, linked as a library.
+bdinfo-rs-core = "5.0"
 
 [profile.dev.package.sqlx-macros]
 opt-level = 3

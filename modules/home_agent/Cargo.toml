@@ -9,12 +9,15 @@ license.workspace = true
 # Internal
 agent_fs = { path = "../../lib/agent_fs" }
 ai_agent = { path = "../ai_agent" }
+ai_background_task = { path = "../ai_background_task", features = ["server"] }
 ai_toolset = { path = "../../lib/ai_toolset" }
 app_protobuf = { path = "../../lib/app_protobuf" }
 automation_script = { path = "../../lib/automation_script" }
+auth = { path = "../auth" }
 base = { path = "../base" }
 connection = { path = "../connection" }
 membership = { path = "../membership" }
+notification = { path = "../notification" }
 rebac = { path = "../../lib/rebac" }
 service_storage = { path = "../service_storage" }
 type_safe_data = { path = "../../lib/type_safe_data" }
@@ -60,8 +63,10 @@ anyhow = { workspace = true }
 # Tracing
 tracing = { workspace = true }
 
+# Templates
+askama = { workspace = true }
+
 [dev-dependencies]
-auth = { path = "../auth" }
 object_store = { workspace = true }
 rig = { workspace = true, features = ["test-utils"] }
 tokio = { workspace = true }

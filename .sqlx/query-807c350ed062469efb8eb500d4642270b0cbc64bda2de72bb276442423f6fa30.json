@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"home_agent\".\"turn\" (\"id\", \"session_id\", \"sign_in\", \"started_at\")\n               VALUES ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "807c350ed062469efb8eb500d4642270b0cbc64bda2de72bb276442423f6fa30"
+}

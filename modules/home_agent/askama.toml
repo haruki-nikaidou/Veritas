@@ -1,0 +1,3 @@
+[general]
+# Notices' templates, and `notification`'s email layout they extend.
+dirs = ["templates", "../notification/templates"]

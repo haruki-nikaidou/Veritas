@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"home_agent\".\"work_notice\" (\"id\", \"session_id\", \"sign_in\", \"text\")\n               VALUES ($1, $2, $3, $4) ON CONFLICT (\"id\") DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6fad62a74ce74904b7a4ed0527a70107f0661428e51b02531505f08534de1e31"
+}

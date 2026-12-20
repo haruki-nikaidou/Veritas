@@ -6,7 +6,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { attempt, required } from '#lib/server/calls.js';
 import { checked, field, optional, values } from '#lib/server/form.js';
 import { approvalView, messageView, sessionView } from '#lib/server/views.js';
-import { reasoningOf, type ModelChoice, type SessionDetailView } from '#lib/views.js';
+import { reasoningOf, type ModelChoice, type SessionActivityView, type SessionDetailView } from '#lib/views.js';
 
 const sessionService = () => getRequestEvent().locals.grpc.api(SessionServiceDefinition);
 const turnService = () => getRequestEvent().locals.grpc.api(TurnServiceDefinition);
@@ -59,7 +59,19 @@ export const session = query('unchecked', async (id: string): Promise<SessionDet
 		session: sessionView(detail.session),
 		messages: detail.messages.map(messageView).filter((message) => message !== null),
 		pending: detail.pendingApprovals.map(approvalView),
-		liveTurnId: detail.liveTurnId ?? null
+		liveTurnId: detail.liveTurnId ?? null,
+		waitingNotices: detail.waitingNotices.map(({ id, text }) => ({ id, text }))
+	};
+});
+
+/** Where session `id` stands: its live turn, last message and waiting notices. */
+export const sessionActivity = query('unchecked', async (id: string): Promise<SessionActivityView> => {
+	if (typeof id !== 'string') error(400, m.error_invalid());
+	const activity = await required(sessionService().getSessionActivity({ id }));
+	return {
+		liveTurnId: activity.liveTurnId ?? null,
+		lastSeq: Number(activity.lastSeq),
+		waitingNotices: activity.waitingNotices
 	};
 });
 

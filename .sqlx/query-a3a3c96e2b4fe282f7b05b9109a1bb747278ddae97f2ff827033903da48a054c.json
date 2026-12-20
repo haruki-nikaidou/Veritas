@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"ai_background_task\".\"task\" SET \"cancel_requested\" = true\n               WHERE \"id\" = $1 AND \"member_id\" = $2 AND \"state\" = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3a3c96e2b4fe282f7b05b9109a1bb747278ddae97f2ff827033903da48a054c"
+}

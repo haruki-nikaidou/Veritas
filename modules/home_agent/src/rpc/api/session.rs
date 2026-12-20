@@ -5,8 +5,8 @@ use crate::entities::db::approval::ApprovalEntity;
 use crate::entities::db::session::{ReasoningLevel, SessionEntity};
 use crate::entities::redis::turn::TurnFailure;
 use crate::services::session::{
-    CreateSession, DeleteSession, GetOptions, GetSession, ListSessions, MessageView, Notice, Part,
-    Preferences, RegenerateTitle, SessionService, UpdatePreferences, UpdateSession,
+    CreateSession, DeleteSession, GetActivity, GetOptions, GetSession, ListSessions, MessageView,
+    Notice, Part, Preferences, RegenerateTitle, SessionService, UpdatePreferences, UpdateSession,
 };
 use app_protobuf::home_agent::api as pb;
 use app_protobuf::home_agent::api::session_service_server::SessionService as SessionApi;
@@ -113,6 +113,7 @@ fn message(view: MessageView) -> pb::Message {
             seq,
             text,
             attachments,
+            notices,
             internal,
         } => (
             id,
@@ -121,6 +122,7 @@ fn message(view: MessageView) -> pb::Message {
                 text,
                 attachments,
                 internal,
+                notices,
             }),
         ),
         MessageView::Assistant {
@@ -297,6 +299,14 @@ impl SessionApi for SessionRpc {
             messages: detail.messages.into_iter().map(message).collect(),
             pending_approvals: detail.pending.into_iter().map(approval).collect(),
             live_turn_id: detail.live_turn.map(|id| id.to_string()),
+            waiting_notices: detail
+                .notices
+                .into_iter()
+                .map(|notice| pb::WaitingNotice {
+                    id: notice.id.to_string(),
+                    text: notice.text,
+                })
+                .collect(),
         }))
     }
 
@@ -342,5 +352,20 @@ impl SessionApi for SessionRpc {
         let id = session_id(&request.get_ref().id)?;
         self.sessions.process(DeleteSession { guard, id }).await?;
         Ok(Response::new(pb::DeleteSessionResponse {}))
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn get_session_activity(
+        &self,
+        request: Request<pb::GetSessionActivityRequest>,
+    ) -> Result<Response<pb::SessionActivity>, Status> {
+        let guard = use_guard(&self.resolver, &request).await?;
+        let id = session_id(&request.get_ref().id)?;
+        let activity = self.sessions.process(GetActivity { guard, id }).await?;
+        Ok(Response::new(pb::SessionActivity {
+            live_turn_id: activity.live_turn.map(|id| id.to_string()),
+            last_seq: activity.last_seq,
+            waiting_notices: i32::try_from(activity.waiting_notices).unwrap_or(i32::MAX),
+        }))
     }
 }

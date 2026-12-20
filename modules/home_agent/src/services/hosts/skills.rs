@@ -1,6 +1,7 @@
 //! `skills`: the member's skills.
 
 use super::{args, bare, method, no_such_method, thrown};
+use crate::services::builtin_skills::BuiltinSkill;
 use crate::services::skills::SkillService;
 use crate::utils::skill_file::SkillFile;
 use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
@@ -25,47 +26,74 @@ struct SaveArgs {
     body: String,
 }
 
-/// The `skills` global of one member.
+/// The `skills` global of one member, with the skills Veritas ships that
+/// this turn may use.
 pub struct SkillsHost {
     skills: SkillService,
     member: MemberId,
+    builtin: Vec<&'static BuiltinSkill>,
 }
 
 impl SkillsHost {
-    pub const fn new(skills: SkillService, member: MemberId) -> Self {
-        Self { skills, member }
+    pub const fn new(
+        skills: SkillService,
+        member: MemberId,
+        builtin: Vec<&'static BuiltinSkill>,
+    ) -> Self {
+        Self {
+            skills,
+            member,
+            builtin,
+        }
     }
 
     async fn call(&self, method: &str, arguments: Vec<Value>) -> Result<Value, HostError> {
         match method {
             "list" => {
                 let index = self.skills.index(self.member).await.map_err(thrown)?;
-                Ok(Value::Array(
-                    index
-                        .into_iter()
-                        .map(|skill| {
-                            json!({
-                                "name": skill.name,
-                                "description": skill.description,
-                                "enabled": skill.enabled,
-                            })
+                let mut listed: Vec<Value> = index
+                    .iter()
+                    .map(|skill| {
+                        json!({
+                            "name": skill.name,
+                            "description": skill.description,
+                            "enabled": skill.enabled,
                         })
-                        .collect(),
-                ))
+                    })
+                    .collect();
+                for builtin in &self.builtin {
+                    if index.iter().all(|skill| skill.name != builtin.name) {
+                        listed.push(json!({
+                            "name": builtin.name,
+                            "description": builtin.description,
+                            "enabled": true,
+                            "builtin": true,
+                        }));
+                    }
+                }
+                Ok(Value::Array(listed))
             }
             "load" => {
                 let NameArgs { name } = args(arguments)?;
-                let (skill, files) = self
-                    .skills
-                    .load(self.member, &name)
-                    .await
-                    .map_err(thrown)?
+                let own = self.skills.load(self.member, &name).await.map_err(thrown)?;
+                if let Some((skill, files)) = own {
+                    return Ok(json!({
+                        "name": skill.name,
+                        "description": skill.description,
+                        "body": skill.body,
+                        "files": files,
+                    }));
+                }
+                let builtin = self
+                    .builtin
+                    .iter()
+                    .find(|builtin| builtin.name == name)
                     .ok_or_else(|| HostError::new("no such skill"))?;
                 Ok(json!({
-                    "name": skill.name,
-                    "description": skill.description,
-                    "body": skill.body,
-                    "files": files,
+                    "name": builtin.name,
+                    "description": builtin.description,
+                    "body": builtin.body,
+                    "files": [],
                 }))
             }
             "save" => {

@@ -47,6 +47,10 @@
           home-agent = pkgs.callPackage ./nix/home-agent.nix { inherit (dashboard) bunDeps; };
           # Runs beside qBittorrent, not with the rest: not part of `default`.
           torrent-agent = pkgs.callPackage ./nix/torrent-agent.nix { inherit rustToolchain; };
+          # Runs beside ffmpeg and the media, not with the rest: not part of `default`.
+          ai-background-task-runner = pkgs.callPackage ./nix/ai-background-task-runner.nix {
+            inherit rustToolchain;
+          };
         in
         {
           inherit
@@ -56,6 +60,7 @@
             bookkeeping
             home-agent
             torrent-agent
+            ai-background-task-runner
             ;
           default = pkgs.symlinkJoin {
             name = "veritas-${app-server.version}";

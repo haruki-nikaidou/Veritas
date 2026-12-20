@@ -2,8 +2,10 @@
 //! of them. Every operation reaches only the guard's member's sessions:
 //! another member's is `NotFound`.
 
+mod activity;
 mod title;
 
+pub use activity::{Activity, GetActivity};
 pub use title::RegenerateTitle;
 
 use crate::entities::db::approval::{ApprovalEntity, ListPendingApprovals};
@@ -14,6 +16,7 @@ use crate::entities::db::session::{
     ReasoningLevel, SessionEntity, SessionId, UpdateSession as UpdateSessionRow,
 };
 use crate::entities::db::turn::ListRunningTurns;
+use crate::entities::db::work_notice::{ListWaitingNotices, WorkNoticeEntity};
 use crate::entities::redis::turn::{LIVE_TURN, TURN_LOCK, TurnFailure};
 use crate::error::Error;
 use crate::services::files::FilesService;
@@ -22,6 +25,7 @@ use crate::services::web::WebService;
 use crate::services::{UseGuard, member_of, now_utc};
 use ai_agent::services::gateway::EnabledModel;
 use ai_agent::services::run::{AgentService, UsableModels};
+use ai_background_task::services::task::{CancelLabelled, TaskService};
 use ai_toolset::Toolsets;
 use base::entities::redis::RedisDb;
 use kanau::processor::Processor;
@@ -50,6 +54,7 @@ pub struct SessionService {
     toolsets: Toolsets,
     files: FilesService,
     web: WebService,
+    tasks: TaskService,
 }
 
 impl SessionService {
@@ -60,6 +65,7 @@ impl SessionService {
         toolsets: Toolsets,
         files: FilesService,
         web: WebService,
+        tasks: TaskService,
     ) -> Self {
         Self {
             db,
@@ -68,6 +74,7 @@ impl SessionService {
             toolsets,
             files,
             web,
+            tasks,
         }
     }
 
@@ -393,7 +400,11 @@ pub enum MessageView {
         seq: i64,
         text: String,
         attachments: Vec<String>,
-        /// Written by Veritas (an approval decision), not the member.
+        /// What Veritas told the agent with this message: ends of work
+        /// that waited for it.
+        notices: Vec<String>,
+        /// Written by Veritas (an approval decision, the end of work), not
+        /// the member.
         internal: bool,
     },
     Assistant {
@@ -422,6 +433,20 @@ fn tool_text(content: &[rig::completion::message::ToolResultContent]) -> String 
         .join("\n")
 }
 
+/// The strings of a JSON array; nothing for anything else.
+fn strings(value: Option<&Value>) -> Vec<String> {
+    value
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// `rows`, in order, as the web app shows them: a `tool` row's results
 /// join the calls of the nearest assistant message before it.
 pub fn views(rows: Vec<MessageEntity>) -> Vec<MessageView> {
@@ -438,17 +463,8 @@ pub fn views(rows: Vec<MessageEntity>) -> Vec<MessageView> {
                         .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_owned(),
-                    attachments: display
-                        .get("attachments")
-                        .and_then(Value::as_array)
-                        .map(|paths| {
-                            paths
-                                .iter()
-                                .filter_map(Value::as_str)
-                                .map(str::to_owned)
-                                .collect()
-                        })
-                        .unwrap_or_default(),
+                    attachments: strings(display.get("attachments")),
+                    notices: strings(display.get("notices")),
                     internal: display
                         .get("internal")
                         .and_then(Value::as_bool)
@@ -566,6 +582,8 @@ pub struct SessionDetail {
     pub pending: Vec<ApprovalEntity>,
     /// The turn running now.
     pub live_turn: Option<Uuid>,
+    /// Ends of work waiting for the member's next message, oldest first.
+    pub notices: Vec<WorkNoticeEntity>,
 }
 
 /// The guard's member's session `id` with the 300 messages before
@@ -615,11 +633,18 @@ impl Processor<GetSession> for SessionService {
                 session: session.id,
             })
             .await?;
+        let notices = self
+            .db
+            .process(ListWaitingNotices {
+                session: session.id,
+            })
+            .await?;
         Ok(SessionDetail {
             session,
             messages: views(rows),
             pending,
             live_turn,
+            notices,
         })
     }
 }
@@ -716,6 +741,13 @@ impl Processor<DeleteSession> for SessionService {
         {
             return Err(Error::Busy);
         }
+        // What the session's turns started stops, and what it stored goes.
+        self.tasks
+            .process(CancelLabelled {
+                member,
+                prefix: format!("home_agent:{}:", input.id.0),
+            })
+            .await?;
         self.files.purge_session(member, input.id).await?;
         self.db
             .process(DeleteSessionRow {

@@ -34,10 +34,14 @@ service SessionService {
   // caller's budget. `INVALID_ARGUMENT`: nothing said yet. `NOT_FOUND`: no
   // such session of the caller.
   rpc RegenerateTitle(RegenerateTitleRequest) returns (Session);
-  // Deletes the session with its messages and files.
+  // Deletes the session with its messages and files, and cancels the tasks
+  // its turns started.
   // `FAILED_PRECONDITION` "turn in progress": the agent is still answering.
   // `NOT_FOUND`: no such session of the caller.
   rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
+  // Where the session stands, cheaply: for following turns the caller did
+  // not start. `NOT_FOUND`: no such session of the caller.
+  rpc GetSessionActivity(GetSessionActivityRequest) returns (SessionActivity);
 }
 
 // A thinking level is rig's name of it: off, minimal, low, medium, high,
@@ -109,6 +113,14 @@ message SessionDetail {
   repeated Message messages = 2; // oldest first
   repeated Approval pending_approvals = 3;
   optional string live_turn_id = 4; // set while the agent is answering
+  repeated WaitingNotice waiting_notices = 5; // oldest first
+}
+
+// The end of a copy or task that waits for the caller's next message: the
+// agent is told it then.
+message WaitingNotice {
+  string id = 1;
+  string text = 2;
 }
 
 message UpdateSessionRequest {
@@ -130,6 +142,16 @@ message DeleteSessionRequest {
 
 message DeleteSessionResponse {}
 
+message GetSessionActivityRequest {
+  string id = 1;
+}
+
+message SessionActivity {
+  optional string live_turn_id = 1; // set while the agent is answering
+  int64 last_seq = 2; // the last message's seq; 0: none
+  int32 waiting_notices = 3;
+}
+
 message Message {
   string id = 1;
   int64 seq = 2; // order within the session, from 1
@@ -143,7 +165,8 @@ message Message {
 message UserMessage {
   string text = 1;
   repeated string attachments = 2; // paths under /session
-  bool internal = 3; // written by Veritas (an approval decision), not the member
+  bool internal = 3; // written by Veritas (an approval decision, the end of work), not the member
+  repeated string notices = 4; // what Veritas told the agent with this message
 }
 
 message AssistantMessage {

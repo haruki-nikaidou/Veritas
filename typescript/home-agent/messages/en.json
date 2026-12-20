@@ -92,6 +92,7 @@
 	"notice_interrupted": "The reply was interrupted.",
 	"notice_interrupted_description": "The server stopped while the agent was working. What it finished before is kept.",
 	"notice_attempted": "These had started and may have taken effect: {operations}",
+	"notice_waiting": "The assistant will be told with your next message",
 	"assistant_stopped": "Cut off here.",
 	"failure_budget_exhausted": "Your AI budget for this month is used up.",
 	"failure_no_model": "No AI model is available.",

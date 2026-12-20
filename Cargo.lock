@@ -116,6 +116,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ai-background-task-runner"
+version = "0.1.0-alpha"
+dependencies = [
+ "ai_background_task",
+ "anyhow",
+ "bucket_client",
+ "clap",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+]
+
+[[package]]
 name = "ai_agent"
 version = "0.1.0-alpha"
 dependencies = [
@@ -143,6 +158,37 @@ dependencies = [
  "tonic",
  "tracing",
  "type_safe_data",
+ "url",
+ "uuid",
+ "wakuwaku",
+]
+
+[[package]]
+name = "ai_background_task"
+version = "0.1.0-alpha"
+dependencies = [
+ "anyhow",
+ "app_protobuf",
+ "base",
+ "bdinfo-rs-core",
+ "bucket_client",
+ "bytes",
+ "kanau",
+ "membership",
+ "object_store",
+ "rebac",
+ "redis",
+ "rkyv 0.8.18",
+ "serde",
+ "serde_json",
+ "service_storage",
+ "sqlx",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-util",
+ "tonic",
+ "tracing",
  "url",
  "uuid",
  "wakuwaku",
@@ -269,6 +315,7 @@ name = "app-server"
 version = "0.1.0-alpha"
 dependencies = [
  "ai_agent",
+ "ai_background_task",
  "ai_toolset",
  "anyhow",
  "app_protobuf",
@@ -1142,6 +1189,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba62675e8242a4c4e806d12f11d136e626e6c8361d6b829310732241652a178a"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "bdinfo-rs-core"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "665d2eb33230b049ee2655a26270509704eac56804924b6b0e937445ead29e07"
+dependencies = [
+ "roxmltree",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4346,9 +4403,11 @@ version = "0.1.0-alpha"
 dependencies = [
  "agent_fs",
  "ai_agent",
+ "ai_background_task",
  "ai_toolset",
  "anyhow",
  "app_protobuf",
+ "askama",
  "auth",
  "automation_script",
  "base",
@@ -4358,6 +4417,7 @@ dependencies = [
  "htmd",
  "kanau",
  "membership",
+ "notification",
  "object_store",
  "rebac",
  "redis",
@@ -6149,6 +6209,7 @@ name = "manage-tool"
 version = "0.1.0-alpha"
 dependencies = [
  "ai_agent",
+ "ai_background_task",
  "anyhow",
  "auth",
  "base",
@@ -8659,6 +8720,15 @@ checksum = "18bd8a37d17a58532776dcdf6041ce64929adca78e8489d5cacbafe99229d3e1"
 dependencies = [
  "bytemuck",
  "byteorder",
+]
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

@@ -26,6 +26,7 @@ const TOPICS: &[&[TopicSpec]] = &[
     auth::events::TOPICS,
     base::events::TOPICS,
     connection::events::TOPICS,
+    home_agent::events::TOPICS,
     mailer::events::TOPICS,
     membership::events::TOPICS,
     notification::events::TOPICS,
@@ -34,6 +35,7 @@ const TOPICS: &[&[TopicSpec]] = &[
 
 const PERMISSIONS: &[&[PermissionSpec]] = &[
     ai_agent::permissions::PERMISSIONS,
+    ai_background_task::permissions::PERMISSIONS,
     auth::permissions::PERMISSIONS,
     bookkeeping::permissions::PERMISSIONS,
     connection::permissions::PERMISSIONS,

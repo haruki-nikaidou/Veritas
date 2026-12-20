@@ -1,11 +1,12 @@
 //! The script objects the home agent's scripts reach besides the modules'
-//! toolsets: `files`, `skills`, `memory` and `web`. Each is built for one
-//! member's turn; each method takes one object (or nothing) and throws
-//! with the failure's text.
+//! toolsets: `files`, `skills`, `memory`, `web` and, while a task runner is
+//! connected, `tasks`. Each is built for one member's turn; each method
+//! takes one object (or nothing) and throws with the failure's text.
 
 pub mod files;
 pub mod memory;
 pub mod skills;
+pub mod tasks;
 pub mod web;
 
 use agent_fs::Entry;

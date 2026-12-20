@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 # Internal
 ai_agent = { path = "../../modules/ai_agent" }
+ai_background_task = { path = "../../modules/ai_background_task", features = ["server"] }
 auth = { path = "../../modules/auth" }
 bookkeeping = { path = "../../modules/bookkeeping" }
 base = { path = "../../modules/base" }

@@ -1,0 +1,85 @@
+[package]
+name = "ai_background_task"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# The backend: the task table, the services, the gRPC handlers and the cron
+# job. app-server and manage-tool.
+server = [
+    "dep:base",
+    "dep:membership",
+    "dep:rebac",
+    "dep:service_storage",
+    "dep:wakuwaku",
+    "dep:sqlx",
+    "dep:redis",
+    "dep:rkyv",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:uuid",
+    "dep:time",
+    "dep:anyhow",
+]
+# The task runner: claims tasks and runs their tools in a sandbox.
+# ai-background-task-runner.
+runner = [
+    "dep:bucket_client",
+    "dep:object_store",
+    "dep:bdinfo-rs-core",
+    "dep:serde",
+    "dep:serde_json",
+    "tonic/tls-aws-lc",
+    "tonic/tls-native-roots",
+]
+
+[dependencies]
+# Internal
+app_protobuf = { path = "../../lib/app_protobuf" }
+
+# Framework
+kanau = { workspace = true }
+
+# gRPC / transport
+tonic = { workspace = true }
+
+# Runtime
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+
+# Data types
+url = { workspace = true }
+
+# Errors
+thiserror = { workspace = true }
+
+# Tracing
+tracing = { workspace = true }
+
+# server
+base = { path = "../base", optional = true }
+membership = { path = "../membership", optional = true }
+rebac = { path = "../../lib/rebac", optional = true }
+service_storage = { path = "../service_storage", optional = true }
+wakuwaku = { workspace = true, optional = true }
+sqlx = { workspace = true, optional = true }
+redis = { workspace = true, optional = true }
+rkyv = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+time = { workspace = true, optional = true }
+anyhow = { workspace = true, optional = true }
+
+# runner
+bucket_client = { path = "../../lib/bucket_client", optional = true }
+object_store = { workspace = true, optional = true }
+bdinfo-rs-core = { workspace = true, optional = true }
+
+[dev-dependencies]
+bytes = { workspace = true }
+object_store = { workspace = true }
+uuid = { workspace = true }

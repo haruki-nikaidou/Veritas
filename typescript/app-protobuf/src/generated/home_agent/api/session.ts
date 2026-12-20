@@ -173,7 +173,20 @@ export interface SessionDetail {
   messages: Message[];
   pendingApprovals: Approval[];
   /** set while the agent is answering */
-  liveTurnId?: string | undefined;
+  liveTurnId?:
+    | string
+    | undefined;
+  /** oldest first */
+  waitingNotices: WaitingNotice[];
+}
+
+/**
+ * The end of a copy or task that waits for the caller's next message: the
+ * agent is told it then.
+ */
+export interface WaitingNotice {
+  id: string;
+  text: string;
 }
 
 export interface UpdateSessionRequest {
@@ -199,6 +212,20 @@ export interface DeleteSessionRequest {
 export interface DeleteSessionResponse {
 }
 
+export interface GetSessionActivityRequest {
+  id: string;
+}
+
+export interface SessionActivity {
+  /** set while the agent is answering */
+  liveTurnId?:
+    | string
+    | undefined;
+  /** the last message's seq; 0: none */
+  lastSeq: bigint;
+  waitingNotices: number;
+}
+
 export interface Message {
   id: string;
   /** order within the session, from 1 */
@@ -212,8 +239,10 @@ export interface UserMessage {
   text: string;
   /** paths under /session */
   attachments: string[];
-  /** written by Veritas (an approval decision), not the member */
+  /** written by Veritas (an approval decision, the end of work), not the member */
   internal: boolean;
+  /** what Veritas told the agent with this message */
+  notices: string[];
 }
 
 export interface AssistantMessage {
@@ -1290,7 +1319,7 @@ export const GetSessionRequest: MessageFns<GetSessionRequest> = {
 };
 
 function createBaseSessionDetail(): SessionDetail {
-  return { session: undefined, messages: [], pendingApprovals: [], liveTurnId: undefined };
+  return { session: undefined, messages: [], pendingApprovals: [], liveTurnId: undefined, waitingNotices: [] };
 }
 
 export const SessionDetail: MessageFns<SessionDetail> = {
@@ -1306,6 +1335,9 @@ export const SessionDetail: MessageFns<SessionDetail> = {
     }
     if (message.liveTurnId !== undefined) {
       writer.uint32(34).string(message.liveTurnId);
+    }
+    for (const v of message.waitingNotices) {
+      WaitingNotice.encode(v!, writer.uint32(42).fork()).join();
     }
     return writer;
   },
@@ -1349,6 +1381,14 @@ export const SessionDetail: MessageFns<SessionDetail> = {
           message.liveTurnId = reader.string();
           continue;
         }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.waitingNotices.push(WaitingNotice.decode(reader, reader.uint32()));
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1372,6 +1412,11 @@ export const SessionDetail: MessageFns<SessionDetail> = {
         : isSet(object.live_turn_id)
         ? globalThis.String(object.live_turn_id)
         : undefined,
+      waitingNotices: globalThis.Array.isArray(object?.waitingNotices)
+        ? object.waitingNotices.map((e: any) => WaitingNotice.fromJSON(e))
+        : globalThis.Array.isArray(object?.waiting_notices)
+        ? object.waiting_notices.map((e: any) => WaitingNotice.fromJSON(e))
+        : [],
     };
   },
 
@@ -1389,6 +1434,9 @@ export const SessionDetail: MessageFns<SessionDetail> = {
     if (message.liveTurnId !== undefined) {
       obj.liveTurnId = message.liveTurnId;
     }
+    if (message.waitingNotices?.length) {
+      obj.waitingNotices = message.waitingNotices.map((e) => WaitingNotice.toJSON(e));
+    }
     return obj;
   },
 
@@ -1403,6 +1451,83 @@ export const SessionDetail: MessageFns<SessionDetail> = {
     message.messages = object.messages?.map((e) => Message.fromPartial(e)) || [];
     message.pendingApprovals = object.pendingApprovals?.map((e) => Approval.fromPartial(e)) || [];
     message.liveTurnId = object.liveTurnId ?? undefined;
+    message.waitingNotices = object.waitingNotices?.map((e) => WaitingNotice.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseWaitingNotice(): WaitingNotice {
+  return { id: "", text: "" };
+}
+
+export const WaitingNotice: MessageFns<WaitingNotice> = {
+  encode(message: WaitingNotice, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== "") {
+      writer.uint32(10).string(message.id);
+    }
+    if (message.text !== "") {
+      writer.uint32(18).string(message.text);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): WaitingNotice {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseWaitingNotice();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.id = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.text = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): WaitingNotice {
+    return {
+      id: isSet(object.id) ? globalThis.String(object.id) : "",
+      text: isSet(object.text) ? globalThis.String(object.text) : "",
+    };
+  },
+
+  toJSON(message: WaitingNotice): unknown {
+    const obj: any = {};
+    if (message.id !== "") {
+      obj.id = message.id;
+    }
+    if (message.text !== "") {
+      obj.text = message.text;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<WaitingNotice>): WaitingNotice {
+    return WaitingNotice.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<WaitingNotice>): WaitingNotice {
+    const message = createBaseWaitingNotice();
+    message.id = object.id ?? "";
+    message.text = object.text ?? "";
     return message;
   },
 };
@@ -1710,6 +1835,167 @@ export const DeleteSessionResponse: MessageFns<DeleteSessionResponse> = {
   },
 };
 
+function createBaseGetSessionActivityRequest(): GetSessionActivityRequest {
+  return { id: "" };
+}
+
+export const GetSessionActivityRequest: MessageFns<GetSessionActivityRequest> = {
+  encode(message: GetSessionActivityRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== "") {
+      writer.uint32(10).string(message.id);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetSessionActivityRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetSessionActivityRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.id = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetSessionActivityRequest {
+    return { id: isSet(object.id) ? globalThis.String(object.id) : "" };
+  },
+
+  toJSON(message: GetSessionActivityRequest): unknown {
+    const obj: any = {};
+    if (message.id !== "") {
+      obj.id = message.id;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GetSessionActivityRequest>): GetSessionActivityRequest {
+    return GetSessionActivityRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GetSessionActivityRequest>): GetSessionActivityRequest {
+    const message = createBaseGetSessionActivityRequest();
+    message.id = object.id ?? "";
+    return message;
+  },
+};
+
+function createBaseSessionActivity(): SessionActivity {
+  return { liveTurnId: undefined, lastSeq: 0n, waitingNotices: 0 };
+}
+
+export const SessionActivity: MessageFns<SessionActivity> = {
+  encode(message: SessionActivity, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.liveTurnId !== undefined) {
+      writer.uint32(10).string(message.liveTurnId);
+    }
+    if (message.lastSeq !== 0n) {
+      if (BigInt.asIntN(64, message.lastSeq) !== message.lastSeq) {
+        throw new globalThis.Error("value provided for field message.lastSeq of type int64 too large");
+      }
+      writer.uint32(16).int64(message.lastSeq);
+    }
+    if (message.waitingNotices !== 0) {
+      writer.uint32(24).int32(message.waitingNotices);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): SessionActivity {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseSessionActivity();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.liveTurnId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.lastSeq = reader.int64() as bigint;
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.waitingNotices = reader.int32();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): SessionActivity {
+    return {
+      liveTurnId: isSet(object.liveTurnId)
+        ? globalThis.String(object.liveTurnId)
+        : isSet(object.live_turn_id)
+        ? globalThis.String(object.live_turn_id)
+        : undefined,
+      lastSeq: isSet(object.lastSeq) ? BigInt(object.lastSeq) : isSet(object.last_seq) ? BigInt(object.last_seq) : 0n,
+      waitingNotices: isSet(object.waitingNotices)
+        ? globalThis.Number(object.waitingNotices)
+        : isSet(object.waiting_notices)
+        ? globalThis.Number(object.waiting_notices)
+        : 0,
+    };
+  },
+
+  toJSON(message: SessionActivity): unknown {
+    const obj: any = {};
+    if (message.liveTurnId !== undefined) {
+      obj.liveTurnId = message.liveTurnId;
+    }
+    if (message.lastSeq !== 0n) {
+      obj.lastSeq = message.lastSeq.toString();
+    }
+    if (message.waitingNotices !== 0) {
+      obj.waitingNotices = Math.round(message.waitingNotices);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<SessionActivity>): SessionActivity {
+    return SessionActivity.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<SessionActivity>): SessionActivity {
+    const message = createBaseSessionActivity();
+    message.liveTurnId = object.liveTurnId ?? undefined;
+    message.lastSeq = (object.lastSeq !== undefined && object.lastSeq !== null) ? BigInt(object.lastSeq) : 0n;
+    message.waitingNotices = object.waitingNotices ?? 0;
+    return message;
+  },
+};
+
 function createBaseMessage(): Message {
   return { id: "", seq: 0n, user: undefined, assistant: undefined, notice: undefined };
 }
@@ -1844,7 +2130,7 @@ export const Message: MessageFns<Message> = {
 };
 
 function createBaseUserMessage(): UserMessage {
-  return { text: "", attachments: [], internal: false };
+  return { text: "", attachments: [], internal: false, notices: [] };
 }
 
 export const UserMessage: MessageFns<UserMessage> = {
@@ -1857,6 +2143,9 @@ export const UserMessage: MessageFns<UserMessage> = {
     }
     if (message.internal !== false) {
       writer.uint32(24).bool(message.internal);
+    }
+    for (const v of message.notices) {
+      writer.uint32(34).string(v!);
     }
     return writer;
   },
@@ -1892,6 +2181,14 @@ export const UserMessage: MessageFns<UserMessage> = {
           message.internal = reader.bool();
           continue;
         }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.notices.push(reader.string());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1908,6 +2205,7 @@ export const UserMessage: MessageFns<UserMessage> = {
         ? object.attachments.map((e: any) => globalThis.String(e))
         : [],
       internal: isSet(object.internal) ? globalThis.Boolean(object.internal) : false,
+      notices: globalThis.Array.isArray(object?.notices) ? object.notices.map((e: any) => globalThis.String(e)) : [],
     };
   },
 
@@ -1922,6 +2220,9 @@ export const UserMessage: MessageFns<UserMessage> = {
     if (message.internal !== false) {
       obj.internal = message.internal;
     }
+    if (message.notices?.length) {
+      obj.notices = message.notices;
+    }
     return obj;
   },
 
@@ -1933,6 +2234,7 @@ export const UserMessage: MessageFns<UserMessage> = {
     message.text = object.text ?? "";
     message.attachments = object.attachments?.map((e) => e) || [];
     message.internal = object.internal ?? false;
+    message.notices = object.notices?.map((e) => e) || [];
     return message;
   },
 };
@@ -2739,7 +3041,8 @@ export const SessionServiceDefinition = {
       options: {},
     },
     /**
-     * Deletes the session with its messages and files.
+     * Deletes the session with its messages and files, and cancels the tasks
+     * its turns started.
      * `FAILED_PRECONDITION` "turn in progress": the agent is still answering.
      * `NOT_FOUND`: no such session of the caller.
      */
@@ -2748,6 +3051,18 @@ export const SessionServiceDefinition = {
       requestType: DeleteSessionRequest as typeof DeleteSessionRequest,
       requestStream: false,
       responseType: DeleteSessionResponse as typeof DeleteSessionResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * Where the session stands, cheaply: for following turns the caller did
+     * not start. `NOT_FOUND`: no such session of the caller.
+     */
+    getSessionActivity: {
+      name: "GetSessionActivity",
+      requestType: GetSessionActivityRequest as typeof GetSessionActivityRequest,
+      requestStream: false,
+      responseType: SessionActivity as typeof SessionActivity,
       responseStream: false,
       options: {},
     },
@@ -2800,7 +3115,8 @@ export interface SessionServiceImplementation<CallContextExt = {}> {
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<Session>>;
   /**
-   * Deletes the session with its messages and files.
+   * Deletes the session with its messages and files, and cancels the tasks
+   * its turns started.
    * `FAILED_PRECONDITION` "turn in progress": the agent is still answering.
    * `NOT_FOUND`: no such session of the caller.
    */
@@ -2808,6 +3124,14 @@ export interface SessionServiceImplementation<CallContextExt = {}> {
     request: DeleteSessionRequest,
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<DeleteSessionResponse>>;
+  /**
+   * Where the session stands, cheaply: for following turns the caller did
+   * not start. `NOT_FOUND`: no such session of the caller.
+   */
+  getSessionActivity(
+    request: GetSessionActivityRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<SessionActivity>>;
 }
 
 export interface SessionServiceClient<CallOptionsExt = {}> {
@@ -2856,7 +3180,8 @@ export interface SessionServiceClient<CallOptionsExt = {}> {
     options?: CallOptions & CallOptionsExt,
   ): Promise<Session>;
   /**
-   * Deletes the session with its messages and files.
+   * Deletes the session with its messages and files, and cancels the tasks
+   * its turns started.
    * `FAILED_PRECONDITION` "turn in progress": the agent is still answering.
    * `NOT_FOUND`: no such session of the caller.
    */
@@ -2864,6 +3189,14 @@ export interface SessionServiceClient<CallOptionsExt = {}> {
     request: DeepPartial<DeleteSessionRequest>,
     options?: CallOptions & CallOptionsExt,
   ): Promise<DeleteSessionResponse>;
+  /**
+   * Where the session stands, cheaply: for following turns the caller did
+   * not start. `NOT_FOUND`: no such session of the caller.
+   */
+  getSessionActivity(
+    request: DeepPartial<GetSessionActivityRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<SessionActivity>;
 }
 
 type Builtin = Date | Function | Uint8Array | string | number | boolean | bigint | undefined;

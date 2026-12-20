@@ -14,8 +14,12 @@
 //! followers the title before its stream ends.
 
 mod follow;
+mod notice;
+mod tasks;
 mod titling;
 mod transcript;
+
+pub use notice::DeliverNotices;
 
 use crate::config::HomeAgentConfig;
 use crate::entities::db::approval::{ApprovalState, DecideApproval as DecideApprovalRow};
@@ -39,8 +43,9 @@ use crate::services::hosts::memory::MemoryHost;
 use crate::services::hosts::skills::SkillsHost;
 use crate::services::hosts::web::WebHost;
 use crate::services::memory::MemoryBank;
+use crate::services::notice::NoticeService;
 use crate::services::prompt::{
-    INSTRUCTIONS, WEB_INSTRUCTIONS, context, internal_message, user_message,
+    INSTRUCTIONS, TASKS_INSTRUCTIONS, WEB_INSTRUCTIONS, context, internal_message, user_message,
 };
 use crate::services::skills::SkillService;
 use crate::services::web::WebService;
@@ -49,6 +54,7 @@ use crate::utils::compaction::{self, cut, estimate_tokens, lines};
 use crate::utils::title;
 use ai_agent::services::memory::{Configured, MemoryService, Recall, Retain};
 use ai_agent::services::run::{AgentService, Complete, FailureReason, MeteredRun, StartRun};
+use ai_background_task::services::task::TaskService;
 use automation_script::HostObject;
 use base::entities::redis::RedisDb;
 use base::services::config::{ConfigLoader, LoadConfig};
@@ -57,6 +63,7 @@ use membership::entities::db::member::MemberId;
 use redis::aio::ConnectionManager;
 use rig::completion::Message;
 use serde_json::{Value, json};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 use time::OffsetDateTime;
@@ -68,6 +75,7 @@ use wakuwaku::entity::redis::collection::lock::{Lock, LockToken};
 use wakuwaku::entity::redis::dynamic::stream_buffer::StreamBufferSubscription;
 use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::entity::sqlx::backend::PgSource;
+use wakuwaku::iggy::Publisher;
 
 const MAX_TEXT_CHARS: usize = 32_000;
 const MAX_ATTACHMENTS: usize = 10;
@@ -94,6 +102,9 @@ pub struct TurnService {
     files: FilesService,
     skills: SkillService,
     web: WebService,
+    tasks: TaskService,
+    notices: NoticeService,
+    publisher: Publisher,
 }
 
 impl TurnService {
@@ -109,6 +120,9 @@ impl TurnService {
         files: FilesService,
         skills: SkillService,
         web: WebService,
+        tasks: TaskService,
+        notices: NoticeService,
+        publisher: Publisher,
     ) -> Self {
         Self {
             db,
@@ -121,6 +135,9 @@ impl TurnService {
             files,
             skills,
             web,
+            tasks,
+            notices,
+            publisher,
         }
     }
 }
@@ -128,13 +145,17 @@ impl TurnService {
 /// What a turn answers.
 #[derive(Debug, Clone)]
 enum Origin {
-    /// The member's message and the files it carries, `(path, size)`.
+    /// The member's message and the files it carries, `(path, size)`, with
+    /// the notices that waited for it.
     Member {
         text: String,
         attachments: Vec<(String, u64)>,
+        notices: Vec<String>,
     },
     /// Veritas's notice on the member's behalf.
     Internal { text: String },
+    /// Veritas started the turn for work that ended; nobody may be there.
+    Notice { text: String },
 }
 
 /// What a started turn needs.
@@ -255,6 +276,7 @@ impl TurnService {
         origin: Origin,
     ) -> Result<TurnId, Error> {
         let turn = TurnId(Uuid::now_v7());
+        let sign_in = guard.subject().caller.credential();
         let key = turn_key(session.id.0, turn.0);
         let opened = async {
             interrupt_stale(&self.db, session.id, &lock).await?;
@@ -268,6 +290,7 @@ impl TurnService {
                 .process(StartTurn {
                     id: turn.0,
                     session: session.id,
+                    sign_in,
                     at: now_utc(),
                 })
                 .await?;
@@ -325,9 +348,16 @@ impl TurnService {
         }
     }
 
+    /// The run of a started turn, boxed: a turn that ends may start the next
+    /// one ([`DeliverNotices`]), so its type cannot contain itself.
+    fn drive(self, start: Start) -> Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(self.run(start))
+    }
+
     /// Run the turn to its end, keep what it did, and close it. After a
-    /// session's first reply to the member, title the session.
-    async fn drive(self, start: Start) {
+    /// session's first reply to the member, title the session; then start a
+    /// turn for the notices that waited for this one.
+    async fn run(self, start: Start) {
         let Start {
             guard,
             member,
@@ -354,6 +384,8 @@ impl TurnService {
         .await;
         // The next turn need not wait for the title.
         self.release(session.id, lock).await;
+        self.after_turn(member, &session, turn, &origin, &ending)
+            .await;
         if let (Ending::Finished { output, .. }, Origin::Member { text, .. }) = (&ending, &origin)
             && session.title.is_empty()
             && let Some(title) = self.title(member, &session, text, output).await
@@ -419,6 +451,7 @@ impl TurnService {
         }
 
         let vfs = self.files.vfs(member, Some(session.id));
+        let (tasks_host, builtin) = self.runner_extras(member).await?;
         let mut hosts: Vec<Arc<dyn HostObject>> = vec![
             Arc::new(FilesHost::new(
                 vfs.clone(),
@@ -429,7 +462,11 @@ impl TurnService {
                     turn: turn.0,
                 },
             )),
-            Arc::new(SkillsHost::new(self.skills.clone(), member)),
+            Arc::new(SkillsHost::new(
+                self.skills.clone(),
+                member,
+                builtin.clone(),
+            )),
         ];
         let hindsight = self
             .hindsight
@@ -453,7 +490,13 @@ impl TurnService {
             instructions.push_str("\n\n");
             instructions.push_str(WEB_INSTRUCTIONS);
         }
-        let skills = self.skills.index(member).await?;
+        if let Some(tasks_host) = tasks_host {
+            hosts.push(Arc::new(tasks_host));
+            instructions.push_str("\n\n");
+            instructions.push_str(TASKS_INSTRUCTIONS);
+        }
+        let mut skills = self.skills.index(member).await?;
+        tasks::add_builtin(&mut skills, &builtin);
         let pinned = self.bank.pinned(member).await?;
         let gate = ApprovalGate::new(self.db.clone(), self.redis.clone(), session.id, *key, ops);
         Ok(self
@@ -483,7 +526,11 @@ impl TurnService {
         origin: &Origin,
     ) -> Result<Message, Error> {
         let (text, display) = match origin {
-            Origin::Member { text, attachments } => {
+            Origin::Member {
+                text,
+                attachments,
+                notices,
+            } => {
                 let recalled = match self
                     .hindsight
                     .process(Recall {
@@ -500,11 +547,16 @@ impl TurnService {
                 };
                 let paths: Vec<&String> = attachments.iter().map(|(path, _)| path).collect();
                 (
-                    user_message(text, attachments, &recalled, now()),
-                    json!({ "text": text, "attachments": paths, "internal": false }),
+                    user_message(notices, text, attachments, &recalled, now()),
+                    json!({
+                        "text": text,
+                        "attachments": paths,
+                        "notices": notices,
+                        "internal": false,
+                    }),
                 )
             }
-            Origin::Internal { text } => (
+            Origin::Internal { text } | Origin::Notice { text } => (
                 internal_message(text, now()),
                 json!({ "text": text, "attachments": [], "internal": true }),
             ),
@@ -753,6 +805,14 @@ impl Processor<SendMessage> for TurnService {
             })
             .await?;
         let lock = self.lock(session.id).await?;
+        // The ends of work that waited for the member go with this message.
+        let notices = match self.notices.take(session.id).await {
+            Ok(notices) => notices.into_iter().map(|notice| notice.text).collect(),
+            Err(error) => {
+                self.release(session.id, lock).await;
+                return Err(error);
+            }
+        };
         self.start(
             input.guard,
             member,
@@ -761,6 +821,7 @@ impl Processor<SendMessage> for TurnService {
             Origin::Member {
                 text: text.to_owned(),
                 attachments,
+                notices,
             },
         )
         .await

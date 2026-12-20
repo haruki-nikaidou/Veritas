@@ -11,7 +11,13 @@ use ai_agent::services::memory::MemoryService;
 use ai_agent::services::run::AgentService;
 use ai_agent::services::spend::SpendService;
 use ai_agent::utils::cost::Prices;
+use ai_background_task::services::task::TaskService;
 use ai_toolset::{Effect, OpSpec, ToolFuture, Toolset, Toolsets};
+use auth::services::authenticate::Authenticator;
+use auth::services::secret::ServiceAccountSecretService;
+use auth::services::session::{
+    CreateSession as AuthCreateSession, SessionService as AuthSessionService,
+};
 use base::entities::redis::RedisDb;
 use base::services::config::{ConfigLoader, ConfigUpdater};
 use home_agent::entities::db::session::{SessionEntity, SessionId};
@@ -20,6 +26,7 @@ use home_agent::error::Error;
 use home_agent::services::files::FilesService;
 use home_agent::services::memory::MemoryBank;
 use home_agent::services::mounts::{HomeFiles, SessionFiles, SkillFiles};
+use home_agent::services::notice::NoticeService;
 use home_agent::services::session::{CreateSession, SessionService};
 use home_agent::services::skills::SkillService;
 use home_agent::services::turn::{SendMessage, SubscribeTurn, TurnId, TurnService};
@@ -31,7 +38,7 @@ use membership::entities::db::member::MemberId;
 use membership::services::query::MembershipQueryService;
 use membership::services::resolver::PermissionResolver;
 use object_store::memory::InMemory;
-use rebac::{Action, Caller, Organization};
+use rebac::{Action, AuthMethod, Caller, Organization, Subject};
 use rig::completion::Usage;
 use rig::test_utils::{MockCompletionModel, MockStreamEvent};
 use serde_json::{Value, json};
@@ -44,9 +51,10 @@ use service_storage::services::transfer::TransferService;
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use time::macros::datetime;
 use tokio::sync::Notify;
+use uuid::Uuid;
 use wakuwaku::entity::ReadWrite;
 use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::proof::{CheckOrder, prove};
@@ -107,8 +115,14 @@ pub struct Env {
     pub files: FilesService,
     pub skills: SkillService,
     pub session_files: Storage<SessionFiles>,
+    pub grants: GrantService,
+    pub tasks: TaskService,
+    pub notices: NoticeService,
+    pub auth_sessions: AuthSessionService,
     /// Root, with a budget and a storage limit.
     pub root: MemberId,
+    /// Root's live sign-in session: the credential of its guards.
+    pub sign_in: Uuid,
 }
 
 pub fn usage(input: u64, output: u64) -> Usage {
@@ -211,7 +225,13 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
     let skills = SkillService::new(files.clone(), redis.clone());
     let bank = MemoryBank::new(
         pg(&pool),
-        EmbeddingService::new(pg_read(&pool), None, config.clone(), spend, publisher),
+        EmbeddingService::new(
+            pg_read(&pool),
+            None,
+            config.clone(),
+            spend,
+            publisher.clone(),
+        ),
     );
     let web = WebService::new(
         pg(&pool),
@@ -219,6 +239,7 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
         fetch_client().unwrap(),
         search_client().unwrap(),
     );
+    let tasks = TaskService::new(pg(&pool), redis.clone(), grants.clone(), transfers);
     let sessions = SessionService::new(
         pg(&pool),
         redis.clone(),
@@ -226,7 +247,18 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
         toolsets,
         files.clone(),
         web.clone(),
+        tasks.clone(),
     );
+    let resolver = PermissionResolver::new(pg_read(&pool), redis.clone());
+    let auth_sessions =
+        AuthSessionService::new(pg(&pool), redis.clone(), publisher.clone(), config.clone());
+    let authenticator = Authenticator::new(
+        auth_sessions.clone(),
+        ServiceAccountSecretService::new(pg(&pool), redis.clone(), publisher.clone()),
+        resolver.clone(),
+        config.clone(),
+    );
+    let notices = NoticeService::new(pg(&pool), authenticator, resolver.clone());
     let turns = TurnService::new(
         pg(&pool),
         redis.clone(),
@@ -238,9 +270,22 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
         files.clone(),
         skills.clone(),
         web,
+        tasks.clone(),
+        notices.clone(),
+        publisher,
     );
-    let resolver = PermissionResolver::new(pg_read(&pool), redis.clone());
     let root = member(&pool, "root").await;
+    let sign_in = auth_sessions
+        .process(AuthCreateSession {
+            member: root,
+            methods: vec![AuthMethod::Passkey],
+            ip: None,
+            user_agent: None,
+        })
+        .await
+        .unwrap()
+        .session
+        .id;
     let env = Env {
         pool,
         redis,
@@ -253,7 +298,12 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
         files,
         skills,
         session_files,
+        grants,
+        tasks,
+        notices,
+        auth_sessions,
         root,
+        sign_in,
     };
     env.provision(root).await;
     env
@@ -281,9 +331,21 @@ impl Env {
             .unwrap();
     }
 
+    /// A guard of `member`; root's is signed in as [`Env::sign_in`].
     pub async fn guard(&self, member: MemberId) -> UseGuard {
+        let caller = if member == self.root {
+            #[allow(clippy::disallowed_methods)]
+            Caller::new(
+                Subject::Member(member.0),
+                self.sign_in,
+                SystemTime::now(),
+                vec![AuthMethod::Passkey],
+            )
+        } else {
+            caller(member)
+        };
         prove::<_, UseRule>(
-            Action::new(caller(member), Organization),
+            Action::new(caller, Organization),
             &self.resolver,
             CheckOrder::Sequential,
         )

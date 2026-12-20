@@ -26,6 +26,12 @@ use connection::events::webhook::WebhookEndpointDisabled;
 use connection::hooks::logout::BackChannelLogoutHook;
 use connection::hooks::webhook::WebhookFanOut;
 use connection::services::webhook::WebhookService;
+use home_agent::events::turn::UnattendedTurnEnded;
+use home_agent::hooks::unattended::NotifyUnattendedTurn;
+use home_agent::hooks::work::QueueWorkNotice;
+use home_agent::services::files::FilesService;
+use home_agent::services::notice::NoticeService;
+use home_agent::services::turn::TurnService;
 use mailer::hooks::delivery::DeliverQueuedMail;
 use membership::events::grant::{GrantAdded, GrantChanged, GrantExpiring, GrantRemoved};
 use membership::events::group::{
@@ -48,6 +54,7 @@ use notification::hooks::password_changed::NotifyPasswordChanged;
 use notification::hooks::sign_in_locked::NotifySignInLocked;
 use notification::hooks::webhook_endpoint_disabled::NotifyWebhookEndpointDisabled;
 use notification::services::deliver::NotificationService;
+use service_storage::events::work::WorkEnded;
 use service_storage::hooks::purge::PurgeMemberObjects;
 use service_storage::services::bucket::Bucket;
 use std::sync::Arc;
@@ -240,6 +247,34 @@ pub async fn start(
                     s.provide::<MembershipQueryService, _>().clone(),
                 ))
             })
+            .start(deps.iggy.clone(), config)
+            .await?;
+        runtimes.push(runtime);
+    }
+
+    // service_storage_work: `home_agent` tells a conversation's agent that a
+    // copy or task it started ended.
+    if let Some(config) = topics.config::<WorkEnded>().await? {
+        let (_, runtime) = services
+            .clone()
+            .compose_iggy_consumer::<_, WorkEnded>(|s| {
+                Arc::new(QueueWorkNotice::new(
+                    s.provide::<NoticeService, _>().clone(),
+                    s.provide::<TurnService, _>().clone(),
+                    s.provide::<FilesService, _>().clone(),
+                ))
+            })
+            .start(deps.iggy.clone(), config)
+            .await?;
+        runtimes.push(runtime);
+    }
+
+    // home_agent_turn: `home_agent` tells a member their assistant worked
+    // while they were away.
+    if let Some(config) = topics.config::<UnattendedTurnEnded>().await? {
+        let (_, runtime) = services
+            .clone()
+            .iggy_consumer::<NotifyUnattendedTurn<Channels>, UnattendedTurnEnded, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);

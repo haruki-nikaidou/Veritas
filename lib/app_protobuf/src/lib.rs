@@ -115,6 +115,15 @@ pub mod ai_agent {
     }
 }
 
+/// The `ai_background_task` module: `proto/ai_background_task/`.
+pub mod ai_background_task {
+    /// The `api` services: callable by any authenticated caller, each call
+    /// guarded by the permission proof.
+    pub mod api {
+        tonic::include_proto!("app.ai_background_task.api");
+    }
+}
+
 /// The `service_storage` module: `proto/service_storage/`.
 pub mod service_storage {
     /// The `api` services: callable by any authenticated caller, each call

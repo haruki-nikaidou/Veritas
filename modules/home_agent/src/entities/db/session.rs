@@ -191,6 +191,37 @@ impl Execute<PgSource> for FindSession {
     }
 }
 
+/// Session `id`, whoever's it is: for hooks, which have no caller.
+#[derive(Debug, Clone, Copy)]
+pub struct FindSessionById {
+    pub id: SessionId,
+}
+
+impl Query for FindSessionById {
+    type Effect = Read<SessionEntity>;
+}
+
+impl Execute<PgSource> for FindSessionById {
+    type Output = Option<SessionEntity>;
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        sqlx::query_as!(
+            SessionEntity,
+            r#"SELECT "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
+                   "model_id", "toolsets", "internet", "summary", "summary_through_seq",
+                   "context_tokens", "created_at", "updated_at",
+                   "reasoning" AS "reasoning: ReasoningLevel"
+               FROM "home_agent"."session"
+               WHERE "id" = $1"#,
+            self.id as SessionId,
+        )
+        .fetch_optional(conn)
+        .await
+    }
+}
+
 /// `member`'s `limit` most recently updated sessions, newest first.
 #[derive(Debug, Clone, Copy)]
 pub struct ListSessions {

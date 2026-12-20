@@ -92,6 +92,7 @@
 	"notice_interrupted": "応答が中断されました。",
 	"notice_interrupted_description": "エージェントの作業中にサーバーが停止しました。それまでに完了した内容は残っています。",
 	"notice_attempted": "次の操作は開始済みのため、反映されている可能性があります: {operations}",
+	"notice_waiting": "次のメッセージと一緒にアシスタントへ伝えます",
 	"assistant_stopped": "ここで中断されました。",
 	"failure_budget_exhausted": "今月の AI 予算を使い切りました。",
 	"failure_no_model": "利用できる AI モデルがありません。",

@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"ai_background_task\".\"task\"\n               SET \"progress\" = $3, \"log_tail\" = $4, \"lease_expires_at\" = $5\n               WHERE \"id\" = $1 AND \"lease_id\" = $2 AND \"state\" = 'running'\n               RETURNING \"cancel_requested\", \"member_id\" AS \"member_id: MemberId\",\n                   \"output_scope\", \"output_base\", \"outputs\" AS \"outputs: Json<Vec<TaskOutput>>\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cancel_requested",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "ai_background_task.task",
+            "name": "cancel_requested"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "ai_background_task.task",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "output_scope",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_background_task.task",
+            "name": "output_scope"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "output_base",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_background_task.task",
+            "name": "output_base"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "outputs: Json<Vec<TaskOutput>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "ai_background_task.task",
+            "name": "outputs"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "588cc2e75e1f1a79af6eff3c4f1082cc3c58578209ee049935c7e9ed9c4d17b7"
+}

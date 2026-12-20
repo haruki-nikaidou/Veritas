@@ -25,7 +25,8 @@
 	import { errorMessage } from '#lib/errors.js';
 	import { downloadHref, fileName, MAX_FILE_BYTES } from '#lib/files.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { deleteSession, session, sessions } from '#lib/sessions.remote.js';
+	import { poll } from '#lib/poll.js';
+	import { deleteSession, session, sessionActivity, sessions } from '#lib/sessions.remote.js';
 	import { failureMessage, formatBytes, type ApprovalView } from '#lib/views.js';
 
 	/** Session `id`: its transcript, the turn in progress, and the field to write the next message in. */
@@ -61,6 +62,23 @@
 
 	const uploading = $derived(attached.some((file) => file.path === null));
 	const streaming = $derived(chat.status === 'streaming');
+
+	// Turns Veritas starts when work ends run with nobody here: follow them.
+	const activity = sessionActivity(untrack(() => id));
+	$effect(() => poll(streaming ? null : activity, 5000));
+	$effect(() => {
+		const now = activity.current;
+		if (now === undefined || streaming) return;
+		const lastSeq = untrack(() => detail.messages.at(-1)?.seq ?? 0);
+		const known = untrack(() => detail);
+		if (
+			now.liveTurnId !== known.liveTurnId ||
+			now.lastSeq !== lastSeq ||
+			now.waitingNotices !== known.waitingNotices.length
+		) {
+			void session(id).refresh();
+		}
+	});
 
 	async function upload(file: File) {
 		if (file.size > MAX_FILE_BYTES) {
@@ -197,6 +215,9 @@
 							{#if message.internal}
 								<p class="text-center text-xs text-muted-foreground">{message.text}</p>
 							{:else}
+								{#each message.notices as notice, index (index)}
+									<p class="mb-3 text-center text-xs text-muted-foreground">{notice}</p>
+								{/each}
 								{@render userMessage(message.text, message.attachments)}
 							{/if}
 						{:else if message.kind === 'assistant'}
@@ -258,6 +279,14 @@
 							busy={deciding !== null || streaming}
 							ondecide={(approve) => decide(approval, approve)}
 						/>
+					</MessageScroller.Item>
+				{/each}
+				{#each detail.waitingNotices as notice (notice.id)}
+					<MessageScroller.Item>
+						<Alert.Root>
+							<Alert.Title>{m.notice_waiting()}</Alert.Title>
+							<Alert.Description><p class="break-words">{notice.text}</p></Alert.Description>
+						</Alert.Root>
 					</MessageScroller.Item>
 				{/each}
 			</MessageScroller.Content>

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"sign_in\" FROM \"home_agent\".\"turn\" WHERE \"id\" = $1 AND \"session_id\" = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sign_in",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.turn",
+            "name": "sign_in"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "2665517402a1f7aca17ec5b7f581ae0111794541fe9f919afb942d19b052359b"
+}

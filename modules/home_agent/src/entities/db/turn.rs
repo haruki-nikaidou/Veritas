@@ -74,15 +74,20 @@ pub struct TurnEntity {
     pub started_at: PrimitiveDateTime,
     /// UTC.
     pub ended_at: Option<PrimitiveDateTime>,
+    /// The sign-in session of the caller that started it; `None` for turns
+    /// older than the column.
+    pub sign_in: Option<Uuid>,
 }
 
 impl Entity for TurnEntity {}
 
-/// Turn `id` of session `session` starts running at `at`.
+/// Turn `id` of session `session` starts running at `at`, for the caller
+/// signed in as `sign_in`.
 #[derive(Debug, Clone, Copy)]
 pub struct StartTurn {
     pub id: Uuid,
     pub session: SessionId,
+    pub sign_in: Uuid,
     /// UTC.
     pub at: PrimitiveDateTime,
 }
@@ -98,15 +103,45 @@ impl Execute<PgSource> for StartTurn {
     #[tracing::instrument(skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
-            r#"INSERT INTO "home_agent"."turn" ("id", "session_id", "started_at")
-               VALUES ($1, $2, $3)"#,
+            r#"INSERT INTO "home_agent"."turn" ("id", "session_id", "sign_in", "started_at")
+               VALUES ($1, $2, $3, $4)"#,
             self.id,
             self.session as SessionId,
+            self.sign_in,
             self.at,
         )
         .execute(conn)
         .await?;
         Ok(())
+    }
+}
+
+/// The sign-in session turn `id` of session `session` started as: `None`
+/// for no such turn, `Some(None)` for a turn older than the column.
+#[derive(Debug, Clone, Copy)]
+pub struct FindTurnSignIn {
+    pub id: Uuid,
+    pub session: SessionId,
+}
+
+impl Query for FindTurnSignIn {
+    type Effect = Read<TurnEntity>;
+}
+
+impl Execute<PgSource> for FindTurnSignIn {
+    type Output = Option<Option<Uuid>>;
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        let row = sqlx::query!(
+            r#"SELECT "sign_in" FROM "home_agent"."turn" WHERE "id" = $1 AND "session_id" = $2"#,
+            self.id,
+            self.session as SessionId,
+        )
+        .fetch_optional(conn)
+        .await?;
+        Ok(row.map(|row| row.sign_in))
     }
 }
 

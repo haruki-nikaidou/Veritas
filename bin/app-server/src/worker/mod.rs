@@ -30,6 +30,7 @@ use ai_agent::services::provider::ProviderService;
 use ai_agent::services::run::AgentService;
 use ai_agent::services::settings::SettingsService;
 use ai_agent::services::spend::SpendService;
+use ai_background_task::services::task::TaskService;
 use ai_toolset::Toolsets;
 use anyhow::{Context, anyhow};
 use auth::services::audit::AuditService;
@@ -79,6 +80,7 @@ use connection::services::webhook::client::WebhookClient;
 use home_agent::services::files::FilesService;
 use home_agent::services::memory::MemoryBank;
 use home_agent::services::mounts::{HomeFiles, SessionFiles, SkillFiles};
+use home_agent::services::notice::NoticeService;
 use home_agent::services::session::SessionService as AgentSessionService;
 use home_agent::services::skills::SkillService as HomeSkillService;
 use home_agent::services::turn::TurnService;
@@ -189,6 +191,7 @@ pub type Channels = (EmailChannel, InboxChannel);
 pub type Services = registry![
     // home_agent
     TurnService,
+    NoticeService,
     AgentSessionService,
     WebService,
     MemoryBank,
@@ -197,6 +200,8 @@ pub type Services = registry![
     Storage<SkillFiles>,
     Storage<HomeFiles>,
     Storage<SessionFiles>,
+    // ai_background_task
+    TaskService,
     // service_storage
     GrantService,
     TransferService,
@@ -953,6 +958,15 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<Publisher, _>().clone(),
         )
     })
+    // ai_background_task
+    .compose_subservice(|s| {
+        TaskService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            s.provide::<GrantService, _>().clone(),
+            s.provide::<TransferService, _>().clone(),
+        )
+    })
     // home_agent
     .compose_subservice(|s| {
         Storage::<SessionFiles>::new(
@@ -1014,6 +1028,14 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<Toolsets, _>().clone(),
             s.provide::<FilesService, _>().clone(),
             s.provide::<WebService, _>().clone(),
+            s.provide::<TaskService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        NoticeService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<Authenticator, _>().clone(),
+            s.provide::<PermissionResolver, _>().clone(),
         )
     })
     .compose_subservice(|s| {
@@ -1028,6 +1050,9 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<FilesService, _>().clone(),
             s.provide::<HomeSkillService, _>().clone(),
             s.provide::<WebService, _>().clone(),
+            s.provide::<TaskService, _>().clone(),
+            s.provide::<NoticeService, _>().clone(),
+            s.provide::<Publisher, _>().clone(),
         )
     });
     Ok(services)
