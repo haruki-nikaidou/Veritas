@@ -20,17 +20,13 @@
 use super::Services;
 use crate::health_check::HealthCheck;
 use crate::settings::Settings;
-use ai_agent::rpc::api::{ProviderRpc, RunRpc, SettingsRpc, SkillRpc, SpendRpc};
+use ai_agent::rpc::api::{ProviderRpc, SettingsRpc, SpendRpc};
 use ai_agent::services::provider::ProviderService;
-use ai_agent::services::run::AgentService;
 use ai_agent::services::settings::SettingsService;
-use ai_agent::services::skill::SkillService;
 use ai_agent::services::spend::SpendService;
 use anyhow::Context;
 use app_protobuf::ai_agent::api::provider_service_server::ProviderServiceServer;
-use app_protobuf::ai_agent::api::run_service_server::RunServiceServer;
 use app_protobuf::ai_agent::api::settings_service_server::SettingsServiceServer;
-use app_protobuf::ai_agent::api::skill_service_server::SkillServiceServer;
 use app_protobuf::ai_agent::api::spend_service_server::SpendServiceServer;
 use app_protobuf::auth::api::audit_service_server::AuditServiceServer;
 use app_protobuf::auth::api::contact_verification_service_server::ContactVerificationServiceServer;
@@ -67,6 +63,12 @@ use app_protobuf::connection::api::webhook_service_server::WebhookServiceServer;
 use app_protobuf::connection::edge::authorization_service_server::AuthorizationServiceServer;
 use app_protobuf::connection::edge::forward_auth_service_server::ForwardAuthServiceServer;
 use app_protobuf::connection::edge::logout_service_server::LogoutServiceServer;
+use app_protobuf::home_agent::api::file_service_server::FileServiceServer;
+use app_protobuf::home_agent::api::memory_service_server::MemoryServiceServer as HomeMemoryServiceServer;
+use app_protobuf::home_agent::api::search_service_server::SearchServiceServer;
+use app_protobuf::home_agent::api::session_service_server::SessionServiceServer as HomeSessionServiceServer;
+use app_protobuf::home_agent::api::skill_service_server::SkillServiceServer as HomeSkillServiceServer;
+use app_protobuf::home_agent::api::turn_service_server::TurnServiceServer;
 use app_protobuf::membership::api::access_rule_service_server::AccessRuleServiceServer;
 use app_protobuf::membership::api::group_service_server::GroupServiceServer;
 use app_protobuf::membership::api::invitation_service_server::InvitationServiceServer;
@@ -138,6 +140,15 @@ use connection::services::saml_certificate::SamlCertificateService;
 use connection::services::saml_sso::SamlSsoService;
 use connection::services::signing_key::SigningKeyService;
 use connection::services::webhook::WebhookService;
+use home_agent::rpc::api::{
+    FileRpc, MemoryRpc, SearchRpc, SessionRpc as AgentSessionRpc, SkillRpc, TurnRpc,
+};
+use home_agent::services::files::FilesService;
+use home_agent::services::memory::MemoryBank;
+use home_agent::services::session::SessionService as AgentSessionService;
+use home_agent::services::skills::SkillService as HomeSkillService;
+use home_agent::services::turn::TurnService;
+use home_agent::services::web::WebService;
 use membership::rpc::api::{
     AccessRuleRpc, GroupRpc, InvitationRpc, JoinRequestRpc, MemberRpc, RoleRpc, ServiceAccountRpc,
     SiteSettingsRpc,
@@ -527,22 +538,49 @@ fn api_router(
             ))
         })
         .compose_grpc_service(|s| {
-            SkillServiceServer::new(SkillRpc::new(
-                s.provide::<SkillService, _>().clone(),
-                s.provide::<PermissionResolver, _>().clone(),
-            ))
-        })
-        .compose_grpc_service(|s| {
             SpendServiceServer::new(SpendRpc::new(
                 s.provide::<SpendService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })
+        // home_agent
         .compose_grpc_service(|s| {
-            RunServiceServer::new(RunRpc::new(
-                s.provide::<AgentService, _>().clone(),
+            HomeSessionServiceServer::new(AgentSessionRpc::new(
+                s.provide::<AgentSessionService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
-                shutdown,
+            ))
+        })
+        .compose_grpc_service(|s| {
+            TurnServiceServer::new(TurnRpc::new(
+                s.provide::<TurnService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+                shutdown.clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            FileServiceServer::new(FileRpc::new(
+                s.provide::<FilesService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+            // A file is up to 8 MiB.
+            .max_decoding_message_size(16 * 1024 * 1024)
+        })
+        .compose_grpc_service(|s| {
+            HomeSkillServiceServer::new(SkillRpc::new(
+                s.provide::<HomeSkillService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            HomeMemoryServiceServer::new(MemoryRpc::new(
+                s.provide::<MemoryBank, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            SearchServiceServer::new(SearchRpc::new(
+                s.provide::<WebService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
             ))
         })
         .into_router_fn();

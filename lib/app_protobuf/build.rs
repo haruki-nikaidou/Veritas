@@ -50,9 +50,7 @@ const PROTOS: &[&str] = &[
     "../../proto/torrent/api/layout.proto",
     "../../proto/ai_agent/api/provider.proto",
     "../../proto/ai_agent/api/settings.proto",
-    "../../proto/ai_agent/api/skill.proto",
     "../../proto/ai_agent/api/spend.proto",
-    "../../proto/ai_agent/api/run.proto",
     "../../proto/bookkeeping/api/common.proto",
     "../../proto/bookkeeping/api/currency.proto",
     "../../proto/bookkeeping/api/category.proto",
@@ -65,6 +63,12 @@ const PROTOS: &[&str] = &[
     "../../proto/bookkeeping/api/investment.proto",
     "../../proto/service_storage/api/backend.proto",
     "../../proto/service_storage/api/quota.proto",
+    "../../proto/home_agent/api/session.proto",
+    "../../proto/home_agent/api/turn.proto",
+    "../../proto/home_agent/api/file.proto",
+    "../../proto/home_agent/api/skill.proto",
+    "../../proto/home_agent/api/memory.proto",
+    "../../proto/home_agent/api/search.proto",
 ];
 
 fn main() -> std::io::Result<()> {

@@ -17,6 +17,7 @@ bun install
 (cd typescript/dashboard && bun --bun run build)
 (cd typescript/torrent-manager && bun --bun run build)
 (cd typescript/bookkeeping && bun --bun run build)
+(cd typescript/home-agent && bun --bun run build)
 ```
 
 `--bun` runs the web apps' build and dev server under Bun, the runtime

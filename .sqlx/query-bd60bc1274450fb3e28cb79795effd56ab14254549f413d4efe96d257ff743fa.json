@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Use the earliest decided approval of `toolset.op` with exactly `args`\n-- ($2, $3, $4) in session $1. A row locked by another consumer is skipped,\n-- so one approval is used once.\nUPDATE \"home_agent\".\"approval\"\nSET \"state\" = 'used'\nWHERE \"id\" = (\n    SELECT \"id\"\n    FROM \"home_agent\".\"approval\"\n    WHERE \"session_id\" = $1 AND \"toolset\" = $2 AND \"op\" = $3 AND \"args\" = $4\n        AND \"state\" = 'approved'\n    ORDER BY \"decided_at\"\n    LIMIT 1\n    FOR UPDATE SKIP LOCKED\n)\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bd60bc1274450fb3e28cb79795effd56ab14254549f413d4efe96d257ff743fa"
+}

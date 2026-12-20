@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Append the rows to session $1 as turn $2's, numbered on from its last\n-- message: the n-th row gets the session's highest `seq` plus n. The first\n-- `seq` written.\nWITH \"base\" AS (\n    SELECT coalesce(max(\"seq\"), 0) AS \"seq\"\n    FROM \"home_agent\".\"message\"\n    WHERE \"session_id\" = $1\n), \"inserted\" AS (\n    INSERT INTO \"home_agent\".\"message\" (\"id\", \"session_id\", \"seq\", \"turn_id\", \"kind\", \"content\", \"display\")\n    SELECT \"row\".\"id\", $1, \"base\".\"seq\" + \"row\".\"ordinality\", $2, \"row\".\"kind\", \"row\".\"content\", \"row\".\"display\"\n    FROM \"base\",\n        unnest($3::uuid[], $4::text[], $5::jsonb[], $6::jsonb[])\n            WITH ORDINALITY AS \"row\" (\"id\", \"kind\", \"content\", \"display\", \"ordinality\")\n    RETURNING \"seq\"\n)\nSELECT min(\"seq\") AS \"first\"\nFROM \"inserted\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "JsonbArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5bb2630750468f6576fa58846740fe03b93ca64dd84b31c200ccaa91e77b084e"
+}

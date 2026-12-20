@@ -1,0 +1,130 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Keep $5 as member $2's record $3/$4 at $7, replacing the one already\n-- there. A replaced record loses its embedding: it no longer matches the\n-- content.\nINSERT INTO \"home_agent\".\"memory\"\n    (\"id\", \"member_id\", \"kind\", \"key\", \"content\", \"pinned\", \"created_at\", \"updated_at\")\nVALUES ($1, $2, $3, $4, $5, $6, $7, $7)\nON CONFLICT (\"member_id\", \"kind\", \"key\") DO UPDATE\nSET \"content\" = EXCLUDED.\"content\",\n    \"pinned\" = EXCLUDED.\"pinned\",\n    \"updated_at\" = EXCLUDED.\"updated_at\",\n    \"embedding\" = NULL,\n    \"embedding_ref\" = NULL\nRETURNING \"id\", \"member_id\" AS \"member_id: MemberId\", \"kind\" AS \"kind: MemoryKind\", \"key\",\n    \"content\", \"pinned\", \"embedding_ref\", \"created_at\", \"updated_at\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "kind: MemoryKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "content",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "pinned",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "pinned"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "embedding_ref",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "embedding_ref"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "26c3a6c58ef797a2fb726f142bb7a9c71893218f96f3715f9c0c7aa801fa0028"
+}

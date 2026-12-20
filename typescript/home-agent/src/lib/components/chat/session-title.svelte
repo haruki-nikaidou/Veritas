@@ -1,0 +1,71 @@
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { IconCheck, IconX } from '@tabler/icons-svelte';
+	import SessionFields from '#lib/components/chat/session-fields.svelte';
+	import * as InputGroup from '#lib/components/ui/input-group/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { updateSession } from '#lib/sessions.remote.js';
+	import { toastForm } from '#lib/toast.svelte.js';
+	import type { SessionView } from '#lib/views.js';
+
+	/** The session's title, which a click turns into a field that renames it. */
+	let { session }: { session: SessionView } = $props();
+
+	const rename = updateSession.for('title');
+	let editing = $state(false);
+	let input = $state<HTMLInputElement | null>(null);
+
+	toastForm(
+		() => rename,
+		() => m.session_renamed()
+	);
+
+	async function edit() {
+		rename.fields.set({});
+		editing = true;
+		await tick();
+		input?.select();
+	}
+</script>
+
+{#if editing}
+	<form
+		{...rename.enhance(async ({ submit }) => {
+			if (await submit()) editing = false;
+		})}
+		class="min-w-0 flex-1"
+	>
+		<SessionFields fields={rename.fields} {session} keep="options" />
+		<InputGroup.Root class="h-8 max-w-md">
+			<InputGroup.Input
+				bind:ref={input}
+				{...rename.fields.title.as('text', session.title)}
+				aria-label={m.session_title()}
+				placeholder={m.nav_new_conversation()}
+				maxlength={120}
+				onkeydown={(event) => {
+					if (event.key === 'Escape') editing = false;
+				}}
+			/>
+			<InputGroup.Addon align="inline-end">
+				<InputGroup.Button size="icon-xs" type="submit" aria-label={m.save()} disabled={rename.pending > 0}>
+					<IconCheck />
+				</InputGroup.Button>
+				<InputGroup.Button size="icon-xs" aria-label={m.dialog_cancel()} onclick={() => (editing = false)}>
+					<IconX />
+				</InputGroup.Button>
+			</InputGroup.Addon>
+		</InputGroup.Root>
+	</form>
+{:else}
+	<Button
+		variant="ghost"
+		size="sm"
+		class="min-w-0 justify-start px-2 font-medium"
+		title={m.session_rename()}
+		onclick={edit}
+	>
+		<span class="truncate">{session.title || m.nav_new_conversation()}</span>
+	</Button>
+{/if}

@@ -21,6 +21,22 @@ export interface AgentSettings {
   maxTurns: number;
   /** 256 to 32 768 */
   maxOutputTokens: number;
+  /** unset: nothing is embedded */
+  embedding?: EmbeddingModel | undefined;
+}
+
+/** The model AI applications embed text with. */
+export interface EmbeddingModel {
+  /** an OpenAI or Gemini provider */
+  providerId: string;
+  /** the vendor's model ID, 1 to 256 characters */
+  model: string;
+  /** 1 to 8192; unset: the model's own */
+  dimensions?:
+    | number
+    | undefined;
+  /** micro-USD per million input tokens */
+  inputPrice: bigint;
 }
 
 export interface GetAgentSettingsRequest {
@@ -52,7 +68,7 @@ export interface DeleteMemoryBackendRequest {
 }
 
 function createBaseAgentSettings(): AgentSettings {
-  return { systemPrompt: "", defaultModelId: undefined, maxTurns: 0, maxOutputTokens: 0 };
+  return { systemPrompt: "", defaultModelId: undefined, maxTurns: 0, maxOutputTokens: 0, embedding: undefined };
 }
 
 export const AgentSettings: MessageFns<AgentSettings> = {
@@ -68,6 +84,9 @@ export const AgentSettings: MessageFns<AgentSettings> = {
     }
     if (message.maxOutputTokens !== 0) {
       writer.uint32(32).uint32(message.maxOutputTokens);
+    }
+    if (message.embedding !== undefined) {
+      EmbeddingModel.encode(message.embedding, writer.uint32(42).fork()).join();
     }
     return writer;
   },
@@ -111,6 +130,14 @@ export const AgentSettings: MessageFns<AgentSettings> = {
           message.maxOutputTokens = reader.uint32();
           continue;
         }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.embedding = EmbeddingModel.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -142,6 +169,7 @@ export const AgentSettings: MessageFns<AgentSettings> = {
         : isSet(object.max_output_tokens)
         ? globalThis.Number(object.max_output_tokens)
         : 0,
+      embedding: isSet(object.embedding) ? EmbeddingModel.fromJSON(object.embedding) : undefined,
     };
   },
 
@@ -159,6 +187,9 @@ export const AgentSettings: MessageFns<AgentSettings> = {
     if (message.maxOutputTokens !== 0) {
       obj.maxOutputTokens = Math.round(message.maxOutputTokens);
     }
+    if (message.embedding !== undefined) {
+      obj.embedding = EmbeddingModel.toJSON(message.embedding);
+    }
     return obj;
   },
 
@@ -171,6 +202,130 @@ export const AgentSettings: MessageFns<AgentSettings> = {
     message.defaultModelId = object.defaultModelId ?? undefined;
     message.maxTurns = object.maxTurns ?? 0;
     message.maxOutputTokens = object.maxOutputTokens ?? 0;
+    message.embedding = (object.embedding !== undefined && object.embedding !== null)
+      ? EmbeddingModel.fromPartial(object.embedding)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseEmbeddingModel(): EmbeddingModel {
+  return { providerId: "", model: "", dimensions: undefined, inputPrice: 0n };
+}
+
+export const EmbeddingModel: MessageFns<EmbeddingModel> = {
+  encode(message: EmbeddingModel, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.providerId !== "") {
+      writer.uint32(10).string(message.providerId);
+    }
+    if (message.model !== "") {
+      writer.uint32(18).string(message.model);
+    }
+    if (message.dimensions !== undefined) {
+      writer.uint32(24).uint32(message.dimensions);
+    }
+    if (message.inputPrice !== 0n) {
+      if (BigInt.asIntN(64, message.inputPrice) !== message.inputPrice) {
+        throw new globalThis.Error("value provided for field message.inputPrice of type int64 too large");
+      }
+      writer.uint32(32).int64(message.inputPrice);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EmbeddingModel {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEmbeddingModel();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.model = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.dimensions = reader.uint32();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.inputPrice = reader.int64() as bigint;
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EmbeddingModel {
+    return {
+      providerId: isSet(object.providerId)
+        ? globalThis.String(object.providerId)
+        : isSet(object.provider_id)
+        ? globalThis.String(object.provider_id)
+        : "",
+      model: isSet(object.model) ? globalThis.String(object.model) : "",
+      dimensions: isSet(object.dimensions) ? globalThis.Number(object.dimensions) : undefined,
+      inputPrice: isSet(object.inputPrice)
+        ? BigInt(object.inputPrice)
+        : isSet(object.input_price)
+        ? BigInt(object.input_price)
+        : 0n,
+    };
+  },
+
+  toJSON(message: EmbeddingModel): unknown {
+    const obj: any = {};
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    if (message.model !== "") {
+      obj.model = message.model;
+    }
+    if (message.dimensions !== undefined) {
+      obj.dimensions = Math.round(message.dimensions);
+    }
+    if (message.inputPrice !== 0n) {
+      obj.inputPrice = message.inputPrice.toString();
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<EmbeddingModel>): EmbeddingModel {
+    return EmbeddingModel.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<EmbeddingModel>): EmbeddingModel {
+    const message = createBaseEmbeddingModel();
+    message.providerId = object.providerId ?? "";
+    message.model = object.model ?? "";
+    message.dimensions = object.dimensions ?? undefined;
+    message.inputPrice = (object.inputPrice !== undefined && object.inputPrice !== null)
+      ? BigInt(object.inputPrice)
+      : 0n;
     return message;
   },
 };
@@ -545,7 +700,10 @@ export const SettingsServiceDefinition = {
       responseStream: false,
       options: {},
     },
-    /** `INVALID_ARGUMENT`: a value out of range or an unknown default model. */
+    /**
+     * `INVALID_ARGUMENT`: a value out of range, an unknown default model, or
+     * an embedding model whose provider is unknown or offers no embeddings.
+     */
     updateAgentSettings: {
       name: "UpdateAgentSettings",
       requestType: AgentSettings as typeof AgentSettings,
@@ -587,7 +745,10 @@ export interface SettingsServiceImplementation<CallContextExt = {}> {
     request: GetAgentSettingsRequest,
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<AgentSettings>>;
-  /** `INVALID_ARGUMENT`: a value out of range or an unknown default model. */
+  /**
+   * `INVALID_ARGUMENT`: a value out of range, an unknown default model, or
+   * an embedding model whose provider is unknown or offers no embeddings.
+   */
   updateAgentSettings(
     request: AgentSettings,
     context: CallContext & CallContextExt,
@@ -612,7 +773,10 @@ export interface SettingsServiceClient<CallOptionsExt = {}> {
     request: DeepPartial<GetAgentSettingsRequest>,
     options?: CallOptions & CallOptionsExt,
   ): Promise<AgentSettings>;
-  /** `INVALID_ARGUMENT`: a value out of range or an unknown default model. */
+  /**
+   * `INVALID_ARGUMENT`: a value out of range, an unknown default model, or
+   * an embedding model whose provider is unknown or offers no embeddings.
+   */
   updateAgentSettings(
     request: DeepPartial<AgentSettings>,
     options?: CallOptions & CallOptionsExt,

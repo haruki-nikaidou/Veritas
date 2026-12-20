@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconAdjustments, IconBook, IconCoin, IconServer2, type Icon } from '@tabler/icons-svelte';
+	import { IconAdjustments, IconCoin, IconServer2, type Icon } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { linkPath } from '#lib/link-path.js';
@@ -18,7 +18,6 @@
 		...(can(data.abilities, 'ai_agent.manage')
 			? [
 					{ href: resolve('/(admin)/admin/ai-agent/providers'), label: m.ai_nav_providers(), icon: IconServer2 },
-					{ href: resolve('/(admin)/admin/ai-agent/skills'), label: m.ai_nav_skills(), icon: IconBook },
 					{ href: resolve('/(admin)/admin/ai-agent/system'), label: m.ai_nav_system(), icon: IconAdjustments }
 				]
 			: [])

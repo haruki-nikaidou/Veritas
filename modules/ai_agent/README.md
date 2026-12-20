@@ -1,30 +1,30 @@
 # `ai_agent`
 
 Shared LLM access for AI applications: operator-held provider keys, a
-monthly USD budget per member, hourly usage records, and runs streamed
-through Redis. The chapter [`docs/ai-agent.md`](../../docs/ai-agent.md) says
+monthly USD budget per member, hourly usage records, metered runs and
+embeddings. The chapter [`docs/ai-agent.md`](../../docs/ai-agent.md) says
 how to run it; this is the crate's reference.
 
 It also holds the scaffolding applications build on: the system-prompt slots
-(`utils/preamble.rs`), skills, Hindsight memory, and the `run_script` tool,
-which runs [`automation_script`](../../lib/automation_script) over the
-modules' [`ai_toolset`](../../lib/ai_toolset) toolsets. No application
-ships: `AgentService`'s `RunAgent` is the entry point one calls, with its own
-`AgentProfile`.
+(`utils/preamble.rs`), Hindsight memory, and the `run_script` tool, which
+runs [`automation_script`](../../lib/automation_script) over the modules'
+[`ai_toolset`](../../lib/ai_toolset) toolsets and the application's own
+script objects. An application calls `StartRun` and drives the run it gets
+back; [`home_agent`](../home_agent) is the one that ships.
 
 Depends on `base`, `membership`, `rebac`, `type_safe_data`, `ai_toolset` and
 `automation_script`, and on no module that has a toolset: `app-server` hands
-it the `Toolsets`. Nothing depends on it but the binaries. Models are called
-through [Rig](https://rig.rs) 0.47, connected by catalog reference
-`vendor/model`.
+it the `Toolsets`. Applications depend on it; it names none of them. Models
+are called through [Rig](https://rig.rs) 0.47, connected by catalog
+reference `vendor/model`.
 
 ## Permissions
 
 | Permission | Gates |
 |---|---|
-| `ai_agent.use` | `RunAgent` |
+| `ai_agent.use` | `StartRun`, `UsableModels` |
 | `ai_agent.spend_control` | budgets, and reading other members' usage |
-| `ai_agent.manage` | providers, models, settings, skills, memory backend |
+| `ai_agent.manage` | providers, models, settings, memory backend |
 
 No built-in role holds them (`DEFAULT_ROLES = &[]`). `manage-tool ai-agent
 seed-role` (`RoleSeedService`) creates the organization custom role "Spend
@@ -35,7 +35,7 @@ queries (`entities/db/spend_role.rs`); rerunning converges.
 
 | Key | Fields (default) |
 |---|---|
-| `@ai_agent/agent` | `system_prompt` (`""`), `default_model` (none), `max_turns` (8), `max_output_tokens` (4096) |
+| `@ai_agent/agent` | `system_prompt` (`""`), `default_model` (none), `max_turns` (8), `max_output_tokens` (4096), `embedding` (none: `provider`, `model`, `dimensions`, `input_price` in micro-USD per million tokens) |
 | `@ai_agent/budget` | `default_monthly_micro_usd` (0) |
 
 ## What is stored
@@ -47,10 +47,10 @@ queries (`entities/db/spend_role.rs`); rerunning converges.
 | `ai_agent.member_budget` | a member's own monthly budget; none: the default |
 | `ai_agent.usage_hourly` | requests, tokens and cost (nano-USD) per member × hour × provider × model; never a zero row |
 | `ai_agent.usage_receipt` | call IDs already counted, kept 7 days |
-| `ai_agent.skill` | named instructions |
 | `ai_agent.memory_backend` | the Hindsight server, at most one row; none: memory off |
-| Redis `ai_agent_run` | a run's chunks (`StreamBuffer`, 10 min TTL after the last append) |
-| Redis `ai_agent_run_owner` | a run's member (1 h) |
+
+The module keeps no runs: the application that starts one keeps what it
+said.
 
 Usage rows keep the vendor and model names as text, so they outlive a
 deleted provider. Money is integers throughout: budgets in micro-USD, costs
@@ -61,22 +61,19 @@ in nano-USD.
 | Service | Operations | Rule |
 |---|---|---|
 | `ProviderService` | `ListVendors`, providers and models CRUD | `ai_agent.manage` |
-| `SettingsService` | agent settings, memory backend | `ai_agent.manage` |
-| `SkillService` | skills CRUD | `ai_agent.manage` |
-| | `SkillIndex`, `LoadSkill` | unguarded, for `AgentService` |
+| `SettingsService` | agent settings (an embedding model must be on a provider speaking OpenAI's or Gemini's API), memory backend | `ai_agent.manage` |
 | `SpendService` | `GetUsageSummary`, `ListHourlyUsage` (≤ 31 days) | the member itself, or `ai_agent.spend_control` |
 | | default budget, `ListMemberSpend` (500 rows), `SetMemberBudget`, `ClearMemberBudget` | `ai_agent.spend_control` |
 | | `Allowance` | unguarded, for `AgentService` |
 | `ModelGateway` | `ResolveModel` → a connected Rig model | unguarded |
 | `MemoryService` | `Recall`, `Retain` | unguarded |
-| `AgentService` | `RunAgent` | `ai_agent.use` |
-| | `SubscribeRun` | the run's own member |
+| `AgentService` | `StartRun`, `UsableModels` | `ai_agent.use` |
+| | `Complete` | unguarded, for applications' services |
+| `EmbeddingService` | `Embed` | unguarded, for applications' services |
 | `RoleSeedService` | `SeedSpendControlRole` | unguarded, `manage-tool` only |
 
 gRPC (`proto/ai_agent/api/`, api listener only): `ProviderService`,
-`SettingsService`, `SkillService`, `SpendService`, and `RunService`, whose
-one server-streaming `SubscribeRun` relays a run's chunks from an index. No
-RPC starts a run.
+`SettingsService` and `SpendService`. No RPC starts a run.
 
 Errors are the module's own (`error.rs`): budget used up
 (`RESOURCE_EXHAUSTED`), no usable model (`FAILED_PRECONDITION`), provider
@@ -85,39 +82,45 @@ connection refused (`UNAVAILABLE`), a taken name (`ALREADY_EXISTS`), and
 
 ## A run
 
-`RunAgent` resolves the model (the input's, else `default_model`), checks
-the allowance, builds the preamble — slots `Site` (the system prompt),
-`Application` (the profile's instructions), `Scripting` (the index of the
-script globals), `Skills` (the index) and `Memory` (a recall on the prompt),
-in that order, blank ones skipped — records the owner, and spawns the run on
-the current process. The task maps Rig's multi-turn stream to `RunChunk`s:
-text, reasoning, tool call, tool result, `TurnRetried` (drop the text since
-the last tool result), then `Completed` or `Failed` (`BudgetExhausted`,
-`Provider`, `MaxTurns`, `Internal`).
+`StartRun` resolves the model (the input's, else `default_model`), checks
+the allowance and builds the preamble — slots `Site` (the system prompt),
+`Application` (the application's instructions), `Scripting` (the index of
+the script globals) and `Context` (what the application adds: its skills,
+pinned records, a summary), in that order, blank ones skipped. It answers a
+`MeteredRun`, which makes progress only while its `next()` is awaited and is
+cancelled by dropping it. Each `RunEvent` is text, reasoning, a tool call, a
+tool result, `TurnRetried` (drop the text since the last tool result) or
+`Usage`, then exactly one `Finished` or `Failed` (`BudgetExhausted`,
+`Provider`, `MaxTurns`, `Internal`). Both carry the messages the run added
+after the prompt, so the application can store them; a run out of turns
+keeps what it did.
 
-After each model call with non-zero usage it prices the call
+After each model call with non-zero usage the run prices the call
 (`utils/cost.rs`: cached and cache-write tokens at their own rates, the rest
-of the input at the input rate), publishes `UsageRecorded`, and fails the
-run with `BudgetExhausted` once spent-at-start plus the run's total reaches
-the budget. The allowance is read from PostgreSQL, so a concurrent run's
-cost is seen only once recorded. A completed run with memory retains the
-exchange as the document named by the run ID.
+of the input at the input rate), publishes `UsageRecorded`, and fails with
+`BudgetExhausted` once spent-at-start plus the run's total reaches the
+budget. The allowance is read from PostgreSQL, so a concurrent run's cost is
+seen only once recorded. `Complete` is one metered model call without
+tools, for work such as summaries; `Embed` embeds up to 16 texts with the
+configured model on the member's budget, or answers `None` without one.
 
-Tools: `run_script` (one `ScriptSession` per run, started on first use;
-a timeout drops it, so the next call starts clean) and `load_skill`.
+Tools: `run_script` only (one `ScriptSession` per run, started on first
+use; a timeout drops it, so the next call starts clean).
 
-A script's globals are the toolsets `AgentService` was given
-(`services/tools.rs`, `globals`): `app-server` passes `directory`,
-`permissions`, `applications` and `torrents`. When the run starts, each
-toolset's permission gate is asked what the caller may use; a global has
-only those operations as methods, and a toolset with none is no global, so
-the `Scripting` slot never describes what the caller would be refused. A
-method takes the script's first argument and runs the operation as the run's
-caller, which proves the same rule as the matching MCP tool or gRPC handler.
-The gate is asked once per run: a permission granted meanwhile shows in the
-next run, and one revoked meanwhile is refused by the operation.
+A script's globals are the toolsets named in `StartRun.toolsets`
+(`services/tools.rs`, `globals`), then the application's own `hosts`.
+When the run starts, each toolset's permission gate is asked what the
+caller may use; a global has only those operations as methods, and a
+toolset with none is no global, so the `Scripting` slot never describes what
+the caller would be refused. A method takes the script's first argument and
+runs the operation as the run's caller, which proves the same rule as the
+matching MCP tool or gRPC handler. Before it runs, the application's
+`OpGate`, when it gave one, may refuse the call with a message the script
+sees thrown (the home agent asks the member before a `Destroy`). The
+permission gate is asked once per run: a permission granted meanwhile shows
+in the next run, and one revoked meanwhile is refused by the operation.
 
-The `Scripting` slot is an index, like the `Skills` slot: one line per
+The `Scripting` slot is an index: one line per
 global with its description and its calls (`add(args)`, `list()`). What an
 operation does and the schema of its argument are not in the prompt; the
 agent evaluates `describe("torrents")` or `describe("torrents.add")` in a
@@ -144,13 +147,15 @@ once. A member deleted meanwhile drops the event. The cron job
 Hindsight's HTTP API: retain to `banks/<prefix>-<member>/memories`
 (asynchronous), recall from `…/memories/recall` (a never-written bank's 404
 is an empty recall); 10 s per request, `Authorization: Bearer` only when a
-key is stored. Recall failures are logged and the run goes on.
+key is stored. `Recall` and `Retain` are unguarded; the application decides
+what to recall and retain, and logs a recall that fails.
 
 ## Tests
 
 | File | Needs | Checks |
 |---|---|---|
-| unit tests | nothing | costs, periods, preamble order, event folding, call de-duplication, chunk and usage mapping, bank IDs, script globals following the permission gate |
+| unit tests | nothing | costs, periods, preamble order, event folding, call de-duplication, event and usage mapping, bank IDs, script globals following the permission gate and the op gate |
 | `tests/usage.rs` | PostgreSQL | a call counted once, hour rows summed, providers kept apart, no zero rows, month sums, member spend listing |
-| `tests/run.rs` | PostgreSQL, Redis, Iggy | streaming to completion, refusal and stop on budget, a script reaching a toolset, another member refused, with Rig's mock model |
+| `tests/run.rs` | PostgreSQL, Redis, Iggy | streaming to `Finished`, refusal and stop on budget, a script reaching a host object, a toolset left out not reached, a run out of turns keeping its messages, `Complete`, with Rig's mock model |
+| `tests/settings.rs` | PostgreSQL, Redis | an embedding model refused on a provider that does not embed and accepted on one that does |
 | `tests/seed.rs` | PostgreSQL | seeding twice creates one role |

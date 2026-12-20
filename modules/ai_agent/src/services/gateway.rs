@@ -1,7 +1,7 @@
 //! `ModelGateway`: a model of the configured providers, connected through
 //! rig with the provider's own key.
 
-use crate::entities::db::model::FindModel;
+use crate::entities::db::model::{FindModel, ListModels};
 use crate::entities::db::provider::FindProvider;
 use crate::error::Error;
 use crate::services::provider_api_key;
@@ -104,5 +104,28 @@ impl Processor<ResolveModel> for ModelGateway {
             model: model.model,
             handle,
         })
+    }
+}
+
+/// The enabled models, `(id, display name)` by display name. A fixed
+/// gateway has none.
+pub struct EnabledModels;
+
+impl Processor<EnabledModels> for ModelGateway {
+    type Output = Vec<(Uuid, String)>;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, _: EnabledModels) -> Result<Vec<(Uuid, String)>, Error> {
+        let Source::Database { db, .. } = &self.source else {
+            return Ok(Vec::new());
+        };
+        Ok(db
+            .process(ListModels)
+            .await?
+            .into_iter()
+            .filter(|model| model.enabled)
+            .map(|model| (model.id, model.display_name))
+            .collect())
     }
 }

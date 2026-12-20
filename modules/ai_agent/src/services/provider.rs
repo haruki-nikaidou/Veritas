@@ -486,6 +486,21 @@ impl ProviderService {
     }
 }
 
+/// The rig configuration of `provider` with `api_key`, at its base URL when
+/// it has one; `None` when rig can't connect to its vendor.
+pub(crate) fn provider_config(
+    provider: &ProviderEntity,
+    api_key: String,
+) -> Option<ProviderConfig> {
+    let config = Vendor::catalog(&provider.vendor)
+        .filter(Vendor::is_registered)?
+        .config(api_key)?;
+    Some(match &provider.base_url {
+        Some(url) => config.with_base_url(url),
+        None => config,
+    })
+}
+
 /// Every model `vendor` lists at `base_url` (`None`: its own API) to the
 /// holder of `api_key`, within [`LIST_MODELS_TIMEOUT`].
 async fn list_models(

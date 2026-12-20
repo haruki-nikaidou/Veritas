@@ -1,0 +1,152 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"home_agent\".\"session\" (\"id\", \"member_id\", \"model_id\", \"toolsets\", \"internet\")\n               VALUES ($1, $2, $3, $4, $5)\n               RETURNING \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: SessionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "model_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "model_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "toolsets",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "toolsets"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "internet",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "internet"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "summary",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "summary"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "summary_through_seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "summary_through_seq"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "context_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "context_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "TextArray",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e6057b0e4f3d46c91043e57ffce7cc0fd9d3508db122197f71366cb39e0eae8b"
+}

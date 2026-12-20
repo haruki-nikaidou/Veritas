@@ -10,13 +10,11 @@ pub enum Slot {
     Application,
     /// The objects the `run_script` tool reaches.
     Scripting,
-    /// The skills the `load_skill` tool loads.
-    Skills,
-    /// What memory recalls about the member.
-    Memory,
+    /// What the application adds after the scripting reference.
+    Context,
 }
 
-const SLOTS: usize = 5;
+const SLOTS: usize = 4;
 
 /// A system prompt being built.
 #[derive(Debug, Clone, Default)]
@@ -51,18 +49,18 @@ mod tests {
     #[test]
     fn slots_render_in_a_fixed_order() {
         let mut preamble = Preamble::default();
-        preamble.set(Slot::Memory, "memory");
+        preamble.set(Slot::Context, "context");
         preamble.set(Slot::Site, " site\n");
         preamble.set(Slot::Application, "application");
-        assert_eq!(preamble.render(), "site\n\napplication\n\nmemory");
+        assert_eq!(preamble.render(), "site\n\napplication\n\ncontext");
     }
 
     #[test]
     fn blank_slots_leave_no_gap() {
         let mut preamble = Preamble::default();
         preamble.set(Slot::Site, "  \n ");
-        preamble.set(Slot::Skills, "skills");
-        assert_eq!(preamble.render(), "skills");
+        preamble.set(Slot::Context, "context");
+        assert_eq!(preamble.render(), "context");
         assert_eq!(Preamble::default().render(), "");
     }
 }

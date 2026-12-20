@@ -9,15 +9,14 @@
 //! - each member's budget and its hourly usage by provider and model
 //!   ([`services::spend`]), counted from [`events::usage`] off the request
 //!   path ([`hooks::usage`]);
-//! - what every agent is given: the operator's system prompt, skills, the
-//!   JavaScript tool over the modules' AI toolsets ([`services::tools`]) and
-//!   a Hindsight memory ([`services::memory`]);
-//! - the runs themselves ([`services::run`]), whose output streams through
-//!   Redis to `RunService.SubscribeRun`.
+//! - what every agent is given: the operator's system prompt and the
+//!   JavaScript tool over the modules' AI toolsets ([`services::tools`]),
+//!   and a Hindsight memory an application may use ([`services::memory`]);
+//! - the runs themselves ([`services::run`]), which the application that
+//!   starts one drives and keeps.
 //!
-//! No AI application ships yet: an application is a caller of
-//! [`services::run::RunAgent`] with its own
-//! [`AgentProfile`](services::run::AgentProfile).
+//! An AI application is a module of its own that calls
+//! [`services::run::StartRun`]; `home_agent` is one.
 
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]

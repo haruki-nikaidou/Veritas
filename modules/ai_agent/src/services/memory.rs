@@ -103,8 +103,8 @@ struct RecalledMemory {
 }
 
 /// The memories about `member` that bear on `query`, most relevant first.
-/// Unguarded: for [`AgentService`](crate::services::run::AgentService)
-/// only.
+/// Unguarded: for AI applications' services, on behalf of a member they
+/// already checked.
 pub struct Recall {
     pub member: MemberId,
     pub query: String,
@@ -147,6 +147,19 @@ impl Processor<Recall> for MemoryService {
     }
 }
 
+/// Whether a memory backend is configured.
+pub struct Configured;
+
+impl Processor<Configured> for MemoryService {
+    type Output = bool;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, _: Configured) -> Result<bool, Error> {
+        Ok(self.db.process(FindMemoryBackend).await?.is_some())
+    }
+}
+
 #[derive(Serialize)]
 struct RetainRequest<'a> {
     items: [RetainItem<'a>; 1],
@@ -163,8 +176,8 @@ struct RetainItem<'a> {
 
 /// Keep `content` about `member`, as document `document_id` (keeping it
 /// again replaces it). Hindsight extracts the memories after answering.
-/// Unguarded: for [`AgentService`](crate::services::run::AgentService)
-/// only.
+/// Unguarded: for AI applications' services, on behalf of a member they
+/// already checked.
 pub struct Retain {
     pub member: MemberId,
     pub content: String,

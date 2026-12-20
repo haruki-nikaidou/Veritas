@@ -21,7 +21,6 @@ kanau = { workspace = true }
 
 # Persistence
 sqlx = { workspace = true }
-redis = { workspace = true }
 
 # gRPC / transport
 tonic = { workspace = true }
@@ -44,7 +43,6 @@ rig = { workspace = true }
 # Runtime
 tokio = { workspace = true }
 tokio-stream = { workspace = true }
-tokio-util = { workspace = true }
 
 # Errors
 thiserror = { workspace = true }
@@ -55,5 +53,6 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 auth = { path = "../auth" }
+redis = { workspace = true }
 rig = { workspace = true, features = ["test-utils"] }
 tokio = { workspace = true }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"home_agent\".\"memory\"\n               WHERE \"member_id\" = $1 AND \"kind\" = $2 AND \"key\" = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48685cb154de6f6281e7f978d85a39f1c744ed45d6871e89d1bd73bf51f95f08"
+}

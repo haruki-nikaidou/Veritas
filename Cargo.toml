@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "bin/app-server",
     "bin/manage-tool",
+    "lib/agent_fs",
     "lib/ai_toolset",
     "lib/app_protobuf",
     "lib/automation_script",
@@ -14,6 +15,7 @@ members = [
     "modules/auth",
     "modules/base",
     "modules/connection",
+    "modules/home_agent",
     "modules/mailer",
     "modules/membership",
     "modules/notification",
@@ -174,6 +176,8 @@ askama = "0.16"
 rig = { version = "0.47", default-features = false, features = ["agent", "derive", "reqwest", "rustls"] }
 # The JavaScript engine `automation_script` runs agent scripts in.
 boa_engine = { version = "0.22", default-features = false }
+# HTML to Markdown, for the pages the home agent fetches.
+htmd = "0.8"
 
 [profile.dev.package.sqlx-macros]
 opt-level = 3

@@ -78,9 +78,8 @@ Lists stream in after the rest of the page, behind a skeleton
   rejects cross-site form submissions, and the session cookie is
   `SameSite=Lax`.
 - **Content security policy:** `csp` in `vite.config.ts`. Scripts only from
-  the app's origin, plus SvelteKit's bootstrap script by nonce, and
-  WebAssembly (`'wasm-unsafe-eval'`, for the Markdown editor's highlighter,
-  not `eval`); `frame-ancestors 'none'`.
+  the app's origin, plus SvelteKit's bootstrap script by nonce;
+  `frame-ancestors 'none'`.
 - **Other headers:** `handleSecurityHeaders` in `src/hooks.server.ts`.
 
 ## Developing

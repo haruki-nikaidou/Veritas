@@ -1,7 +1,8 @@
 # Deployment
 
-A deployment runs three programs against PostgreSQL, Redis, Apache Iggy and
-Meilisearch:
+A deployment runs three programs against PostgreSQL (with the
+[pgvector](https://github.com/pgvector/pgvector) extension installed),
+Redis, Apache Iggy and Meilisearch:
 
 | Program | Does | Reference |
 |---|---|---|
@@ -11,7 +12,8 @@ Meilisearch:
 
 The [torrent manager](torrent-manager.md) adds two more, a second web app
 and the agent beside qBittorrent; its chapter has their setup.
-[Bookkeeping](bookkeeping.md) adds a third web app.
+[Bookkeeping](bookkeeping.md) adds a third web app, and the
+[home agent](home-agent.md) a fourth.
 
 ## On every deploy
 
@@ -64,8 +66,10 @@ The flake at the repository root builds the programs from source:
 | `app-server` | `bin/app-server` and `bin/manage-tool` |
 | `dashboard` | `bin/veritas-dashboard`, which runs the built dashboard on Bun |
 | `torrent-manager` | `bin/veritas-torrent-manager`, which runs the built torrent manager on Bun |
+| `bookkeeping` | `bin/veritas-bookkeeping`, which runs the built Bookkeeping on Bun |
+| `home-agent` | `bin/veritas-home-agent`, which runs the built home agent on Bun |
 | `torrent-agent` | `bin/torrent-agent`, for the machine qBittorrent runs on |
-| `default` | the first three |
+| `default` | every package but `torrent-agent` |
 
 ```sh
 nix build github:haruki-nikaidou/Veritas#app-server

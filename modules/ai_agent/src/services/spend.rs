@@ -343,7 +343,8 @@ pub struct AllowanceView {
 }
 
 /// `member`'s allowance this month. Unguarded: for
-/// [`AgentService`](crate::services::run::AgentService) only.
+/// [`AgentService`](crate::services::run::AgentService) and AI
+/// applications' services, on behalf of a member they already checked.
 pub struct Allowance {
     pub member: MemberId,
 }

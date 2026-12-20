@@ -1,0 +1,99 @@
+/**
+ * What the pages show of sessions, messages and approvals: plain objects the
+ * remote functions return and the chat updates as a turn streams.
+ */
+import { m } from '#lib/paraglide/messages.js';
+
+/** Why a turn failed (`TurnFailure`, without its prefix, in lower case). */
+export type FailureReason = 'budget_exhausted' | 'no_model' | 'provider' | 'max_turns' | 'internal';
+
+const REASONS: readonly FailureReason[] = ['budget_exhausted', 'no_model', 'provider', 'max_turns', 'internal'];
+
+/** A `TurnFailure` as its JSON name (`TURN_FAILURE_PROVIDER`); an unknown one is internal. */
+export function failureOf(name: string): FailureReason {
+	const reason = name.replace(/^TURN_FAILURE_/, '').toLowerCase();
+	return REASONS.find((known) => known === reason) ?? 'internal';
+}
+
+/** The sentence a failed turn's notice shows. */
+export function failureMessage(reason: FailureReason): string {
+	switch (reason) {
+		case 'budget_exhausted':
+			return m.failure_budget_exhausted();
+		case 'no_model':
+			return m.failure_no_model();
+		case 'provider':
+			return m.failure_provider();
+		case 'max_turns':
+			return m.failure_max_turns();
+		case 'internal':
+			return m.failure_internal();
+	}
+}
+
+/** A session as the sidebar and the chat's header show it. */
+export interface SessionView {
+	id: string;
+	/** Empty until the first message names it. */
+	title: string;
+	/** `null`: the default model. */
+	modelId: string | null;
+	toolsets: string[];
+	internet: boolean;
+	contextTokens: number;
+	/** The last message summarized; 0: nothing summarized yet. */
+	summaryThroughSeq: number;
+}
+
+/** What a tool call returned. */
+export interface ToolResultView {
+	output: string;
+	isError: boolean;
+}
+
+/** One part of the agent's message. */
+export type PartView =
+	| { kind: 'text'; text: string }
+	| { kind: 'reasoning'; text: string }
+	| { kind: 'tool'; callId: string; name: string; argumentsJson: string; result: ToolResultView | null };
+
+/** One message of a session. */
+export type MessageView =
+	| { kind: 'user'; id: string; seq: number; text: string; attachments: string[]; internal: boolean }
+	| { kind: 'assistant'; id: string; seq: number; parts: PartView[] }
+	| { kind: 'notice'; id: string; seq: number; failed: FailureReason | null };
+
+/** A destructive operation the agent asked the member to allow. */
+export interface ApprovalView {
+	id: string;
+	toolset: string;
+	op: string;
+	argsJson: string;
+}
+
+/** A session with its newest messages, as the chat page loads it. */
+export interface SessionDetailView {
+	session: SessionView;
+	messages: MessageView[];
+	pending: ApprovalView[];
+	/** Set while the agent is answering. */
+	liveTurnId: string | null;
+}
+
+/** A file the agent may reach. */
+export interface FileView {
+	path: string;
+	size: number;
+}
+
+/** A token count as a short figure: `850`, `12.3k`. */
+export function formatTokens(value: number): string {
+	return value < 1000 ? String(value) : `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+}
+
+/** A byte count in the reader's units. */
+export function formatBytes(value: number): string {
+	if (value < 1024) return m.bytes({ count: value });
+	if (value < 1024 * 1024) return m.kibibytes({ count: (value / 1024).toFixed(1) });
+	return m.mebibytes({ count: (value / (1024 * 1024)).toFixed(1) });
+}

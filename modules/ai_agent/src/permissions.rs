@@ -42,5 +42,5 @@ permission!(
 permission!(
     ManageAi,
     "ai_agent.manage",
-    "Manage AI providers, models and prices, the system prompt, skills and the memory backend."
+    "Manage AI providers, models and prices, the system prompt, the embedding model and the memory backend."
 );

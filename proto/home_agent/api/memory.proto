@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package app.home_agent.api;
+
+import "google/protobuf/timestamp.proto";
+
+// What the member's agent keeps about them: short records, one per kind and
+// key. Every call needs `ai_agent.use` and reaches only the caller's own
+// records.
+service MemoryService {
+  // Every record, or those of `kind`, newest first.
+  rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
+  // Replaces the record of the same kind and key. `INVALID_ARGUMENT`: an
+  // unspecified kind, a key not 1 to 120 characters, content not 1 to 2000
+  // characters, or a new record past 2000.
+  rpc SaveMemory(SaveMemoryRequest) returns (Memory);
+  rpc DeleteMemory(DeleteMemoryRequest) returns (DeleteMemoryResponse);
+}
+
+enum MemoryKind {
+  MEMORY_KIND_UNSPECIFIED = 0;
+  MEMORY_KIND_PROFILE = 1; // who the member and the people around them are
+  MEMORY_KIND_PREFERENCE = 2; // how the member likes things done
+  MEMORY_KIND_FACT = 3; // how the homelab and household are set up
+  MEMORY_KIND_NOTE = 4; // anything else
+}
+
+message Memory {
+  string id = 1;
+  MemoryKind kind = 2;
+  string key = 3;
+  string content = 4;
+  bool pinned = 5; // shown to the agent in every session
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ListMemoriesRequest {
+  MemoryKind kind = 1; // unspecified: every kind
+}
+
+message ListMemoriesResponse {
+  repeated Memory memories = 1;
+}
+
+message SaveMemoryRequest {
+  MemoryKind kind = 1;
+  string key = 2;
+  string content = 3;
+  bool pinned = 4;
+}
+
+message DeleteMemoryRequest {
+  string id = 1;
+}
+
+message DeleteMemoryResponse {
+  bool deleted = 1; // false: there was no such record
+}

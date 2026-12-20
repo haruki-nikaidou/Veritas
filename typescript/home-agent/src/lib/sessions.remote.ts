@@ -1,0 +1,98 @@
+import { error, redirect } from '@sveltejs/kit';
+import { command, form, getRequestEvent, query } from '$app/server';
+import { SessionServiceDefinition } from 'app-protobuf/home_agent/api/session';
+import { TurnServiceDefinition } from 'app-protobuf/home_agent/api/turn';
+import { m } from '#lib/paraglide/messages.js';
+import { attempt, required } from '#lib/server/calls.js';
+import { checked, field, optional, values } from '#lib/server/form.js';
+import { approvalView, messageView, sessionView } from '#lib/server/views.js';
+import type { SessionDetailView } from '#lib/views.js';
+
+const sessionService = () => getRequestEvent().locals.grpc.api(SessionServiceDefinition);
+const turnService = () => getRequestEvent().locals.grpc.api(TurnServiceDefinition);
+
+/** The models, toolsets and search a session may use. */
+export const options = query(async () => {
+	const listed = await required(sessionService().getOptions({}));
+	return {
+		models: listed.models.map(({ id, displayName }) => ({ id, name: displayName })),
+		defaultModelId: listed.defaultModelId ?? null,
+		toolsets: listed.toolsets.map(({ namespace, description, defaultOn }) => ({ namespace, description, defaultOn })),
+		search: listed.search
+	};
+});
+
+/** The member's sessions, most recently updated first. */
+export const sessions = query(async () => {
+	const listed = await required(sessionService().listSessions({}));
+	return listed.sessions.map(sessionView);
+});
+
+/** Session `id` with its newest messages, its pending approvals and the turn in progress. */
+export const session = query('unchecked', async (id: string): Promise<SessionDetailView> => {
+	if (typeof id !== 'string') error(400, m.error_invalid());
+	const detail = await required(sessionService().getSession({ id }));
+	if (detail.session === undefined) error(404, m.error_not_found());
+	return {
+		session: sessionView(detail.session),
+		messages: detail.messages.map(messageView).filter((message) => message !== null),
+		pending: detail.pendingApprovals.map(approvalView),
+		liveTurnId: detail.liveTurnId ?? null
+	};
+});
+
+/** Replace the title, model, toolsets and internet access of session `session`. */
+export const updateSession = form(
+	'unchecked',
+	async (data: { session: string; title: string; model: string; toolsets: string[]; internet: boolean }) => {
+		await attempt(() =>
+			sessionService().updateSession({
+				id: field(data, 'session'),
+				title: field(data, 'title').trim(),
+				modelId: optional(data, 'model'),
+				toolsets: values(data, 'toolsets'),
+				internet: checked(data, 'internet')
+			})
+		);
+		return { done: 'session_updated' as const };
+	}
+);
+
+/** Delete session `session` with its messages and files, then start a new one. */
+export const deleteSession = form('unchecked', async (data: { session: string }) => {
+	await attempt(() => sessionService().deleteSession({ id: field(data, 'session') }));
+	redirect(303, '/');
+});
+
+/**
+ * Start a session with the member's first message. A session whose first
+ * message is refused is deleted again, so no empty session stays behind.
+ */
+export const startSession = command(
+	'unchecked',
+	async (input: { text: string; modelId: string | null; toolsets: string[]; internet: boolean }) => {
+		const { text, modelId, toolsets, internet } = input;
+		if (
+			typeof text !== 'string' ||
+			(modelId !== null && typeof modelId !== 'string') ||
+			!Array.isArray(toolsets) ||
+			!toolsets.every((namespace) => typeof namespace === 'string') ||
+			typeof internet !== 'boolean'
+		) {
+			error(400, m.error_invalid());
+		}
+		const created = await required(
+			sessionService().createSession({ modelId: modelId ?? undefined, toolsets, internet })
+		);
+		try {
+			await required(turnService().sendMessage({ sessionId: created.id, text, attachments: [] }));
+		} catch (e) {
+			await sessionService()
+				.deleteSession({ id: created.id })
+				.catch(() => undefined);
+			throw e;
+		}
+		void sessions().refresh();
+		return { id: created.id };
+	}
+);

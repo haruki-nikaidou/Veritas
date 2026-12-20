@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"home_agent\".\"session\" SET \"context_tokens\" = $2, \"updated_at\" = $3\n               WHERE \"id\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9418c3401c6f80e7119618f4e33fbd2ba8c1dae75c1188b17d10a8b8c1c89d86"
+}

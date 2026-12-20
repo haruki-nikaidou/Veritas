@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"home_agent\".\"search_backend\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "da26e11de97a89f5a3aaed7e1155ef4c1b4294e2ddaa377647b2a12f4ded52c9"
+}

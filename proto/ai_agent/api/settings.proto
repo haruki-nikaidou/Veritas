@@ -6,7 +6,8 @@ package app.ai_agent.api;
 // Every call needs `ai_agent.manage`.
 service SettingsService {
   rpc GetAgentSettings(GetAgentSettingsRequest) returns (AgentSettings);
-  // `INVALID_ARGUMENT`: a value out of range or an unknown default model.
+  // `INVALID_ARGUMENT`: a value out of range, an unknown default model, or
+  // an embedding model whose provider is unknown or offers no embeddings.
   rpc UpdateAgentSettings(AgentSettings) returns (AgentSettings);
   rpc GetMemoryBackend(GetMemoryBackendRequest) returns (MemoryBackend);
   rpc SetMemoryBackend(SetMemoryBackendRequest) returns (MemoryBackend);
@@ -19,6 +20,15 @@ message AgentSettings {
   optional string default_model_id = 2; // unset: no model, runs fail
   uint32 max_turns = 3; // 1 to 32
   uint32 max_output_tokens = 4; // 256 to 32 768
+  optional EmbeddingModel embedding = 5; // unset: nothing is embedded
+}
+
+// The model AI applications embed text with.
+message EmbeddingModel {
+  string provider_id = 1; // an OpenAI or Gemini provider
+  string model = 2; // the vendor's model ID, 1 to 256 characters
+  optional uint32 dimensions = 3; // 1 to 8192; unset: the model's own
+  int64 input_price = 4; // micro-USD per million input tokens
 }
 
 message GetAgentSettingsRequest {}

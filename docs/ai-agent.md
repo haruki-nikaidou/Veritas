@@ -4,21 +4,19 @@ Shared access to large language models for the members you choose: the
 operator holds the providers' API keys, each member spends from a monthly
 budget in US dollars, and every model call is counted per member, hour,
 provider and model. It also provides what AI applications build on: a system
-prompt, skills, a memory per member and a JavaScript tool over Veritas's own
-API.
+prompt, a JavaScript tool over Veritas's own API, embeddings, and a memory
+per member.
 
-No AI application ships yet. An application starts a run on the server and
-its member follows the answer as it streams; until one exists, this chapter
-covers the setup, the budgets and the dashboard pages.
+The [home agent](home-agent.md) is the AI application that ships with
+Veritas. This chapter covers the setup, the budgets and the dashboard pages
+every AI application shares.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    App[AI application] -- starts a run --> A[app-server]
+    App[AI application] -- starts and drives a run --> A[app-server]
     A -- API key --> L[LLM provider]
-    A -- answer, chunk by chunk --> R[(Redis)]
-    R -- gRPC SubscribeRun --> C[Member's client]
     A -- usage events --> I[(Iggy)] --> P[(PostgreSQL)]
     A -. optional .-> H[Hindsight]
 ```
@@ -27,14 +25,8 @@ flowchart LR
   budget left this month; after each model call it prices the call and stops
   the run once the budget is used up. One call can therefore go over the
   budget by its own cost.
-- The answer is written to Redis as it arrives, and a client reads it with
-  `app.ai_agent.api.RunService/SubscribeRun` on the gRPC `api` listener,
-  from the start or from any index it already has (to resume after a
-  dropped connection). Only the member who started the run can read it, for
-  an hour; after that the run answers `NOT_FOUND`.
-- A run executes in the `app-server` process that started it and is not
-  resumed after a restart: its readers stop receiving anything, and the
-  stream expires ten minutes after its last chunk.
+- The application that starts a run drives it and keeps what it said: the
+  home agent streams it to the member and stores the conversation.
 - Usage goes through the Iggy topic `ai_agent_usage` to PostgreSQL. A run
   started moments after another may not see the first one's cost yet.
 
@@ -47,7 +39,7 @@ everything.
 |---|---|
 | `ai_agent.use` | Use AI applications, within their monthly budget, and see their own usage on Home. |
 | `ai_agent.spend_control` | Set the default budget and each member's own budget, and read every member's usage. |
-| `ai_agent.manage` | Manage providers, models and their prices, the system prompt, skills and the memory backend. |
+| `ai_agent.manage` | Manage providers, models and their prices, the system prompt, the embedding model and the memory backend, and the home agent's web search backend. |
 
 To hand budgets to someone without root, create the role "Spend control"
 (holding `ai_agent.spend_control`) once, after `permissions sync`:
@@ -92,8 +84,8 @@ API keys are never shown again once saved; leave the field empty when
 editing to keep the stored one.
 
 The AI Agent page has a tab for each of its pages: **Spend** (needs
-`ai_agent.spend_control`), and **Providers**, **Skills** and **System**
-(need `ai_agent.manage`); it shows those the member may open.
+`ai_agent.spend_control`), and **Providers** and **System** (need
+`ai_agent.manage`); it shows those the member may open.
 
 ## Budgets
 
@@ -116,19 +108,26 @@ Set on the **System** page:
 | Default model | none | The model a run uses when the application names none. Without one, runs fail with "no AI model is configured". |
 | Max turns | 8 | Model calls a run may make, tool calls included; 1 to 32. |
 | Max output tokens | 4096 | Per model call; 256 to 32 768. |
+| Embedding model | none | See [Embeddings](#embeddings). |
 
 They are stored as `@ai_agent/agent`, and the default budget as
 `@ai_agent/budget`, so `manage-tool config get` and `config set` reach them
 too.
 
-## Skills
+## Embeddings
 
-A skill is a named set of instructions (a lowercase name with hyphens, such
-as `weekly-report`, a description and a body) that the agent can load when a
-task calls for it. An application that uses skills shows the agent each
-enabled skill's name and description; the agent loads the body itself.
-Skills are listed on the **Skills** page; each is written on a page of its
-own, its body in a Markdown editor with a preview.
+An application that keeps records can find them by meaning with an
+embedding model. Under *Embedding model* on the **System** page, pick a
+provider that speaks OpenAI's or Gemini's API (OpenAI, Gemini, or an
+OpenAI-compatible server such as Ollama; Anthropic offers no embedding
+models), the vendor's model ID (`text-embedding-3-small`), optionally the
+dimensions to ask for, and the price in USD per million input tokens.
+Embedding calls are counted against the member's budget like model calls.
+Without an embedding model, records are found by keyword only.
+
+Changing the model or its dimensions leaves earlier embeddings in place;
+they are no longer compared with the new ones, so a record is found by
+meaning again once it is saved again.
 
 ## Memory
 
@@ -163,10 +162,12 @@ carries on every model call stays short however much Veritas offers. A
 lookup is a script of its own and counts as one of the run's turns: raise
 *Max turns* if runs that touch several areas end before they finish.
 
-Scripts have no file, network or process access. Each script is bounded in
-loop iterations, recursion depth, calls (64, each up to 15 s), running time
-(60 s) and the size of its code and result; variables a script sets stay for
-the rest of the run.
+Scripts reach nothing but the objects they are given: no file, network or
+process access of their own. An application may give them more objects of
+its own (the home agent adds files, skills, memory and the web). Each
+script is bounded in loop iterations, recursion depth, calls (64, each up to
+15 s), running time (60 s) and the size of its code and result; variables a
+script sets stay for the rest of the run.
 
 ## Home
 

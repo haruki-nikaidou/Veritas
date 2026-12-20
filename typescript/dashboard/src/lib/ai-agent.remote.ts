@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { form, getRequestEvent, query } from '$app/server';
 import { ProviderServiceDefinition } from 'app-protobuf/ai_agent/api/provider';
 import { SettingsServiceDefinition } from 'app-protobuf/ai_agent/api/settings';
-import { usdInputToMicro } from '#lib/money.js';
+import { microToUsdInput, usdInputToMicro } from '#lib/money.js';
 import { attempt, refusedForm, required } from '#lib/server/admin.js';
 import { checked, field, optional, refuse } from '#lib/server/form.js';
 
@@ -182,15 +182,29 @@ export const deleteMemoryBackend = form('unchecked', async () => {
 	return { done: 'memory_deleted' as const };
 });
 
-/** The agent's settings. */
+/** The agent's settings; the embedding model's price is in USD per million tokens, as its form takes it. */
 export const agentSettings = query(async () => {
 	const agent = await required(settings().getAgentSettings({}));
 	return {
 		systemPrompt: agent.systemPrompt,
 		defaultModelId: agent.defaultModelId ?? null,
 		maxTurns: agent.maxTurns,
-		maxOutputTokens: agent.maxOutputTokens
+		maxOutputTokens: agent.maxOutputTokens,
+		embedding: agent.embedding
+			? {
+					providerId: agent.embedding.providerId,
+					model: agent.embedding.model,
+					dimensions: agent.embedding.dimensions ?? null,
+					price: microToUsdInput(agent.embedding.inputPrice)
+				}
+			: null
 	};
+});
+
+/** The providers an embedding model may come from, by ID and vendor. */
+export const embeddingProviders = query(async () => {
+	const { providers: list } = await required(providers().listProviders({}));
+	return list.map((provider) => ({ id: provider.id, vendor: provider.vendor }));
 });
 
 /** The models a run may default to: the enabled ones, and the current default `defaultModelId` whatever its state. */
@@ -210,19 +224,47 @@ function integerOf<T extends object>(data: T, name: keyof T & string): number | 
 	return /^\d{1,9}$/.test(text) ? Number(text) : null;
 }
 
-/** Replace the agent's settings; an empty default model is none. */
+/** The fields of the embedding model in the settings form. */
+type EmbeddingFields = {
+	embedding_provider_id: string;
+	embedding_model: string;
+	embedding_dimensions: string;
+	embedding_price: string;
+};
+
+/** The embedding model of a settings form; `undefined` when no provider is chosen. The form is refused when a field is not valid. */
+function embeddingOf(data: EmbeddingFields) {
+	const providerId = optional(data, 'embedding_provider_id');
+	if (providerId === undefined) return undefined;
+	const dimensionsText = field(data, 'embedding_dimensions').trim();
+	const dimensions = dimensionsText === '' ? undefined : integerOf(data, 'embedding_dimensions');
+	const inputPrice = usdInputToMicro(field(data, 'embedding_price'));
+	if (dimensions === null || inputPrice === null) refuse({ error: 'invalid' });
+	return { providerId, model: field(data, 'embedding_model').trim(), dimensions, inputPrice };
+}
+
+/** Replace the agent's settings; an empty default model is none, and an empty embedding provider is no embedding model. */
 export const setAgentSettings = form(
 	'unchecked',
-	async (data: { system_prompt: string; default_model_id: string; max_turns: string; max_output_tokens: string }) => {
+	async (
+		data: EmbeddingFields & {
+			system_prompt: string;
+			default_model_id: string;
+			max_turns: string;
+			max_output_tokens: string;
+		}
+	) => {
 		const maxTurns = integerOf(data, 'max_turns');
 		const maxOutputTokens = integerOf(data, 'max_output_tokens');
 		if (maxTurns === null || maxOutputTokens === null) refuse({ error: 'invalid' });
+		const embedding = embeddingOf(data);
 		try {
 			await settings().updateAgentSettings({
 				systemPrompt: field(data, 'system_prompt').trim(),
 				defaultModelId: optional(data, 'default_model_id'),
 				maxTurns,
-				maxOutputTokens
+				maxOutputTokens,
+				embedding
 			});
 		} catch (e) {
 			refusedForm(e);

@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"home_agent\".\"search_backend\"\n                       (\"provider\", \"base_url\", \"api_key_encrypted\", \"updated_at\")\n                   VALUES ($1, $2, $3, $4)\n                   ON CONFLICT (\"id\") DO UPDATE SET \"provider\" = EXCLUDED.\"provider\",\n                       \"base_url\" = EXCLUDED.\"base_url\",\n                       \"api_key_encrypted\" = EXCLUDED.\"api_key_encrypted\",\n                       \"updated_at\" = EXCLUDED.\"updated_at\"\n                   RETURNING \"provider\" AS \"provider: SearchProvider\", \"base_url\",\n                       \"api_key_encrypted\" AS \"api_key_encrypted: ApiKey\", \"updated_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "provider: SearchProvider",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.search_backend",
+            "name": "provider"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "base_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.search_backend",
+            "name": "base_url"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "api_key_encrypted: ApiKey",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "home_agent.search_backend",
+            "name": "api_key_encrypted"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.search_backend",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Bytea",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "d3347d6f29bb146760145c9994aefd08f9393dfe154e931cda84acce2fbc3f45"
+}

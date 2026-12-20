@@ -1,0 +1,306 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { IconFileText, IconPaperclip, IconTrash, IconX } from '@tabler/icons-svelte';
+	import { toast } from 'svelte-sonner';
+	import ApprovalCard from '#lib/components/chat/approval-card.svelte';
+	import AssistantMessage from '#lib/components/chat/assistant-message.svelte';
+	import ContextIndicator from '#lib/components/chat/context-indicator.svelte';
+	import PromptInput from '#lib/components/chat/prompt-input.svelte';
+	import SessionFiles from '#lib/components/chat/session-files.svelte';
+	import SessionOptions from '#lib/components/chat/session-options.svelte';
+	import SessionTitle from '#lib/components/chat/session-title.svelte';
+	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import PageHeader from '#lib/components/page-header.svelte';
+	import * as Alert from '#lib/components/ui/alert/index.js';
+	import * as Attachment from '#lib/components/ui/attachment/index.js';
+	import * as Bubble from '#lib/components/ui/bubble/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as InputGroup from '#lib/components/ui/input-group/index.js';
+	import * as Message from '#lib/components/ui/message/index.js';
+	import * as MessageScroller from '#lib/components/ui/message-scroller/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import { cancelTurn, decideApproval, sendMessage } from '#lib/chat.remote.js';
+	import { Chat } from '#lib/chat.svelte.js';
+	import { errorMessage } from '#lib/errors.js';
+	import { downloadHref, fileName, MAX_FILE_BYTES } from '#lib/files.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { deleteSession, session, sessions } from '#lib/sessions.remote.js';
+	import { failureMessage, formatBytes, type ApprovalView } from '#lib/views.js';
+
+	/** Session `id`: its transcript, the turn in progress, and the field to write the next message in. */
+	let { id }: { id: string } = $props();
+
+	const detail = $derived(await session(id));
+
+	// The page keys this component by session: `id` never changes for one chat.
+	const chat = new Chat(
+		untrack(() => id),
+		() => detail,
+		async () => {
+			await Promise.all([session(id).refresh(), sessions().refresh()]);
+		}
+	);
+
+	// A turn that is in progress when the page loads is followed from its start.
+	$effect(() => chat.resume());
+	$effect(() => () => chat.close());
+
+	/** A file the member attaches to the next message: uploading, or stored at `path`. */
+	type Attached = { key: number; name: string; size: number; path: string | null };
+
+	let text = $state('');
+	let attached = $state<Attached[]>([]);
+	let sending = $state(false);
+	let deciding = $state<string | null>(null);
+	let deleteOpen = $state(false);
+	let fileInput = $state<HTMLInputElement | null>(null);
+	let nextKey = 0;
+
+	const uploading = $derived(attached.some((file) => file.path === null));
+	const streaming = $derived(chat.status === 'streaming');
+
+	async function upload(file: File) {
+		if (file.size > MAX_FILE_BYTES) {
+			toast.error(m.file_too_large());
+			return;
+		}
+		const key = nextKey++;
+		attached.push({ key, name: file.name, size: file.size, path: null });
+		const body = new FormData();
+		body.set('file', file);
+		try {
+			const response = await fetch(resolve('/s/[id]/files', { id }), { method: 'POST', body });
+			if (!response.ok) {
+				const failure: unknown = await response.json().catch(() => null);
+				const message =
+					typeof failure === 'object' && failure !== null && 'message' in failure && typeof failure.message === 'string'
+						? failure.message
+						: m.error_failed();
+				throw new Error(message);
+			}
+			const { path } = (await response.json()) as { path: string; size: number };
+			// A file stored under a name already attached replaces it.
+			attached = attached.filter((item) => item.path !== path);
+			const item = attached.find((candidate) => candidate.key === key);
+			if (item) item.path = path;
+		} catch (e) {
+			attached = attached.filter((item) => item.key !== key);
+			toast.error(e instanceof Error ? e.message : m.error_failed());
+		}
+	}
+
+	async function send() {
+		const message = { text: text.trim(), attachments: attached.flatMap((file) => (file.path === null ? [] : [file.path])) };
+		sending = true;
+		try {
+			const { turnId } = await sendMessage({ sessionId: id, ...message });
+			text = '';
+			attached = [];
+			chat.follow(turnId, message);
+		} catch (e) {
+			toast.error(errorMessage(e));
+		} finally {
+			sending = false;
+		}
+	}
+
+	async function stop() {
+		try {
+			await cancelTurn({ sessionId: id });
+		} catch (e) {
+			toast.error(errorMessage(e));
+		}
+	}
+
+	async function decide(approval: ApprovalView, approve: boolean) {
+		deciding = approval.id;
+		try {
+			const { turnId } = await decideApproval({ sessionId: id, approvalId: approval.id, approve });
+			chat.decided(approval.id);
+			chat.follow(turnId);
+		} catch (e) {
+			toast.error(errorMessage(e));
+		} finally {
+			deciding = null;
+		}
+	}
+</script>
+
+{#snippet attachments(paths: string[])}
+	<Attachment.Group class="justify-end">
+		{#each paths as path (path)}
+			<Attachment.Root size="sm">
+				<Attachment.Media><IconFileText /></Attachment.Media>
+				<Attachment.Content>
+					<Attachment.Title>{fileName(path)}</Attachment.Title>
+				</Attachment.Content>
+				<Attachment.Trigger>
+					{#snippet child({ props })}
+						<a {...props} href={downloadHref(path, id)} download={fileName(path)} aria-label={m.files_download({ name: fileName(path) })}></a>
+					{/snippet}
+				</Attachment.Trigger>
+			</Attachment.Root>
+		{/each}
+	</Attachment.Group>
+{/snippet}
+
+{#snippet userMessage(messageText: string, paths: string[])}
+	<Message.Root align="end">
+		<Message.Content>
+			{#if paths.length > 0}
+				{@render attachments(paths)}
+			{/if}
+			<Bubble.Root align="end" variant="muted">
+				<Bubble.Content class="whitespace-pre-wrap">{messageText}</Bubble.Content>
+			</Bubble.Root>
+		</Message.Content>
+	</Message.Root>
+{/snippet}
+
+<PageHeader>
+	<SessionTitle session={detail.session} />
+	<div class="ms-auto flex shrink-0 items-center gap-1">
+		<ContextIndicator tokens={detail.session.contextTokens} />
+		<SessionOptions session={detail.session} />
+		<SessionFiles sessionId={id} />
+		<Button
+			variant="ghost"
+			size="icon-sm"
+			title={m.session_delete()}
+			aria-label={m.session_delete()}
+			onclick={() => (deleteOpen = true)}
+		>
+			<IconTrash />
+		</Button>
+		<ConfirmForm
+			form={deleteSession}
+			bind:open={deleteOpen}
+			title={m.session_delete_title()}
+			description={m.session_delete_description()}
+			confirm={m.delete()}
+		>
+			<input {...deleteSession.fields.session.as('hidden', id)} />
+		</ConfirmForm>
+	</div>
+</PageHeader>
+
+<MessageScroller.Provider autoScroll defaultScrollPosition="end">
+	<MessageScroller.Root class="min-h-0 flex-1">
+		<MessageScroller.Viewport>
+			<MessageScroller.Content class="mx-auto w-full max-w-3xl px-4 py-6 max-sm:px-3">
+				{#each chat.messages as message (message.id)}
+					<MessageScroller.Item messageId={message.id} scrollAnchor={message.kind === 'user' && !message.internal}>
+						{#if message.kind === 'user'}
+							{#if message.internal}
+								<p class="text-center text-xs text-muted-foreground">{message.text}</p>
+							{:else}
+								{@render userMessage(message.text, message.attachments)}
+							{/if}
+						{:else if message.kind === 'assistant'}
+							<AssistantMessage parts={message.parts} />
+						{:else if message.failed !== null}
+							<Alert.Root variant="destructive">
+								<Alert.Title>{m.notice_failed()}</Alert.Title>
+								<Alert.Description>{failureMessage(message.failed)}</Alert.Description>
+							</Alert.Root>
+						{:else}
+							<Alert.Root>
+								<Alert.Title>{m.notice_cancelled()}</Alert.Title>
+							</Alert.Root>
+						{/if}
+					</MessageScroller.Item>
+					{#if message.seq === detail.session.summaryThroughSeq}
+						<MessageScroller.Item>
+							<div class="flex items-center gap-3 text-xs text-muted-foreground">
+								<Separator class="flex-1" />
+								<span>{m.chat_summarized()}</span>
+								<Separator class="flex-1" />
+							</div>
+						</MessageScroller.Item>
+					{/if}
+				{/each}
+				{#if chat.outgoing !== null}
+					<MessageScroller.Item scrollAnchor>
+						{@render userMessage(chat.outgoing.text, chat.outgoing.attachments)}
+					</MessageScroller.Item>
+				{/if}
+				{#if chat.live !== null}
+					<MessageScroller.Item>
+						{#if chat.live.length > 0}
+							<AssistantMessage parts={chat.live} streaming />
+						{:else}
+							<p class="shimmer text-sm text-muted-foreground">{m.chat_waiting()}</p>
+						{/if}
+					</MessageScroller.Item>
+				{/if}
+				{#each chat.pending as approval (approval.id)}
+					<MessageScroller.Item>
+						<ApprovalCard
+							{approval}
+							busy={deciding !== null || streaming}
+							ondecide={(approve) => decide(approval, approve)}
+						/>
+					</MessageScroller.Item>
+				{/each}
+			</MessageScroller.Content>
+		</MessageScroller.Viewport>
+		<MessageScroller.Button />
+	</MessageScroller.Root>
+</MessageScroller.Provider>
+
+{#snippet attachedFiles()}
+	{#each attached as file (file.key)}
+		<Attachment.Root size="sm" state={file.path === null ? 'uploading' : 'done'}>
+			<Attachment.Media><IconFileText /></Attachment.Media>
+			<Attachment.Content>
+				<Attachment.Title>{file.name}</Attachment.Title>
+				<Attachment.Description>{formatBytes(file.size)}</Attachment.Description>
+			</Attachment.Content>
+			<Attachment.Actions>
+				<Attachment.Action
+					aria-label={m.chat_remove_attachment({ name: file.name })}
+					onclick={() => (attached = attached.filter((item) => item.key !== file.key))}
+				>
+					<IconX />
+				</Attachment.Action>
+			</Attachment.Actions>
+		</Attachment.Root>
+	{/each}
+{/snippet}
+
+<div class="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 max-sm:px-3 max-sm:pb-3">
+	<input
+		bind:this={fileInput}
+		type="file"
+		multiple
+		class="sr-only"
+		tabindex={-1}
+		onchange={(event) => {
+			for (const file of event.currentTarget.files ?? []) void upload(file);
+			event.currentTarget.value = '';
+		}}
+	/>
+	<PromptInput
+		bind:value={text}
+		{streaming}
+		disabled={sending || uploading}
+		placeholder={m.chat_placeholder()}
+		onsend={send}
+		onstop={stop}
+		top={attached.length > 0 ? attachedFiles : undefined}
+	>
+		{#snippet tools()}
+			<InputGroup.Button
+				size="icon-sm"
+				variant="outline"
+				class="rounded-full"
+				aria-label={m.chat_attach()}
+				title={m.chat_attach()}
+				onclick={() => fileInput?.click()}
+			>
+				<IconPaperclip />
+			</InputGroup.Button>
+		{/snippet}
+	</PromptInput>
+</div>

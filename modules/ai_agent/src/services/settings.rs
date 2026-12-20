@@ -1,18 +1,19 @@
 //! `SettingsService`: how every AI application's agent behaves, and the
 //! memory backend.
 
-use crate::config::AgentConfig;
+use crate::config::{AgentConfig, EmbeddingConfig};
 use crate::entities::db::memory_backend::{
     API_KEY_ASSOCIATED_DATA, DeleteMemoryBackend as DeleteBackendRow, FindMemoryBackend,
     MemoryBackendEntity, UpsertMemoryBackend,
 };
-use crate::entities::db::provider::ApiKey;
+use crate::entities::db::provider::{ApiKey, FindProvider, ProviderId};
 use crate::error::Error;
-use crate::services::provider::find_model;
-use crate::services::{ManageGuard, now_utc};
+use crate::services::provider::{find_model, provider_config};
+use crate::services::{ManageGuard, now_utc, provider_api_key};
 use anyhow::anyhow;
 use base::services::config::{ConfigLoader, ConfigUpdater, LoadConfig, UpdateConfig};
 use kanau::processor::Processor;
+use rig::providers::registry::ProviderConfig;
 use std::sync::Arc;
 use type_safe_data::encryption::Key256;
 use url::Url;
@@ -24,6 +25,8 @@ const MAX_TURNS: std::ops::RangeInclusive<u32> = 1..=32;
 const MAX_OUTPUT_TOKENS: std::ops::RangeInclusive<u32> = 256..=32_768;
 const MAX_BANK_PREFIX_CHARS: usize = 32;
 const MAX_API_KEY_BYTES: usize = 4096;
+const MAX_EMBEDDING_MODEL_CHARS: usize = 256;
+const EMBEDDING_DIMENSIONS: std::ops::RangeInclusive<u32> = 1..=8192;
 
 /// Reads and changes the agent settings and the memory backend.
 #[derive(Clone)]
@@ -72,7 +75,10 @@ impl Processor<GetAgentSettings> for SettingsService {
 
 /// Replace the agent settings. `InvalidInput` for a system prompt over
 /// 16 000 characters, `max_turns` outside 1 to 32, `max_output_tokens`
-/// outside 256 to 32 768, or a default model that does not exist.
+/// outside 256 to 32 768, a default model that does not exist, or an
+/// embedding model whose provider does not exist or offers no embeddings,
+/// whose model ID is not 1 to 256 characters, whose dimensions are not 1 to
+/// 8192, or whose price is over `i64::MAX`.
 pub struct UpdateAgentSettings {
     pub guard: ManageGuard,
     pub value: AgentConfig,
@@ -96,6 +102,9 @@ impl Processor<UpdateAgentSettings> for SettingsService {
         {
             return Err(base::Error::InvalidInput.into());
         }
+        if let Some(embedding) = &value.embedding {
+            self.check_embedding(embedding).await?;
+        }
         self.updater
             .process(UpdateConfig {
                 value: value.clone(),
@@ -103,6 +112,34 @@ impl Processor<UpdateAgentSettings> for SettingsService {
             })
             .await?;
         Ok(value)
+    }
+}
+
+impl SettingsService {
+    /// `InvalidInput` unless `embedding` names an existing provider that
+    /// offers embeddings, and its fields are in range.
+    async fn check_embedding(&self, embedding: &EmbeddingConfig) -> Result<(), Error> {
+        let model_chars = embedding.model.chars().count();
+        let valid = (1..=MAX_EMBEDDING_MODEL_CHARS).contains(&model_chars)
+            && embedding
+                .dimensions
+                .is_none_or(|dimensions| EMBEDDING_DIMENSIONS.contains(&dimensions))
+            && i64::try_from(embedding.input_price).is_ok();
+        if !valid {
+            return Err(base::Error::InvalidInput.into());
+        }
+        let provider = self
+            .db
+            .process(FindProvider {
+                id: ProviderId(embedding.provider),
+            })
+            .await?
+            .ok_or(base::Error::InvalidInput)?;
+        let api_key = provider_api_key(self.secret_key.as_deref(), &provider)?;
+        match provider_config(&provider, api_key) {
+            Some(ProviderConfig::OpenAi(_) | ProviderConfig::Gemini(_)) => Ok(()),
+            _ => Err(base::Error::InvalidInput.into()),
+        }
     }
 }
 

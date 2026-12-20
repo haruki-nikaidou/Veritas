@@ -1,0 +1,114 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"id\", \"session_id\" AS \"session_id: SessionId\", \"seq\", \"turn_id\",\n                   \"kind\" AS \"kind: MessageKind\", \"content\", \"display\", \"created_at\"\n               FROM \"home_agent\".\"message\"\n               WHERE \"session_id\" = $1 AND \"seq\" < $2\n               ORDER BY \"seq\" DESC\n               LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.message",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "session_id: SessionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.message",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "home_agent.message",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "turn_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.message",
+            "name": "turn_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "kind: MessageKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.message",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "content",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "home_agent.message",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "display",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "home_agent.message",
+            "name": "display"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.message",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "0ba1751edbe17e58e9bc335533a811deef72f178d62fe367663b488e202336e4"
+}

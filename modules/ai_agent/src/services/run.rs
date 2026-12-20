@@ -1,296 +1,293 @@
-//! `AgentService`: runs an AI application's agent for a member, and lets
-//! the member follow the run.
+//! `AgentService`: runs an AI application's agent for a member.
 //!
-//! A run is started on the server ([`RunAgent`]) and executes in the
-//! process that started it, in a task of its own. Its output goes to a
-//! Redis stream buffer ([`RUN_STREAM`]) as it happens, so the member can
-//! follow it from any replica ([`SubscribeRun`]) and resume where it left
-//! off. Each model call's usage is published as a [`UsageRecorded`]; the
-//! run stops once it has spent the member's budget. A run is not resumed
-//! after a restart: its followers fail once its buffer expires.
+//! An application starts a run with [`StartRun`] and drives the
+//! [`MeteredRun`] it gets back: the run makes progress only as the
+//! application asks for its next [`RunEvent`], and its transcript is the
+//! application's to keep. Each model call's usage is published as a
+//! [`UsageRecorded`]; the run fails once it has spent the member's budget.
+//! [`Complete`] is one model call without tools on the same terms.
 
 use crate::config::AgentConfig;
-use crate::entities::redis::run::{FailureReason, RUN_OWNER, RUN_STREAM, RunChunk, RunOwner};
 use crate::error::Error;
 use crate::events::usage::{CallUsage, UsageRecorded};
-use crate::services::gateway::{ModelGateway, ResolveModel, ResolvedModel};
-use crate::services::memory::{MemoryService, Recall, Retain};
-use crate::services::skill::{SkillIndex, SkillService};
-use crate::services::spend::{Allowance, SpendService};
-use crate::services::tools::{LoadSkillTool, RunScript, globals};
-use crate::services::{OwnRunGuard, UseGuard, now};
+use crate::services::gateway::{EnabledModels, ModelGateway, ResolveModel, ResolvedModel};
+use crate::services::spend::{Allowance, AllowanceView, SpendService};
+use crate::services::tools::{OpGate, RunScript, globals};
+use crate::services::{UseGuard, now};
 use crate::utils::cost::{Prices, Tokens, cost_nano_usd, within_budget};
 use crate::utils::period::hour_start_unix;
 use crate::utils::preamble::{Preamble, Slot};
 use ai_toolset::Toolsets;
-use automation_script::api_index;
-use base::entities::redis::RedisDb;
+use automation_script::{HostObject, api_index};
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
-use redis::aio::ConnectionManager;
 use rig::AgentBuilder;
 use rig::agent::{MultiTurnStreamItem, StreamingResult};
-use rig::completion::{PromptError, Usage};
+use rig::completion::message::ToolResult;
+use rig::completion::{Message, PromptError, Usage};
 use rig::error::ErrorKind;
 use rig::streaming::{Item, StreamEvent};
+use std::sync::Arc;
 use time::OffsetDateTime;
 use tokio_stream::StreamExt;
 use uuid::Uuid;
-use wakuwaku::entity::ReadWrite;
-use wakuwaku::entity::redis::dynamic::stream_buffer::StreamBufferSubscription;
-use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::iggy::Publisher;
 
-const MAX_PROMPT_CHARS: usize = 32_000;
-
-/// A run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct RunId(pub Uuid);
-
-impl RunId {
-    fn key(&self) -> &[u8] {
-        self.0.as_bytes()
-    }
-}
-
-/// What an AI application gives its agent.
-#[derive(Debug, Clone, Copy)]
-pub struct AgentProfile {
-    /// The application, e.g. `torrent-assistant`; memories are kept under
-    /// it.
-    pub key: &'static str,
-    /// The application's own instructions, after the operator's.
-    pub instructions: &'static str,
-    /// Give it the `run_script` tool over the modules' AI toolsets, as far
-    /// as the caller may use them.
-    pub scripting: bool,
-    /// Give it the `load_skill` tool and the list of skills.
-    pub skills: bool,
-    /// Recall what it remembers about the member, and keep the exchange.
-    pub memory: bool,
-}
-
-/// Runs agents and hands out their output.
+/// Runs agents and meters them.
 #[derive(Clone)]
 pub struct AgentService {
-    redis: RedisDb<ReadWrite>,
-    hub: WatchHub,
     publisher: Publisher,
     config: ConfigLoader,
     gateway: ModelGateway,
     spend: SpendService,
-    skills: SkillService,
-    memory: MemoryService,
     toolsets: Toolsets,
 }
 
 impl AgentService {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        redis: RedisDb<ReadWrite>,
-        hub: WatchHub,
+    pub const fn new(
         publisher: Publisher,
         config: ConfigLoader,
         gateway: ModelGateway,
         spend: SpendService,
-        skills: SkillService,
-        memory: MemoryService,
         toolsets: Toolsets,
     ) -> Self {
         Self {
-            redis,
-            hub,
             publisher,
             config,
             gateway,
             spend,
-            skills,
-            memory,
             toolsets,
         }
     }
 }
 
-/// Start `profile`'s agent on `prompt` for the guard's member, with
-/// `model` or else the default model. The run goes on in the background;
-/// follow it with [`SubscribeRun`].
+/// Start an agent for the guard's member, with `model` or else the default
+/// model. The caller drives the returned run.
 ///
-/// `InvalidInput` for a service account or a prompt of 0 or over 32 000
-/// characters, [`Error::NoModel`] without a usable model,
-/// [`Error::Provider`] when it can't be connected to, and
+/// `InvalidInput` for a service account, [`Error::NoModel`] without a
+/// usable model, [`Error::Provider`] when it can't be connected to, and
 /// [`Error::BudgetExhausted`] when the month's budget is spent.
-pub struct RunAgent {
+pub struct StartRun {
     pub guard: UseGuard,
-    pub profile: AgentProfile,
-    pub prompt: String,
     pub model: Option<Uuid>,
+    /// The application's instructions, after the operator's.
+    pub instructions: String,
+    /// What the application adds after the scripting reference.
+    pub context: String,
+    pub history: Vec<Message>,
+    pub prompt: Message,
+    /// Namespaces of the toolsets the run's scripts may use.
+    pub toolsets: Vec<String>,
+    pub gate: Option<Arc<dyn OpGate>>,
+    /// The application's own script globals, after the toolsets.
+    pub hosts: Vec<Arc<dyn HostObject>>,
 }
 
-/// What a run needs once it started.
-struct Run {
-    id: RunId,
+/// Why a run ended without an answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailureReason {
+    /// The member's monthly budget is used up.
+    BudgetExhausted,
+    /// The AI provider failed.
+    Provider,
+    /// The agent took more model calls than `max_turns`.
+    MaxTurns,
+    Internal,
+}
+
+/// What a run did, as it happens. A run ends with exactly one
+/// [`Finished`](Self::Finished) or [`Failed`](Self::Failed).
+#[derive(Debug, Clone, PartialEq)]
+pub enum RunEvent {
+    /// More of the answer.
+    Text(String),
+    /// More of the model's reasoning.
+    Reasoning(String),
+    /// The agent called a tool.
+    ToolCall {
+        call_id: String,
+        name: String,
+        arguments: serde_json::Value,
+    },
+    /// The tool call `call_id` answered.
+    ToolResult {
+        call_id: String,
+        output: String,
+        is_error: bool,
+    },
+    /// The text since the last tool result was discarded; the model tries
+    /// the turn again.
+    TurnRetried,
+    /// One model call finished: every token it read and wrote.
+    Usage {
+        input_tokens: u64,
+        output_tokens: u64,
+    },
+    /// Terminal. `messages`: what the run added after the prompt.
+    Finished {
+        output: String,
+        messages: Vec<Message>,
+    },
+    /// Terminal. `messages`: what the run added before failing; empty
+    /// unless `MaxTurns`.
+    Failed {
+        reason: FailureReason,
+        messages: Vec<Message>,
+    },
+}
+
+/// A run in progress, metered against its member's budget. It makes
+/// progress only while [`next`](Self::next) is awaited; dropping it
+/// cancels the run.
+pub struct MeteredRun {
+    stream: StreamingResult,
+    publisher: Publisher,
     member: MemberId,
-    profile: AgentProfile,
-    prompt: String,
     model: ResolvedModel,
     /// The month's spending when the run started, in nano-USD.
     spent_at_start: u64,
     budget_micro_usd: u64,
+    /// What the run's model calls cost so far, in nano-USD.
+    run_cost: u64,
+    /// Set once a model call spent the budget: the run ends unless the
+    /// call was its last.
+    exhausted: bool,
+    /// How many messages of history preceded the prompt.
+    history_len: usize,
+    /// Set after the terminal event.
+    done: bool,
 }
 
-impl Processor<RunAgent> for AgentService {
-    type Output = RunId;
-    type Error = Error;
+impl MeteredRun {
+    /// The run's next event; `None` after its terminal one.
+    pub async fn next(&mut self) -> Option<RunEvent> {
+        if self.done {
+            return None;
+        }
+        let event = self.advance().await;
+        if matches!(event, RunEvent::Finished { .. } | RunEvent::Failed { .. }) {
+            self.done = true;
+        }
+        Some(event)
+    }
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, input: RunAgent) -> Result<RunId, Error> {
-        let caller = input.guard.subject().caller.clone();
-        let rebac::Subject::Member(member) = caller.subject() else {
-            return Err(base::Error::InvalidInput.into());
-        };
-        let member = MemberId(member);
-        let prompt_chars = input.prompt.chars().count();
-        if input.prompt.trim().is_empty() || prompt_chars > MAX_PROMPT_CHARS {
-            return Err(base::Error::InvalidInput.into());
-        }
-        let config = self
-            .config
-            .process(LoadConfig::<AgentConfig>::new())
-            .await?;
-        let model = self
-            .gateway
-            .process(ResolveModel {
-                model: input.model.or(config.default_model),
-            })
-            .await?;
-        let allowance = self.spend.process(Allowance { member }).await?;
-        if !within_budget(allowance.spent_nano_usd, allowance.budget_micro_usd) {
-            return Err(Error::BudgetExhausted);
-        }
-
-        let profile = input.profile;
-        let mut preamble = Preamble::default();
-        preamble.set(Slot::Site, config.system_prompt.as_str());
-        preamble.set(Slot::Application, profile.instructions);
-        let hosts = if profile.scripting {
-            globals(&self.toolsets, &caller).await.map_err(|error| {
-                base::Error::Io(anyhow::anyhow!("the toolsets' permission gate: {error}"))
-            })?
-        } else {
-            Vec::new()
-        };
-        if !hosts.is_empty() {
-            preamble.set(
-                Slot::Scripting,
-                format!(
-                    "Use the `run_script` tool to call these objects. A method takes one \
-                     object (`args`) or nothing, is synchronous, and throws on failure. Only \
-                     the names are listed here: evaluate `describe(\"<object>\")` or \
-                     `describe(\"<object>.<method>\")` to read what a method does and the \
-                     schema of its `args` before you rely on either.\n\n{}",
-                    api_index(&hosts)
-                ),
-            );
-        }
-        if profile.skills {
-            let index = self.skills.process(SkillIndex).await?;
-            if !index.is_empty() {
-                preamble.set(Slot::Skills, skills_text(&index));
-            }
-        }
-        if profile.memory {
-            match self
-                .memory
-                .process(Recall {
-                    member,
-                    query: input.prompt.clone(),
-                })
-                .await
-            {
-                Ok(memories) if !memories.is_empty() => {
-                    preamble.set(Slot::Memory, memories_text(&memories));
+    async fn advance(&mut self) -> RunEvent {
+        while let Some(item) = self.stream.next().await {
+            let item = match item {
+                Ok(item) => item,
+                Err(PromptError::MaxTurns { chat_history, .. }) => {
+                    return RunEvent::Failed {
+                        reason: FailureReason::MaxTurns,
+                        messages: chat_history
+                            .into_iter()
+                            .skip(self.history_len.saturating_add(1))
+                            .collect(),
+                    };
                 }
-                Ok(_) => {}
-                Err(error) => tracing::warn!(%error, "recalling memories failed"),
+                Err(error) => {
+                    tracing::warn!(%error, "a run failed");
+                    return failed(failure_of(&error));
+                }
+            };
+            if let MultiTurnStreamItem::FinalResponse(response) = item {
+                return RunEvent::Finished {
+                    output: response.output(),
+                    messages: response.messages.into_iter().skip(1).collect(),
+                };
+            }
+            if self.exhausted {
+                return failed(FailureReason::BudgetExhausted);
+            }
+            if let MultiTurnStreamItem::CompletionCall(call) = &item {
+                if let Some(event) = self.meter(&call.usage).await {
+                    return event;
+                }
+                continue;
+            }
+            if let Some(event) = event_of(item) {
+                return event;
             }
         }
+        // The stream ended without a final response or an error.
+        failed(FailureReason::Internal)
+    }
 
-        let id = RunId(Uuid::now_v7());
-        self.redis
-            .process(RUN_OWNER.put(
-                id.key(),
-                RunOwner {
-                    member_id: member.0,
-                },
-            ))
-            .await?;
-        let mut builder = AgentBuilder::new(model.handle.clone())
-            .preamble(preamble.render())
-            .default_max_turns(usize::try_from(config.max_turns).unwrap_or(usize::MAX))
-            .max_tokens(config.max_output_tokens.into());
-        if !hosts.is_empty() {
-            builder = builder.tool(RunScript::new(hosts));
+    /// Count one model call: publish its usage, add its cost, and note
+    /// whether the budget is spent. `None` when it counted nothing.
+    async fn meter(&mut self, usage: &Usage) -> Option<RunEvent> {
+        let event = usage_event(
+            usage,
+            &self.model.prices,
+            self.member,
+            &self.model,
+            now(),
+            Uuid::now_v7(),
+        )?;
+        let cost = event
+            .calls
+            .iter()
+            .map(|call| call.cost_nano_usd)
+            .sum::<u64>();
+        self.run_cost = self.run_cost.saturating_add(cost);
+        if let Err(error) = self.publisher.publish(event).await {
+            tracing::error!(%error, "a model call's usage was not published");
         }
-        if profile.skills {
-            builder = builder.tool(LoadSkillTool::new(self.skills.clone()));
-        }
-        let stream = builder.build().prompt(input.prompt.as_str()).stream();
-        let run = Run {
-            id,
-            member,
-            profile,
-            prompt: input.prompt,
-            model,
-            spent_at_start: allowance.spent_nano_usd,
-            budget_micro_usd: allowance.budget_micro_usd,
-        };
-        tokio::spawn(self.clone().drive(run, stream));
-        Ok(id)
+        self.exhausted = !within_budget(
+            self.spent_at_start.saturating_add(self.run_cost),
+            self.budget_micro_usd,
+        );
+        let tokens = Tokens::from_usage(usage);
+        Some(RunEvent::Usage {
+            input_tokens: tokens.input,
+            output_tokens: tokens.output,
+        })
     }
 }
 
-/// The skills part of the system prompt.
-fn skills_text(index: &[(String, String)]) -> String {
-    let mut text = "Skills you can load with the `load_skill` tool:".to_owned();
-    for (name, description) in index {
-        text.push_str(&format!("\n- {name}: {description}"));
+/// A failure that keeps nothing of the run.
+const fn failed(reason: FailureReason) -> RunEvent {
+    RunEvent::Failed {
+        reason,
+        messages: Vec::new(),
     }
-    text
 }
 
-/// The memory part of the system prompt.
-fn memories_text(memories: &[String]) -> String {
-    let mut text = "What you remember about this member:".to_owned();
-    for memory in memories {
-        text.push_str(&format!("\n- {memory}"));
-    }
-    text
-}
-
-/// The chunk an item of the agent's stream shows the member, if any. Model
-/// calls and the final response are handled on their own.
-pub fn chunk_of(item: &MultiTurnStreamItem) -> Option<RunChunk> {
+/// The event an item of the agent's stream shows, if any. Model calls and
+/// the final response are handled on their own.
+fn event_of(item: MultiTurnStreamItem) -> Option<RunEvent> {
     match item {
         MultiTurnStreamItem::StreamAssistantItem(Item::Event(StreamEvent::Text {
             text, ..
-        })) => Some(RunChunk::Text(text.clone())),
+        })) => Some(RunEvent::Text(text)),
         MultiTurnStreamItem::StreamAssistantItem(Item::Event(StreamEvent::Reasoning {
             text,
             ..
-        })) => Some(RunChunk::Reasoning(text.clone())),
-        MultiTurnStreamItem::ToolCall { tool_call } => Some(RunChunk::ToolCall {
+        })) => Some(RunEvent::Reasoning(text)),
+        MultiTurnStreamItem::ToolCall { tool_call } => Some(RunEvent::ToolCall {
             call_id: tool_call.id.to_string(),
             name: tool_call.function.name.to_string(),
-            arguments_json: serde_json::to_string(&tool_call.function.arguments)
-                .unwrap_or_default(),
+            arguments: serde_json::Value::Object(tool_call.function.arguments),
         }),
-        MultiTurnStreamItem::ToolResult { tool_result } => Some(RunChunk::ToolResult {
+        MultiTurnStreamItem::ToolResult { tool_result } => Some(RunEvent::ToolResult {
             call_id: tool_result.call.to_string(),
+            output: tool_output(&tool_result),
+            is_error: tool_result.is_error,
         }),
-        MultiTurnStreamItem::ModelTurnRetried { .. } => Some(RunChunk::TurnRetried),
+        MultiTurnStreamItem::ModelTurnRetried { .. } => Some(RunEvent::TurnRetried),
         _ => None,
     }
+}
+
+/// A tool result's parts as text: text as it is, JSON as its compact text,
+/// anything else as `[binary]`, one part per line.
+fn tool_output(result: &ToolResult) -> String {
+    result
+        .content
+        .iter()
+        .map(|part| part.to_text("[binary]"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The usage event of one model call of `member` at `now`, priced at
@@ -324,7 +321,7 @@ pub fn usage_event(
     })
 }
 
-/// Why a run failed, as its followers see it.
+/// Why a run failed.
 fn failure_of(error: &PromptError) -> FailureReason {
     match error {
         PromptError::MaxTurns { .. } => FailureReason::MaxTurns,
@@ -346,157 +343,192 @@ fn failure_of(error: &PromptError) -> FailureReason {
     }
 }
 
+/// What a run of `member` may spend, on which model.
+struct Metering {
+    config: AgentConfig,
+    model: ResolvedModel,
+    allowance: AllowanceView,
+}
+
 impl AgentService {
-    /// Append `chunk` to the run's buffer.
-    async fn append(&self, run: RunId, chunk: RunChunk) -> Result<(), redis::RedisError> {
-        self.redis
-            .process(RUN_STREAM.append(run.key(), chunk))
+    /// The configuration, `model` (or the default) connected, and
+    /// `member`'s allowance; [`Error::BudgetExhausted`] when it is spent.
+    async fn metering(&self, member: MemberId, model: Option<Uuid>) -> Result<Metering, Error> {
+        let config = self
+            .config
+            .process(LoadConfig::<AgentConfig>::new())
             .await?;
-        Ok(())
-    }
-
-    /// End the run's buffer with `chunk`.
-    async fn end(&self, run: RunId, chunk: RunChunk) -> Result<(), redis::RedisError> {
-        self.append(run, chunk).await?;
-        self.redis.process(RUN_STREAM.finish(run.key())).await?;
-        Ok(())
-    }
-
-    /// Follow the agent's stream to its end, writing it to the run's
-    /// buffer. A Redis failure ends the run: its followers fail once the
-    /// buffer expires.
-    async fn drive(self, run: Run, stream: StreamingResult) {
-        if let Err(error) = self.follow(&run, stream).await {
-            tracing::error!(run = %run.id.0, %error, "a run's output could not be written");
-        }
-    }
-
-    async fn follow(
-        &self,
-        run: &Run,
-        mut stream: StreamingResult,
-    ) -> Result<(), redis::RedisError> {
-        let mut run_cost: u64 = 0;
-        // Set once a model call spent the budget: the run ends unless the
-        // call was its last.
-        let mut exhausted = false;
-        while let Some(item) = stream.next().await {
-            let item = match item {
-                Ok(item) => item,
-                Err(error) => {
-                    tracing::warn!(run = %run.id.0, %error, "a run failed");
-                    return self.end(run.id, RunChunk::Failed(failure_of(&error))).await;
-                }
-            };
-            if let MultiTurnStreamItem::FinalResponse(response) = &item {
-                let output = response.output();
-                self.end(
-                    run.id,
-                    RunChunk::Completed {
-                        output: output.clone(),
-                    },
-                )
-                .await?;
-                self.remember(run, &output).await;
-                return Ok(());
-            }
-            if exhausted {
-                // Dropping the stream cancels the run.
-                return self
-                    .end(run.id, RunChunk::Failed(FailureReason::BudgetExhausted))
-                    .await;
-            }
-            if let MultiTurnStreamItem::CompletionCall(call) = &item {
-                let Some(event) = usage_event(
-                    &call.usage,
-                    &run.model.prices,
-                    run.member,
-                    &run.model,
-                    now(),
-                    Uuid::now_v7(),
-                ) else {
-                    continue;
-                };
-                let cost = event
-                    .calls
-                    .iter()
-                    .map(|call| call.cost_nano_usd)
-                    .sum::<u64>();
-                run_cost = run_cost.saturating_add(cost);
-                if let Err(error) = self.publisher.publish(event).await {
-                    tracing::error!(run = %run.id.0, %error, "a model call's usage was not published");
-                }
-                exhausted = !within_budget(
-                    run.spent_at_start.saturating_add(run_cost),
-                    run.budget_micro_usd,
-                );
-                continue;
-            }
-            if let Some(chunk) = chunk_of(&item) {
-                self.append(run.id, chunk).await?;
-            }
-        }
-        // The stream ended without a final response or an error.
-        self.end(run.id, RunChunk::Failed(FailureReason::Internal))
-            .await
-    }
-
-    /// Keep the exchange in memory, when the profile wants it.
-    async fn remember(&self, run: &Run, output: &str) {
-        if !run.profile.memory {
-            return;
-        }
-        let retained = self
-            .memory
-            .process(Retain {
-                member: run.member,
-                content: format!("User: {}\nAssistant: {output}", run.prompt),
-                context: run.profile.key.to_owned(),
-                document_id: run.id.0,
+        let model = self
+            .gateway
+            .process(ResolveModel {
+                model: model.or(config.default_model),
             })
-            .await;
-        if let Err(error) = retained {
-            tracing::warn!(run = %run.id.0, %error, "keeping a run in memory failed");
+            .await?;
+        let allowance = self.spend.process(Allowance { member }).await?;
+        if !within_budget(allowance.spent_nano_usd, allowance.budget_micro_usd) {
+            return Err(Error::BudgetExhausted);
+        }
+        Ok(Metering {
+            config,
+            model,
+            allowance,
+        })
+    }
+
+    /// `stream` of `member`, metered as `metering` says.
+    fn metered(
+        &self,
+        member: MemberId,
+        metering: Metering,
+        history_len: usize,
+        stream: StreamingResult,
+    ) -> MeteredRun {
+        MeteredRun {
+            stream,
+            publisher: self.publisher.clone(),
+            member,
+            model: metering.model,
+            spent_at_start: metering.allowance.spent_nano_usd,
+            budget_micro_usd: metering.allowance.budget_micro_usd,
+            run_cost: 0,
+            exhausted: false,
+            history_len,
+            done: false,
         }
     }
 }
 
-/// Follow run `run` from chunk `from` on, for the guard's member.
-/// `NotFound` for a run of another member, and once the run is an hour old.
-pub struct SubscribeRun {
-    pub guard: OwnRunGuard,
-    pub run: RunId,
-    pub from: u64,
-}
-
-/// A run's chunks, as they come.
-pub struct RunSubscription {
-    inner: StreamBufferSubscription<RunChunk, ConnectionManager>,
-}
-
-impl RunSubscription {
-    /// The next chunk, waiting for it; `None` after the run's last one.
-    pub async fn next(&mut self) -> Result<Option<RunChunk>, Error> {
-        Ok(self.inner.recv().await?)
+/// The member a guard is for; `InvalidInput` for a service account.
+fn member_of(guard: &UseGuard) -> Result<MemberId, Error> {
+    match guard.subject().caller.subject() {
+        rebac::Subject::Member(member) => Ok(MemberId(member)),
+        _ => Err(base::Error::InvalidInput.into()),
     }
 }
 
-impl Processor<SubscribeRun> for AgentService {
-    type Output = RunSubscription;
+impl Processor<StartRun> for AgentService {
+    type Output = MeteredRun;
     type Error = Error;
 
     #[tracing::instrument(skip_all, err)]
-    async fn process(&self, input: SubscribeRun) -> Result<RunSubscription, Error> {
-        let member = input.guard.subject().object.0;
-        let owner = self.redis.process(RUN_OWNER.get(input.run.key())).await?;
-        if owner.is_none_or(|owner| owner.member_id != member.0) {
-            return Err(base::Error::NotFound.into());
+    async fn process(&self, input: StartRun) -> Result<MeteredRun, Error> {
+        let member = member_of(&input.guard)?;
+        let caller = input.guard.subject().caller.clone();
+        let metering = self.metering(member, input.model).await?;
+
+        let mut hosts = globals(&self.toolsets, &caller, &input.toolsets, input.gate)
+            .await
+            .map_err(|error| {
+                base::Error::Io(anyhow::anyhow!("the toolsets' permission gate: {error}"))
+            })?;
+        hosts.extend(input.hosts);
+
+        let mut preamble = Preamble::default();
+        preamble.set(Slot::Site, metering.config.system_prompt.as_str());
+        preamble.set(Slot::Application, input.instructions);
+        if !hosts.is_empty() {
+            preamble.set(
+                Slot::Scripting,
+                format!(
+                    "Use the `run_script` tool to call these objects. A method takes one \
+                     object (`args`) or nothing, is synchronous, and throws on failure. Only \
+                     the names are listed here: evaluate `describe(\"<object>\")` or \
+                     `describe(\"<object>.<method>\")` to read what a method does and the \
+                     schema of its `args` before you rely on either.\n\n{}",
+                    api_index(&hosts)
+                ),
+            );
         }
-        let inner = self
-            .redis
-            .process(RUN_STREAM.subscribe(input.run.key(), input.from, &self.hub))
+        preamble.set(Slot::Context, input.context);
+
+        let mut builder = AgentBuilder::new(metering.model.handle.clone())
+            .preamble(preamble.render())
+            .default_max_turns(usize::try_from(metering.config.max_turns).unwrap_or(usize::MAX))
+            .max_tokens(metering.config.max_output_tokens.into());
+        if !hosts.is_empty() {
+            builder = builder.tool(RunScript::new(hosts));
+        }
+        let history_len = input.history.len();
+        let stream = builder
+            .build()
+            .prompt(input.prompt)
+            .history(input.history)
+            .stream();
+        Ok(self.metered(member, metering, history_len, stream))
+    }
+}
+
+/// The models the guard's member may pick, and the default one.
+pub struct UsableModels {
+    pub guard: UseGuard,
+}
+
+/// What [`UsableModels`] answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsableModelsView {
+    /// `(id, display name)` by display name.
+    pub models: Vec<(Uuid, String)>,
+    pub default_model: Option<Uuid>,
+}
+
+impl Processor<UsableModels> for AgentService {
+    type Output = UsableModelsView;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, _: UsableModels) -> Result<UsableModelsView, Error> {
+        let config = self
+            .config
+            .process(LoadConfig::<AgentConfig>::new())
             .await?;
-        Ok(RunSubscription { inner })
+        Ok(UsableModelsView {
+            models: self.gateway.process(EnabledModels).await?,
+            default_model: config.default_model,
+        })
+    }
+}
+
+/// One model call without tools for `member`, on their budget: the text it
+/// answers. Unguarded: for AI applications' services, on behalf of a member
+/// they already checked.
+pub struct Complete {
+    pub member: MemberId,
+    pub model: Option<Uuid>,
+    /// The whole system prompt; the operator's is left out.
+    pub instructions: String,
+    pub prompt: String,
+}
+
+impl Processor<Complete> for AgentService {
+    type Output = String;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, input: Complete) -> Result<String, Error> {
+        let metering = self.metering(input.member, input.model).await?;
+        let stream = AgentBuilder::new(metering.model.handle.clone())
+            .preamble(input.instructions)
+            .default_max_turns(1)
+            .max_tokens(metering.config.max_output_tokens.into())
+            .build()
+            .prompt(Message::user(input.prompt))
+            .stream();
+        let mut run = self.metered(input.member, metering, 0, stream);
+        while let Some(event) = run.next().await {
+            match event {
+                RunEvent::Finished { output, .. } => return Ok(output),
+                RunEvent::Failed { reason, .. } => {
+                    return Err(match reason {
+                        FailureReason::BudgetExhausted => Error::BudgetExhausted,
+                        FailureReason::Provider => Error::Provider("the model call failed".into()),
+                        other => base::Error::Io(anyhow::anyhow!("a model call failed: {other:?}"))
+                            .into(),
+                    });
+                }
+                _ => {}
+            }
+        }
+        Err(base::Error::Io(anyhow::anyhow!("a model call ended without an answer")).into())
     }
 }
 
@@ -571,25 +603,22 @@ mod tests {
     }
 
     #[test]
-    fn text_reasoning_and_retries_become_chunks() {
+    fn text_reasoning_and_retries_become_events() {
         use rig::streaming::Part;
         let text = MultiTurnStreamItem::StreamAssistantItem(Item::Event(StreamEvent::Text {
             part: Part::new(0),
             text: "Hel".into(),
         }));
-        assert_eq!(chunk_of(&text), Some(RunChunk::Text("Hel".into())));
+        assert_eq!(event_of(text), Some(RunEvent::Text("Hel".into())));
         let reasoning =
             MultiTurnStreamItem::StreamAssistantItem(Item::Event(StreamEvent::Reasoning {
                 part: Part::new(0),
                 text: "hmm".into(),
             }));
+        assert_eq!(event_of(reasoning), Some(RunEvent::Reasoning("hmm".into())));
         assert_eq!(
-            chunk_of(&reasoning),
-            Some(RunChunk::Reasoning("hmm".into()))
-        );
-        assert_eq!(
-            chunk_of(&MultiTurnStreamItem::ModelTurnRetried { turn: 1 }),
-            Some(RunChunk::TurnRetried)
+            event_of(MultiTurnStreamItem::ModelTurnRetried { turn: 1 }),
+            Some(RunEvent::TurnRetried)
         );
     }
 

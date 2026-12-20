@@ -28,12 +28,6 @@ impl From<sqlx::Error> for Error {
     }
 }
 
-impl From<redis::RedisError> for Error {
-    fn from(error: redis::RedisError) -> Self {
-        Self::Internal(error.into())
-    }
-}
-
 impl From<Error> for tonic::Status {
     fn from(error: Error) -> Self {
         match error {

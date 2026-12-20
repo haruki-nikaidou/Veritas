@@ -97,7 +97,8 @@ repository root.
 
 - **Running Veritas:** [deployment](docs/deployment.md),
   [forward-auth](docs/forward-auth.md), [SAML 2.0](docs/saml.md),
-  [MCP server](docs/mcp.md), [torrent manager](docs/torrent-manager.md).
+  [MCP server](docs/mcp.md), [torrent manager](docs/torrent-manager.md),
+  [home agent](docs/home-agent.md).
 - **Building on Veritas:** [working from the template](docs/template.md)
   (taking Airi's updates), [adding a module](docs/add-a-module.md).
 - **Developing Veritas:** [build and test](docs/build-and-test.md),

@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package app.home_agent.api;
+
+// The member's skills: instructions their agent loads when a task calls for
+// them, kept as /skills/<name>/SKILL.md. Every call needs `ai_agent.use` and
+// reaches only the caller's own skills.
+service SkillService {
+  // At most 100, by name.
+  rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
+  // `NOT_FOUND`: no such skill.
+  rpc GetSkill(GetSkillRequest) returns (Skill);
+  // `INVALID_ARGUMENT`: a name that is not lowercase words joined by - (at
+  // most 64 characters), a description not 1 to 512 characters, or a body
+  // not 1 to 32 000 characters. `ALREADY_EXISTS` "name taken": `create` and
+  // the skill exists. `NOT_FOUND`: not `create` and it does not.
+  rpc SaveSkill(SaveSkillRequest) returns (Skill);
+  // Deletes the skill with every file under its directory.
+  rpc DeleteSkill(DeleteSkillRequest) returns (DeleteSkillResponse);
+}
+
+message ListSkillsRequest {}
+
+message ListSkillsResponse {
+  repeated SkillSummary skills = 1;
+}
+
+message SkillSummary {
+  string name = 1;
+  string description = 2;
+  bool enabled = 3;
+}
+
+message GetSkillRequest {
+  string name = 1;
+}
+
+message Skill {
+  string name = 1;
+  string description = 2;
+  string body = 3; // Markdown
+  bool enabled = 4; // false: the agent is not shown it
+}
+
+message SaveSkillRequest {
+  Skill skill = 1;
+  bool create = 2; // true: a new skill; false: replace an existing one
+}
+
+message DeleteSkillRequest {
+  string name = 1;
+}
+
+message DeleteSkillResponse {
+  bool deleted = 1; // false: there was no such skill
+}

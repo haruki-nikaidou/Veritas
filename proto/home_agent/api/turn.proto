@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package app.home_agent.api;
+
+import "home_agent/api/session.proto";
+
+// The agent's turns: a member's message and the agent's reply. Every call
+// needs `ai_agent.use`; another member's session is `NOT_FOUND`.
+service TurnService {
+  // Starts a turn answering `text`. `INVALID_ARGUMENT`: a blank text or one
+  // over 32 000 characters, more than 10 attachments, or an attachment that
+  // is not a file under /session. `FAILED_PRECONDITION` "turn in progress":
+  // the agent is still answering. `NOT_FOUND`: no such session of the caller.
+  rpc SendMessage(SendMessageRequest) returns (TurnStarted);
+  // Allows or refuses a pending approval, and starts a turn telling the
+  // agent. `NOT_FOUND`: no such pending approval in the session.
+  // `FAILED_PRECONDITION` "turn in progress": the agent is still answering.
+  rpc DecideApproval(DecideApprovalRequest) returns (TurnStarted);
+  // Stops the turn in progress, if any.
+  rpc CancelTurn(CancelTurnRequest) returns (CancelTurnResponse);
+  // The turn's events from `from_index` on, as they come; the stream ends
+  // after the last. `NOT_FOUND`: no such session of the caller, or the turn
+  // ended over 10 minutes ago.
+  rpc SubscribeTurn(SubscribeTurnRequest) returns (stream TurnEvent);
+}
+
+message SendMessageRequest {
+  string session_id = 1;
+  string text = 2;
+  repeated string attachments = 3; // paths under /session, at most 10
+}
+
+message DecideApprovalRequest {
+  string session_id = 1;
+  string approval_id = 2;
+  bool approve = 3;
+}
+
+message TurnStarted {
+  string turn_id = 1;
+}
+
+message CancelTurnRequest {
+  string session_id = 1;
+}
+
+message CancelTurnResponse {}
+
+message SubscribeTurnRequest {
+  string session_id = 1;
+  string turn_id = 2;
+  uint64 from_index = 3; // 0: from the start
+}
+
+message TurnEvent {
+  oneof event {
+    Started started = 1;
+    Compacted compacted = 2; // the earlier part of the session was summarized
+    string text_delta = 3;
+    string reasoning_delta = 4;
+    ToolCallStarted tool_call = 5;
+    ToolCallResult tool_result = 6;
+    TurnRetried turn_retried = 7; // drop the text and reasoning since the last tool result
+    Approval approval_requested = 8;
+    Completed completed = 9;
+    TurnFailure failed = 10;
+    Cancelled cancelled = 11;
+  }
+}
+
+message Started {}
+
+message Compacted {}
+
+message TurnRetried {}
+
+message Completed {}
+
+message ToolCallStarted {
+  string call_id = 1;
+  string name = 2;
+  string arguments_json = 3;
+}
+
+message ToolCallResult {
+  string call_id = 1;
+  string output = 2; // at most 16 KiB
+  bool is_error = 3;
+}

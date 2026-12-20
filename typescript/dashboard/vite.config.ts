@@ -25,9 +25,7 @@ export default defineConfig({
 				mode: 'auto',
 				directives: {
 					'default-src': ['self'],
-					// WebAssembly, not `eval`: the Markdown editor highlights with
-					// Shiki, whose regular expressions run on Oniguruma compiled to it.
-					'script-src': ['self', 'wasm-unsafe-eval'],
+					'script-src': ['self'],
 					'style-src': ['self'],
 					// Style attributes: app.html's wrapper and shadcn-svelte components
 					// render them. They cannot run script.
@@ -53,8 +51,6 @@ export default defineConfig({
 			emitTsDeclarations: true
 		})
 	],
-	// The Markdown editor highlights in the browser only: keep Shiki out of the server bundle.
-	define: { __ENABLE_CARTA_SSR_HIGHLIGHTER__: false },
 	// `web_origin` defaults to http://localhost:5173, and hooks.server.ts
 	// serves pages on that origin only: never move to another port.
 	server: { port: 5173, strictPort: true },

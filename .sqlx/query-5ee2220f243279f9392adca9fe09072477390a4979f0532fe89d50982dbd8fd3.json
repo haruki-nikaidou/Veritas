@@ -1,0 +1,128 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Member $1's records embedded by model $2, nearest to $3 (pgvector's text\n-- of a vector) by cosine distance first, only kind $4 when set, at most $5.\nSELECT \"id\", \"member_id\" AS \"member_id: MemberId\", \"kind\" AS \"kind: MemoryKind\", \"key\",\n    \"content\", \"pinned\", \"embedding_ref\", \"created_at\", \"updated_at\"\nFROM \"home_agent\".\"memory\"\nWHERE \"member_id\" = $1\n    AND \"embedding_ref\" = $2\n    AND ($4::text IS NULL OR \"kind\" = $4)\nORDER BY \"embedding\" <=> $3::text::vector\nLIMIT $5\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "kind: MemoryKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "content",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "pinned",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "pinned"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "embedding_ref",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "embedding_ref"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "5ee2220f243279f9392adca9fe09072477390a4979f0532fe89d50982dbd8fd3"
+}

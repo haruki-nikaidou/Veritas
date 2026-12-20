@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package app.home_agent.api;
+
+// The web search backend agents search with. Every call needs
+// `ai_agent.manage`.
+service SearchService {
+  rpc GetSearchBackend(GetSearchBackendRequest) returns (SearchBackend);
+  // `INVALID_ARGUMENT`: SearXNG without an http(s) base URL or with an API
+  // key; Brave with a base URL, or without a key when none is stored.
+  rpc SetSearchBackend(SetSearchBackendRequest) returns (SearchBackend);
+  // Turns web search off.
+  rpc DeleteSearchBackend(DeleteSearchBackendRequest) returns (SearchBackend);
+}
+
+enum SearchProvider {
+  SEARCH_PROVIDER_UNSPECIFIED = 0;
+  SEARCH_PROVIDER_SEARXNG = 1;
+  SEARCH_PROVIDER_BRAVE = 2;
+}
+
+message GetSearchBackendRequest {}
+
+message SearchBackend {
+  bool configured = 1; // false: no search, and every other field is empty
+  SearchProvider provider = 2;
+  string base_url = 3; // SearXNG's address
+  bool has_api_key = 4; // whether a Brave key is stored
+}
+
+message SetSearchBackendRequest {
+  SearchProvider provider = 1;
+  optional string base_url = 2; // SearXNG only: http or https
+  optional string api_key = 3; // Brave only; unset or empty: keeps the stored key
+}
+
+message DeleteSearchBackendRequest {}

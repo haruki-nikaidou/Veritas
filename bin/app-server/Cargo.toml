@@ -13,6 +13,7 @@ auth = { path = "../../modules/auth" }
 bookkeeping = { path = "../../modules/bookkeeping" }
 base = { path = "../../modules/base" }
 connection = { path = "../../modules/connection" }
+home_agent = { path = "../../modules/home_agent" }
 mailer = { path = "../../modules/mailer", features = ["delivery"] }
 membership = { path = "../../modules/membership" }
 notification = { path = "../../modules/notification" }

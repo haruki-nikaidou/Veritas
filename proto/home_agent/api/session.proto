@@ -1,0 +1,165 @@
+syntax = "proto3";
+
+package app.home_agent.api;
+
+import "google/protobuf/timestamp.proto";
+
+// A member's conversations with their home agent. Every call needs
+// `ai_agent.use` and reaches only the caller's own sessions: another
+// member's session is `NOT_FOUND`.
+service SessionService {
+  // The models, toolsets and search a new session may use.
+  rpc GetOptions(GetOptionsRequest) returns (Options);
+  // The 200 most recently updated sessions.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // `INVALID_ARGUMENT`: a model or toolset the caller may not use.
+  rpc CreateSession(CreateSessionRequest) returns (Session);
+  // The 300 messages before `before_seq` (unset: the newest), oldest first.
+  // `NOT_FOUND`: no such session of the caller.
+  rpc GetSession(GetSessionRequest) returns (SessionDetail);
+  // Replaces the title, model, toolsets and internet access.
+  // `INVALID_ARGUMENT`: a title over 120 characters, or a model or toolset
+  // the caller may not use. `NOT_FOUND`: no such session of the caller.
+  rpc UpdateSession(UpdateSessionRequest) returns (Session);
+  // Deletes the session with its messages and files.
+  // `FAILED_PRECONDITION` "turn in progress": the agent is still answering.
+  // `NOT_FOUND`: no such session of the caller.
+  rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
+}
+
+message GetOptionsRequest {}
+
+message Options {
+  repeated Model models = 1; // the enabled models, by display name
+  optional string default_model_id = 2; // unset: no default model
+  repeated ToolsetChoice toolsets = 3; // the toolsets the caller may use something of
+  bool search = 4; // whether a web search backend is configured
+}
+
+message Model {
+  string id = 1;
+  string display_name = 2;
+}
+
+message ToolsetChoice {
+  string namespace = 1;
+  string description = 2;
+  bool default_on = 3; // whether a new session starts with it
+}
+
+message Session {
+  string id = 1;
+  string title = 2; // empty until the first message names it
+  optional string model_id = 3; // unset: the default model
+  repeated string toolsets = 4; // namespaces of the toolsets its scripts may use
+  bool internet = 5; // whether its scripts may fetch public URLs
+  int64 context_tokens = 6; // tokens the last model call read and wrote
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  int64 summary_through_seq = 9; // the last message summarized; 0: nothing summarized yet
+}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1; // most recently updated first
+}
+
+message CreateSessionRequest {
+  optional string model_id = 1; // unset: the default model
+  repeated string toolsets = 2;
+  bool internet = 3;
+}
+
+message GetSessionRequest {
+  string id = 1;
+  optional int64 before_seq = 2; // unset: the newest messages
+}
+
+message SessionDetail {
+  Session session = 1;
+  repeated Message messages = 2; // oldest first
+  repeated Approval pending_approvals = 3;
+  optional string live_turn_id = 4; // set while the agent is answering
+}
+
+message UpdateSessionRequest {
+  string id = 1;
+  string title = 2; // at most 120 characters
+  optional string model_id = 3; // unset: the default model
+  repeated string toolsets = 4;
+  bool internet = 5;
+}
+
+message DeleteSessionRequest {
+  string id = 1;
+}
+
+message DeleteSessionResponse {}
+
+message Message {
+  string id = 1;
+  int64 seq = 2; // order within the session, from 1
+  oneof body {
+    UserMessage user = 3;
+    AssistantMessage assistant = 4;
+    Notice notice = 5;
+  }
+}
+
+message UserMessage {
+  string text = 1;
+  repeated string attachments = 2; // paths under /session
+  bool internal = 3; // written by Veritas (an approval decision), not the member
+}
+
+message AssistantMessage {
+  repeated Part parts = 1;
+}
+
+message Part {
+  oneof part {
+    string text = 1;
+    string reasoning = 2;
+    ToolCall tool_call = 3;
+  }
+}
+
+message ToolCall {
+  string call_id = 1;
+  string name = 2;
+  string arguments_json = 3;
+  optional ToolOutput result = 4; // unset: no result was kept
+}
+
+message ToolOutput {
+  string output = 1;
+  bool is_error = 2;
+}
+
+message Notice {
+  oneof notice {
+    TurnFailure failed = 1;
+    Cancelled cancelled = 2;
+  }
+}
+
+message Cancelled {}
+
+// A destructive operation the agent asked the member to allow.
+message Approval {
+  string id = 1;
+  string toolset = 2;
+  string op = 3;
+  string args_json = 4; // the approval holds for exactly these arguments
+  google.protobuf.Timestamp created_at = 5;
+}
+
+enum TurnFailure {
+  TURN_FAILURE_UNSPECIFIED = 0;
+  TURN_FAILURE_BUDGET_EXHAUSTED = 1; // the member's monthly AI budget is used up
+  TURN_FAILURE_NO_MODEL = 2; // no usable model
+  TURN_FAILURE_PROVIDER = 3; // the AI provider failed
+  TURN_FAILURE_MAX_TURNS = 4; // the agent took more steps than allowed
+  TURN_FAILURE_INTERNAL = 5;
+}

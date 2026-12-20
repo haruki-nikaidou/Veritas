@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Store $2, pgvector's text of a vector, as record $1's embedding written\n-- by model $3. sqlx has no `vector` type, so it travels as text.\nUPDATE \"home_agent\".\"memory\"\nSET \"embedding\" = $2::text::vector, \"embedding_ref\" = $3\nWHERE \"id\" = $1\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8b980b22cd5681f57729bc83b815f613b4a68546a45ec8e146f5c64458c26350"
+}

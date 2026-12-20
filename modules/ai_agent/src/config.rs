@@ -25,6 +25,23 @@ pub struct AgentConfig {
     pub max_turns: u32,
     /// The output tokens one model call may produce, 256 to 32 768.
     pub max_output_tokens: u32,
+    /// The model AI applications embed text with; `None`: nothing is
+    /// embedded.
+    pub embedding: Option<EmbeddingConfig>,
+}
+
+/// An embedding model of a configured provider.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmbeddingConfig {
+    /// The provider's ID; its vendor must offer embeddings (OpenAI or
+    /// Gemini).
+    pub provider: Uuid,
+    /// The vendor's model ID, 1 to 256 characters.
+    pub model: String,
+    /// The width asked of the model; `None`: its own.
+    pub dimensions: Option<u32>,
+    /// Micro-USD per million input tokens.
+    pub input_price: u64,
 }
 
 impl Default for AgentConfig {
@@ -34,6 +51,7 @@ impl Default for AgentConfig {
             default_model: None,
             max_turns: 8,
             max_output_tokens: 4096,
+            embedding: None,
         }
     }
 }

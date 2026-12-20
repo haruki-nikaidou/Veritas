@@ -1,0 +1,115 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"home_agent\".\"approval\" SET \"state\" = $3, \"decided_at\" = $4\n               WHERE \"id\" = $1 AND \"session_id\" = $2 AND \"state\" = 'pending'\n               RETURNING \"id\", \"session_id\" AS \"session_id: SessionId\", \"toolset\", \"op\", \"args\",\n                   \"state\" AS \"state: ApprovalState\", \"created_at\", \"decided_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.approval",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "session_id: SessionId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.approval",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "toolset",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.approval",
+            "name": "toolset"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "op",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.approval",
+            "name": "op"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "args",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "home_agent.approval",
+            "name": "args"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "state: ApprovalState",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.approval",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.approval",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "decided_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.approval",
+            "name": "decided_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "b1d37e9fd7e262389e5c14014afc060772f08c5281f1cbacd0119f22b34cafed"
+}

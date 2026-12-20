@@ -12,6 +12,7 @@
 - [Torrent manager](torrent-manager.md)
 - [Bookkeeping](bookkeeping.md)
 - [AI agent](ai-agent.md)
+- [Home agent](home-agent.md)
 
 # Building on Veritas
 

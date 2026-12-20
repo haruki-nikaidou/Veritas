@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { agentSettings, defaultModelChoices, setAgentSettings } from '#lib/ai-agent.remote.js';
+	import { agentSettings, defaultModelChoices, embeddingProviders, setAgentSettings } from '#lib/ai-agent.remote.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -25,8 +25,11 @@
 		<p class="text-muted-foreground">{m.ai_system_description()}</p>
 	</div>
 
-	<Deferred value={defaultModelChoices(settings.defaultModelId)} rows={3}>
-		{#snippet children(models)}
+	<Deferred
+		value={Promise.all([defaultModelChoices(settings.defaultModelId), embeddingProviders()])}
+		rows={3}
+	>
+		{#snippet children([models, providers])}
 			<form {...setAgentSettings.enhance(keepValues)}>
 				<Field.FieldGroup>
 					<Field.Field>
@@ -77,6 +80,58 @@
 							/>
 						</Field.Field>
 					</div>
+					<Field.FieldSet>
+						<Field.FieldLegend>{m.ai_settings_embedding()}</Field.FieldLegend>
+						<Field.FieldDescription>{m.ai_settings_embedding_hint()}</Field.FieldDescription>
+						<Field.FieldGroup>
+							<Field.Field>
+								<Field.FieldLabel for="settings-embedding-provider">
+									{m.ai_settings_embedding_provider()}
+								</Field.FieldLabel>
+								<FormSelect
+									id="settings-embedding-provider"
+									name={fields.embedding_provider_id.as('text').name}
+									value={settings.embedding?.providerId ?? ''}
+									items={[
+										{ value: '', label: m.ai_settings_embedding_none() },
+										...providers.map((provider) => ({ value: provider.id, label: provider.vendor }))
+									]}
+								/>
+							</Field.Field>
+							<Field.Field>
+								<Field.FieldLabel for="settings-embedding-model">{m.ai_settings_embedding_model()}</Field.FieldLabel>
+								<Input
+									id="settings-embedding-model"
+									{...fields.embedding_model.as('text', settings.embedding?.model ?? '')}
+									maxlength={256}
+									placeholder="text-embedding-3-small"
+								/>
+							</Field.Field>
+							<div class="grid gap-4 sm:grid-cols-2">
+								<Field.Field>
+									<Field.FieldLabel for="settings-embedding-dimensions">
+										{m.ai_settings_embedding_dimensions()}
+									</Field.FieldLabel>
+									<Input
+										id="settings-embedding-dimensions"
+										{...fields.embedding_dimensions.as('text', settings.embedding?.dimensions?.toString() ?? '')}
+										type="number"
+										min={1}
+										max={8192}
+									/>
+									<Field.FieldDescription>{m.ai_settings_embedding_dimensions_hint()}</Field.FieldDescription>
+								</Field.Field>
+								<Field.Field>
+									<Field.FieldLabel for="settings-embedding-price">{m.ai_settings_embedding_price()}</Field.FieldLabel>
+									<Input
+										id="settings-embedding-price"
+										{...fields.embedding_price.as('text', settings.embedding?.price ?? '0')}
+										inputmode="decimal"
+									/>
+								</Field.Field>
+							</div>
+						</Field.FieldGroup>
+					</Field.FieldSet>
 					<Button type="submit" class="self-start">{m.save()}</Button>
 				</Field.FieldGroup>
 			</form>

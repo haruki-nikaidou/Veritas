@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"provider\" AS \"provider: SearchProvider\", \"base_url\",\n                   \"api_key_encrypted\" AS \"api_key_encrypted: ApiKey\", \"updated_at\"\n               FROM \"home_agent\".\"search_backend\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "provider: SearchProvider",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.search_backend",
+            "name": "provider"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "base_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.search_backend",
+            "name": "base_url"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "api_key_encrypted: ApiKey",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "home_agent.search_backend",
+            "name": "api_key_encrypted"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.search_backend",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "7377da8edbc329b80fa30751a85a1fc714a12872543553631a2a3b7132f2d319"
+}

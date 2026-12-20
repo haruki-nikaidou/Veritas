@@ -1,0 +1,208 @@
+# Home agent
+
+The home agent is an assistant for each member of the family, in a web app
+of its own behind Veritas's login. It works in the homelab as the member,
+with the member's permissions, on the models and the monthly budget of the
+[AI agent](ai-agent.md) setup. Its one tool is a JavaScript sandbox over
+what Veritas offers AI: it has no shell, and no files but its own, kept in
+the storage bucket. It asks the member before it removes anything.
+
+## How it works
+
+```mermaid
+flowchart LR
+    B[Browser] --> W[Home agent<br/>web app, its own host]
+    W -- gRPC api --> A[app-server]
+    A -- models, budget --> L[LLM provider]
+    A --> P[(PostgreSQL + pgvector)]
+    A -- files, skills --> S[(S3 bucket)]
+    A -- live turn --> R[(Redis)]
+    A -. optional .-> H[Hindsight]
+    A -. optional .-> Q[SearXNG or Brave]
+```
+
+The web app is one more program beside the [dashboard](deployment.md), on a
+host of its own, sharing the dashboard's login. Everything else runs in
+`app-server`'s `grpc` worker. A conversation and its messages are kept in
+PostgreSQL. The reply being written streams through Redis, so the page
+picks it up again after a reload. A reply is written by the process that
+started it: when that process stops, the reply ends there and is not
+resumed.
+
+## Permissions
+
+The home agent has no permission of its own:
+
+| Permission | Lets a member |
+|---|---|
+| `ai_agent.use` | Use the home agent, within their monthly AI budget. Without it every page answers 403. |
+| `ai_agent.manage` | Set the web search backend on the Settings page. |
+
+What the agent may do in the homelab is what the member may do: a toolset
+offers it only the operations the member's permissions allow (the
+[scripting](ai-agent.md#scripting)).
+
+## Setting up
+
+1. Run the [deploy commands](deployment.md#on-every-deploy). `migrate up`
+   creates the tables and the `vector` extension, so PostgreSQL needs
+   [pgvector](https://github.com/pgvector/pgvector) installed. If the
+   migration's role may not create extensions, run `CREATE EXTENSION
+   vector;` once as a superuser first.
+2. Set up the [AI agent](ai-agent.md#setting-up): a provider with an
+   enabled model, a default model, and a monthly budget above $0.
+3. Set up storage in the admin console (**Service → Storage**): the bucket
+   on the **Connection** tab and a default limit on **Limits**. The agent's
+   files count towards each member's limit. Without a bucket the agent
+   still answers, but every file, upload and skill fails.
+4. Serve the web app from its own host, a sibling of the dashboard's
+   (`agent.example.com` beside `id.example.com`), as
+   [Bookkeeping](bookkeeping.md#setting-up) is: `SESSION_COOKIE_DOMAIN` in
+   the environment of both web apps, and its origin in `app_origins` of
+   `@base/site_metadata`. Its environment is the dashboard's: `EDGE_SECRET`,
+   `GRPC_API_URL`, `GRPC_EDGE_URL`, `SESSION_COOKIE_DOMAIN`, and
+   adapter-bun's `ORIGIN`, `HOST`, `PORT` and `ADDRESS_HEADER`, with
+   `BODY_SIZE_LIMIT` above 8 MiB for uploads. The Nix flake builds it as the
+   package `home-agent`, which sets `BODY_SIZE_LIMIT` to 16 MiB.
+5. Optionally, an embedding model on the AI agent's **System** page, so
+   memory is searched by meaning ([Embeddings](ai-agent.md#embeddings)), a
+   [Hindsight](ai-agent.md#memory) server, and a web search backend on the
+   home agent's Settings page.
+
+## Conversations
+
+A new conversation starts from the home page and is named after the first
+line of its first message; rename it from its header. Its header also
+holds:
+
+- **Conversation settings**: the model (the default unless the member picks
+  another enabled model), the toolsets its scripts may use, and
+  **Internet**. Every toolset the member may use is on, except
+  `applications`; internet is off. Changes apply from the next message.
+- **Files**: the conversation's files and the member's lasting ones, each a
+  download, with delete.
+- The tokens the last model call read and wrote.
+- Delete, which also deletes the conversation's files. A conversation
+  can't be deleted while it is answering.
+
+While the agent writes, the send button stops it. A stopped reply is not
+kept: the chat shows that it was stopped, and what its scripts already did
+stays done. A conversation answers one message at a time.
+
+The member's message may carry up to 10 files, uploaded with the paperclip
+from the second message on (the first creates the conversation). The agent
+reads text files; it does not see images.
+
+## What the agent reaches
+
+The agent answers by running JavaScript. Each script sees, as objects:
+
+| Object | What |
+|---|---|
+| The toolsets | `directory`, `permissions`, `applications`, `torrents`, `bookkeeping` and every other module's, as the conversation settings choose, each with only the operations the member may use. The same operations as the [MCP server's tools](mcp.md#tools). |
+| `files` | Files by absolute path, under three directories, and nothing else: `/session` (this conversation's files; uploads land in `/session/uploads`), `/home` (the member's lasting files) and `/skills`. A file is at most 8 MiB. |
+| `skills` | The member's skills: list, load, save, remove. |
+| `memory` | The member's records: save, get, search, list, remove, and `recall` from Hindsight when it is set up. |
+| `web` | `search` when a search backend is set, `fetch` when the conversation has internet. Without either, there is no `web`. |
+
+Variables last until the reply ends. The agent keeps what it needs later
+in a file or in memory.
+
+### Approvals
+
+An operation that can't be undone (removing a torrent or an application)
+never runs straight away. The script is refused, and the chat shows the
+operation and its exact arguments with **Approve** and **Deny**. Approve,
+and the agent is told to call it again with those arguments: that one call
+runs. Deny, and it is told to go on without. An approval is used once and
+only for its arguments; a pending one survives a reload.
+
+## Files
+
+`/home` and `/skills` belong to the member and are shared by all their
+conversations; `/session` belongs to one conversation and goes with it.
+Files are kept in the storage bucket, under each member's limit, and are
+read and written whole. The member reaches the same files from the
+**Files** sheet.
+
+## Skills
+
+A skill is a set of instructions for a kind of task: a name (lowercase
+words joined by hyphens, at most 64 characters), a description and a body
+in Markdown, kept as `/skills/<name>/SKILL.md` with any files beside it. A
+member's skills are their own. The agent sees each enabled skill's name and
+description in every conversation, up to 100 skills, and loads the body
+when a task calls for it. The member writes skills on the **Skills** page;
+the agent can write them too.
+
+## Memory
+
+The **Memory** page lists the records the agent keeps about the member and
+the household: short texts of a kind (*Profile*, *Preference*, *Fact*,
+*Note*) under a key unique within the kind, at most 2 000 per member. Both
+the member and the agent add, edit and delete them. A **pinned** record is
+shown to the agent in every conversation, within about 4 000 characters
+in all; keep pinned records few. The agent searches the rest.
+
+With an embedding model, a search finds records by meaning ("beverage"
+finds a record about espresso) and by keyword besides. Without one, it is
+by keyword only, as for a record saved before the model was set or changed
+until it is saved again. Each embedding is a small call on the member's
+budget.
+
+With Hindsight set up, the agent also recalls from it before answering the
+member, and each finished reply to the member is kept there for later
+recall.
+
+## Web
+
+The agent reaches the web two ways, each off until set:
+
+- **Search**, for every member's agent, once a backend is set on the
+  Settings page: [SearXNG](https://docs.searxng.org) (its address; turn on
+  the JSON format, `formats: [html, json]` under `search` in its
+  `settings.yml`) or [Brave Search](https://brave.com/search/api/) (an API
+  key). Searching needs no internet access on the conversation, and the
+  SearXNG address may be on the local network.
+- **Fetch**, per conversation with **Internet** on: public pages, HTML
+  answered as Markdown, at most 100 000 characters, or saved as a file.
+  Addresses on the local network (loopback, private, link-local, CGNAT)
+  are refused, by name or by redirect, so the agent can't reach the
+  homelab's own services this way.
+
+## Long conversations
+
+When a conversation's last model call read and wrote at least
+`compact_at_tokens` tokens, the next message first summarizes the earlier
+part with the conversation's model, keeping about `keep_recent_tokens` of
+the newest messages word for word. The chat marks the place as *Earlier
+messages were summarized*; the transcript stays whole. The summary costs a
+model call on the member's budget.
+
+| Key | Fields (default) |
+|---|---|
+| `@home_agent/agent` | `compact_at_tokens` (60 000; 8 000 to 1 000 000), `keep_recent_tokens` (8 000) |
+
+Lower `compact_at_tokens` for a model with a small context window:
+
+```sh
+manage-tool config set @home_agent/agent '{"compact_at_tokens":24000,"keep_recent_tokens":4000}'
+```
+
+## When it does not work
+
+| Symptom | Cause |
+|---|---|
+| The home agent redirects to sign-in again and again | `SESSION_COOKIE_DOMAIN` is unset on one of the web apps, or is not a parent domain of both hosts. |
+| Sign-in ends with an error instead of returning to the agent | Its origin is not in `app_origins`. |
+| 403 on every page | The member does not hold `ai_agent.use`. |
+| "No AI model is configured" | No default model on the AI agent's System page, and the conversation picks none. |
+| The reply ends with "budget used up" | The member's monthly AI budget is spent ([Budgets](ai-agent.md#budgets)). |
+| The reply ends with "too many steps" | The task needed more model calls than *Max turns* on the AI agent's System page. What it did is kept; raise the setting or ask again. |
+| Files, uploads and skills fail | No storage bucket is set, or the member's storage limit is reached. |
+| An upload fails with 413 | The file is over 8 MiB, or `BODY_SIZE_LIMIT` on the web app is lower. |
+| The agent says it has no web access | No search backend is set, and the conversation's **Internet** is off. |
+| Web search fails with SearXNG | Its JSON format is not enabled, or `app-server` can't reach its address. |
+| Memory search finds only exact words | No embedding model is set, or the record was saved before it was. Saving the record again embeds it. |
+| `migrate up` fails on `CREATE EXTENSION vector` | pgvector is not installed on the PostgreSQL server, or the migration role may not create extensions. |
+| A reply stops in the middle after a deploy | The `app-server` writing it restarted. Send the message again. |

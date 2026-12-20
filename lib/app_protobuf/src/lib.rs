@@ -124,6 +124,15 @@ pub mod service_storage {
     }
 }
 
+/// The `home_agent` module: `proto/home_agent/`.
+pub mod home_agent {
+    /// The `api` services: callable by any authenticated caller, each call
+    /// guarded by the permission proof.
+    pub mod api {
+        tonic::include_proto!("app.home_agent.api");
+    }
+}
+
 /// The `bookkeeping` module: `proto/bookkeeping/`.
 pub mod bookkeeping {
     /// The `api` services: callable by any authenticated caller, each call

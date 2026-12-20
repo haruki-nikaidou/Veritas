@@ -1,0 +1,127 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Member $1's records ranked by how many of the patterns $2 (escaped\n-- `ILIKE` patterns, `%word%`) match their key or content, then the newest;\n-- a record matching none is left out. Only kind $3 when set, at most $4.\nSELECT \"id\", \"member_id\" AS \"member_id: MemberId\", \"kind\" AS \"kind: MemoryKind\", \"key\",\n    \"content\", \"pinned\", \"embedding_ref\", \"created_at\", \"updated_at\"\nFROM (\n    SELECT \"memory\".*,\n        (\n            SELECT count(*)\n            FROM unnest($2::text[]) AS \"word\" (\"pattern\")\n            WHERE \"memory\".\"key\" ILIKE \"word\".\"pattern\"\n                OR \"memory\".\"content\" ILIKE \"word\".\"pattern\"\n        ) AS \"matches\"\n    FROM \"home_agent\".\"memory\" AS \"memory\"\n    WHERE \"memory\".\"member_id\" = $1\n        AND ($3::text IS NULL OR \"memory\".\"kind\" = $3)\n) AS \"ranked\"\nWHERE \"matches\" > 0\nORDER BY \"matches\" DESC, \"updated_at\" DESC\nLIMIT $4\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "kind: MemoryKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "content",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "pinned",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "pinned"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "embedding_ref",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "embedding_ref"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "home_agent.memory",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "a3d2599ae33aa547b936088866bcf8fbb6321403e37d09ae7352ab74fbc00b53"
+}

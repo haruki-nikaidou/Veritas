@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"home_agent\".\"session\"\n               SET \"summary\" = $2, \"summary_through_seq\" = $3, \"updated_at\" = $4\n               WHERE \"id\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "70b977e03283a07f1eafc39f9d7a0ece498cfd178858ae52e228a60e69d2df07"
+}

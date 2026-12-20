@@ -23,12 +23,12 @@ pub mod mcp;
 use crate::dependencies::Dependencies;
 use crate::health_check::HealthCheck;
 use crate::settings::Settings;
+use ai_agent::services::embedding::EmbeddingService;
 use ai_agent::services::gateway::ModelGateway;
 use ai_agent::services::memory::MemoryService;
 use ai_agent::services::provider::ProviderService;
 use ai_agent::services::run::AgentService;
 use ai_agent::services::settings::SettingsService;
-use ai_agent::services::skill::SkillService;
 use ai_agent::services::spend::SpendService;
 use ai_toolset::Toolsets;
 use anyhow::{Context, anyhow};
@@ -76,6 +76,14 @@ use connection::services::signing_key::SigningKeyService;
 use connection::services::token::TokenService;
 use connection::services::webhook::WebhookService;
 use connection::services::webhook::client::WebhookClient;
+use home_agent::services::files::FilesService;
+use home_agent::services::memory::MemoryBank;
+use home_agent::services::mounts::{HomeFiles, SessionFiles, SkillFiles};
+use home_agent::services::session::SessionService as AgentSessionService;
+use home_agent::services::skills::SkillService as HomeSkillService;
+use home_agent::services::turn::TurnService;
+use home_agent::services::web::WebService;
+use home_agent::utils::net::{fetch_client, search_client};
 // The worker module above shadows the crate's name in this file.
 use ::mcp::services::access::McpAccessService;
 use mailer::services::delivery::MailDeliveryService;
@@ -102,6 +110,7 @@ use notification::services::preference::PreferenceService;
 use service_storage::services::backend::BackendService;
 use service_storage::services::bucket::Bucket;
 use service_storage::services::quota::QuotaService;
+use service_storage::services::storage::Storage;
 use std::sync::Arc;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
@@ -176,15 +185,25 @@ pub type Channels = (EmailChannel, InboxChannel);
 /// What [`services`] registers, most recent first. Keep it in step with the
 /// chain there; the compiler rejects any difference.
 pub type Services = registry![
+    // home_agent
+    TurnService,
+    AgentSessionService,
+    WebService,
+    MemoryBank,
+    HomeSkillService,
+    FilesService,
+    Storage<SkillFiles>,
+    Storage<HomeFiles>,
+    Storage<SessionFiles>,
     // service_storage
     QuotaService,
     BackendService,
     Bucket,
     // ai_agent
     AgentService,
+    EmbeddingService,
     MemoryService,
     SpendService,
-    SkillService,
     SettingsService,
     ModelGateway,
     ProviderService,
@@ -291,6 +310,10 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     let backchannel_client =
         BackChannelClient::new().context("building the back-channel logout HTTP client")?;
     let webhook_client = WebhookClient::new().context("building the webhook HTTP client")?;
+    let fetch_client = fetch_client().context("building the home agent's fetch HTTP client")?;
+    let search_client = search_client().context("building the home agent's search HTTP client")?;
+    // `BackendService` takes the key last; the web search backend needs it too.
+    let search_key = secret_key.clone();
 
     let services = ServiceBuilder::new(Db::<PgSource, ReadWrite>::new(PgSource::new(
         deps.pg.clone(),
@@ -860,7 +883,6 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             secret_key.clone(),
         )
     })
-    .compose_subservice(|s| SkillService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()))
     .compose_subservice(|s| {
         SpendService::new(
             s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
@@ -876,15 +898,20 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
         )
     })
     .compose_subservice(|s| {
+        EmbeddingService::new(
+            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            secret_key.clone(),
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<SpendService, _>().clone(),
+            s.provide::<Publisher, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
         AgentService::new(
-            s.provide::<RedisDb<ReadWrite>, _>().clone(),
-            s.provide::<WatchHub, _>().clone(),
             s.provide::<Publisher, _>().clone(),
             s.provide::<ConfigLoader, _>().clone(),
             s.provide::<ModelGateway, _>().clone(),
             s.provide::<SpendService, _>().clone(),
-            s.provide::<SkillService, _>().clone(),
-            s.provide::<MemoryService, _>().clone(),
             s.provide::<Toolsets, _>().clone(),
         )
     })
@@ -907,6 +934,81 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<ConfigLoader, _>().clone(),
             s.provide::<ConfigUpdater, _>().clone(),
             s.provide::<MembershipQueryService, _>().clone(),
+        )
+    })
+    // home_agent
+    .compose_subservice(|s| {
+        Storage::<SessionFiles>::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<Bucket, _>().clone(),
+            s.provide::<QuotaService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        Storage::<HomeFiles>::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<Bucket, _>().clone(),
+            s.provide::<QuotaService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        Storage::<SkillFiles>::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<Bucket, _>().clone(),
+            s.provide::<QuotaService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        FilesService::new(
+            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            s.provide::<Storage<SessionFiles>, _>().clone(),
+            s.provide::<Storage<HomeFiles>, _>().clone(),
+            s.provide::<Storage<SkillFiles>, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        HomeSkillService::new(
+            s.provide::<FilesService, _>().clone(),
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        MemoryBank::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<EmbeddingService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        WebService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            search_key,
+            fetch_client,
+            search_client,
+        )
+    })
+    .compose_subservice(|s| {
+        AgentSessionService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            s.provide::<AgentService, _>().clone(),
+            s.provide::<Toolsets, _>().clone(),
+            s.provide::<FilesService, _>().clone(),
+            s.provide::<WebService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        TurnService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            s.provide::<WatchHub, _>().clone(),
+            s.provide::<ConfigLoader, _>().clone(),
+            s.provide::<AgentService, _>().clone(),
+            s.provide::<MemoryService, _>().clone(),
+            s.provide::<MemoryBank, _>().clone(),
+            s.provide::<FilesService, _>().clone(),
+            s.provide::<HomeSkillService, _>().clone(),
+            s.provide::<WebService, _>().clone(),
         )
     });
     Ok(services)

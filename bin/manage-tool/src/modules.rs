@@ -12,6 +12,7 @@ const CONFIGS: &[&[ConfigEntry]] = &[
     auth::config::CONFIGS,
     base::config::CONFIGS,
     connection::config::CONFIGS,
+    home_agent::config::CONFIGS,
     mailer::config::CONFIGS,
     membership::config::CONFIGS,
     notification::config::CONFIGS,

@@ -1,6 +1,7 @@
 //! `app.ai_agent.api.SettingsService`.
 
-use crate::config::AgentConfig;
+use crate::config::{AgentConfig, EmbeddingConfig};
+use crate::rpc::api::{amount, wire};
 use crate::services::ManageRule;
 use crate::services::settings::{
     DeleteMemoryBackend, GetAgentSettings, GetMemoryBackend, MemoryBackendView, SetMemoryBackend,
@@ -36,7 +37,22 @@ fn agent_settings(config: AgentConfig) -> pb::AgentSettings {
         default_model_id: config.default_model.map(|id| id.to_string()),
         max_turns: config.max_turns,
         max_output_tokens: config.max_output_tokens,
+        embedding: config.embedding.map(|embedding| pb::EmbeddingModel {
+            provider_id: embedding.provider.to_string(),
+            model: embedding.model,
+            dimensions: embedding.dimensions,
+            input_price: wire(embedding.input_price),
+        }),
     }
+}
+
+fn embedding_config(embedding: pb::EmbeddingModel) -> Result<EmbeddingConfig, Error> {
+    Ok(EmbeddingConfig {
+        provider: uuid(&embedding.provider_id)?,
+        model: embedding.model,
+        dimensions: embedding.dimensions,
+        input_price: amount(embedding.input_price)?,
+    })
 }
 
 fn memory_backend(view: MemoryBackendView) -> pb::MemoryBackend {
@@ -77,6 +93,7 @@ impl SettingsApi for SettingsRpc {
             default_model,
             max_turns: body.max_turns,
             max_output_tokens: body.max_output_tokens,
+            embedding: body.embedding.map(embedding_config).transpose()?,
         };
         let guard = guard::<_, ManageRule>(&self.resolver, caller, Organization).await?;
         let config = self

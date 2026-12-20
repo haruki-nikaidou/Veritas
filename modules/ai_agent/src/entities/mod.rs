@@ -1,4 +1,3 @@
-//! PostgreSQL and Redis entities.
+//! PostgreSQL entities.
 
 pub mod db;
-pub mod redis;

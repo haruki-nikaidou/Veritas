@@ -2,15 +2,11 @@
 //! the permission proof.
 
 mod provider;
-mod run;
 mod settings;
-mod skill;
 mod spend;
 
 pub use provider::ProviderRpc;
-pub use run::RunRpc;
 pub use settings::SettingsRpc;
-pub use skill::SkillRpc;
 pub use spend::SpendRpc;
 
 use base::Error;
