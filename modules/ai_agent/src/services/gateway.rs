@@ -2,15 +2,18 @@
 //! rig with the provider's own key.
 
 use crate::entities::db::model::{FindModel, ListModels};
-use crate::entities::db::provider::FindProvider;
+use crate::entities::db::provider::{FindProvider, ListProviders};
 use crate::error::Error;
 use crate::services::provider_api_key;
 use crate::utils::cost::Prices;
+use crate::utils::reasoning::{ReasoningLevels, levels_of, setting};
 use kanau::processor::Processor;
 use rig::DynModel;
 use rig::catalog::Catalog;
+use rig::completion::Reasoning;
 use rig::operation::Completion;
 use rig::providers::registry::ConnectOptions;
+use std::collections::HashMap;
 use std::sync::Arc;
 use type_safe_data::encryption::Key256;
 use uuid::Uuid;
@@ -107,25 +110,69 @@ impl Processor<ResolveModel> for ModelGateway {
     }
 }
 
-/// The enabled models, `(id, display name)` by display name. A fixed
-/// gateway has none.
+impl ResolvedModel {
+    /// The setting thinking level `level` is on this model; `None` for a
+    /// level it does not take, which leaves the model's own.
+    pub fn reasoning(&self, level: &str) -> Option<Reasoning> {
+        let reasoning = self
+            .handle
+            .spec()
+            .and_then(|spec| setting(&spec.reasoning, level));
+        if reasoning.is_none() {
+            tracing::warn!(level, model = %self.model, "the model does not take a thinking level");
+        }
+        reasoning
+    }
+}
+
+/// A model members may pick.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnabledModel {
+    pub id: Uuid,
+    pub display_name: String,
+    /// What rig's catalog knows of its thinking levels.
+    pub reasoning: ReasoningLevels,
+}
+
+/// The enabled models, by display name. A fixed gateway has none.
 pub struct EnabledModels;
 
 impl Processor<EnabledModels> for ModelGateway {
-    type Output = Vec<(Uuid, String)>;
+    type Output = Vec<EnabledModel>;
     type Error = Error;
 
     #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: EnabledModels) -> Result<Vec<(Uuid, String)>, Error> {
+    async fn process(&self, _: EnabledModels) -> Result<Vec<EnabledModel>, Error> {
         let Source::Database { db, .. } = &self.source else {
             return Ok(Vec::new());
         };
+        let vendors: HashMap<_, _> = db
+            .process(ListProviders)
+            .await?
+            .into_iter()
+            .map(|provider| (provider.id, provider.vendor))
+            .collect();
         Ok(db
             .process(ListModels)
             .await?
             .into_iter()
             .filter(|model| model.enabled)
-            .map(|model| (model.id, model.display_name))
+            .map(|model| {
+                let reasoning = vendors
+                    .get(&model.provider_id)
+                    .and_then(|vendor| {
+                        Catalog::builtin()
+                            .resolve(&format!("{vendor}/{}", model.model))
+                            .ok()
+                    })
+                    .map(|resolved| levels_of(&resolved.spec.reasoning))
+                    .unwrap_or_default();
+                EnabledModel {
+                    id: model.id,
+                    display_name: model.display_name,
+                    reasoning,
+                }
+            })
             .collect())
     }
 }

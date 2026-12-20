@@ -11,7 +11,9 @@ use home_agent::entities::db::session::{FindSession, FinishTurn, SessionId};
 use home_agent::entities::db::turn::StartTurn;
 use home_agent::entities::redis::turn::{TURN_LOCK, TurnChunk};
 use home_agent::error::Error;
-use home_agent::services::session::{GetSession, MessageView, Notice, Part, ToolOutput};
+use home_agent::services::session::{
+    GetSession, MessageView, Notice, Part, RegenerateTitle, ToolOutput,
+};
 use home_agent::services::turn::{CancelTurn, DecideApproval, SendMessage, SubscribeTurn, TurnId};
 use kanau::processor::Processor;
 use rig::completion::Message;
@@ -89,6 +91,8 @@ async fn a_destructive_call_waits_for_the_members_approval(pool: PgPool) {
                 "try { fake.remove({ id: 1 }) } catch (e) { 'refused: ' + e.message }",
             ),
             answer("I asked you to approve the removal."),
+            // The session's title.
+            answer("Removing torrent 1"),
             script(
                 "c2",
                 "fake.remove({ id: 1 }); \
@@ -507,8 +511,101 @@ async fn a_long_session_is_summarized_before_its_next_turn(pool: PgPool) {
         .unwrap();
     assert_eq!(stored.summary.as_deref(), Some("Goal: tidy the NAS."));
     assert_eq!(stored.summary_through_seq, 2);
-    // The turn's model call read the summary, not the old turn.
-    let request = format!("{:?}", env.model.requests().last().unwrap());
+    // The turn's model call, after the summary's, read the summary, not
+    // the old turn.
+    let request = format!("{:?}", env.model.requests()[1]);
     assert!(request.contains("Goal: tidy the NAS."));
     assert!(!request.contains(&"x".repeat(1000)));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_first_reply_titles_the_session(pool: PgPool) {
+    let env = env(
+        pool,
+        vec![
+            answer("Hello there."),
+            answer("\"Greeting the agent.\""),
+            answer("Hi again."),
+        ],
+    )
+    .await;
+    let session = env.session(env.root).await;
+    let turn = env.send(session.id, "Say hello").await.unwrap();
+    let chunks = env.chunks(session.id, turn).await;
+    assert_eq!(
+        &chunks[chunks.len() - 2..],
+        [
+            TurnChunk::Completed,
+            TurnChunk::Titled("Greeting the agent".into())
+        ]
+    );
+    // The titling call read the first exchange.
+    let request = format!("{:?}", env.model.requests()[1]);
+    assert!(request.contains("Member: Say hello"));
+    assert!(request.contains("Assistant: Hello there."));
+
+    // Later replies leave the title as it is.
+    let turn = env.send(session.id, "Again").await.unwrap();
+    assert_eq!(
+        env.chunks(session.id, turn).await.last(),
+        Some(&TurnChunk::Completed)
+    );
+    let stored = pg(&env.pool)
+        .process(FindSession {
+            id: session.id,
+            member: env.root,
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.title, "Greeting the agent");
+    assert_eq!(env.model.request_count(), 3);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_title_is_written_again_from_the_whole_conversation(pool: PgPool) {
+    let env = env(
+        pool,
+        vec![
+            answer("Hello there."),
+            answer("Greeting"),
+            answer("The shares are tidy."),
+            answer("Title: Tidying the NAS"),
+        ],
+    )
+    .await;
+    let session = env.session(env.root).await;
+    for text in ["Say hello", "Tidy the NAS shares"] {
+        let turn = env.send(session.id, text).await.unwrap();
+        env.chunks(session.id, turn).await;
+    }
+    let guard = env.guard(env.root).await;
+    let titled = env
+        .sessions
+        .process(RegenerateTitle {
+            guard,
+            id: session.id,
+        })
+        .await
+        .unwrap();
+    assert_eq!(titled.title, "Tidying the NAS");
+    let request = format!("{:?}", env.model.requests().last().unwrap());
+    assert!(request.contains("Member: Say hello"));
+    assert!(request.contains("Member: Tidy the NAS shares"));
+    assert!(request.contains("Assistant: The shares are tidy."));
+
+    // A session with nothing said has nothing to title.
+    let empty = env.session(env.root).await;
+    let guard = env.guard(env.root).await;
+    let refused = env
+        .sessions
+        .process(RegenerateTitle {
+            guard,
+            id: empty.id,
+        })
+        .await;
+    assert!(matches!(
+        refused,
+        Err(Error::Internal(base::Error::InvalidInput))
+    ));
 }

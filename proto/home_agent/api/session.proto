@@ -8,24 +8,40 @@ import "google/protobuf/timestamp.proto";
 // `ai_agent.use` and reaches only the caller's own sessions: another
 // member's session is `NOT_FOUND`.
 service SessionService {
-  // The models, toolsets and search a new session may use.
+  // The models, toolsets and search a new session may use, and the
+  // caller's preferences.
   rpc GetOptions(GetOptionsRequest) returns (Options);
+  // Sets the model and thinking level new sessions start with.
+  // `INVALID_ARGUMENT`: a model the caller may not use, or a level it does
+  // not take.
+  rpc UpdatePreferences(Preferences) returns (Preferences);
   // The 200 most recently updated sessions.
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
-  // `INVALID_ARGUMENT`: a model or toolset the caller may not use.
+  // Also keeps its model and thinking level as the caller's preferences.
+  // `INVALID_ARGUMENT`: a model or toolset the caller may not use, or a
+  // level the model does not take.
   rpc CreateSession(CreateSessionRequest) returns (Session);
   // The 300 messages before `before_seq` (unset: the newest), oldest first.
   // `NOT_FOUND`: no such session of the caller.
   rpc GetSession(GetSessionRequest) returns (SessionDetail);
-  // Replaces the title, model, toolsets and internet access.
-  // `INVALID_ARGUMENT`: a title over 120 characters, or a model or toolset
-  // the caller may not use. `NOT_FOUND`: no such session of the caller.
+  // Replaces the title, model, thinking level, toolsets and internet
+  // access; a changed model or level becomes the caller's preferences.
+  // `INVALID_ARGUMENT`: a title over 120 characters, a model or toolset
+  // the caller may not use, or a level the model does not take.
+  // `NOT_FOUND`: no such session of the caller.
   rpc UpdateSession(UpdateSessionRequest) returns (Session);
+  // Has the session's model title it from its summary and messages, on the
+  // caller's budget. `INVALID_ARGUMENT`: nothing said yet. `NOT_FOUND`: no
+  // such session of the caller.
+  rpc RegenerateTitle(RegenerateTitleRequest) returns (Session);
   // Deletes the session with its messages and files.
   // `FAILED_PRECONDITION` "turn in progress": the agent is still answering.
   // `NOT_FOUND`: no such session of the caller.
   rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
 }
+
+// A thinking level is rig's name of it: off, minimal, low, medium, high,
+// xhigh or max.
 
 message GetOptionsRequest {}
 
@@ -34,11 +50,21 @@ message Options {
   optional string default_model_id = 2; // unset: no default model
   repeated ToolsetChoice toolsets = 3; // the toolsets the caller may use something of
   bool search = 4; // whether a web search backend is configured
+  Preferences preferences = 5;
 }
 
 message Model {
   string id = 1;
   string display_name = 2;
+  repeated string reasoning_levels = 3; // the thinking levels it takes, least first; empty: only its own
+  optional string default_reasoning = 4; // the level it uses when none is set, if known
+}
+
+// What new sessions start with: the model and thinking level the caller
+// last chose or used.
+message Preferences {
+  optional string model_id = 1; // unset: the default model
+  optional string reasoning = 2; // unset: the model's own
 }
 
 message ToolsetChoice {
@@ -57,6 +83,7 @@ message Session {
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
   int64 summary_through_seq = 9; // the last message summarized; 0: nothing summarized yet
+  optional string reasoning = 10; // the thinking level; unset: the model's own
 }
 
 message ListSessionsRequest {}
@@ -69,6 +96,7 @@ message CreateSessionRequest {
   optional string model_id = 1; // unset: the default model
   repeated string toolsets = 2;
   bool internet = 3;
+  optional string reasoning = 4; // unset: the model's own
 }
 
 message GetSessionRequest {
@@ -89,6 +117,11 @@ message UpdateSessionRequest {
   optional string model_id = 3; // unset: the default model
   repeated string toolsets = 4;
   bool internet = 5;
+  optional string reasoning = 6; // unset: the model's own
+}
+
+message RegenerateTitleRequest {
+  string id = 1;
 }
 
 message DeleteSessionRequest {

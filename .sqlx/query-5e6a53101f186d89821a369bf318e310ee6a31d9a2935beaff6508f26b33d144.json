@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"home_agent\".\"session\" SET \"title\" = $3 WHERE \"id\" = $1 AND \"title\" = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5e6a53101f186d89821a369bf318e310ee6a31d9a2935beaff6508f26b33d144"
+}

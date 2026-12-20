@@ -1,7 +1,8 @@
 /**
  * The chat page's state: the session's saved messages and pending approvals
  * (the `session` query's), and the turn being followed as it streams from
- * `/s/[id]/events/[turn]` (`TurnEvent`s as JSON).
+ * `/s/[id]/events/[turn]` (`TurnEvent`s as JSON). A turn's stream may go on
+ * after its reply ends, to tell the session's new title.
  */
 import { resolve } from '$app/paths';
 import type { ApprovalView, PartView, SessionDetailView } from '#lib/views.js';
@@ -19,6 +20,7 @@ interface TurnEventJson {
 	completed?: object;
 	failed?: string;
 	cancelled?: object;
+	titled?: string;
 }
 
 /** What the member sent, shown until the session's messages include it. */
@@ -48,6 +50,10 @@ export class Chat {
 	readonly #followed = new Set<string>();
 	/** Whether the followed turn's session was loaded again once the agent began answering. */
 	#reloaded = false;
+	/** The turn followed last. */
+	#turn: string | null = null;
+	/** Whether the followed turn ended, though its stream may go on. */
+	#ended = false;
 
 	/**
 	 * `detail` reads the session query's value; `refresh` loads it again
@@ -86,18 +92,20 @@ export class Chat {
 	follow(turnId: string, outgoing: Outgoing | null = null) {
 		this.close();
 		this.#followed.add(turnId);
+		this.#turn = turnId;
 		this.#reloaded = false;
+		this.#ended = false;
 		this.status = 'streaming';
 		this.live = [];
 		this.outgoing = outgoing;
 		const source = new EventSource(resolve('/s/[id]/events/[turn]', { id: this.#sessionId, turn: turnId }));
 		this.#source = source;
 		source.onmessage = (message: MessageEvent<string>) => this.#apply(JSON.parse(message.data) as TurnEventJson);
-		source.addEventListener('end', () => void this.#finish(source));
-		source.addEventListener('failed', () => void this.#finish(source));
+		source.addEventListener('end', () => this.#close(source));
+		source.addEventListener('failed', () => this.#close(source));
 		// A dropped connection reconnects from the last event by itself; a refused one is closed.
 		source.onerror = () => {
-			if (source.readyState === EventSource.CLOSED) void this.#finish(source);
+			if (source.readyState === EventSource.CLOSED) this.#close(source);
 		};
 	}
 
@@ -107,7 +115,19 @@ export class Chat {
 		this.#source = null;
 	}
 
+	/** `source`'s stream is over: stop following it, ending its turn unless it ended already. */
+	#close(source: EventSource) {
+		if (this.#source !== source) return;
+		this.close();
+		if (!this.#ended) void this.#end();
+	}
+
 	#apply(event: TurnEventJson) {
+		// The session's new title, after its first reply.
+		if (event.titled !== undefined) {
+			void this.#refresh();
+			return;
+		}
 		const live = this.live;
 		if (live === null) return;
 		if (event.compacted !== undefined) {
@@ -115,7 +135,7 @@ export class Chat {
 			return;
 		}
 		if (event.completed !== undefined || event.failed !== undefined || event.cancelled !== undefined) {
-			if (this.#source !== null) void this.#finish(this.#source);
+			void this.#end();
 			return;
 		}
 		if (event.approvalRequested !== undefined) {
@@ -155,15 +175,15 @@ export class Chat {
 		else live.push({ kind, text: delta });
 	}
 
-	async #finish(source: EventSource) {
-		if (this.#source !== source) return;
-		this.close();
-		// The saved messages replace the streamed ones once they are loaded.
+	/** The followed turn ended: show its saved messages in place of the streamed ones. */
+	async #end() {
+		this.#ended = true;
+		const turn = this.#turn;
 		try {
 			await this.#refresh();
 		} finally {
 			// Unless another turn is followed by now.
-			if (this.#source === null) {
+			if (this.#turn === turn) {
 				this.#asked = [];
 				this.#decided = [];
 				this.live = null;

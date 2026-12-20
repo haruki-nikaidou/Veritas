@@ -9,9 +9,12 @@
 //! then the reply, or on a stop or a failure the text streamed so far, cut
 //! off. A turn is not resumed after a restart: the lock and the live marker
 //! expire within a minute, and whoever takes the lock next ends the turn as
-//! interrupted ([`interrupt_stale`]).
+//! interrupted ([`interrupt_stale`]). After a session's first reply, the
+//! turn releases the lock, has the model title the session and tells its
+//! followers the title before its stream ends.
 
 mod follow;
+mod titling;
 mod transcript;
 
 use crate::config::HomeAgentConfig;
@@ -19,6 +22,7 @@ use crate::entities::db::approval::{ApprovalState, DecideApproval as DecideAppro
 use crate::entities::db::message::{
     AppendMessages, ListHistory, MessageEntity, MessageKind, NewMessage,
 };
+use crate::entities::db::preference::UpsertPreference;
 use crate::entities::db::session::{
     FindSession, FinishTurn, NameSession, SessionEntity, SessionId, SetSummary, TouchSession,
 };
@@ -321,7 +325,8 @@ impl TurnService {
         }
     }
 
-    /// Run the turn to its end, keep what it did, and close it.
+    /// Run the turn to its end, keep what it did, and close it. After a
+    /// session's first reply to the member, title the session.
     async fn drive(self, start: Start) {
         let Start {
             guard,
@@ -344,13 +349,20 @@ impl TurnService {
             }
         };
         self.record(
-            member, &session, turn, &key, &origin, ending, progress, &ops,
+            member, &session, turn, &key, &origin, &ending, progress, &ops,
         )
         .await;
+        // The next turn need not wait for the title.
+        self.release(session.id, lock).await;
+        if let (Ending::Finished { output, .. }, Origin::Member { text, .. }) = (&ending, &origin)
+            && session.title.is_empty()
+            && let Some(title) = self.title(member, &session, text, output).await
+        {
+            self.emit(&key, TurnChunk::Titled(title)).await;
+        }
         if let Err(error) = self.redis.process(TURN_STREAM.finish(&key)).await {
             tracing::warn!(%error, "a turn's stream was not finished");
         }
-        self.release(session.id, lock).await;
     }
 
     /// Steps before the run: the history, the user message, a summary when
@@ -441,6 +453,7 @@ impl TurnService {
             .process(StartRun {
                 guard,
                 model: session.model_id,
+                reasoning: session.reasoning.map(|level| level.as_str().to_owned()),
                 instructions,
                 context: context(&skills, &pinned, summary.as_deref()),
                 history,
@@ -560,6 +573,7 @@ impl TurnService {
             .process(Complete {
                 member,
                 model: session.model_id,
+                reasoning: None,
                 instructions: compaction::INSTRUCTIONS.to_owned(),
                 prompt: format!(
                     "Previous summary:\n{}\n\nConversation:\n{conversation}",
@@ -591,7 +605,7 @@ impl TurnService {
         turn: TurnId,
         key: &[u8; 32],
         origin: &Origin,
-        ending: Ending,
+        ending: &Ending,
         progress: Progress,
         ops: &Mutex<Vec<String>>,
     ) {
@@ -600,7 +614,7 @@ impl TurnService {
             segment,
             ops_committed,
         } = progress;
-        let (rows, state, chunk) = match &ending {
+        let (rows, state, chunk) = match ending {
             Ending::Finished { messages, .. } => (
                 messages.iter().filter_map(row_of).collect(),
                 TurnState::Finished,
@@ -641,7 +655,7 @@ impl TurnService {
         if let Err(error) = ended {
             tracing::warn!(%error, turn = %turn.0, "how a turn ended was not kept");
         }
-        if let (Ending::Finished { .. }, Some(tokens)) = (&ending, context_tokens) {
+        if let (Ending::Finished { .. }, Some(tokens)) = (ending, context_tokens) {
             let finished = self
                 .db
                 .process(FinishTurn {
@@ -655,7 +669,7 @@ impl TurnService {
             }
         }
         self.emit(key, chunk).await;
-        if let (Ending::Finished { output, .. }, Origin::Member { text, .. }) = (&ending, origin) {
+        if let (Ending::Finished { output, .. }, Origin::Member { text, .. }) = (ending, origin) {
             let mut content = format!("Member: {text}\nAssistant: {output}");
             let called = ops.lock().map(|ops| ops.join(", ")).unwrap_or_default();
             if !called.is_empty() {
@@ -721,6 +735,15 @@ impl Processor<SendMessage> for TurnService {
                 .ok_or(base::Error::InvalidInput)?;
             attachments.push((entry.path, entry.size_bytes));
         }
+        // A message sent is a use of the session's model and level.
+        self.db
+            .process(UpsertPreference {
+                member,
+                model: session.model_id,
+                reasoning: session.reasoning,
+                at: now_utc(),
+            })
+            .await?;
         let lock = self.lock(session.id).await?;
         self.start(
             input.guard,

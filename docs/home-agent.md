@@ -74,18 +74,33 @@ offers it only the operations the member's permissions allow (the
 ## Conversations
 
 A new conversation starts from the home page and is named after the first
-line of its first message; rename it from its header. Its header also
-holds:
+line of its first message. Once the agent has answered that message, the
+conversation's model writes it a short title, unless the member renamed it
+meanwhile. Rename it from its header; the sparkles button in the rename
+field has the model write the title anew from the whole conversation (the
+summary of its earlier part, then its messages). Each title is a small
+model call on the member's budget. The header also holds:
 
 - **Conversation settings**: the model (the default unless the member picks
-  another enabled model), the toolsets its scripts may use, and
-  **Internet**. Every toolset the member may use is on, except
+  another enabled model), its thinking level, the toolsets its scripts may
+  use, and **Internet**. Every toolset the member may use is on, except
   `applications`; internet is off. Changes apply from the next message.
 - **Files**: the conversation's files and the member's lasting ones, each a
   download, with delete.
 - The tokens the last model call read and wrote.
 - Delete, which also deletes the conversation's files. A conversation
   can't be deleted while it is answering.
+
+**Thinking** is how much the model reasons before answering, from *Off*
+to *Max*, chosen on a slider. The slider offers the levels the model takes,
+as rig's model catalog lists them; a model the catalog lists no levels for
+shows none and always thinks as it would by itself. Until the member moves
+the slider, the model uses its own level, where the slider sits when the
+catalog says which it is.
+
+A new conversation starts with the model and thinking level the member last
+used: the ones of the conversation they last started, changed, or wrote to.
+The **Preferences** card on the Settings page shows them and sets them too.
 
 While the agent writes, the send button stops it. A stopped reply keeps
 what it did up to the stop: every script call that had finished, with its

@@ -11,7 +11,9 @@
 use crate::config::AgentConfig;
 use crate::error::Error;
 use crate::events::usage::{CallUsage, UsageRecorded};
-use crate::services::gateway::{EnabledModels, ModelGateway, ResolveModel, ResolvedModel};
+use crate::services::gateway::{
+    EnabledModel, EnabledModels, ModelGateway, ResolveModel, ResolvedModel,
+};
 use crate::services::spend::{Allowance, AllowanceView, SpendService};
 use crate::services::tools::{OpGate, RunScript, globals};
 use crate::services::{UseGuard, now};
@@ -73,7 +75,9 @@ impl AgentService {
 pub struct StartRun {
     pub guard: UseGuard,
     pub model: Option<Uuid>,
-    /// The application's instructions, after the operator's.
+    /// The thinking level, by rig's name; `None`, or one the model does not
+    /// take: the model's own.
+    pub reasoning: Option<String>,
     pub instructions: String,
     /// What the application adds after the scripting reference.
     pub context: String,
@@ -496,6 +500,13 @@ impl Processor<StartRun> for AgentService {
             .preamble(preamble.render())
             .default_max_turns(usize::try_from(metering.config.max_turns).unwrap_or(usize::MAX))
             .max_tokens(metering.config.max_output_tokens.into());
+        if let Some(reasoning) = input
+            .reasoning
+            .as_deref()
+            .and_then(|level| metering.model.reasoning(level))
+        {
+            builder = builder.reasoning(reasoning);
+        }
         if !hosts.is_empty() {
             builder = builder.tool(RunScript::new(hosts));
         }
@@ -517,8 +528,8 @@ pub struct UsableModels {
 /// What [`UsableModels`] answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsableModelsView {
-    /// `(id, display name)` by display name.
-    pub models: Vec<(Uuid, String)>,
+    /// By display name.
+    pub models: Vec<EnabledModel>,
     pub default_model: Option<Uuid>,
 }
 
@@ -545,6 +556,8 @@ impl Processor<UsableModels> for AgentService {
 pub struct Complete {
     pub member: MemberId,
     pub model: Option<Uuid>,
+    /// The thinking level, as [`StartRun::reasoning`].
+    pub reasoning: Option<String>,
     /// The whole system prompt; the operator's is left out.
     pub instructions: String,
     pub prompt: String,
@@ -557,13 +570,18 @@ impl Processor<Complete> for AgentService {
     #[tracing::instrument(skip_all, err)]
     async fn process(&self, input: Complete) -> Result<String, Error> {
         let metering = self.metering(input.member, input.model).await?;
-        let stream = AgentBuilder::new(metering.model.handle.clone())
+        let mut builder = AgentBuilder::new(metering.model.handle.clone())
             .preamble(input.instructions)
             .default_max_turns(1)
-            .max_tokens(metering.config.max_output_tokens.into())
-            .build()
-            .prompt(Message::user(input.prompt))
-            .stream();
+            .max_tokens(metering.config.max_output_tokens.into());
+        if let Some(reasoning) = input
+            .reasoning
+            .as_deref()
+            .and_then(|level| metering.model.reasoning(level))
+        {
+            builder = builder.reasoning(reasoning);
+        }
+        let stream = builder.build().prompt(Message::user(input.prompt)).stream();
         let mut run = self.metered(input.member, metering, 0, stream);
         while let Some(event) = run.next().await {
             match event {

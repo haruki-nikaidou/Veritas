@@ -31,6 +31,51 @@ export function failureMessage(reason: FailureReason): string {
 	}
 }
 
+/** A thinking level, by rig's name. */
+export type ReasoningLevel = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+const LEVELS: readonly ReasoningLevel[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+/** The level rig names `name`; `null` for none or one this app does not know. */
+export function reasoningOf(name: string | undefined): ReasoningLevel | null {
+	return LEVELS.find((level) => level === name) ?? null;
+}
+
+/** The level's name as the member reads it. */
+export function reasoningLabel(level: ReasoningLevel): string {
+	switch (level) {
+		case 'off':
+			return m.reasoning_off();
+		case 'minimal':
+			return m.reasoning_minimal();
+		case 'low':
+			return m.reasoning_low();
+		case 'medium':
+			return m.reasoning_medium();
+		case 'high':
+			return m.reasoning_high();
+		case 'xhigh':
+			return m.reasoning_xhigh();
+		case 'max':
+			return m.reasoning_max();
+	}
+}
+
+/** A model a session may run on. */
+export interface ModelChoice {
+	id: string;
+	name: string;
+	/** The thinking levels it takes, least first; empty: only its own. */
+	levels: ReasoningLevel[];
+	/** The level it uses when none is set, if known. */
+	defaultLevel: ReasoningLevel | null;
+}
+
+/** `level` when `model` takes it, else `null` (the model's own). */
+export function levelFor(model: ModelChoice | undefined, level: ReasoningLevel | null): ReasoningLevel | null {
+	return level !== null && model?.levels.includes(level) ? level : null;
+}
+
 /** A session as the sidebar and the chat's header show it. */
 export interface SessionView {
 	id: string;
@@ -38,6 +83,8 @@ export interface SessionView {
 	title: string;
 	/** `null`: the default model. */
 	modelId: string | null;
+	/** `null`: the model's own. */
+	reasoning: ReasoningLevel | null;
 	toolsets: string[];
 	internet: boolean;
 	contextTokens: number;

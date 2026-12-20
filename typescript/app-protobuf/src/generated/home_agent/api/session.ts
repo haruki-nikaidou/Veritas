@@ -86,11 +86,29 @@ export interface Options {
   toolsets: ToolsetChoice[];
   /** whether a web search backend is configured */
   search: boolean;
+  preferences: Preferences | undefined;
 }
 
 export interface Model {
   id: string;
   displayName: string;
+  /** the thinking levels it takes, least first; empty: only its own */
+  reasoningLevels: string[];
+  /** the level it uses when none is set, if known */
+  defaultReasoning?: string | undefined;
+}
+
+/**
+ * What new sessions start with: the model and thinking level the caller
+ * last chose or used.
+ */
+export interface Preferences {
+  /** unset: the default model */
+  modelId?:
+    | string
+    | undefined;
+  /** unset: the model's own */
+  reasoning?: string | undefined;
 }
 
 export interface ToolsetChoice {
@@ -120,6 +138,8 @@ export interface Session {
     | undefined;
   /** the last message summarized; 0: nothing summarized yet */
   summaryThroughSeq: bigint;
+  /** the thinking level; unset: the model's own */
+  reasoning?: string | undefined;
 }
 
 export interface ListSessionsRequest {
@@ -135,6 +155,8 @@ export interface CreateSessionRequest {
   modelId?: string | undefined;
   toolsets: string[];
   internet: boolean;
+  /** unset: the model's own */
+  reasoning?: string | undefined;
 }
 
 export interface GetSessionRequest {
@@ -162,6 +184,12 @@ export interface UpdateSessionRequest {
   modelId?: string | undefined;
   toolsets: string[];
   internet: boolean;
+  /** unset: the model's own */
+  reasoning?: string | undefined;
+}
+
+export interface RegenerateTitleRequest {
+  id: string;
 }
 
 export interface DeleteSessionRequest {
@@ -289,7 +317,7 @@ export const GetOptionsRequest: MessageFns<GetOptionsRequest> = {
 };
 
 function createBaseOptions(): Options {
-  return { models: [], defaultModelId: undefined, toolsets: [], search: false };
+  return { models: [], defaultModelId: undefined, toolsets: [], search: false, preferences: undefined };
 }
 
 export const Options: MessageFns<Options> = {
@@ -305,6 +333,9 @@ export const Options: MessageFns<Options> = {
     }
     if (message.search !== false) {
       writer.uint32(32).bool(message.search);
+    }
+    if (message.preferences !== undefined) {
+      Preferences.encode(message.preferences, writer.uint32(42).fork()).join();
     }
     return writer;
   },
@@ -348,6 +379,14 @@ export const Options: MessageFns<Options> = {
           message.search = reader.bool();
           continue;
         }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.preferences = Preferences.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -369,6 +408,7 @@ export const Options: MessageFns<Options> = {
         ? object.toolsets.map((e: any) => ToolsetChoice.fromJSON(e))
         : [],
       search: isSet(object.search) ? globalThis.Boolean(object.search) : false,
+      preferences: isSet(object.preferences) ? Preferences.fromJSON(object.preferences) : undefined,
     };
   },
 
@@ -386,6 +426,9 @@ export const Options: MessageFns<Options> = {
     if (message.search !== false) {
       obj.search = message.search;
     }
+    if (message.preferences !== undefined) {
+      obj.preferences = Preferences.toJSON(message.preferences);
+    }
     return obj;
   },
 
@@ -398,12 +441,15 @@ export const Options: MessageFns<Options> = {
     message.defaultModelId = object.defaultModelId ?? undefined;
     message.toolsets = object.toolsets?.map((e) => ToolsetChoice.fromPartial(e)) || [];
     message.search = object.search ?? false;
+    message.preferences = (object.preferences !== undefined && object.preferences !== null)
+      ? Preferences.fromPartial(object.preferences)
+      : undefined;
     return message;
   },
 };
 
 function createBaseModel(): Model {
-  return { id: "", displayName: "" };
+  return { id: "", displayName: "", reasoningLevels: [], defaultReasoning: undefined };
 }
 
 export const Model: MessageFns<Model> = {
@@ -413,6 +459,12 @@ export const Model: MessageFns<Model> = {
     }
     if (message.displayName !== "") {
       writer.uint32(18).string(message.displayName);
+    }
+    for (const v of message.reasoningLevels) {
+      writer.uint32(26).string(v!);
+    }
+    if (message.defaultReasoning !== undefined) {
+      writer.uint32(34).string(message.defaultReasoning);
     }
     return writer;
   },
@@ -440,6 +492,22 @@ export const Model: MessageFns<Model> = {
           message.displayName = reader.string();
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.reasoningLevels.push(reader.string());
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.defaultReasoning = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -457,6 +525,16 @@ export const Model: MessageFns<Model> = {
         : isSet(object.display_name)
         ? globalThis.String(object.display_name)
         : "",
+      reasoningLevels: globalThis.Array.isArray(object?.reasoningLevels)
+        ? object.reasoningLevels.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.reasoning_levels)
+        ? object.reasoning_levels.map((e: any) => globalThis.String(e))
+        : [],
+      defaultReasoning: isSet(object.defaultReasoning)
+        ? globalThis.String(object.defaultReasoning)
+        : isSet(object.default_reasoning)
+        ? globalThis.String(object.default_reasoning)
+        : undefined,
     };
   },
 
@@ -468,6 +546,12 @@ export const Model: MessageFns<Model> = {
     if (message.displayName !== "") {
       obj.displayName = message.displayName;
     }
+    if (message.reasoningLevels?.length) {
+      obj.reasoningLevels = message.reasoningLevels;
+    }
+    if (message.defaultReasoning !== undefined) {
+      obj.defaultReasoning = message.defaultReasoning;
+    }
     return obj;
   },
 
@@ -478,6 +562,88 @@ export const Model: MessageFns<Model> = {
     const message = createBaseModel();
     message.id = object.id ?? "";
     message.displayName = object.displayName ?? "";
+    message.reasoningLevels = object.reasoningLevels?.map((e) => e) || [];
+    message.defaultReasoning = object.defaultReasoning ?? undefined;
+    return message;
+  },
+};
+
+function createBasePreferences(): Preferences {
+  return { modelId: undefined, reasoning: undefined };
+}
+
+export const Preferences: MessageFns<Preferences> = {
+  encode(message: Preferences, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.modelId !== undefined) {
+      writer.uint32(10).string(message.modelId);
+    }
+    if (message.reasoning !== undefined) {
+      writer.uint32(18).string(message.reasoning);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): Preferences {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBasePreferences();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.modelId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.reasoning = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): Preferences {
+    return {
+      modelId: isSet(object.modelId)
+        ? globalThis.String(object.modelId)
+        : isSet(object.model_id)
+        ? globalThis.String(object.model_id)
+        : undefined,
+      reasoning: isSet(object.reasoning) ? globalThis.String(object.reasoning) : undefined,
+    };
+  },
+
+  toJSON(message: Preferences): unknown {
+    const obj: any = {};
+    if (message.modelId !== undefined) {
+      obj.modelId = message.modelId;
+    }
+    if (message.reasoning !== undefined) {
+      obj.reasoning = message.reasoning;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<Preferences>): Preferences {
+    return Preferences.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<Preferences>): Preferences {
+    const message = createBasePreferences();
+    message.modelId = object.modelId ?? undefined;
+    message.reasoning = object.reasoning ?? undefined;
     return message;
   },
 };
@@ -589,6 +755,7 @@ function createBaseSession(): Session {
     createdAt: undefined,
     updatedAt: undefined,
     summaryThroughSeq: 0n,
+    reasoning: undefined,
   };
 }
 
@@ -626,6 +793,9 @@ export const Session: MessageFns<Session> = {
         throw new globalThis.Error("value provided for field message.summaryThroughSeq of type int64 too large");
       }
       writer.uint32(72).int64(message.summaryThroughSeq);
+    }
+    if (message.reasoning !== undefined) {
+      writer.uint32(82).string(message.reasoning);
     }
     return writer;
   },
@@ -709,6 +879,14 @@ export const Session: MessageFns<Session> = {
           message.summaryThroughSeq = reader.int64() as bigint;
           continue;
         }
+        case 10: {
+          if (tag !== 82) {
+            break;
+          }
+
+          message.reasoning = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -749,6 +927,7 @@ export const Session: MessageFns<Session> = {
         : isSet(object.summary_through_seq)
         ? BigInt(object.summary_through_seq)
         : 0n,
+      reasoning: isSet(object.reasoning) ? globalThis.String(object.reasoning) : undefined,
     };
   },
 
@@ -781,6 +960,9 @@ export const Session: MessageFns<Session> = {
     if (message.summaryThroughSeq !== 0n) {
       obj.summaryThroughSeq = message.summaryThroughSeq.toString();
     }
+    if (message.reasoning !== undefined) {
+      obj.reasoning = message.reasoning;
+    }
     return obj;
   },
 
@@ -802,6 +984,7 @@ export const Session: MessageFns<Session> = {
     message.summaryThroughSeq = (object.summaryThroughSeq !== undefined && object.summaryThroughSeq !== null)
       ? BigInt(object.summaryThroughSeq)
       : 0n;
+    message.reasoning = object.reasoning ?? undefined;
     return message;
   },
 };
@@ -910,7 +1093,7 @@ export const ListSessionsResponse: MessageFns<ListSessionsResponse> = {
 };
 
 function createBaseCreateSessionRequest(): CreateSessionRequest {
-  return { modelId: undefined, toolsets: [], internet: false };
+  return { modelId: undefined, toolsets: [], internet: false, reasoning: undefined };
 }
 
 export const CreateSessionRequest: MessageFns<CreateSessionRequest> = {
@@ -923,6 +1106,9 @@ export const CreateSessionRequest: MessageFns<CreateSessionRequest> = {
     }
     if (message.internet !== false) {
       writer.uint32(24).bool(message.internet);
+    }
+    if (message.reasoning !== undefined) {
+      writer.uint32(34).string(message.reasoning);
     }
     return writer;
   },
@@ -958,6 +1144,14 @@ export const CreateSessionRequest: MessageFns<CreateSessionRequest> = {
           message.internet = reader.bool();
           continue;
         }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.reasoning = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -976,6 +1170,7 @@ export const CreateSessionRequest: MessageFns<CreateSessionRequest> = {
         : undefined,
       toolsets: globalThis.Array.isArray(object?.toolsets) ? object.toolsets.map((e: any) => globalThis.String(e)) : [],
       internet: isSet(object.internet) ? globalThis.Boolean(object.internet) : false,
+      reasoning: isSet(object.reasoning) ? globalThis.String(object.reasoning) : undefined,
     };
   },
 
@@ -990,6 +1185,9 @@ export const CreateSessionRequest: MessageFns<CreateSessionRequest> = {
     if (message.internet !== false) {
       obj.internet = message.internet;
     }
+    if (message.reasoning !== undefined) {
+      obj.reasoning = message.reasoning;
+    }
     return obj;
   },
 
@@ -1001,6 +1199,7 @@ export const CreateSessionRequest: MessageFns<CreateSessionRequest> = {
     message.modelId = object.modelId ?? undefined;
     message.toolsets = object.toolsets?.map((e) => e) || [];
     message.internet = object.internet ?? false;
+    message.reasoning = object.reasoning ?? undefined;
     return message;
   },
 };
@@ -1209,7 +1408,7 @@ export const SessionDetail: MessageFns<SessionDetail> = {
 };
 
 function createBaseUpdateSessionRequest(): UpdateSessionRequest {
-  return { id: "", title: "", modelId: undefined, toolsets: [], internet: false };
+  return { id: "", title: "", modelId: undefined, toolsets: [], internet: false, reasoning: undefined };
 }
 
 export const UpdateSessionRequest: MessageFns<UpdateSessionRequest> = {
@@ -1228,6 +1427,9 @@ export const UpdateSessionRequest: MessageFns<UpdateSessionRequest> = {
     }
     if (message.internet !== false) {
       writer.uint32(40).bool(message.internet);
+    }
+    if (message.reasoning !== undefined) {
+      writer.uint32(50).string(message.reasoning);
     }
     return writer;
   },
@@ -1279,6 +1481,14 @@ export const UpdateSessionRequest: MessageFns<UpdateSessionRequest> = {
           message.internet = reader.bool();
           continue;
         }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.reasoning = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1299,6 +1509,7 @@ export const UpdateSessionRequest: MessageFns<UpdateSessionRequest> = {
         : undefined,
       toolsets: globalThis.Array.isArray(object?.toolsets) ? object.toolsets.map((e: any) => globalThis.String(e)) : [],
       internet: isSet(object.internet) ? globalThis.Boolean(object.internet) : false,
+      reasoning: isSet(object.reasoning) ? globalThis.String(object.reasoning) : undefined,
     };
   },
 
@@ -1319,6 +1530,9 @@ export const UpdateSessionRequest: MessageFns<UpdateSessionRequest> = {
     if (message.internet !== false) {
       obj.internet = message.internet;
     }
+    if (message.reasoning !== undefined) {
+      obj.reasoning = message.reasoning;
+    }
     return obj;
   },
 
@@ -1332,6 +1546,65 @@ export const UpdateSessionRequest: MessageFns<UpdateSessionRequest> = {
     message.modelId = object.modelId ?? undefined;
     message.toolsets = object.toolsets?.map((e) => e) || [];
     message.internet = object.internet ?? false;
+    message.reasoning = object.reasoning ?? undefined;
+    return message;
+  },
+};
+
+function createBaseRegenerateTitleRequest(): RegenerateTitleRequest {
+  return { id: "" };
+}
+
+export const RegenerateTitleRequest: MessageFns<RegenerateTitleRequest> = {
+  encode(message: RegenerateTitleRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== "") {
+      writer.uint32(10).string(message.id);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RegenerateTitleRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRegenerateTitleRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.id = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RegenerateTitleRequest {
+    return { id: isSet(object.id) ? globalThis.String(object.id) : "" };
+  },
+
+  toJSON(message: RegenerateTitleRequest): unknown {
+    const obj: any = {};
+    if (message.id !== "") {
+      obj.id = message.id;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<RegenerateTitleRequest>): RegenerateTitleRequest {
+    return RegenerateTitleRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<RegenerateTitleRequest>): RegenerateTitleRequest {
+    const message = createBaseRegenerateTitleRequest();
+    message.id = object.id ?? "";
     return message;
   },
 };
@@ -2378,12 +2651,28 @@ export const SessionServiceDefinition = {
   name: "SessionService",
   fullName: "app.home_agent.api.SessionService",
   methods: {
-    /** The models, toolsets and search a new session may use. */
+    /**
+     * The models, toolsets and search a new session may use, and the
+     * caller's preferences.
+     */
     getOptions: {
       name: "GetOptions",
       requestType: GetOptionsRequest as typeof GetOptionsRequest,
       requestStream: false,
       responseType: Options as typeof Options,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * Sets the model and thinking level new sessions start with.
+     * `INVALID_ARGUMENT`: a model the caller may not use, or a level it does
+     * not take.
+     */
+    updatePreferences: {
+      name: "UpdatePreferences",
+      requestType: Preferences as typeof Preferences,
+      requestStream: false,
+      responseType: Preferences as typeof Preferences,
       responseStream: false,
       options: {},
     },
@@ -2396,7 +2685,11 @@ export const SessionServiceDefinition = {
       responseStream: false,
       options: {},
     },
-    /** `INVALID_ARGUMENT`: a model or toolset the caller may not use. */
+    /**
+     * Also keeps its model and thinking level as the caller's preferences.
+     * `INVALID_ARGUMENT`: a model or toolset the caller may not use, or a
+     * level the model does not take.
+     */
     createSession: {
       name: "CreateSession",
       requestType: CreateSessionRequest as typeof CreateSessionRequest,
@@ -2418,13 +2711,28 @@ export const SessionServiceDefinition = {
       options: {},
     },
     /**
-     * Replaces the title, model, toolsets and internet access.
-     * `INVALID_ARGUMENT`: a title over 120 characters, or a model or toolset
-     * the caller may not use. `NOT_FOUND`: no such session of the caller.
+     * Replaces the title, model, thinking level, toolsets and internet
+     * access; a changed model or level becomes the caller's preferences.
+     * `INVALID_ARGUMENT`: a title over 120 characters, a model or toolset
+     * the caller may not use, or a level the model does not take.
+     * `NOT_FOUND`: no such session of the caller.
      */
     updateSession: {
       name: "UpdateSession",
       requestType: UpdateSessionRequest as typeof UpdateSessionRequest,
+      requestStream: false,
+      responseType: Session as typeof Session,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * Has the session's model title it from its summary and messages, on the
+     * caller's budget. `INVALID_ARGUMENT`: nothing said yet. `NOT_FOUND`: no
+     * such session of the caller.
+     */
+    regenerateTitle: {
+      name: "RegenerateTitle",
+      requestType: RegenerateTitleRequest as typeof RegenerateTitleRequest,
       requestStream: false,
       responseType: Session as typeof Session,
       responseStream: false,
@@ -2447,14 +2755,27 @@ export const SessionServiceDefinition = {
 } as const;
 
 export interface SessionServiceImplementation<CallContextExt = {}> {
-  /** The models, toolsets and search a new session may use. */
+  /**
+   * The models, toolsets and search a new session may use, and the
+   * caller's preferences.
+   */
   getOptions(request: GetOptionsRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Options>>;
+  /**
+   * Sets the model and thinking level new sessions start with.
+   * `INVALID_ARGUMENT`: a model the caller may not use, or a level it does
+   * not take.
+   */
+  updatePreferences(request: Preferences, context: CallContext & CallContextExt): Promise<DeepPartial<Preferences>>;
   /** The 200 most recently updated sessions. */
   listSessions(
     request: ListSessionsRequest,
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<ListSessionsResponse>>;
-  /** `INVALID_ARGUMENT`: a model or toolset the caller may not use. */
+  /**
+   * Also keeps its model and thinking level as the caller's preferences.
+   * `INVALID_ARGUMENT`: a model or toolset the caller may not use, or a
+   * level the model does not take.
+   */
   createSession(request: CreateSessionRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Session>>;
   /**
    * The 300 messages before `before_seq` (unset: the newest), oldest first.
@@ -2462,11 +2783,22 @@ export interface SessionServiceImplementation<CallContextExt = {}> {
    */
   getSession(request: GetSessionRequest, context: CallContext & CallContextExt): Promise<DeepPartial<SessionDetail>>;
   /**
-   * Replaces the title, model, toolsets and internet access.
-   * `INVALID_ARGUMENT`: a title over 120 characters, or a model or toolset
-   * the caller may not use. `NOT_FOUND`: no such session of the caller.
+   * Replaces the title, model, thinking level, toolsets and internet
+   * access; a changed model or level becomes the caller's preferences.
+   * `INVALID_ARGUMENT`: a title over 120 characters, a model or toolset
+   * the caller may not use, or a level the model does not take.
+   * `NOT_FOUND`: no such session of the caller.
    */
   updateSession(request: UpdateSessionRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Session>>;
+  /**
+   * Has the session's model title it from its summary and messages, on the
+   * caller's budget. `INVALID_ARGUMENT`: nothing said yet. `NOT_FOUND`: no
+   * such session of the caller.
+   */
+  regenerateTitle(
+    request: RegenerateTitleRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<Session>>;
   /**
    * Deletes the session with its messages and files.
    * `FAILED_PRECONDITION` "turn in progress": the agent is still answering.
@@ -2479,14 +2811,27 @@ export interface SessionServiceImplementation<CallContextExt = {}> {
 }
 
 export interface SessionServiceClient<CallOptionsExt = {}> {
-  /** The models, toolsets and search a new session may use. */
+  /**
+   * The models, toolsets and search a new session may use, and the
+   * caller's preferences.
+   */
   getOptions(request: DeepPartial<GetOptionsRequest>, options?: CallOptions & CallOptionsExt): Promise<Options>;
+  /**
+   * Sets the model and thinking level new sessions start with.
+   * `INVALID_ARGUMENT`: a model the caller may not use, or a level it does
+   * not take.
+   */
+  updatePreferences(request: DeepPartial<Preferences>, options?: CallOptions & CallOptionsExt): Promise<Preferences>;
   /** The 200 most recently updated sessions. */
   listSessions(
     request: DeepPartial<ListSessionsRequest>,
     options?: CallOptions & CallOptionsExt,
   ): Promise<ListSessionsResponse>;
-  /** `INVALID_ARGUMENT`: a model or toolset the caller may not use. */
+  /**
+   * Also keeps its model and thinking level as the caller's preferences.
+   * `INVALID_ARGUMENT`: a model or toolset the caller may not use, or a
+   * level the model does not take.
+   */
   createSession(request: DeepPartial<CreateSessionRequest>, options?: CallOptions & CallOptionsExt): Promise<Session>;
   /**
    * The 300 messages before `before_seq` (unset: the newest), oldest first.
@@ -2494,11 +2839,22 @@ export interface SessionServiceClient<CallOptionsExt = {}> {
    */
   getSession(request: DeepPartial<GetSessionRequest>, options?: CallOptions & CallOptionsExt): Promise<SessionDetail>;
   /**
-   * Replaces the title, model, toolsets and internet access.
-   * `INVALID_ARGUMENT`: a title over 120 characters, or a model or toolset
-   * the caller may not use. `NOT_FOUND`: no such session of the caller.
+   * Replaces the title, model, thinking level, toolsets and internet
+   * access; a changed model or level becomes the caller's preferences.
+   * `INVALID_ARGUMENT`: a title over 120 characters, a model or toolset
+   * the caller may not use, or a level the model does not take.
+   * `NOT_FOUND`: no such session of the caller.
    */
   updateSession(request: DeepPartial<UpdateSessionRequest>, options?: CallOptions & CallOptionsExt): Promise<Session>;
+  /**
+   * Has the session's model title it from its summary and messages, on the
+   * caller's budget. `INVALID_ARGUMENT`: nothing said yet. `NOT_FOUND`: no
+   * such session of the caller.
+   */
+  regenerateTitle(
+    request: DeepPartial<RegenerateTitleRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<Session>;
   /**
    * Deletes the session with its messages and files.
    * `FAILED_PRECONDITION` "turn in progress": the agent is still answering.

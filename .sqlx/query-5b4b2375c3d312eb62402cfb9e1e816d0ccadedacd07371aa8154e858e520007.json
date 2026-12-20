@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE \"home_agent\".\"session\"\n               SET \"title\" = $3, \"model_id\" = $4, \"toolsets\" = $5, \"internet\" = $6, \"updated_at\" = $7\n               WHERE \"id\" = $1 AND \"member_id\" = $2\n               RETURNING \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\"",
+  "query": "SELECT \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\",\n                   \"reasoning\" AS \"reasoning: ReasoningLevel\"\n               FROM \"home_agent\".\"session\"\n               WHERE \"id\" = $1 AND \"member_id\" = $2",
   "describe": {
     "columns": [
       {
@@ -123,17 +123,23 @@
             "name": "updated_at"
           }
         }
+      },
+      {
+        "ordinal": 11,
+        "name": "reasoning: ReasoningLevel",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "reasoning"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Text",
-        "Uuid",
-        "TextArray",
-        "Bool",
-        "Timestamp"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -147,8 +153,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "a355946939260dec479267b21abf1750d4df1a040bbf73187d6a9fdefdbe530f"
+  "hash": "5b4b2375c3d312eb62402cfb9e1e816d0ccadedacd07371aa8154e858e520007"
 }

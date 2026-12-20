@@ -15,11 +15,12 @@
 			session: RemoteFormField<string>;
 			title: RemoteFormField<string>;
 			model: RemoteFormField<string>;
+			reasoning: RemoteFormField<string>;
 			toolsets: RemoteFormField<string[]>;
 			internet: RemoteFormField<boolean>;
 		};
 		session: SessionView;
-		/** What the form keeps as it is: the title, or the model, toolsets and internet access. */
+		/** What the form keeps as it is: the title, or the model, thinking level, toolsets and internet access. */
 		keep: 'title' | 'options';
 	} = $props();
 </script>
@@ -29,6 +30,7 @@
 	<input {...fields.title.as('hidden', session.title)} />
 {:else}
 	<input {...fields.model.as('hidden', session.modelId ?? '')} />
+	<input {...fields.reasoning.as('hidden', session.reasoning ?? '')} />
 	{#each session.toolsets as namespace (namespace)}
 		<input type="hidden" name={fields.toolsets.as('checkbox', namespace).name} value={namespace} />
 	{/each}

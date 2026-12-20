@@ -2,11 +2,16 @@
 //! of them. Every operation reaches only the guard's member's sessions:
 //! another member's is `NotFound`.
 
+mod title;
+
+pub use title::RegenerateTitle;
+
 use crate::entities::db::approval::{ApprovalEntity, ListPendingApprovals};
 use crate::entities::db::message::{ListPage, MessageEntity, MessageKind};
+use crate::entities::db::preference::{FindPreference, UpsertPreference};
 use crate::entities::db::session::{
     DeleteSession as DeleteSessionRow, FindSession, InsertSession, ListSessions as ListSessionRows,
-    SessionEntity, SessionId, UpdateSession as UpdateSessionRow,
+    ReasoningLevel, SessionEntity, SessionId, UpdateSession as UpdateSessionRow,
 };
 use crate::entities::db::turn::ListRunningTurns;
 use crate::entities::redis::turn::{LIVE_TURN, TURN_LOCK, TurnFailure};
@@ -15,10 +20,12 @@ use crate::services::files::FilesService;
 use crate::services::turn::interrupt_stale;
 use crate::services::web::WebService;
 use crate::services::{UseGuard, member_of, now_utc};
+use ai_agent::services::gateway::EnabledModel;
 use ai_agent::services::run::{AgentService, UsableModels};
 use ai_toolset::Toolsets;
 use base::entities::redis::RedisDb;
 use kanau::processor::Processor;
+use membership::entities::db::member::MemberId;
 use rig::completion::Message;
 use rig::completion::message::{AssistantContent, StopReason, UserContent};
 use serde_json::Value;
@@ -64,8 +71,10 @@ impl SessionService {
         }
     }
 
-    /// What the guard's member may choose for a session.
+    /// What the guard's member may choose for a session, and what they
+    /// chose last.
     async fn options(&self, guard: UseGuard) -> Result<Options, Error> {
+        let member = member_of(&guard.subject().caller)?;
         let caller = guard.subject().caller.clone();
         let mut toolsets = Vec::new();
         for toolset in self.toolsets.iter() {
@@ -81,12 +90,35 @@ impl SessionService {
             }
         }
         let models = self.agents.process(UsableModels { guard }).await?;
+        let preferences = self
+            .db
+            .process(FindPreference { member })
+            .await?
+            .map(|row| Preferences {
+                model: row.model_id,
+                reasoning: row.reasoning,
+            })
+            .unwrap_or_default();
         Ok(Options {
-            models: models.models,
+            models: models.models.into_iter().map(ModelChoice::from).collect(),
             default_model: models.default_model,
             toolsets,
             search: self.web.search_configured().await?,
+            preferences,
         })
+    }
+
+    /// Keep `model` and `reasoning` as what `member` chose last.
+    async fn remember(&self, member: MemberId, preferences: Preferences) -> Result<(), Error> {
+        self.db
+            .process(UpsertPreference {
+                member,
+                model: preferences.model,
+                reasoning: preferences.reasoning,
+                at: now_utc(),
+            })
+            .await?;
+        Ok(())
     }
 
     /// End session `session`'s turns that are still marked running while
@@ -116,20 +148,76 @@ impl SessionService {
     }
 }
 
-/// `InvalidInput` unless `model` and every namespace of `toolsets` are
-/// among `options`.
-fn check_choice(options: &Options, model: Option<Uuid>, toolsets: &[String]) -> Result<(), Error> {
-    let model_ok = model.is_none_or(|model| options.models.iter().any(|(id, _)| *id == model));
+/// `InvalidInput` unless `model` is among `options`, and `reasoning` is a
+/// level of the model a session on `model` runs on (`None`: the default
+/// model).
+fn check_model(
+    options: &Options,
+    model: Option<Uuid>,
+    reasoning: Option<ReasoningLevel>,
+) -> Result<(), Error> {
+    let find = |id: Uuid| options.models.iter().find(|choice| choice.id == id);
+    let model_ok = model.is_none_or(|id| find(id).is_some());
+    let reasoning_ok = reasoning.is_none_or(|level| {
+        model
+            .or(options.default_model)
+            .and_then(find)
+            .is_some_and(|choice| choice.levels.contains(&level))
+    });
+    if model_ok && reasoning_ok {
+        Ok(())
+    } else {
+        Err(base::Error::InvalidInput.into())
+    }
+}
+
+/// `InvalidInput` unless `model` and `reasoning` pass [`check_model`] and
+/// every namespace of `toolsets` is among `options`.
+fn check_choice(
+    options: &Options,
+    model: Option<Uuid>,
+    reasoning: Option<ReasoningLevel>,
+    toolsets: &[String],
+) -> Result<(), Error> {
+    check_model(options, model, reasoning)?;
     let toolsets_ok = toolsets.iter().all(|namespace| {
         options
             .toolsets
             .iter()
             .any(|choice| &choice.namespace == namespace)
     });
-    if model_ok && toolsets_ok {
+    if toolsets_ok {
         Ok(())
     } else {
         Err(base::Error::InvalidInput.into())
+    }
+}
+
+/// A model a session may run on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelChoice {
+    pub id: Uuid,
+    pub display_name: String,
+    /// The thinking levels it takes, least first; empty: only its own.
+    pub levels: Vec<ReasoningLevel>,
+    /// The level it uses when none is set, if known; one of `levels`.
+    pub default_level: Option<ReasoningLevel>,
+}
+
+impl From<EnabledModel> for ModelChoice {
+    /// The levels Veritas knows of the model's.
+    fn from(model: EnabledModel) -> Self {
+        Self {
+            id: model.id,
+            display_name: model.display_name,
+            levels: model
+                .reasoning
+                .levels
+                .into_iter()
+                .filter_map(ReasoningLevel::named)
+                .collect(),
+            default_level: model.reasoning.default.and_then(ReasoningLevel::named),
+        }
     }
 }
 
@@ -142,16 +230,27 @@ pub struct ToolsetChoice {
     pub default_on: bool,
 }
 
+/// What a member's new sessions start with: the model and thinking level
+/// they last chose or used.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Preferences {
+    /// `None`: the default model.
+    pub model: Option<Uuid>,
+    /// `None`: the model's own.
+    pub reasoning: Option<ReasoningLevel>,
+}
+
 /// What a member may choose for a session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
-    /// `(id, display name)` by display name.
-    pub models: Vec<(Uuid, String)>,
+    /// By display name.
+    pub models: Vec<ModelChoice>,
     pub default_model: Option<Uuid>,
     /// The toolsets the member may use something of.
     pub toolsets: Vec<ToolsetChoice>,
     /// Whether a web search backend is configured.
     pub search: bool,
+    pub preferences: Preferences,
 }
 
 /// What the guard's member may choose for a session.
@@ -169,11 +268,13 @@ impl Processor<GetOptions> for SessionService {
     }
 }
 
-/// Start a session of the guard's member. `InvalidInput` for a model or a
-/// toolset not among its options.
+/// Start a session of the guard's member, and keep its model and thinking
+/// level as the member's preferences. `InvalidInput` for a model, a level
+/// or a toolset not among its options.
 pub struct CreateSession {
     pub guard: UseGuard,
     pub model: Option<Uuid>,
+    pub reasoning: Option<ReasoningLevel>,
     pub toolsets: Vec<String>,
     pub internet: bool,
 }
@@ -186,17 +287,49 @@ impl Processor<CreateSession> for SessionService {
     async fn process(&self, input: CreateSession) -> Result<SessionEntity, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let options = self.options(input.guard).await?;
-        check_choice(&options, input.model, &input.toolsets)?;
-        Ok(self
+        check_choice(&options, input.model, input.reasoning, &input.toolsets)?;
+        let session = self
             .db
             .process(InsertSession {
                 id: SessionId::generate(),
                 member,
                 model: input.model,
+                reasoning: input.reasoning,
                 toolsets: input.toolsets,
                 internet: input.internet,
             })
-            .await?)
+            .await?;
+        self.remember(
+            member,
+            Preferences {
+                model: session.model_id,
+                reasoning: session.reasoning,
+            },
+        )
+        .await?;
+        Ok(session)
+    }
+}
+
+/// Set the guard's member's preferences. `InvalidInput` for a model or a
+/// level not among their options.
+pub struct UpdatePreferences {
+    pub guard: UseGuard,
+    pub preferences: Preferences,
+}
+
+impl Processor<UpdatePreferences> for SessionService {
+    type Output = Preferences;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, input: UpdatePreferences) -> Result<Preferences, Error> {
+        let member = member_of(&input.guard.subject().caller)?;
+        let options = self.options(input.guard).await?;
+        let Preferences { model, reasoning } = input.preferences;
+        check_model(&options, model, reasoning)?;
+        self.remember(member, input.preferences).await?;
+        Ok(input.preferences)
     }
 }
 
@@ -491,14 +624,16 @@ impl Processor<GetSession> for SessionService {
     }
 }
 
-/// Replace the title, model, toolsets and internet access of the guard's
-/// member's session. `InvalidInput` for a title over 120 characters, or a
-/// model or toolset not among its options.
+/// Replace the title, model, thinking level, toolsets and internet access
+/// of the guard's member's session; a changed model or level becomes the
+/// member's preferences. `InvalidInput` for a title over 120 characters,
+/// or a model, level or toolset not among its options.
 pub struct UpdateSession {
     pub guard: UseGuard,
     pub id: SessionId,
     pub title: String,
     pub model: Option<Uuid>,
+    pub reasoning: Option<ReasoningLevel>,
     pub toolsets: Vec<String>,
     pub internet: bool,
 }
@@ -515,20 +650,40 @@ impl Processor<UpdateSession> for SessionService {
             return Err(base::Error::InvalidInput.into());
         }
         let options = self.options(input.guard).await?;
-        check_choice(&options, input.model, &input.toolsets)?;
-        Ok(self
+        check_choice(&options, input.model, input.reasoning, &input.toolsets)?;
+        let before = self
+            .db
+            .process(FindSession {
+                id: input.id,
+                member,
+            })
+            .await?
+            .ok_or(base::Error::NotFound)?;
+        let updated = self
             .db
             .process(UpdateSessionRow {
                 id: input.id,
                 member,
                 title,
                 model: input.model,
+                reasoning: input.reasoning,
                 toolsets: input.toolsets,
                 internet: input.internet,
                 at: now_utc(),
             })
             .await?
-            .ok_or(base::Error::NotFound)?)
+            .ok_or(base::Error::NotFound)?;
+        if (before.model_id, before.reasoning) != (updated.model_id, updated.reasoning) {
+            self.remember(
+                member,
+                Preferences {
+                    model: updated.model_id,
+                    reasoning: updated.reasoning,
+                },
+            )
+            .await?;
+        }
+        Ok(updated)
     }
 }
 
@@ -569,5 +724,53 @@ impl Processor<DeleteSession> for SessionService {
             })
             .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn options(default_model: Option<Uuid>, models: Vec<(Uuid, Vec<ReasoningLevel>)>) -> Options {
+        Options {
+            models: models
+                .into_iter()
+                .map(|(id, levels)| ModelChoice {
+                    id,
+                    display_name: String::new(),
+                    levels,
+                    default_level: None,
+                })
+                .collect(),
+            default_model,
+            toolsets: vec![],
+            search: false,
+            preferences: Preferences::default(),
+        }
+    }
+
+    #[test]
+    fn a_level_must_be_one_the_sessions_model_takes() {
+        use ReasoningLevel::{High, Low, Max};
+        let (thinker, plain) = (Uuid::now_v7(), Uuid::now_v7());
+        let options = options(
+            Some(plain),
+            vec![(thinker, vec![Low, High]), (plain, vec![])],
+        );
+        let ok = |model, level| check_model(&options, model, level).is_ok();
+        assert!(ok(Some(thinker), Some(High)));
+        assert!(!ok(Some(thinker), Some(Max)));
+        assert!(ok(Some(thinker), None));
+        // No model: the default one, which takes no level.
+        assert!(!ok(None, Some(Low)));
+        assert!(ok(None, None));
+        assert!(!ok(Some(Uuid::now_v7()), None));
+    }
+
+    #[test]
+    fn without_a_default_model_no_level_is_taken() {
+        let options = options(None, vec![]);
+        assert!(check_model(&options, None, Some(ReasoningLevel::Low)).is_err());
+        assert!(check_model(&options, None, None).is_ok());
     }
 }

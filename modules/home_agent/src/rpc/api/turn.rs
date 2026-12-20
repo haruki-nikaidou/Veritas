@@ -85,6 +85,7 @@ fn event(chunk: TurnChunk) -> pb::TurnEvent {
         TurnChunk::Completed => Event::Completed(pb::Completed {}),
         TurnChunk::Failed(reason) => Event::Failed(failure(reason).into()),
         TurnChunk::Cancelled => Event::Cancelled(pb::Cancelled {}),
+        TurnChunk::Titled(title) => Event::Titled(title),
     };
     pb::TurnEvent { event: Some(event) }
 }

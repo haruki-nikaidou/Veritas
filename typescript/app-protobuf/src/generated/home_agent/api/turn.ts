@@ -59,7 +59,11 @@ export interface TurnEvent {
   approvalRequested?: Approval | undefined;
   completed?: Completed | undefined;
   failed?: TurnFailure | undefined;
-  cancelled?: Cancelled | undefined;
+  cancelled?:
+    | Cancelled
+    | undefined;
+  /** the session's new title, after its first reply */
+  titled?: string | undefined;
 }
 
 export interface Started {
@@ -576,6 +580,7 @@ function createBaseTurnEvent(): TurnEvent {
     completed: undefined,
     failed: undefined,
     cancelled: undefined,
+    titled: undefined,
   };
 }
 
@@ -613,6 +618,9 @@ export const TurnEvent: MessageFns<TurnEvent> = {
     }
     if (message.cancelled !== undefined) {
       Cancelled.encode(message.cancelled, writer.uint32(90).fork()).join();
+    }
+    if (message.titled !== undefined) {
+      writer.uint32(98).string(message.titled);
     }
     return writer;
   },
@@ -712,6 +720,14 @@ export const TurnEvent: MessageFns<TurnEvent> = {
           message.cancelled = Cancelled.decode(reader, reader.uint32());
           continue;
         }
+        case 12: {
+          if (tag !== 98) {
+            break;
+          }
+
+          message.titled = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -758,6 +774,7 @@ export const TurnEvent: MessageFns<TurnEvent> = {
       completed: isSet(object.completed) ? Completed.fromJSON(object.completed) : undefined,
       failed: isSet(object.failed) ? turnFailureFromJSON(object.failed) : undefined,
       cancelled: isSet(object.cancelled) ? Cancelled.fromJSON(object.cancelled) : undefined,
+      titled: isSet(object.titled) ? globalThis.String(object.titled) : undefined,
     };
   },
 
@@ -796,6 +813,9 @@ export const TurnEvent: MessageFns<TurnEvent> = {
     if (message.cancelled !== undefined) {
       obj.cancelled = Cancelled.toJSON(message.cancelled);
     }
+    if (message.titled !== undefined) {
+      obj.titled = message.titled;
+    }
     return obj;
   },
 
@@ -831,6 +851,7 @@ export const TurnEvent: MessageFns<TurnEvent> = {
     message.cancelled = (object.cancelled !== undefined && object.cancelled !== null)
       ? Cancelled.fromPartial(object.cancelled)
       : undefined;
+    message.titled = object.titled ?? undefined;
     return message;
   },
 };
@@ -1254,8 +1275,9 @@ export const TurnServiceDefinition = {
     },
     /**
      * The turn's events from `from_index` on, as they come; the stream ends
-     * after the last. `NOT_FOUND`: no such session of the caller, or the turn
-     * ended over 10 minutes ago.
+     * after the last. After a session's first reply, `titled` follows its
+     * end. `NOT_FOUND`: no such session of the caller, or the turn ended over
+     * 10 minutes ago.
      */
     subscribeTurn: {
       name: "SubscribeTurn",
@@ -1292,8 +1314,9 @@ export interface TurnServiceImplementation<CallContextExt = {}> {
   ): Promise<DeepPartial<CancelTurnResponse>>;
   /**
    * The turn's events from `from_index` on, as they come; the stream ends
-   * after the last. `NOT_FOUND`: no such session of the caller, or the turn
-   * ended over 10 minutes ago.
+   * after the last. After a session's first reply, `titled` follows its
+   * end. `NOT_FOUND`: no such session of the caller, or the turn ended over
+   * 10 minutes ago.
    */
   subscribeTurn(
     request: SubscribeTurnRequest,
@@ -1325,8 +1348,9 @@ export interface TurnServiceClient<CallOptionsExt = {}> {
   ): Promise<CancelTurnResponse>;
   /**
    * The turn's events from `from_index` on, as they come; the stream ends
-   * after the last. `NOT_FOUND`: no such session of the caller, or the turn
-   * ended over 10 minutes ago.
+   * after the last. After a session's first reply, `titled` follows its
+   * end. `NOT_FOUND`: no such session of the caller, or the turn ended over
+   * 10 minutes ago.
    */
   subscribeTurn(
     request: DeepPartial<SubscribeTurnRequest>,

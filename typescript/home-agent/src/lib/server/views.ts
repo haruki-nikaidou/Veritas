@@ -3,6 +3,7 @@ import { turnFailureToJSON, type Approval, type Message, type Part, type Session
 import type { FileEntry } from 'app-protobuf/home_agent/api/file';
 import {
 	failureOf,
+	reasoningOf,
 	type ApprovalView,
 	type FileView,
 	type MessageView,
@@ -16,6 +17,7 @@ export function sessionView(session: Session): SessionView {
 		id: session.id,
 		title: session.title,
 		modelId: session.modelId ?? null,
+		reasoning: reasoningOf(session.reasoning),
 		toolsets: session.toolsets,
 		internet: session.internet,
 		contextTokens: Number(session.contextTokens),

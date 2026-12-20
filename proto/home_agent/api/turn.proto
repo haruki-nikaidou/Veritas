@@ -19,8 +19,9 @@ service TurnService {
   // Stops the turn in progress, if any.
   rpc CancelTurn(CancelTurnRequest) returns (CancelTurnResponse);
   // The turn's events from `from_index` on, as they come; the stream ends
-  // after the last. `NOT_FOUND`: no such session of the caller, or the turn
-  // ended over 10 minutes ago.
+  // after the last. After a session's first reply, `titled` follows its
+  // end. `NOT_FOUND`: no such session of the caller, or the turn ended over
+  // 10 minutes ago.
   rpc SubscribeTurn(SubscribeTurnRequest) returns (stream TurnEvent);
 }
 
@@ -65,6 +66,7 @@ message TurnEvent {
     Completed completed = 9;
     TurnFailure failed = 10;
     Cancelled cancelled = 11;
+    string titled = 12; // the session's new title, after its first reply
   }
 }
 

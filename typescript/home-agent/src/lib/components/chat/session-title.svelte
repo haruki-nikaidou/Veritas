@@ -1,19 +1,24 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { IconCheck, IconX } from '@tabler/icons-svelte';
+	import { IconCheck, IconSparkles, IconX } from '@tabler/icons-svelte';
+	import { toast } from 'svelte-sonner';
 	import SessionFields from '#lib/components/chat/session-fields.svelte';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { updateSession } from '#lib/sessions.remote.js';
+	import { regenerateTitle, updateSession } from '#lib/sessions.remote.js';
 	import { toastForm } from '#lib/toast.svelte.js';
 	import type { SessionView } from '#lib/views.js';
 
-	/** The session's title, which a click turns into a field that renames it. */
-	let { session }: { session: SessionView } = $props();
+	/**
+	 * The session's title, which a click turns into a field that renames it
+	 * or has the model write it anew. `editing` while the field shows.
+	 */
+	let { session, editing = $bindable(false) }: { session: SessionView; editing?: boolean } = $props();
 
 	const rename = updateSession.for('title');
-	let editing = $state(false);
+	let writing = $state(false);
 	let input = $state<HTMLInputElement | null>(null);
 
 	toastForm(
@@ -26,6 +31,19 @@
 		editing = true;
 		await tick();
 		input?.select();
+	}
+
+	async function regenerate() {
+		writing = true;
+		try {
+			await regenerateTitle({ sessionId: session.id });
+			editing = false;
+			toast.success(m.session_retitled());
+		} catch (e) {
+			toast.error(errorMessage(e));
+		} finally {
+			writing = false;
+		}
 	}
 </script>
 
@@ -49,7 +67,21 @@
 				}}
 			/>
 			<InputGroup.Addon align="inline-end">
-				<InputGroup.Button size="icon-xs" type="submit" aria-label={m.save()} disabled={rename.pending > 0}>
+				<InputGroup.Button
+					size="icon-xs"
+					aria-label={m.session_regenerate_title()}
+					title={m.session_regenerate_title()}
+					disabled={writing || rename.pending > 0}
+					onclick={regenerate}
+				>
+					<IconSparkles />
+				</InputGroup.Button>
+				<InputGroup.Button
+					size="icon-xs"
+					type="submit"
+					aria-label={m.save()}
+					disabled={writing || rename.pending > 0}
+				>
 					<IconCheck />
 				</InputGroup.Button>
 				<InputGroup.Button size="icon-xs" aria-label={m.dialog_cancel()} onclick={() => (editing = false)}>

@@ -120,7 +120,8 @@ impl TurnFailure {
 /// One event of a turn. A turn's stream starts with
 /// [`Started`](Self::Started) and ends with exactly one of
 /// [`Completed`](Self::Completed), [`Failed`](Self::Failed) and
-/// [`Cancelled`](Self::Cancelled), unless the process running it stopped.
+/// [`Cancelled`](Self::Cancelled), unless the process running it stopped;
+/// after a session's first reply, [`Titled`](Self::Titled) follows.
 #[derive(
     Debug,
     Clone,
@@ -165,4 +166,6 @@ pub enum TurnChunk {
     Completed,
     Failed(TurnFailure),
     Cancelled,
+    /// The model titled the session after its first reply.
+    Titled(String),
 }

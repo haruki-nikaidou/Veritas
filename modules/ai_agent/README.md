@@ -86,9 +86,13 @@ connection refused (`UNAVAILABLE`), a taken name (`ALREADY_EXISTS`), and
 the allowance and builds the preamble — slots `Site` (the system prompt),
 `Application` (the application's instructions), `Scripting` (the index of
 the script globals) and `Context` (what the application adds: its skills,
-pinned records, a summary), in that order, blank ones skipped. It answers a
-`MeteredRun`, which makes progress only while its `next()` is awaited and is
-cancelled by dropping it. Each `RunEvent` is text, reasoning, a tool call, a
+pinned records, a summary), in that order, blank ones skipped. A thinking
+level (`reasoning`, by rig's name) is sent when the model takes it, as rig's
+catalog says; any other, or none, leaves the model's own. `UsableModels`
+lists each model's levels (`utils/reasoning.rs`) for an application's picker.
+`StartRun` answers a `MeteredRun`, which makes progress only while its
+`next()` is awaited and is cancelled by dropping it. Each `RunEvent` is
+text, reasoning, a tool call, a
 tool result, `TurnRetried` (drop the text since the last tool result),
 `Usage` or `Committed`, then exactly one `Finished` or `Failed`
 (`BudgetExhausted`, `Provider`, `MaxTurns`, `Internal`). The run hands out

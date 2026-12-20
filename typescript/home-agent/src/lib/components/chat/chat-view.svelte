@@ -54,6 +54,8 @@
 	let sending = $state(false);
 	let deciding = $state<string | null>(null);
 	let deleteOpen = $state(false);
+	// On a narrow screen the title field takes the whole header.
+	let renaming = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let nextKey = 0;
 
@@ -159,8 +161,8 @@
 {/snippet}
 
 <PageHeader>
-	<SessionTitle session={detail.session} />
-	<div class="ms-auto flex shrink-0 items-center gap-1">
+	<SessionTitle session={detail.session} bind:editing={renaming} />
+	<div class={['ms-auto flex shrink-0 items-center gap-1', renaming && 'max-sm:hidden']}>
 		<ContextIndicator tokens={detail.session.contextTokens} />
 		<SessionOptions session={detail.session} />
 		<SessionFiles sessionId={id} />

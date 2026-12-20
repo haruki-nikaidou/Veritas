@@ -1,5 +1,6 @@
-//! The non-simple message and approval queries: numbering appended
-//! messages, and an approval asked for once and used once.
+//! The non-simple message, approval and preference queries: numbering
+//! appended messages, an approval asked for once and used once, and
+//! preferences replaced whole.
 
 mod common;
 
@@ -8,6 +9,8 @@ use home_agent::entities::db::approval::{
     ApprovalState, ConsumeApproval, DecideApproval, RequestApproval,
 };
 use home_agent::entities::db::message::{AppendMessages, ListHistory, MessageKind, NewMessage};
+use home_agent::entities::db::preference::{FindPreference, UpsertPreference};
+use home_agent::entities::db::session::ReasoningLevel;
 use kanau::processor::Processor;
 use serde_json::json;
 use sqlx::PgPool;
@@ -130,4 +133,37 @@ async fn a_repeated_request_is_one_approval_used_once(pool: PgPool) {
         .await
         .unwrap();
     assert!(decided_again.is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn preferences_are_replaced_whole_per_member(pool: PgPool) {
+    let db = pg(&pool);
+    let alice = member(&pool, "alice").await;
+    let bob = member(&pool, "bob").await;
+    for (member, reasoning) in [(alice, Some(ReasoningLevel::High)), (bob, None)] {
+        db.process(UpsertPreference {
+            member,
+            model: None,
+            reasoning,
+            at: datetime!(2026-12-20 10:00),
+        })
+        .await
+        .unwrap();
+    }
+    let replaced = db
+        .process(UpsertPreference {
+            member: alice,
+            model: None,
+            reasoning: None,
+            at: datetime!(2026-12-20 11:00),
+        })
+        .await
+        .unwrap();
+    assert_eq!(replaced.reasoning, None);
+    assert_eq!(replaced.updated_at, datetime!(2026-12-20 11:00));
+    let bobs = db.process(FindPreference { member: bob }).await.unwrap();
+    assert_eq!(
+        bobs.map(|row| row.updated_at),
+        Some(datetime!(2026-12-20 10:00))
+    );
 }

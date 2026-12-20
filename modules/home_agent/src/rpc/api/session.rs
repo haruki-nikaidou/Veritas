@@ -2,11 +2,11 @@
 
 use super::{session_id, use_guard};
 use crate::entities::db::approval::ApprovalEntity;
-use crate::entities::db::session::SessionEntity;
+use crate::entities::db::session::{ReasoningLevel, SessionEntity};
 use crate::entities::redis::turn::TurnFailure;
 use crate::services::session::{
     CreateSession, DeleteSession, GetOptions, GetSession, ListSessions, MessageView, Notice, Part,
-    SessionService, UpdateSession,
+    Preferences, RegenerateTitle, SessionService, UpdatePreferences, UpdateSession,
 };
 use app_protobuf::home_agent::api as pb;
 use app_protobuf::home_agent::api::session_service_server::SessionService as SessionApi;
@@ -37,6 +37,23 @@ fn model_id(text: Option<&str>) -> Result<Option<Uuid>, Status> {
     }
 }
 
+/// An optional thinking level from the wire; empty is none.
+fn reasoning(text: Option<&str>) -> Result<Option<ReasoningLevel>, Status> {
+    match text {
+        Some(text) if !text.is_empty() => ReasoningLevel::named(text)
+            .map(Some)
+            .ok_or_else(|| Status::invalid_argument("unknown thinking level")),
+        _ => Ok(None),
+    }
+}
+
+fn preferences(preferences: Preferences) -> pb::Preferences {
+    pb::Preferences {
+        model_id: preferences.model.map(|id| id.to_string()),
+        reasoning: preferences.reasoning.map(|level| level.as_str().to_owned()),
+    }
+}
+
 pub(super) fn session(row: SessionEntity) -> pb::Session {
     pb::Session {
         id: row.id.0.to_string(),
@@ -48,6 +65,7 @@ pub(super) fn session(row: SessionEntity) -> pb::Session {
         created_at: Some(timestamp(row.created_at)),
         updated_at: Some(timestamp(row.updated_at)),
         summary_through_seq: row.summary_through_seq,
+        reasoning: row.reasoning.map(|level| level.as_str().to_owned()),
     }
 }
 
@@ -181,9 +199,15 @@ impl SessionApi for SessionRpc {
             models: options
                 .models
                 .into_iter()
-                .map(|(id, display_name)| pb::Model {
-                    id: id.to_string(),
-                    display_name,
+                .map(|choice| pb::Model {
+                    id: choice.id.to_string(),
+                    display_name: choice.display_name,
+                    reasoning_levels: choice
+                        .levels
+                        .into_iter()
+                        .map(|level| level.as_str().to_owned())
+                        .collect(),
+                    default_reasoning: choice.default_level.map(|level| level.as_str().to_owned()),
                 })
                 .collect(),
             default_model_id: options.default_model.map(|id| id.to_string()),
@@ -197,7 +221,28 @@ impl SessionApi for SessionRpc {
                 })
                 .collect(),
             search: options.search,
+            preferences: Some(preferences(options.preferences)),
         }))
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn update_preferences(
+        &self,
+        request: Request<pb::Preferences>,
+    ) -> Result<Response<pb::Preferences>, Status> {
+        let guard = use_guard(&self.resolver, &request).await?;
+        let body = request.into_inner();
+        let updated = self
+            .sessions
+            .process(UpdatePreferences {
+                guard,
+                preferences: Preferences {
+                    model: model_id(body.model_id.as_deref())?,
+                    reasoning: reasoning(body.reasoning.as_deref())?,
+                },
+            })
+            .await?;
+        Ok(Response::new(preferences(updated)))
     }
 
     #[tracing::instrument(skip_all, err)]
@@ -224,6 +269,7 @@ impl SessionApi for SessionRpc {
             .process(CreateSession {
                 guard,
                 model: model_id(body.model_id.as_deref())?,
+                reasoning: reasoning(body.reasoning.as_deref())?,
                 toolsets: body.toolsets,
                 internet: body.internet,
             })
@@ -268,11 +314,23 @@ impl SessionApi for SessionRpc {
                 id: session_id(&body.id)?,
                 title: body.title,
                 model: model_id(body.model_id.as_deref())?,
+                reasoning: reasoning(body.reasoning.as_deref())?,
                 toolsets: body.toolsets,
                 internet: body.internet,
             })
             .await?;
         Ok(Response::new(session(updated)))
+    }
+
+    #[tracing::instrument(skip_all, err)]
+    async fn regenerate_title(
+        &self,
+        request: Request<pb::RegenerateTitleRequest>,
+    ) -> Result<Response<pb::Session>, Status> {
+        let guard = use_guard(&self.resolver, &request).await?;
+        let id = session_id(&request.get_ref().id)?;
+        let titled = self.sessions.process(RegenerateTitle { guard, id }).await?;
+        Ok(Response::new(session(titled)))
     }
 
     #[tracing::instrument(skip_all, err)]

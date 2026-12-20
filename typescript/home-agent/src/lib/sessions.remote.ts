@@ -6,20 +6,42 @@ import { m } from '#lib/paraglide/messages.js';
 import { attempt, required } from '#lib/server/calls.js';
 import { checked, field, optional, values } from '#lib/server/form.js';
 import { approvalView, messageView, sessionView } from '#lib/server/views.js';
-import type { SessionDetailView } from '#lib/views.js';
+import { reasoningOf, type ModelChoice, type SessionDetailView } from '#lib/views.js';
 
 const sessionService = () => getRequestEvent().locals.grpc.api(SessionServiceDefinition);
 const turnService = () => getRequestEvent().locals.grpc.api(TurnServiceDefinition);
 
-/** The models, toolsets and search a session may use. */
+/** The models, toolsets and search a session may use, and what the member chose last. */
 export const options = query(async () => {
 	const listed = await required(sessionService().getOptions({}));
 	return {
-		models: listed.models.map(({ id, displayName }) => ({ id, name: displayName })),
+		models: listed.models.map(
+			({ id, displayName, reasoningLevels, defaultReasoning }): ModelChoice => ({
+				id,
+				name: displayName,
+				levels: reasoningLevels.map(reasoningOf).filter((level) => level !== null),
+				defaultLevel: reasoningOf(defaultReasoning)
+			})
+		),
 		defaultModelId: listed.defaultModelId ?? null,
 		toolsets: listed.toolsets.map(({ namespace, description, defaultOn }) => ({ namespace, description, defaultOn })),
-		search: listed.search
+		search: listed.search,
+		preferences: {
+			modelId: listed.preferences?.modelId ?? null,
+			reasoning: reasoningOf(listed.preferences?.reasoning)
+		}
 	};
+});
+
+/** Set the model and thinking level new sessions start with. */
+export const savePreferences = form('unchecked', async (data: { model: string; reasoning: string }) => {
+	await attempt(() =>
+		sessionService().updatePreferences({
+			modelId: optional(data, 'model'),
+			reasoning: optional(data, 'reasoning')
+		})
+	);
+	return { done: 'preferences_saved' as const };
 });
 
 /** The member's sessions, most recently updated first. */
@@ -41,15 +63,23 @@ export const session = query('unchecked', async (id: string): Promise<SessionDet
 	};
 });
 
-/** Replace the title, model, toolsets and internet access of session `session`. */
+/** Replace the title, model, thinking level, toolsets and internet access of session `session`. */
 export const updateSession = form(
 	'unchecked',
-	async (data: { session: string; title: string; model: string; toolsets: string[]; internet: boolean }) => {
+	async (data: {
+		session: string;
+		title: string;
+		model: string;
+		reasoning: string;
+		toolsets: string[];
+		internet: boolean;
+	}) => {
 		await attempt(() =>
 			sessionService().updateSession({
 				id: field(data, 'session'),
 				title: field(data, 'title').trim(),
 				modelId: optional(data, 'model'),
+				reasoning: optional(data, 'reasoning'),
 				toolsets: values(data, 'toolsets'),
 				internet: checked(data, 'internet')
 			})
@@ -57,6 +87,14 @@ export const updateSession = form(
 		return { done: 'session_updated' as const };
 	}
 );
+
+/** Have the model title session `sessionId` anew from the whole conversation. */
+export const regenerateTitle = command('unchecked', async ({ sessionId }: { sessionId: string }) => {
+	if (typeof sessionId !== 'string') error(400, m.error_invalid());
+	await required(sessionService().regenerateTitle({ id: sessionId }));
+	void session(sessionId).refresh();
+	void sessions().refresh();
+});
 
 /** Delete session `session` with its messages and files, then start a new one. */
 export const deleteSession = form('unchecked', async (data: { session: string }) => {
@@ -70,11 +108,18 @@ export const deleteSession = form('unchecked', async (data: { session: string })
  */
 export const startSession = command(
 	'unchecked',
-	async (input: { text: string; modelId: string | null; toolsets: string[]; internet: boolean }) => {
-		const { text, modelId, toolsets, internet } = input;
+	async (input: {
+		text: string;
+		modelId: string | null;
+		reasoning: string | null;
+		toolsets: string[];
+		internet: boolean;
+	}) => {
+		const { text, modelId, reasoning, toolsets, internet } = input;
 		if (
 			typeof text !== 'string' ||
 			(modelId !== null && typeof modelId !== 'string') ||
+			(reasoning !== null && typeof reasoning !== 'string') ||
 			!Array.isArray(toolsets) ||
 			!toolsets.every((namespace) => typeof namespace === 'string') ||
 			typeof internet !== 'boolean'
@@ -82,7 +127,12 @@ export const startSession = command(
 			error(400, m.error_invalid());
 		}
 		const created = await required(
-			sessionService().createSession({ modelId: modelId ?? undefined, toolsets, internet })
+			sessionService().createSession({
+				modelId: modelId ?? undefined,
+				reasoning: reasoning ?? undefined,
+				toolsets,
+				internet
+			})
 		);
 		try {
 			await required(turnService().sendMessage({ sessionId: created.id, text, attachments: [] }));

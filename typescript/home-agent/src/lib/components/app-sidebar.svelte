@@ -35,7 +35,7 @@
 	const links = $derived<{ href: string; label: string; icon: Icon }[]>([
 		{ href: resolve('/skills'), label: m.nav_skills(), icon: IconBook },
 		{ href: resolve('/memory'), label: m.nav_memory(), icon: IconBrain },
-		...(data.can.manage ? [{ href: resolve('/settings'), label: m.nav_settings(), icon: IconSettings }] : [])
+		{ href: resolve('/settings'), label: m.nav_settings(), icon: IconSettings }
 	]);
 
 	/** Whether `href` is this page or, but for the start page, one under it. */

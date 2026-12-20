@@ -119,6 +119,7 @@ pub async fn session(pool: &PgPool, member: MemberId) -> SessionEntity {
             id: SessionId::generate(),
             member,
             model: None,
+            reasoning: None,
             toolsets: vec![],
             internet: false,
         })

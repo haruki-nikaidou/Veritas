@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { IconChevronDown, IconMessageChatbot, IconTool, IconWorld } from '@tabler/icons-svelte';
+	import { IconBulb, IconChevronDown, IconMessageChatbot, IconTool, IconWorld } from '@tabler/icons-svelte';
 	import { toast } from 'svelte-sonner';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import PromptInput from '#lib/components/chat/prompt-input.svelte';
+	import ReasoningSlider from '#lib/components/chat/reasoning-slider.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
@@ -15,18 +16,31 @@
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { options, startSession } from '#lib/sessions.remote.js';
+	import { levelFor, reasoningLabel, type ReasoningLevel } from '#lib/views.js';
 
 	const choices = $derived(await options());
 
 	let text = $state('');
 	let sending = $state(false);
-	// The member's picks, until they make one: the defaults.
+	// The member's picks, until they make one: what they chose last, else the defaults.
 	let pickedModel = $state<string | null>(null);
+	let pickedReasoning = $state<ReasoningLevel | null | undefined>(undefined);
 	let pickedToolsets = $state<string[] | null>(null);
 	let internet = $state(false);
 
-	const model = $derived(pickedModel ?? choices.defaultModelId ?? choices.models[0]?.id ?? null);
-	const modelName = $derived(choices.models.find((item) => item.id === model)?.name ?? m.composer_no_model());
+	const model = $derived(
+		pickedModel ??
+			choices.models.find((item) => item.id === choices.preferences.modelId)?.id ??
+			choices.defaultModelId ??
+			choices.models[0]?.id ??
+			null
+	);
+	const chosen = $derived(choices.models.find((item) => item.id === model));
+	const modelName = $derived(chosen?.name ?? m.composer_no_model());
+	// A level the model does not take falls back to its own.
+	const reasoning = $derived(
+		levelFor(chosen, pickedReasoning === undefined ? choices.preferences.reasoning : pickedReasoning)
+	);
 	const toolsets = $derived(
 		pickedToolsets ?? choices.toolsets.filter((toolset) => toolset.defaultOn).map((toolset) => toolset.namespace)
 	);
@@ -42,6 +56,7 @@
 				text: text.trim(),
 				// The default model stays the session's: a later default applies to it too.
 				modelId: model === choices.defaultModelId ? null : model,
+				reasoning,
 				toolsets,
 				internet
 			});
@@ -98,6 +113,29 @@
 						</DropdownMenu.Group>
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
+				{#if chosen !== undefined && chosen.levels.length > 0}
+					<Popover.Root>
+						<Popover.Trigger>
+							{#snippet child({ props })}
+								<InputGroup.Button {...props} size="sm" variant="outline">
+									<IconBulb />
+									{reasoning !== null
+										? reasoningLabel(reasoning)
+										: chosen.defaultLevel !== null
+											? reasoningLabel(chosen.defaultLevel)
+											: m.reasoning()}
+								</InputGroup.Button>
+							{/snippet}
+						</Popover.Trigger>
+						<Popover.Content align="start" class="w-72">
+							<Field.FieldSet>
+								<Field.FieldLegend variant="label">{m.reasoning()}</Field.FieldLegend>
+								<Field.FieldDescription>{m.reasoning_description()}</Field.FieldDescription>
+								<ReasoningSlider model={chosen} bind:value={() => reasoning, (next) => (pickedReasoning = next)} />
+							</Field.FieldSet>
+						</Popover.Content>
+					</Popover.Root>
+				{/if}
 				<Popover.Root>
 					<Popover.Trigger>
 						{#snippet child({ props })}

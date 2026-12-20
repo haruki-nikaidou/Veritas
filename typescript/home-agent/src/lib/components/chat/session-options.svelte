@@ -2,6 +2,7 @@
 	import { IconAdjustmentsHorizontal } from '@tabler/icons-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import ReasoningSlider from '#lib/components/chat/reasoning-slider.svelte';
 	import SessionFields from '#lib/components/chat/session-fields.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
@@ -12,9 +13,9 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { options, updateSession } from '#lib/sessions.remote.js';
 	import { toastForm } from '#lib/toast.svelte.js';
-	import type { SessionView } from '#lib/views.js';
+	import { levelFor, type ReasoningLevel, type SessionView } from '#lib/views.js';
 
-	/** The session's model, toolsets and internet access, in a sheet. */
+	/** The session's model, thinking level, toolsets and internet access, in a sheet. */
 	let { session }: { session: SessionView } = $props();
 
 	const save = updateSession.for('options');
@@ -29,6 +30,7 @@
 
 	// Each opening starts from the session as it is.
 	let model = $derived(session.modelId ?? '');
+	let reasoning = $derived<ReasoningLevel | null>(session.reasoning);
 </script>
 
 <Sheet.Root
@@ -38,6 +40,7 @@
 			open = next;
 			save.fields.set({});
 			model = session.modelId ?? '';
+			reasoning = session.reasoning;
 			tried = false;
 		}
 	}
@@ -75,10 +78,29 @@
 									{ value: '', label: m.session_default_model() },
 									...choices.models.map((item) => ({ value: item.id, label: item.name }))
 								]}
-								bind:value={model}
+								bind:value={
+									() => model,
+									(next) => {
+										model = next;
+										// A level the new model does not take falls back to its own.
+										reasoning = levelFor(
+											choices.models.find((item) => item.id === (next || choices.defaultModelId)),
+											reasoning
+										);
+									}
+								}
 								class="w-full"
 							/>
 						</Field.Field>
+						<Field.FieldSet>
+							<Field.FieldLegend variant="label">{m.reasoning()}</Field.FieldLegend>
+							<Field.FieldDescription>{m.reasoning_description()}</Field.FieldDescription>
+							<ReasoningSlider
+								model={choices.models.find((item) => item.id === (model || choices.defaultModelId))}
+								bind:value={reasoning}
+								name={save.fields.reasoning.as('text').name}
+							/>
+						</Field.FieldSet>
 						<Field.FieldSet>
 							<Field.FieldLegend variant="label">{m.composer_toolsets_title()}</Field.FieldLegend>
 							<Field.FieldDescription>{m.composer_toolsets_description()}</Field.FieldDescription>

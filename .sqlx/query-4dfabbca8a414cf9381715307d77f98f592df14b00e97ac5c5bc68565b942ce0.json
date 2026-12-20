@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\"\n               FROM \"home_agent\".\"session\"\n               WHERE \"member_id\" = $1\n               ORDER BY \"updated_at\" DESC\n               LIMIT $2",
+  "query": "UPDATE \"home_agent\".\"session\" SET \"title\" = $3, \"updated_at\" = $4\n               WHERE \"id\" = $1 AND \"member_id\" = $2\n               RETURNING \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\",\n                   \"reasoning\" AS \"reasoning: ReasoningLevel\"",
   "describe": {
     "columns": [
       {
@@ -123,12 +123,25 @@
             "name": "updated_at"
           }
         }
+      },
+      {
+        "ordinal": 11,
+        "name": "reasoning: ReasoningLevel",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "reasoning"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Int8"
+        "Uuid",
+        "Text",
+        "Timestamp"
       ]
     },
     "nullable": [
@@ -142,8 +155,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "8ca6aa08b3ccb6f9d5898f91c7f9aa832be681a8e5e70b247ce30adadc1a5dfb"
+  "hash": "4dfabbca8a414cf9381715307d77f98f592df14b00e97ac5c5bc68565b942ce0"
 }

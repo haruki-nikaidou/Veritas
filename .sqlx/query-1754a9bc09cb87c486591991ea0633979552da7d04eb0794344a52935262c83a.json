@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO \"home_agent\".\"session\" (\"id\", \"member_id\", \"model_id\", \"toolsets\", \"internet\")\n               VALUES ($1, $2, $3, $4, $5)\n               RETURNING \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\"",
+  "query": "SELECT \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\",\n                   \"reasoning\" AS \"reasoning: ReasoningLevel\"\n               FROM \"home_agent\".\"session\"\n               WHERE \"member_id\" = $1\n               ORDER BY \"updated_at\" DESC\n               LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -123,15 +123,23 @@
             "name": "updated_at"
           }
         }
+      },
+      {
+        "ordinal": 11,
+        "name": "reasoning: ReasoningLevel",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "reasoning"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Uuid",
-        "TextArray",
-        "Bool"
+        "Int8"
       ]
     },
     "nullable": [
@@ -145,8 +153,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "e6057b0e4f3d46c91043e57ffce7cc0fd9d3508db122197f71366cb39e0eae8b"
+  "hash": "1754a9bc09cb87c486591991ea0633979552da7d04eb0794344a52935262c83a"
 }

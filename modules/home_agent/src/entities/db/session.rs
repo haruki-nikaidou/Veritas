@@ -2,7 +2,10 @@
 //! their agent.
 
 use membership::entities::db::member::MemberId;
-use sqlx::PgConnection;
+use sqlx::encode::IsNull;
+use sqlx::error::BoxDynError;
+use sqlx::postgres::{PgArgumentBuffer, PgTypeInfo, PgValueRef};
+use sqlx::{Decode, Encode, PgConnection, Postgres, Type};
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
@@ -16,6 +19,71 @@ impl SessionId {
     /// A fresh, time-ordered ID.
     pub fn generate() -> Self {
         Self(Uuid::now_v7())
+    }
+}
+
+/// How much a model thinks before answering: a level of rig's reasoning
+/// choices, least first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ReasoningLevel {
+    Off,
+    Minimal,
+    Low,
+    Medium,
+    High,
+    XHigh,
+    Max,
+}
+
+impl ReasoningLevel {
+    /// Rig's name of the level, as the tables store it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Minimal => "minimal",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::XHigh => "xhigh",
+            Self::Max => "max",
+        }
+    }
+
+    /// The level rig names `name`.
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "off" => Self::Off,
+            "minimal" => Self::Minimal,
+            "low" => Self::Low,
+            "medium" => Self::Medium,
+            "high" => Self::High,
+            "xhigh" => Self::XHigh,
+            "max" => Self::Max,
+            _ => return None,
+        })
+    }
+}
+
+impl Type<Postgres> for ReasoningLevel {
+    fn type_info() -> PgTypeInfo {
+        <&str as Type<Postgres>>::type_info()
+    }
+
+    fn compatible(ty: &PgTypeInfo) -> bool {
+        <&str as Type<Postgres>>::compatible(ty)
+    }
+}
+
+impl Encode<'_, Postgres> for ReasoningLevel {
+    fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
+        <&str as Encode<Postgres>>::encode(self.as_str(), buf)
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for ReasoningLevel {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+        let name = <&str as Decode<Postgres>>::decode(value)?;
+        Self::named(name).ok_or_else(|| format!("unknown reasoning level {name:?}").into())
     }
 }
 
@@ -43,6 +111,8 @@ pub struct SessionEntity {
     pub created_at: PrimitiveDateTime,
     /// UTC.
     pub updated_at: PrimitiveDateTime,
+    /// `None`: the model's own.
+    pub reasoning: Option<ReasoningLevel>,
 }
 
 impl Entity for SessionEntity {}
@@ -53,6 +123,7 @@ pub struct InsertSession {
     pub id: SessionId,
     pub member: MemberId,
     pub model: Option<Uuid>,
+    pub reasoning: Option<ReasoningLevel>,
     pub toolsets: Vec<String>,
     pub internet: bool,
 }
@@ -69,14 +140,16 @@ impl Execute<PgSource> for InsertSession {
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SessionEntity,
-            r#"INSERT INTO "home_agent"."session" ("id", "member_id", "model_id", "toolsets", "internet")
-               VALUES ($1, $2, $3, $4, $5)
+            r#"INSERT INTO "home_agent"."session" ("id", "member_id", "model_id", "reasoning", "toolsets", "internet")
+               VALUES ($1, $2, $3, $4, $5, $6)
                RETURNING "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
-                   "context_tokens", "created_at", "updated_at""#,
+                   "context_tokens", "created_at", "updated_at",
+                   "reasoning" AS "reasoning: ReasoningLevel""#,
             self.id as SessionId,
             self.member as MemberId,
             self.model,
+            self.reasoning as Option<ReasoningLevel>,
             &self.toolsets,
             self.internet,
         )
@@ -106,7 +179,8 @@ impl Execute<PgSource> for FindSession {
             SessionEntity,
             r#"SELECT "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
-                   "context_tokens", "created_at", "updated_at"
+                   "context_tokens", "created_at", "updated_at",
+                   "reasoning" AS "reasoning: ReasoningLevel"
                FROM "home_agent"."session"
                WHERE "id" = $1 AND "member_id" = $2"#,
             self.id as SessionId,
@@ -138,7 +212,8 @@ impl Execute<PgSource> for ListSessions {
             SessionEntity,
             r#"SELECT "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
-                   "context_tokens", "created_at", "updated_at"
+                   "context_tokens", "created_at", "updated_at",
+                   "reasoning" AS "reasoning: ReasoningLevel"
                FROM "home_agent"."session"
                WHERE "member_id" = $1
                ORDER BY "updated_at" DESC
@@ -180,14 +255,16 @@ impl Execute<PgSource> for DeleteSession {
     }
 }
 
-/// Replace the title, model, toolsets and internet access of `member`'s
-/// session `id` at `at`. The changed row, or `None` if there is none.
+/// Replace the title, model, thinking level, toolsets and internet access
+/// of `member`'s session `id` at `at`. The changed row, or `None` if there
+/// is none.
 #[derive(Debug, Clone)]
 pub struct UpdateSession {
     pub id: SessionId,
     pub member: MemberId,
     pub title: String,
     pub model: Option<Uuid>,
+    pub reasoning: Option<ReasoningLevel>,
     pub toolsets: Vec<String>,
     pub internet: bool,
     /// UTC.
@@ -207,17 +284,59 @@ impl Execute<PgSource> for UpdateSession {
         sqlx::query_as!(
             SessionEntity,
             r#"UPDATE "home_agent"."session"
-               SET "title" = $3, "model_id" = $4, "toolsets" = $5, "internet" = $6, "updated_at" = $7
+               SET "title" = $3, "model_id" = $4, "reasoning" = $5, "toolsets" = $6,
+                   "internet" = $7, "updated_at" = $8
                WHERE "id" = $1 AND "member_id" = $2
                RETURNING "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
-                   "context_tokens", "created_at", "updated_at""#,
+                   "context_tokens", "created_at", "updated_at",
+                   "reasoning" AS "reasoning: ReasoningLevel""#,
             self.id as SessionId,
             self.member as MemberId,
             self.title,
             self.model,
+            self.reasoning as Option<ReasoningLevel>,
             &self.toolsets,
             self.internet,
+            self.at,
+        )
+        .fetch_optional(conn)
+        .await
+    }
+}
+
+/// Title `member`'s session `id` `title` at `at`. The changed row, or
+/// `None` if there is none.
+#[derive(Debug, Clone)]
+pub struct SetTitle {
+    pub id: SessionId,
+    pub member: MemberId,
+    pub title: String,
+    /// UTC.
+    pub at: PrimitiveDateTime,
+}
+
+impl Query for SetTitle {
+    type Effect = Write<SessionEntity>;
+}
+
+impl Execute<PgSource> for SetTitle {
+    type Output = Option<SessionEntity>;
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        sqlx::query_as!(
+            SessionEntity,
+            r#"UPDATE "home_agent"."session" SET "title" = $3, "updated_at" = $4
+               WHERE "id" = $1 AND "member_id" = $2
+               RETURNING "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
+                   "model_id", "toolsets", "internet", "summary", "summary_through_seq",
+                   "context_tokens", "created_at", "updated_at",
+                   "reasoning" AS "reasoning: ReasoningLevel""#,
+            self.id as SessionId,
+            self.member as MemberId,
+            self.title,
             self.at,
         )
         .fetch_optional(conn)
@@ -314,6 +433,37 @@ impl Execute<PgSource> for NameSession {
         .execute(conn)
         .await?;
         Ok(())
+    }
+}
+
+/// Title session `id` `title` while its title is still `from`; whether it
+/// did.
+#[derive(Debug, Clone)]
+pub struct RetitleSession {
+    pub id: SessionId,
+    pub from: String,
+    pub title: String,
+}
+
+impl Query for RetitleSession {
+    type Effect = Write<SessionEntity>;
+}
+
+impl Execute<PgSource> for RetitleSession {
+    type Output = bool;
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        let done = sqlx::query!(
+            r#"UPDATE "home_agent"."session" SET "title" = $3 WHERE "id" = $1 AND "title" = $2"#,
+            self.id as SessionId,
+            self.from,
+            self.title,
+        )
+        .execute(conn)
+        .await?;
+        Ok(done.rows_affected() > 0)
     }
 }
 

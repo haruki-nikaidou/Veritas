@@ -292,6 +292,7 @@ impl Env {
             .process(CreateSession {
                 guard,
                 model: None,
+                reasoning: None,
                 toolsets: vec!["fake".into()],
                 internet: false,
             })

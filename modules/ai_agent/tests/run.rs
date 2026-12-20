@@ -176,6 +176,7 @@ impl Env {
             .process(StartRun {
                 guard,
                 model: None,
+                reasoning: None,
                 instructions: "You are a test.".into(),
                 context: String::new(),
                 history: vec![],
@@ -455,6 +456,7 @@ async fn complete_answers_the_model_text(pool: PgPool) {
         .process(Complete {
             member: env.root,
             model: None,
+            reasoning: None,
             instructions: "Summarize.".into(),
             prompt: "Some text.".into(),
         })
