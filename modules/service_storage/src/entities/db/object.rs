@@ -243,3 +243,38 @@ impl Execute<PgSource> for ListStaleUploads {
         .await
     }
 }
+
+/// Restart at `at` the clock of every upload in flight of `member` in
+/// `scope` whose key starts with `prefix`, so the stale-upload job leaves
+/// them alone; the rows renewed.
+#[derive(Debug, Clone)]
+pub struct RenewReservations {
+    pub member: MemberId,
+    pub scope: String,
+    pub prefix: String,
+    /// UTC.
+    pub at: PrimitiveDateTime,
+}
+
+impl Query for RenewReservations {
+    type Effect = Write<ObjectEntity>;
+}
+
+impl Execute<PgSource> for RenewReservations {
+    type Output = u64;
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        let done = sqlx::query_file!(
+            "sql/renew_reservations.sql",
+            self.member as MemberId,
+            self.scope,
+            self.prefix,
+            self.at,
+        )
+        .execute(conn)
+        .await?;
+        Ok(done.rows_affected())
+    }
+}

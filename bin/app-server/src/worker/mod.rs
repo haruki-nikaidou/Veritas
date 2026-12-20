@@ -109,8 +109,10 @@ use notification::services::mail::MailAdminService;
 use notification::services::preference::PreferenceService;
 use service_storage::services::backend::BackendService;
 use service_storage::services::bucket::Bucket;
+use service_storage::services::grant::GrantService;
 use service_storage::services::quota::QuotaService;
 use service_storage::services::storage::Storage;
+use service_storage::services::transfer::TransferService;
 use std::sync::Arc;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
@@ -196,6 +198,8 @@ pub type Services = registry![
     Storage<HomeFiles>,
     Storage<SessionFiles>,
     // service_storage
+    GrantService,
+    TransferService,
     QuotaService,
     BackendService,
     Bucket,
@@ -936,6 +940,19 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<MembershipQueryService, _>().clone(),
         )
     })
+    .compose_subservice(|s| {
+        TransferService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<Bucket, _>().clone(),
+            s.provide::<QuotaService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        GrantService::new(
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            s.provide::<Publisher, _>().clone(),
+        )
+    })
     // home_agent
     .compose_subservice(|s| {
         Storage::<SessionFiles>::new(
@@ -965,6 +982,8 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<Storage<SessionFiles>, _>().clone(),
             s.provide::<Storage<HomeFiles>, _>().clone(),
             s.provide::<Storage<SkillFiles>, _>().clone(),
+            s.provide::<GrantService, _>().clone(),
+            s.provide::<TransferService, _>().clone(),
         )
     })
     .compose_subservice(|s| {

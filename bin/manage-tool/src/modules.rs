@@ -29,6 +29,7 @@ const TOPICS: &[&[TopicSpec]] = &[
     mailer::events::TOPICS,
     membership::events::TOPICS,
     notification::events::TOPICS,
+    service_storage::events::TOPICS,
 ];
 
 const PERMISSIONS: &[&[PermissionSpec]] = &[

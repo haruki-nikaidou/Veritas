@@ -11,10 +11,13 @@ use membership::entities::db::member::MemberId;
 use membership::services::query::MembershipQueryService;
 use service_storage::services::quota::QuotaService;
 use sqlx::PgPool;
+use std::sync::Arc;
 use uuid::Uuid;
+use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
+use wakuwaku::iggy::Publisher;
 
 pub fn redis_url() -> String {
     std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into())
@@ -31,6 +34,21 @@ pub async fn redis() -> RedisDb<ReadWrite> {
         .await
         .unwrap();
     Db::new(RedisSource::new(connection))
+}
+
+/// A publisher to Iggy (`IGGY_URL`, default `iggy://iggy:iggy@127.0.0.1:8090`;
+/// stream `IGGY_STREAM`, default `airi`).
+pub async fn publisher() -> Publisher {
+    let iggy = IggyClient::from_connection_string(
+        &std::env::var("IGGY_URL").unwrap_or_else(|_| "iggy://iggy:iggy@127.0.0.1:8090".into()),
+    )
+    .unwrap();
+    iggy.connect().await.unwrap();
+    Publisher::new(
+        Arc::new(iggy),
+        &std::env::var("IGGY_STREAM").unwrap_or_else(|_| "airi".into()),
+    )
+    .unwrap()
 }
 
 /// The quota service over `pool`, with the default limit as configured.

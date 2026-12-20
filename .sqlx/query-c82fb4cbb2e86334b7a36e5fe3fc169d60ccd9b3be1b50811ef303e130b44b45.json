@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Restart at $4 the clock of every upload in flight of member $1 in scope $2\n-- whose key starts with $3. `~` sorts after every key character.\nUPDATE \"service_storage\".\"object\" SET \"created_at\" = $4\nWHERE \"member_id\" = $1 AND \"scope\" = $2\n  AND \"key\" >= $3 AND \"key\" < $3::text || '~'\n  AND \"stored_at\" IS NULL\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c82fb4cbb2e86334b7a36e5fe3fc169d60ccd9b3be1b50811ef303e130b44b45"
+}

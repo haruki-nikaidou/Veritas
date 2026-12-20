@@ -72,9 +72,10 @@ impl<S: Scope> S3Mount<S> {
 }
 
 /// What the agent is told of a storage failure.
-fn fs_error(error: StorageError) -> FsError {
+pub(crate) fn fs_error(error: StorageError) -> FsError {
     match error {
         StorageError::QuotaExceeded => FsError::NoSpace,
+        StorageError::Internal(base::Error::NotFound) => FsError::NotFound,
         other => {
             tracing::warn!(error = %other, "a file operation failed");
             FsError::Unavailable

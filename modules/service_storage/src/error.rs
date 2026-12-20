@@ -18,12 +18,28 @@ pub enum Error {
     /// words.
     #[error("the storage backend failed: {0}")]
     Backend(String),
+    /// A grant token that is unknown, has expired, or allows the other
+    /// access.
+    #[error("the grant is unknown, has expired or allows something else")]
+    GrantInvalid,
     #[error(transparent)]
     Internal(#[from] base::Error),
 }
 
 impl From<sqlx::Error> for Error {
     fn from(error: sqlx::Error) -> Self {
+        Self::Internal(error.into())
+    }
+}
+
+impl From<redis::RedisError> for Error {
+    fn from(error: redis::RedisError) -> Self {
+        Self::Internal(error.into())
+    }
+}
+
+impl From<wakuwaku::iggy::error::Error> for Error {
+    fn from(error: wakuwaku::iggy::error::Error) -> Self {
         Self::Internal(error.into())
     }
 }
@@ -35,6 +51,7 @@ impl From<Error> for tonic::Status {
             Error::QuotaExceeded => tonic::Status::resource_exhausted("storage limit reached"),
             Error::KeyTaken => tonic::Status::already_exists("key taken"),
             Error::Backend(_) => tonic::Status::unavailable("storage backend unavailable"),
+            Error::GrantInvalid => tonic::Status::failed_precondition("grant invalid"),
             Error::Internal(error) => error.into(),
         }
     }

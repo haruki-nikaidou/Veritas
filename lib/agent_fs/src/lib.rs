@@ -145,9 +145,14 @@ impl Vfs {
             .collect())
     }
 
-    /// File `path`'s content; [`FsError::NotFound`] when it does not exist.
+    /// File `path`'s content; [`FsError::NotFound`] when it does not exist,
+    /// [`FsError::TooLarge`] over [`MAX_FILE_BYTES`], before reading it.
     pub async fn read(&self, path: &str) -> Result<Bytes, FsError> {
         let (point, rel) = self.file(path)?;
+        let meta = point.mount.stat(rel).await?.ok_or(FsError::NotFound)?;
+        if meta.size_bytes > MAX_FILE_BYTES as u64 {
+            return Err(FsError::TooLarge);
+        }
         point.mount.read(rel).await?.ok_or(FsError::NotFound)
     }
 
@@ -438,6 +443,58 @@ mod tests {
         assert!(matches!(
             vfs.read("/a/missing").await,
             Err(FsError::NotFound)
+        ));
+    }
+
+    /// A mount holding one file of 9 MiB, which it never reads.
+    struct Large;
+
+    impl Mount for Large {
+        fn stat<'a>(&'a self, rel: &'a str) -> FsFuture<'a, Option<FileMeta>> {
+            Box::pin(async move {
+                Ok(Some(FileMeta {
+                    rel: rel.to_owned(),
+                    size_bytes: 9 * 1024 * 1024,
+                    modified: AT,
+                }))
+            })
+        }
+
+        fn list<'a>(&'a self, _: &'a str, _: u32) -> FsFuture<'a, Vec<FileMeta>> {
+            Box::pin(async move { Ok(Vec::new()) })
+        }
+
+        fn read<'a>(&'a self, _: &'a str) -> FsFuture<'a, Option<Bytes>> {
+            unreachable!("a large file is never read")
+        }
+
+        fn write<'a>(&'a self, _: &'a str, _: Bytes) -> FsFuture<'a, FileMeta> {
+            unreachable!("nothing is written")
+        }
+
+        fn remove<'a>(&'a self, _: &'a str) -> FsFuture<'a, bool> {
+            Box::pin(async move { Ok(false) })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_large_file_is_refused_without_reading_it() {
+        let vfs = Vfs::new(vec![
+            MountPoint {
+                name: "big",
+                description: "One large file.",
+                access: Access::ReadWrite,
+                mount: Arc::new(Large),
+            },
+            point("a", Access::ReadWrite, Arc::default()),
+        ]);
+        assert!(matches!(
+            vfs.read("/big/film.m2ts").await,
+            Err(FsError::TooLarge)
+        ));
+        assert!(matches!(
+            vfs.copy("/big/film.m2ts", "/a/film.m2ts").await,
+            Err(FsError::TooLarge)
         ));
     }
 

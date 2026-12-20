@@ -2,8 +2,10 @@
 
 pub mod backend;
 pub mod bucket;
+pub mod grant;
 pub mod quota;
 pub mod storage;
+pub mod transfer;
 
 use crate::permissions::ManageStorage;
 use membership::services::access::{Allowed, Guard, MemberObject};

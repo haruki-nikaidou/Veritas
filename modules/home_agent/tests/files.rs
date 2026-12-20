@@ -12,8 +12,12 @@ use home_agent::services::files::{ReadFile, UploadFile};
 use home_agent::services::session::DeleteSession;
 use home_agent::utils::skill_file::SkillFile;
 use kanau::processor::Processor;
-use service_storage::services::storage::ListObjects;
+use service_storage::entities::db::quota::UpsertMemberQuota;
+use service_storage::services::grant::{GrantAccess, GrantService, RedeemGrant};
+use service_storage::services::storage::{ListObjects, PutObject};
+use service_storage::utils::key::ObjectKey;
 use sqlx::PgPool;
+use time::macros::datetime;
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_session_reaches_its_own_files_only(pool: PgPool) {
@@ -141,4 +145,133 @@ async fn the_skill_index_follows_writes(pool: PgPool) {
     env.chunks(session.id, turn).await;
     let index = env.skills.index(env.root).await.unwrap();
     assert_eq!(index[0].description, "Rewritten by a script.");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_large_file_is_copied_and_granted_but_not_read(pool: PgPool) {
+    let env = env(
+        pool,
+        vec![
+            script(
+                "c1",
+                "let read; \
+                 try { files.read({ path: '/session/big/film.m2ts' }) } catch (e) { read = e.message } \
+                 const copied = files.copy({ from: '/session/big/film.m2ts', to: '/home/film.m2ts' }); \
+                 const file = files.grant({ path: '/session/big/film.m2ts', access: 'read' }); \
+                 const dir = files.grant({ path: '/session/big', access: 'read' }); \
+                 ({ read, copied: copied.size_bytes, file: file.grant, dir: dir.grant, \
+                    expires: file.expires_in_seconds })",
+            ),
+            answer("Done."),
+        ],
+    )
+    .await;
+    common::pg(&env.pool)
+        .process(UpsertMemberQuota {
+            member: env.root,
+            limit_bytes: 64 * 1024 * 1024,
+            at: datetime!(2026-01-01 00:00),
+        })
+        .await
+        .unwrap();
+    let session = env.session(env.root).await;
+    let size = 9 * 1024 * 1024;
+    env.session_files
+        .process(PutObject {
+            member: env.root,
+            key: ObjectKey::parse(format!("{}/big/film.m2ts", session.id.0)).unwrap(),
+            body: Bytes::from(vec![7_u8; size]),
+        })
+        .await
+        .unwrap();
+
+    let turn = env.send(session.id, "Copy the film").await.unwrap();
+    let chunks = env.chunks(session.id, turn).await;
+    let output: serde_json::Value =
+        serde_json::from_str::<serde_json::Value>(&results(&chunks)[0]).unwrap()["result"].clone();
+    assert_eq!(output["read"], "the file is larger than 8 MiB");
+    assert_eq!(output["copied"], size);
+    assert_eq!(output["expires"], 900);
+
+    let grants = GrantService::new(env.redis.clone(), common::publisher().await);
+    let file = grants
+        .process(RedeemGrant {
+            token: output["file"].as_str().unwrap().to_owned(),
+            access: GrantAccess::Read,
+        })
+        .await
+        .unwrap();
+    assert!(!file.location.directory);
+    assert_eq!(file.location.scope, "home_agent_session");
+    assert_eq!(
+        file.location.base,
+        format!("{}/big/film.m2ts", session.id.0)
+    );
+    assert_eq!(
+        file.label,
+        format!("home_agent:{}:{}", session.id.0, turn.0)
+    );
+    let dir = grants
+        .process(RedeemGrant {
+            token: output["dir"].as_str().unwrap().to_owned(),
+            access: GrantAccess::Read,
+        })
+        .await
+        .unwrap();
+    assert!(dir.location.directory);
+    assert_eq!(dir.location.base, format!("{}/big/", session.id.0));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_write_grant_names_a_directory(pool: PgPool) {
+    let env = env(
+        pool,
+        vec![
+            script(
+                "c1",
+                "const refused = []; \
+                 for (const path of ['/session', '/session/a.txt', '/skills/x']) { \
+                   if (path === '/session/a.txt') files.write({ path, content: 'x' }); \
+                   try { files.grant({ path, access: 'write' }) } catch (e) { refused.push(e.message) } \
+                 } \
+                 ({ refused, grant: files.grant({ path: '/session/out', access: 'write' }).grant })",
+            ),
+            answer("Done."),
+        ],
+    )
+    .await;
+    let session = env.session(env.root).await;
+    let turn = env.send(session.id, "Grant").await.unwrap();
+    let chunks = env.chunks(session.id, turn).await;
+    let output: serde_json::Value =
+        serde_json::from_str::<serde_json::Value>(&results(&chunks)[0]).unwrap()["result"].clone();
+    assert_eq!(
+        output["refused"],
+        serde_json::json!([
+            "invalid path: name a directory to write into",
+            "invalid path: that path is a file",
+            "invalid path: only /session and /home can be granted",
+        ])
+    );
+    let grants = GrantService::new(env.redis.clone(), common::publisher().await);
+    let token = output["grant"].as_str().unwrap().to_owned();
+    let redeemed = grants
+        .process(RedeemGrant {
+            token: token.clone(),
+            access: GrantAccess::Write,
+        })
+        .await
+        .unwrap();
+    assert!(redeemed.location.directory);
+    assert_eq!(redeemed.location.base, format!("{}/out/", session.id.0));
+    let read = grants
+        .process(RedeemGrant {
+            token,
+            access: GrantAccess::Read,
+        })
+        .await;
+    assert!(matches!(
+        read,
+        Err(service_storage::error::Error::GrantInvalid)
+    ));
 }

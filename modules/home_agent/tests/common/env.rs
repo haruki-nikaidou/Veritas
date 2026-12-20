@@ -37,8 +37,10 @@ use rig::test_utils::{MockCompletionModel, MockStreamEvent};
 use serde_json::{Value, json};
 use service_storage::entities::db::quota::UpsertMemberQuota;
 use service_storage::services::bucket::Bucket;
+use service_storage::services::grant::GrantService;
 use service_storage::services::quota::QuotaService;
 use service_storage::services::storage::Storage;
+use service_storage::services::transfer::TransferService;
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -195,12 +197,16 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
     let bucket = Bucket::fixed(Arc::new(InMemory::new()));
     let session_files: Storage<SessionFiles> =
         Storage::new(pg(&pool), bucket.clone(), quota.clone());
+    let grants = GrantService::new(redis.clone(), publisher.clone());
+    let transfers = TransferService::new(pg(&pool), bucket.clone(), quota.clone());
     let files = FilesService::new(
         pg_read(&pool),
         redis.clone(),
         session_files.clone(),
         Storage::<HomeFiles>::new(pg(&pool), bucket.clone(), quota.clone()),
         Storage::<SkillFiles>::new(pg(&pool), bucket, quota),
+        grants.clone(),
+        transfers.clone(),
     );
     let skills = SkillService::new(files.clone(), redis.clone());
     let bank = MemoryBank::new(

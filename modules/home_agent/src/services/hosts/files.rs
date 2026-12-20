@@ -1,7 +1,8 @@
 //! `files`: the conversation's file system, by absolute path.
 
 use super::{args, entry, method, no_such_method, thrown};
-use agent_fs::Vfs;
+use crate::services::files::{FilesService, GrantOrigin};
+use agent_fs::{FsError, Vfs};
 use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -9,6 +10,7 @@ use bytes::Bytes;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use service_storage::services::grant::{GRANT_TTL, GrantAccess};
 
 /// How a file's content travels.
 #[derive(Debug, Clone, Copy, Default, Deserialize, JsonSchema)]
@@ -50,14 +52,34 @@ struct CopyArgs {
     to: String,
 }
 
+/// What a grant allows.
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum Access {
+    /// Read a file, or everything under a directory.
+    Read,
+    /// Create files under a directory.
+    Write,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct GrantArgs {
+    /// An absolute path under /session or /home.
+    path: String,
+    /// `read` or `write`.
+    access: Access,
+}
+
 /// The `files` global.
 pub struct FilesHost {
     vfs: Vfs,
+    files: FilesService,
+    origin: GrantOrigin,
 }
 
 impl FilesHost {
-    pub const fn new(vfs: Vfs) -> Self {
-        Self { vfs }
+    pub const fn new(vfs: Vfs, files: FilesService, origin: GrantOrigin) -> Self {
+        Self { vfs, files, origin }
     }
 
     async fn call(&self, method: &str, arguments: Vec<Value>) -> Result<Value, HostError> {
@@ -107,7 +129,28 @@ impl FilesHost {
             }
             "copy" => {
                 let CopyArgs { from, to } = args(arguments)?;
-                Ok(entry(self.vfs.copy(&from, &to).await.map_err(thrown)?))
+                let copied = match self.vfs.copy(&from, &to).await {
+                    Err(FsError::TooLarge) => self
+                        .files
+                        .copy_large(self.origin.member, self.origin.session, &from, &to)
+                        .await
+                        .map_err(thrown)?,
+                    other => other.map_err(thrown)?,
+                };
+                Ok(entry(copied))
+            }
+            "grant" => {
+                let GrantArgs { path, access } = args(arguments)?;
+                let access = match access {
+                    Access::Read => GrantAccess::Read,
+                    Access::Write => GrantAccess::Write,
+                };
+                let grant = self
+                    .files
+                    .grant(&self.origin, &path, access)
+                    .await
+                    .map_err(thrown)?;
+                Ok(json!({ "grant": grant, "expires_in_seconds": GRANT_TTL.as_secs() }))
             }
             other => Err(no_such_method(other)),
         }
@@ -137,7 +180,7 @@ impl HostObject for FilesHost {
             ),
             method::<ReadArgs>(
                 "read",
-                "File `path`'s content: `{content, size_bytes}`. Files are at most 8 MiB.",
+                "File `path`'s content: `{content, size_bytes}`. Files over 8 MiB cannot be read.",
             ),
             method::<WriteArgs>(
                 "write",
@@ -147,6 +190,13 @@ impl HostObject for FilesHost {
             method::<CopyArgs>(
                 "copy",
                 "Copy file `from` to `to`, replacing a file already there.",
+            ),
+            method::<GrantArgs>(
+                "grant",
+                "A token another object's operation takes to reach one file or directory for 15 \
+                 minutes: read to let it read a file or everything under a directory, write to \
+                 let it create files under a directory. Only /session and /home. Answers \
+                 `{grant, expires_in_seconds}`.",
             ),
         ]
     }

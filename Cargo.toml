@@ -4,6 +4,7 @@ members = [
     "bin/app-server",
     "bin/manage-tool",
     "lib/agent_fs",
+    "lib/bucket_client",
     "lib/ai_toolset",
     "lib/app_protobuf",
     "lib/automation_script",

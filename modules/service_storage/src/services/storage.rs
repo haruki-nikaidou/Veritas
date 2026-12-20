@@ -112,6 +112,47 @@ impl ObjectView {
     }
 }
 
+/// Charge `size_bytes` to `member` and record `key` in `scope` as an upload
+/// in flight since `at`. [`Error::NotConfigured`] without a bucket,
+/// [`Error::QuotaExceeded`] over the member's limit, [`Error::KeyTaken`]
+/// for a taken key, `NotFound` for an unknown member.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn reserve(
+    db: &Db<PgSource, ReadWrite>,
+    bucket: &Bucket,
+    quota: &QuotaService,
+    member: MemberId,
+    scope: &str,
+    key: &ObjectKey,
+    size_bytes: i64,
+    at: PrimitiveDateTime,
+) -> Result<(), Error> {
+    bucket.store().await?;
+    let (limit, _) = quota.limit(member).await?;
+    let reserved = db
+        .process(ReserveObject {
+            member,
+            scope: scope.to_owned(),
+            key: key.as_str().to_owned(),
+            size_bytes,
+            limit_bytes: i64::try_from(limit).unwrap_or(i64::MAX),
+            at,
+        })
+        .await
+        .map_err(|error| match &error {
+            sqlx::Error::Database(db) if db.is_unique_violation() => Error::KeyTaken,
+            sqlx::Error::Database(db) if db.is_foreign_key_violation() => {
+                base::Error::NotFound.into()
+            }
+            _ => Error::from(error),
+        })?;
+    if reserved {
+        Ok(())
+    } else {
+        Err(Error::QuotaExceeded)
+    }
+}
+
 /// Store `body` as `member`'s object `key`. [`Error::NotConfigured`]
 /// without a bucket, [`Error::QuotaExceeded`] over the member's limit,
 /// [`Error::KeyTaken`] when the key is taken (delete it first to replace
@@ -133,28 +174,17 @@ impl<S: Scope> Processor<PutObject> for Storage<S> {
         let size_bytes =
             i64::try_from(body.len()).map_err(|_| Error::from(base::Error::InvalidInput))?;
         let store = self.bucket.store().await?;
-        let (limit, _) = self.quota.limit(member).await?;
-        let reserved = self
-            .db
-            .process(ReserveObject {
-                member,
-                scope: Self::scope(),
-                key: key.as_str().to_owned(),
-                size_bytes,
-                limit_bytes: i64::try_from(limit).unwrap_or(i64::MAX),
-                at: now_utc(),
-            })
-            .await
-            .map_err(|error| match &error {
-                sqlx::Error::Database(db) if db.is_unique_violation() => Error::KeyTaken,
-                sqlx::Error::Database(db) if db.is_foreign_key_violation() => {
-                    base::Error::NotFound.into()
-                }
-                _ => Error::from(error),
-            })?;
-        if !reserved {
-            return Err(Error::QuotaExceeded);
-        }
+        reserve(
+            &self.db,
+            &self.bucket,
+            &self.quota,
+            member,
+            S::NAME,
+            &key,
+            size_bytes,
+            now_utc(),
+        )
+        .await?;
         let path = object_path(member, S::NAME, &key);
         if let Err(upload) = store.put(&path, body.into()).await {
             if let Err(release) = self.release(member, &key).await {

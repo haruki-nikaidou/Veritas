@@ -4,7 +4,7 @@ use crate::entities::db::backend::{
     BackendEntity, FindBackend, SECRET_KEY_ASSOCIATED_DATA, SecretKey, UpsertBackend,
 };
 use crate::error::Error;
-use crate::services::bucket::{BucketSettings, connect, decrypt_secret, probe};
+use crate::services::bucket::{connect, decrypt_secret, probe};
 use crate::services::{ManageGuard, now_utc};
 use anyhow::anyhow;
 use kanau::processor::Processor;
@@ -144,13 +144,13 @@ impl Processor<SetBackend> for BackendService {
                 )
             }
         };
-        let store = connect(&BucketSettings {
-            endpoint: &endpoint,
-            region: &region,
-            bucket: &bucket,
+        let store = connect(&bucket_client::BucketSettings {
+            endpoint: endpoint.clone(),
+            region: region.clone(),
+            bucket: bucket.clone(),
             path_style: input.path_style,
-            access_key_id: &access_key_id,
-            secret_access_key: &secret_access_key,
+            access_key_id: access_key_id.clone(),
+            secret_access_key: secret_access_key.clone(),
         })?;
         probe(store.as_ref()).await?;
         let secret_access_key = match encrypted {

@@ -1,0 +1,21 @@
+[package]
+name = "bucket_client"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# `BucketArgs`: the bucket's settings as command-line flags.
+cli = ["dep:clap"]
+
+[dependencies]
+object_store = { workspace = true }
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+bytes = { workspace = true }
+thiserror = { workspace = true }
+clap = { workspace = true, optional = true }
+
+[dev-dependencies]
+uuid = { workspace = true }

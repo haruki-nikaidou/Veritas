@@ -1694,6 +1694,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "bucket_client"
+version = "0.1.0-alpha"
+dependencies = [
+ "bytes",
+ "clap",
+ "object_store",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "uuid",
+]
+
+[[package]]
 name = "built"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9226,12 +9239,17 @@ dependencies = [
  "app_protobuf",
  "async-trait",
  "base",
+ "base64 0.22.1",
+ "blake3",
+ "bucket_client",
  "bytes",
  "kanau",
  "membership",
  "object_store",
+ "rand 0.10.4",
  "rebac",
  "redis",
+ "rkyv 0.8.18",
  "serde",
  "sqlx",
  "thiserror 2.0.21",

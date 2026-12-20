@@ -6,11 +6,9 @@ use crate::utils::key::ObjectKey;
 use anyhow::anyhow;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
-use object_store::aws::AmazonS3Builder;
 use object_store::path::Path;
-use object_store::{ClientOptions, ObjectStore, ObjectStoreExt, RetryConfig};
+use object_store::{ObjectStore, ObjectStoreExt};
 use std::sync::Arc;
-use std::time::Duration;
 use time::PrimitiveDateTime;
 use tokio::sync::RwLock;
 use type_safe_data::encryption::Key256;
@@ -18,41 +16,11 @@ use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly};
 
-/// What [`connect`] needs to reach a bucket.
-pub(crate) struct BucketSettings<'a> {
-    pub endpoint: &'a str,
-    pub region: &'a str,
-    pub bucket: &'a str,
-    pub path_style: bool,
-    pub access_key_id: &'a str,
-    pub secret_access_key: &'a str,
-}
-
 /// A client of the bucket `settings` names. Nothing is sent yet.
-pub(crate) fn connect(settings: &BucketSettings<'_>) -> Result<Arc<dyn ObjectStore>, Error> {
-    let store = AmazonS3Builder::new()
-        .with_endpoint(settings.endpoint)
-        .with_region(settings.region)
-        .with_bucket_name(settings.bucket)
-        .with_access_key_id(settings.access_key_id)
-        .with_secret_access_key(settings.secret_access_key)
-        .with_virtual_hosted_style_request(!settings.path_style)
-        // The client options carry `allow_http`: set it on them, since
-        // `with_client_options` replaces whatever the builder set before.
-        .with_client_options(
-            ClientOptions::new()
-                .with_allow_http(settings.endpoint.starts_with("http://"))
-                .with_timeout(Duration::from_secs(300))
-                .with_connect_timeout(Duration::from_secs(5)),
-        )
-        .with_retry(RetryConfig {
-            max_retries: 2,
-            retry_timeout: Duration::from_secs(600),
-            ..RetryConfig::default()
-        })
-        .build()
-        .map_err(error::backend)?;
-    Ok(Arc::new(store))
+pub(crate) fn connect(
+    settings: &bucket_client::BucketSettings,
+) -> Result<Arc<dyn ObjectStore>, Error> {
+    bucket_client::connect(settings).map_err(error::backend)
 }
 
 /// Write, read back and delete a probe object: whether the bucket can be
@@ -149,13 +117,13 @@ impl Bucket {
             return Ok(store.clone());
         }
         let secret_access_key = decrypt_secret(secret_key.as_deref(), &row)?;
-        let store = connect(&BucketSettings {
-            endpoint: &row.endpoint,
-            region: &row.region,
-            bucket: &row.bucket,
+        let store = connect(&bucket_client::BucketSettings {
+            endpoint: row.endpoint.clone(),
+            region: row.region.clone(),
+            bucket: row.bucket.clone(),
             path_style: row.path_style,
-            access_key_id: &row.access_key_id,
-            secret_access_key: &secret_access_key,
+            access_key_id: row.access_key_id.clone(),
+            secret_access_key,
         })?;
         *cache.write().await = Some((row.updated_at, store.clone()));
         Ok(store)

@@ -4,15 +4,22 @@
 
 use crate::entities::db::session::{FindSession, SessionId};
 use crate::error::Error;
-use crate::services::mounts::{HomeFiles, S3Mount, SessionFiles, SkillFiles, SkillsMount};
+use crate::services::mounts::{
+    HomeFiles, S3Mount, SessionFiles, SkillFiles, SkillsMount, fs_error,
+};
 use crate::services::{UseGuard, member_of};
-use agent_fs::{Access, Entry, MountPoint, Vfs, safe_name};
+use agent_fs::{Access, Entry, FsError, MountPoint, Vfs, safe_name};
 use base::entities::redis::RedisDb;
 use bytes::Bytes;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
+use service_storage::scope::Scope;
+use service_storage::services::grant::{GrantAccess, GrantService, IssueGrant};
 use service_storage::services::storage::{DeleteObject, ListObjects, Storage};
+use service_storage::services::transfer::{CopyObject, TransferService};
+use service_storage::utils::key::ObjectKey;
 use std::sync::Arc;
+use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
 
@@ -27,15 +34,78 @@ pub struct FilesService {
     session: Storage<SessionFiles>,
     home: Storage<HomeFiles>,
     skills: Storage<SkillFiles>,
+    grants: GrantService,
+    transfers: TransferService,
+}
+
+/// The turn a grant is issued in: its label names the session and turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GrantOrigin {
+    pub member: MemberId,
+    pub session: SessionId,
+    pub turn: Uuid,
+}
+
+/// The mount a path is under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MountKind {
+    Session,
+    Home,
+    Skills,
+}
+
+impl MountKind {
+    const fn scope(self) -> &'static str {
+        match self {
+            Self::Session => SessionFiles::NAME,
+            Self::Home => HomeFiles::NAME,
+            Self::Skills => SkillFiles::NAME,
+        }
+    }
+}
+
+/// The mount of `path` and its object key in that mount's scope; for a
+/// mount itself, the mount's key prefix (empty or ending in `/`).
+fn object_of(session: SessionId, path: &str) -> Result<(MountKind, String), FsError> {
+    let (name, rest) = agent_fs::parse(path)?;
+    match name {
+        "session" => Ok((MountKind::Session, format!("{}/{rest}", session.0))),
+        "home" => Ok((MountKind::Home, rest.to_owned())),
+        "skills" => Ok((MountKind::Skills, rest.to_owned())),
+        _ => Err(FsError::NoSuchMount),
+    }
+}
+
+/// Whether `key` from [`object_of`] is a mount's own prefix.
+fn is_mount_root(key: &str) -> bool {
+    key.is_empty() || key.ends_with('/')
+}
+
+/// The key prefix of the directory `key` names.
+fn directory_prefix(key: String) -> String {
+    if is_mount_root(&key) {
+        key
+    } else {
+        format!("{key}/")
+    }
+}
+
+/// What a grant names.
+enum Target {
+    File(ObjectKey),
+    Directory(String),
 }
 
 impl FilesService {
+    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         db: Db<PgSource, ReadOnly>,
         redis: RedisDb<ReadWrite>,
         session: Storage<SessionFiles>,
         home: Storage<HomeFiles>,
         skills: Storage<SkillFiles>,
+        grants: GrantService,
+        transfers: TransferService,
     ) -> Self {
         Self {
             db,
@@ -43,6 +113,8 @@ impl FilesService {
             session,
             home,
             skills,
+            grants,
+            transfers,
         }
     }
 
@@ -105,6 +177,103 @@ impl FilesService {
                     .await?;
             }
         }
+    }
+
+    /// A grant on the file or directory `path` of the origin's
+    /// conversation, labelled with its session and turn. Only `/session`
+    /// and `/home` can be granted; a read grant names a file or a directory
+    /// that holds files, a write grant a directory that is not a file.
+    pub async fn grant(
+        &self,
+        origin: &GrantOrigin,
+        path: &str,
+        access: GrantAccess,
+    ) -> Result<String, Error> {
+        let (kind, key) = object_of(origin.session, path)?;
+        if kind == MountKind::Skills {
+            return Err(FsError::InvalidPath("only /session and /home can be granted").into());
+        }
+        let vfs = self.vfs(origin.member, Some(origin.session));
+        let root = is_mount_root(&key);
+        let target = match access {
+            GrantAccess::Read => {
+                if !root && vfs.stat(path).await?.is_some() {
+                    Target::File(
+                        ObjectKey::parse(key).map_err(|_| FsError::InvalidPath("too long"))?,
+                    )
+                } else if !vfs.list(path).await?.is_empty() {
+                    Target::Directory(directory_prefix(key))
+                } else {
+                    return Err(FsError::NotFound.into());
+                }
+            }
+            GrantAccess::Write => {
+                if root {
+                    return Err(FsError::InvalidPath("name a directory to write into").into());
+                }
+                if vfs.stat(path).await?.is_some() {
+                    return Err(FsError::InvalidPath("that path is a file").into());
+                }
+                Target::Directory(directory_prefix(key))
+            }
+        };
+        let label = format!("home_agent:{}:{}", origin.session.0, origin.turn);
+        match kind {
+            MountKind::Session => {
+                self.issue::<SessionFiles>(origin.member, target, access, label)
+                    .await
+            }
+            MountKind::Home | MountKind::Skills => {
+                self.issue::<HomeFiles>(origin.member, target, access, label)
+                    .await
+            }
+        }
+    }
+
+    async fn issue<S: Scope>(
+        &self,
+        member: MemberId,
+        target: Target,
+        access: GrantAccess,
+        label: String,
+    ) -> Result<String, Error> {
+        let grant = match target {
+            Target::File(key) => IssueGrant::<S>::file(member, &key, access, label),
+            Target::Directory(prefix) => IssueGrant::<S>::directory(member, prefix, access, label),
+        };
+        Ok(self.grants.process(grant).await?)
+    }
+
+    /// Copy file `from` to `to` inside the bucket, for files too large to
+    /// read; a file already at `to` is replaced. A skill file cannot be
+    /// that large.
+    pub async fn copy_large(
+        &self,
+        member: MemberId,
+        session: SessionId,
+        from: &str,
+        to: &str,
+    ) -> Result<Entry, Error> {
+        let (from_kind, from_key) = object_of(session, from)?;
+        let (to_kind, to_key) = object_of(session, to)?;
+        if to_kind == MountKind::Skills {
+            return Err(FsError::InvalidPath("a skill file is at most 8 MiB").into());
+        }
+        let key = |key: String| {
+            ObjectKey::parse(key).map_err(|_| FsError::InvalidPath("a file path is needed"))
+        };
+        self.transfers
+            .process(CopyObject {
+                member,
+                from_scope: from_kind.scope(),
+                from: key(from_key)?,
+                to_scope: to_kind.scope(),
+                to: key(to_key)?,
+            })
+            .await
+            .map_err(fs_error)?;
+        let vfs = self.vfs(member, Some(session));
+        Ok(vfs.stat(to).await?.ok_or(FsError::NotFound)?)
     }
 
     /// The file system of the guard's member, with `session` when it is
@@ -212,5 +381,39 @@ impl Processor<UploadFile> for FilesService {
         let vfs = self.reach(&input.guard, Some(input.session)).await?;
         let path = format!("/session/uploads/{}", safe_name(&input.filename));
         Ok(vfs.write(&path, input.body).await?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_is_an_object_of_its_mount() {
+        let session = SessionId(Uuid::nil());
+        let object = |path| object_of(session, path).ok();
+        assert_eq!(
+            object("/session/disc/a.m2ts"),
+            Some((MountKind::Session, format!("{}/disc/a.m2ts", Uuid::nil())))
+        );
+        assert_eq!(
+            object("/session"),
+            Some((MountKind::Session, format!("{}/", Uuid::nil())))
+        );
+        assert_eq!(object("/home/a"), Some((MountKind::Home, "a".to_owned())));
+        assert_eq!(object("/home"), Some((MountKind::Home, String::new())));
+        assert_eq!(
+            object("/skills/x/SKILL.md"),
+            Some((MountKind::Skills, "x/SKILL.md".to_owned()))
+        );
+        assert!(object("/etc/passwd").is_none());
+        assert!(object("/home/../x").is_none());
+    }
+
+    #[test]
+    fn a_directory_prefix_ends_in_a_slash() {
+        assert_eq!(directory_prefix("a/b".to_owned()), "a/b/");
+        assert_eq!(directory_prefix(String::new()), "");
+        assert_eq!(directory_prefix("s/".to_owned()), "s/");
     }
 }

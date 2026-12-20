@@ -33,7 +33,7 @@ use crate::entities::redis::turn::{
 };
 use crate::error::Error;
 use crate::services::approval::ApprovalGate;
-use crate::services::files::FilesService;
+use crate::services::files::{FilesService, GrantOrigin};
 use crate::services::hosts::files::FilesHost;
 use crate::services::hosts::memory::MemoryHost;
 use crate::services::hosts::skills::SkillsHost;
@@ -420,7 +420,15 @@ impl TurnService {
 
         let vfs = self.files.vfs(member, Some(session.id));
         let mut hosts: Vec<Arc<dyn HostObject>> = vec![
-            Arc::new(FilesHost::new(vfs.clone())),
+            Arc::new(FilesHost::new(
+                vfs.clone(),
+                self.files.clone(),
+                GrantOrigin {
+                    member,
+                    session: session.id,
+                    turn: turn.0,
+                },
+            )),
             Arc::new(SkillsHost::new(self.skills.clone(), member)),
         ];
         let hindsight = self
