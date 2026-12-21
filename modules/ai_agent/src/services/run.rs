@@ -486,8 +486,9 @@ impl Processor<StartRun> for AgentService {
                 Slot::Scripting,
                 format!(
                     "Use the `run_script` tool to call these objects. A method takes one \
-                     object (`args`) or nothing, is synchronous, and throws on failure. Only \
-                     the names are listed here: evaluate `describe(\"<object>\")` or \
+                     object (`args`) or nothing, is synchronous, and throws on failure. Pass \
+                     each value you need to read to `print(name, value)`. Only the names are \
+                     listed here: evaluate `describe(\"<object>\")` or \
                      `describe(\"<object>.<method>\")` to read what a method does and the \
                      schema of its `args` before you rely on either.\n\n{}",
                     api_index(&hosts)

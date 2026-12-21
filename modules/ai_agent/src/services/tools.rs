@@ -3,7 +3,7 @@
 
 use ai_toolset::{Effect, ToolError, Toolset, Toolsets};
 use automation_script::{
-    HostError, HostFuture, HostObject, Limits, MethodSpec, ScriptError, ScriptSession,
+    HostError, HostFuture, HostObject, Limits, MethodSpec, ScriptSession, SessionError,
 };
 use rebac::Caller;
 use rig::tool::{Tool, ToolContext, ToolExecutionError};
@@ -131,8 +131,7 @@ pub struct RunScriptArgs {
 }
 
 /// Runs the agent's JavaScript against [`HostObject`]s. One script session
-/// lives as long as the tool, so globals persist between the calls of a
-/// run.
+/// lives as long as the tool, so each call is the next input of one REPL.
 pub struct RunScript {
     hosts: Vec<Arc<dyn HostObject>>,
     session: Arc<Mutex<Option<ScriptSession>>>,
@@ -154,9 +153,11 @@ impl Tool for RunScript {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Run JavaScript against the objects the system prompt lists. `describe(name)` returns \
-         the reference of an object or of one of its methods. Globals persist between calls in \
-         this run. The value of the last expression is returned."
+        "Run JavaScript against the objects the system prompt lists, as the next input of a \
+         REPL: what earlier calls in this run declared stays reachable, and declaring a name \
+         again replaces it. `print(name, value)` adds a value to the result and returns it; \
+         only the value of the last expression is echoed, so print every other value you need \
+         to read. `describe(name)` returns the reference of an object or of one of its methods."
             .to_owned()
     }
 
@@ -179,20 +180,29 @@ impl Tool for RunScript {
             )
             .map_err(|error| ToolExecutionError::other(format!("no script session: {error}")))?,
         };
-        match session.eval(args.code).await {
-            Ok(output) => {
-                *slot = Some(session);
-                Ok(json!({ "result": output.value, "logs": output.logs }))
-            }
+        let output = match session.eval(args.code).await {
+            Ok(output) => output,
             // The session may still be busy, or is gone: the next call
             // starts a new one.
-            Err(ScriptError::Timeout | ScriptError::Closed) => Err(ToolExecutionError::other(
-                "the script timed out; its state was reset",
-            )),
-            Err(error) => {
-                *slot = Some(session);
-                Err(ToolExecutionError::other(error.to_string()))
+            Err(SessionError::Timeout | SessionError::Closed) => {
+                return Err(ToolExecutionError::other(
+                    "the script timed out; its state was reset",
+                ));
             }
+        };
+        *slot = Some(session);
+        let outputs: Vec<Value> = output
+            .outputs
+            .into_iter()
+            .map(|output| json!({ "name": output.name, "value": output.value }))
+            .collect();
+        match output.result {
+            Ok(result) => Ok(json!({ "result": result, "outputs": outputs, "logs": output.logs })),
+            // What the script printed and logged before it failed is kept.
+            Err(error) => Err(ToolExecutionError::other(
+                json!({ "error": error.to_string(), "outputs": outputs, "logs": output.logs })
+                    .to_string(),
+            )),
         }
     }
 }

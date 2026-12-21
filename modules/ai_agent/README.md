@@ -114,7 +114,11 @@ tools, for work such as summaries; `Embed` embeds up to 16 texts with the
 configured model on the member's budget, or answers `None` without one.
 
 Tools: `run_script` only (one `ScriptSession` per run, started on first
-use; a timeout drops it, so the next call starts clean).
+use, so each call is the next input of one REPL; a timeout drops it, so the
+next call starts clean). It answers `{ result, outputs, logs }`: the last
+expression's value, what the script passed to `print(name, value)`, and its
+console lines. A script that throws answers an error result
+`{ error, outputs, logs }`, so what it printed before the throw is kept.
 
 A script's globals are the toolsets named in `StartRun.toolsets`
 (`services/tools.rs`, `globals`), then the application's own `hosts`.

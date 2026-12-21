@@ -1,9 +1,19 @@
-//! A script session: one thread owning one boa `Context`.
+//! A script session: one thread owning one boa `Context`, run as a REPL.
+//!
+//! Each input is a direct `eval` called from the scope of the previous
+//! input: it gets a lexical scope of its own (so declaring a name again
+//! shadows it instead of failing) nested in the earlier ones (so what they
+//! declared stays reachable). [`SCOPE`] is appended to every input; the
+//! function declaration is hoisted before the input's code runs, closes over
+//! the input's scope, and is handed back as the scope of the next input,
+//! even when the input throws. A declaration leaves the completion value
+//! alone, and it follows a line break, so positions in errors stay those of
+//! the input.
 
 use std::{cell::RefCell, sync::Arc, sync::mpsc, time::Duration};
 
 use boa_engine::{
-    Context, JsError, JsNativeError, JsResult, JsString, JsValue, NativeFunction, Source,
+    Context, JsError, JsNativeError, JsObject, JsResult, JsString, JsValue, NativeFunction, Source,
     error::{EngineError, RuntimeLimitError},
     object::ObjectInitializer,
     property::Attribute,
@@ -12,6 +22,15 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use crate::host::{HostObject, describe};
+
+/// The scope an input runs in: it evaluates the input and hands the next
+/// scope to `__repl_box.next`. An input that declares nothing of this name,
+/// such as one that fails to parse, hands back the scope it ran in.
+const SCOPE: &str = "function __repl_next(__repl_source, __repl_box) { \
+                     try { return eval(__repl_source) } finally { __repl_box.next = __repl_next } }";
+
+/// How error backtraces show [`SCOPE`]'s frame, after `at `.
+const SCOPE_FRAME: &str = "__repl_next ";
 
 /// What one session may use.
 #[derive(Debug, Clone, Copy)]
@@ -28,7 +47,8 @@ pub struct Limits {
     pub eval_timeout: Duration,
     /// Size of the code of one `eval`.
     pub max_code_bytes: usize,
-    /// Size of the JSON result of one `eval`.
+    /// Size of the JSON result of one `eval`: the printed values and the
+    /// value of the last expression together.
     pub max_result_bytes: usize,
     /// Size of the console lines kept from one `eval`.
     pub max_log_bytes: usize,
@@ -49,25 +69,40 @@ impl Default for Limits {
     }
 }
 
-/// The outcome of one `eval`.
+/// A value an input printed with `print(name, value)`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Output {
+    pub name: String,
+    pub value: Value,
+}
+
+/// The outcome of one input.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvalOutput {
-    /// The value of the last expression; `null` for `undefined`.
-    pub value: Value,
-    /// The console lines the script wrote.
+    /// The value of the last expression (`null` for `undefined`), or why the
+    /// input failed.
+    pub result: Result<Value, ScriptError>,
+    /// The values the input printed, in order, up to where it ended.
+    pub outputs: Vec<Output>,
+    /// The console lines the input wrote, up to where it ended.
     pub logs: Vec<String>,
 }
 
-/// Why an `eval` failed.
-#[derive(Debug, thiserror::Error)]
+/// Why an input failed.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ScriptError {
     /// An uncaught exception or a syntax error.
     #[error("{0}")]
     Thrown(String),
-    /// A limit was hit: "loop iterations", "recursion", "host calls", "code size" or "result size".
+    /// A limit was hit: "loop iterations", "recursion", "code size" or "result size".
     #[error("limit exceeded: {0}")]
     Limit(&'static str),
-    /// The script ran past its time.
+}
+
+/// Why the session could not answer.
+#[derive(Debug, thiserror::Error)]
+pub enum SessionError {
+    /// The input ran past its time.
     #[error("the script timed out")]
     Timeout,
     /// The session's thread is gone.
@@ -77,10 +112,11 @@ pub enum ScriptError {
 
 struct Job {
     code: String,
-    reply: oneshot::Sender<Result<EvalOutput, ScriptError>>,
+    reply: oneshot::Sender<EvalOutput>,
 }
 
-/// A JavaScript session whose globals persist between [`ScriptSession::eval`]s.
+/// A JavaScript REPL: what an input declares stays reachable from the later
+/// inputs of the session, and a later input may declare the same name again.
 ///
 /// Dropping it ends its thread once the running `eval`, if any, returns.
 pub struct ScriptSession {
@@ -105,16 +141,16 @@ impl ScriptSession {
         })
     }
 
-    /// Runs `code` and returns the value of its last expression.
-    pub async fn eval(&self, code: String) -> Result<EvalOutput, ScriptError> {
+    /// Runs `code` as the next input.
+    pub async fn eval(&self, code: String) -> Result<EvalOutput, SessionError> {
         let (reply, answer) = oneshot::channel();
         self.jobs
             .send(Job { code, reply })
-            .map_err(|_| ScriptError::Closed)?;
+            .map_err(|_| SessionError::Closed)?;
         match tokio::time::timeout(self.eval_timeout, answer).await {
-            Ok(Ok(result)) => result,
-            Ok(Err(_)) => Err(ScriptError::Closed),
-            Err(_) => Err(ScriptError::Timeout),
+            Ok(Ok(output)) => Ok(output),
+            Ok(Err(_)) => Err(SessionError::Closed),
+            Err(_) => Err(SessionError::Timeout),
         }
     }
 }
@@ -126,6 +162,8 @@ struct State {
     limits: Limits,
     logs: Vec<String>,
     log_bytes: usize,
+    outputs: Vec<Output>,
+    output_bytes: usize,
     host_calls: u32,
 }
 
@@ -154,6 +192,20 @@ fn run(
         tracing::error!(%error, "registering the script globals failed");
         return;
     }
+    let mut scope = match context
+        .eval(Source::from_bytes(&format!("({SCOPE})")))
+        .map(|scope| scope.as_callable())
+    {
+        Ok(Some(scope)) => scope,
+        Ok(None) => {
+            tracing::error!("the REPL scope is no function");
+            return;
+        }
+        Err(error) => {
+            tracing::error!(%error, "creating the REPL scope failed");
+            return;
+        }
+    };
     STATE.with_borrow_mut(|state| {
         *state = Some(State {
             hosts,
@@ -162,13 +214,15 @@ fn run(
             limits,
             logs: Vec::new(),
             log_bytes: 0,
+            outputs: Vec::new(),
+            output_bytes: 0,
             host_calls: 0,
         });
     });
     while let Ok(job) = jobs.recv() {
-        let result = eval(&mut context, &job.code, &limits);
+        let output = eval(&mut context, &mut scope, &job.code, &limits);
         // The caller may have timed out and gone.
-        let _ = job.reply.send(result);
+        let _ = job.reply.send(output);
     }
 }
 
@@ -198,6 +252,11 @@ fn register(context: &mut Context, hosts: &[Arc<dyn HostObject>]) -> JsResult<()
         JsString::from("describe"),
         1,
         NativeFunction::from_copy_closure(describe_global),
+    )?;
+    context.register_global_builtin_callable(
+        JsString::from("print"),
+        2,
+        NativeFunction::from_copy_closure(print),
     )?;
     Ok(())
 }
@@ -287,36 +346,97 @@ fn console_line(_: &JsValue, args: &[JsValue], _: &mut Context) -> JsResult<JsVa
     Ok(JsValue::undefined())
 }
 
-fn eval(context: &mut Context, code: &str, limits: &Limits) -> Result<EvalOutput, ScriptError> {
+/// `print(name, value)`: keeps `value` as an output of the input, and
+/// returns it. A print that would take the outputs over
+/// [`Limits::max_result_bytes`] throws and keeps nothing.
+fn print(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    let Some(name) = args.first().and_then(JsValue::as_string) else {
+        return Err(js_error("print takes a name and a value"));
+    };
+    let name = name.to_std_string_escaped();
+    let value = args.get(1).cloned().unwrap_or_default();
+    let Ok(json) = value.to_json(context) else {
+        return Err(js_error(format!("the value of `{name}` is not JSON")));
+    };
+    let json = json.unwrap_or(Value::Null);
+    let size = serde_json::to_vec(&json)
+        .map_or(usize::MAX, |bytes| bytes.len())
+        .saturating_add(name.len());
+    let kept = STATE.with_borrow_mut(|state| {
+        let Some(state) = state.as_mut() else {
+            return false;
+        };
+        let bytes = state.output_bytes.saturating_add(size);
+        if bytes > state.limits.max_result_bytes {
+            return false;
+        }
+        state.output_bytes = bytes;
+        state.outputs.push(Output { name, value: json });
+        true
+    });
+    if !kept {
+        return Err(js_error("the output limit is reached"));
+    }
+    Ok(value)
+}
+
+fn eval(context: &mut Context, scope: &mut JsObject, code: &str, limits: &Limits) -> EvalOutput {
     if code.len() > limits.max_code_bytes {
-        return Err(ScriptError::Limit("code size"));
+        return EvalOutput {
+            result: Err(ScriptError::Limit("code size")),
+            outputs: Vec::new(),
+            logs: Vec::new(),
+        };
     }
     STATE.with_borrow_mut(|state| {
         if let Some(state) = state.as_mut() {
             state.logs.clear();
             state.log_bytes = 0;
+            state.outputs.clear();
+            state.output_bytes = 0;
             state.host_calls = 0;
         }
     });
-    let result = context.eval(Source::from_bytes(code));
+    let source = JsString::from(format!("{code}\n{SCOPE}").as_str());
+    let handoff = ObjectInitializer::new(context).build();
+    let result = scope.call(
+        &JsValue::undefined(),
+        &[source.into(), handoff.clone().into()],
+        context,
+    );
+    if let Some(next) = handoff
+        .get(JsString::from("next"), context)
+        .ok()
+        .and_then(|next| next.as_callable())
+    {
+        *scope = next;
+    }
     // Run promise jobs a script may have queued.
     let _ = context.run_jobs();
-    let logs = STATE.with_borrow_mut(|state| {
-        state
-            .as_mut()
-            .map(|state| std::mem::take(&mut state.logs))
-            .unwrap_or_default()
+    let (outputs, output_bytes, logs) = STATE.with_borrow_mut(|state| match state.as_mut() {
+        Some(state) => (
+            std::mem::take(&mut state.outputs),
+            state.output_bytes,
+            std::mem::take(&mut state.logs),
+        ),
+        None => (Vec::new(), 0, Vec::new()),
     });
-    let value = result.map_err(script_error)?;
-    let value = match value.to_json(context) {
-        Ok(value) => value.unwrap_or(Value::Null),
-        Err(_) => return Err(ScriptError::Thrown("the result is not JSON".into())),
-    };
-    let size = serde_json::to_vec(&value).map_or(usize::MAX, |bytes| bytes.len());
-    if size > limits.max_result_bytes {
-        return Err(ScriptError::Limit("result size"));
+    let result = result.map_err(script_error).and_then(|value| {
+        let value = match value.to_json(context) {
+            Ok(value) => value.unwrap_or(Value::Null),
+            Err(_) => return Err(ScriptError::Thrown("the result is not JSON".into())),
+        };
+        let size = serde_json::to_vec(&value).map_or(usize::MAX, |bytes| bytes.len());
+        if size > limits.max_result_bytes.saturating_sub(output_bytes) {
+            return Err(ScriptError::Limit("result size"));
+        }
+        Ok(value)
+    });
+    EvalOutput {
+        result,
+        outputs,
+        logs,
     }
-    Ok(EvalOutput { value, logs })
 }
 
 fn script_error(error: JsError) -> ScriptError {
@@ -325,8 +445,33 @@ fn script_error(error: JsError) -> ScriptError {
             ScriptError::Limit("loop iterations")
         }
         Some(EngineError::RuntimeLimit(_)) => ScriptError::Limit("recursion"),
-        _ => ScriptError::Thrown(error.to_string()),
+        _ => ScriptError::Thrown(thrown_message(&error)),
     }
+}
+
+/// The text of a thrown error without [`SCOPE`]'s frame and the position in
+/// it, which are not in the input.
+fn thrown_message(error: &JsError) -> String {
+    // The error, then one "\n    at <frame>" per frame, innermost first.
+    let text = error.to_string();
+    let mut parts = text.split("\n    at ");
+    let mut message = parts.next().unwrap_or_default().to_owned();
+    let mut frames = Vec::new();
+    for frame in parts {
+        match frame.strip_prefix(SCOPE_FRAME) {
+            Some(position) => {
+                if let Some(rest) = message.strip_suffix(position) {
+                    message = rest.trim_end().to_owned();
+                }
+            }
+            None => frames.push(frame),
+        }
+    }
+    for frame in frames {
+        message.push_str("\n    at ");
+        message.push_str(frame);
+    }
+    message
 }
 
 #[cfg(test)]
@@ -370,19 +515,36 @@ mod tests {
     }
 
     fn session() -> ScriptSession {
+        session_with(Limits::default())
+    }
+
+    fn session_with(limits: Limits) -> ScriptSession {
         let hosts: Vec<Arc<dyn HostObject>> = vec![Arc::new(Echo)];
-        let Ok(session) =
-            ScriptSession::spawn(hosts, Limits::default(), tokio::runtime::Handle::current())
+        let Ok(session) = ScriptSession::spawn(hosts, limits, tokio::runtime::Handle::current())
         else {
             unreachable!("spawning the thread failed")
         };
         session
     }
 
-    async fn value(session: &ScriptSession, code: &str) -> Value {
+    async fn run(session: &ScriptSession, code: &str) -> EvalOutput {
         match session.eval(code.into()).await {
-            Ok(output) => output.value,
+            Ok(output) => output,
             Err(error) => unreachable!("{code}: {error}"),
+        }
+    }
+
+    async fn value(session: &ScriptSession, code: &str) -> Value {
+        match run(session, code).await.result {
+            Ok(value) => value,
+            Err(error) => unreachable!("{code}: {error}"),
+        }
+    }
+
+    fn output(name: &str, value: Value) -> Output {
+        Output {
+            name: name.to_owned(),
+            value,
         }
     }
 
@@ -391,6 +553,84 @@ mod tests {
         let session = session();
         value(&session, "var n = 1").await;
         assert_eq!(value(&session, "n + 1").await, json!(2));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_later_input_may_declare_a_name_again() {
+        let session = session();
+        assert_eq!(
+            value(
+                &session,
+                "const x = 1; let n = 0; const inc = () => ++n; class C {}; x"
+            )
+            .await,
+            json!(1)
+        );
+        // `inc` shares `n` with the later input that assigns it.
+        assert_eq!(
+            value(&session, "const x = 2; class C {}; n = 10; inc(); x + n").await,
+            json!(13)
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_failed_input_keeps_what_the_session_declared() {
+        let session = session();
+        value(&session, "const k = 1").await;
+        let unparsed = run(&session, "syntax error (").await;
+        assert!(
+            matches!(unparsed.result, Err(ScriptError::Thrown(_))),
+            "{unparsed:?}"
+        );
+        let thrown = run(&session, "let a = 2; throw new Error('boom')").await;
+        assert!(
+            matches!(thrown.result, Err(ScriptError::Thrown(_))),
+            "{thrown:?}"
+        );
+        assert_eq!(value(&session, "k + a").await, json!(3));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn prints_are_kept_in_order_even_when_the_input_throws() {
+        let session = session();
+        let output = run(
+            &session,
+            "const g = print('g', echo.say(1)); print('g', 2); console.log('before');\n\
+             throw new Error('boom')",
+        )
+        .await;
+        assert_eq!(
+            output.outputs,
+            vec![
+                self::output("g", json!({ "said": 1 })),
+                self::output("g", json!(2)),
+            ]
+        );
+        assert_eq!(output.logs, vec!["before".to_owned()]);
+        let Err(ScriptError::Thrown(message)) = output.result else {
+            unreachable!("the input throws: {output:?}")
+        };
+        // Only positions in the input are shown.
+        assert_eq!(message.lines().next(), Some("Error: boom"), "{message}");
+        assert!(!message.contains("__repl"), "{message}");
+        // `print` returns the value it printed.
+        assert_eq!(value(&session, "g.said").await, json!(1));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_print_over_the_limit_throws_and_keeps_nothing() {
+        let session = session_with(Limits {
+            max_result_bytes: 64,
+            ..Limits::default()
+        });
+        let output = run(
+            &session,
+            "print('a', 'x'.repeat(4)); \
+             try { print('b', 'x'.repeat(100)) } catch (e) { e.message }",
+        )
+        .await;
+        assert_eq!(output.outputs, vec![self::output("a", json!("xxxx"))]);
+        assert_eq!(output.result, Ok(json!("the output limit is reached")));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -414,7 +654,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn endless_loop_hits_the_limit() {
         let session = session();
-        let result = session.eval("while(true){}".into()).await;
+        let result = run(&session, "while(true){}").await.result;
         assert!(
             matches!(result, Err(ScriptError::Limit("loop iterations"))),
             "{result:?}"
@@ -438,14 +678,9 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn console_lines_are_captured() {
         let session = session();
-        let Ok(output) = session
-            .eval("console.log('a', 1); console.error('b'); 3".into())
-            .await
-        else {
-            unreachable!("the eval failed")
-        };
+        let output = run(&session, "console.log('a', 1); console.error('b'); 3").await;
         assert_eq!(output.logs, vec!["a 1".to_owned(), "b".to_owned()]);
-        assert_eq!(output.value, json!(3));
+        assert_eq!(output.result, Ok(json!(3)));
     }
 
     #[tokio::test(flavor = "multi_thread")]
