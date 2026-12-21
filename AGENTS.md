@@ -26,6 +26,7 @@ bin/              # Rust binaries: wiring only, no business logic
   app-server/     # runs modules behind pluggable workers (gRPC, HTTP, consumer, cron)
   manage-tool/    # CLI: migrations, config seeding, admin tasks
   torrent-agent/  # runs beside qBittorrent; the `agent` feature of modules/torrent
+  stream-agent/   # packages submitted videos with ffmpeg; the `agent` feature of modules/stream
 conformance/      # the OpenID conformance suite against Airi, run by hand
 docs/             # the book (mdBook): running, building on, and developing Veritas
 lib/
@@ -34,6 +35,7 @@ lib/
   automation_script/ # sandboxed JavaScript (boa) over host objects; the AI agent's script tool
 modules/          # business logic, one crate per feature; `base` is the template
   torrent/        # the torrent manager; cargo features `server` and `agent`
+  stream/         # the streaming platform; cargo features `server` and `agent`
   ai_agent/       # shared LLM access: providers, per-member budgets and usage, streamed runs
   bookkeeping/    # the family's books: accounts, transactions, recurring payments, statistics
   mcp/            # the MCP endpoint: OAuth admission, and every module's toolsets as tools
@@ -44,6 +46,7 @@ typescript/       # Bun workspace: all TypeScript packages
   app-protobuf/   # generated gRPC/protobuf TypeScript code (shared)
   dashboard/      # the SvelteKit web app
   torrent-manager/ # the torrent manager's SvelteKit web app, on its own host
+  stream/         # the streaming platform's SvelteKit web app, on its own host
   bookkeeping/    # Veritas Bookkeeping's SvelteKit web app, on its own host
   grpc-client/    # the web server's gRPC connection to app-server
   e2e/            # browser tests (Playwright) against a real stack

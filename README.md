@@ -28,6 +28,7 @@ of Veritas's own beside them.
 - **Torrents:** downloads through a qBittorrent connection. Built: the
   torrent manager.
 - **Media center:** a library with metadata, and age restrictions per member.
+  Built: the streaming platform.
 - **Accounting:** household income and expenses, including recurring
   payments such as the electricity bill and the rent.
 - **External services:** single sign-on over OIDC or SAML to the self-hosted
@@ -98,7 +99,7 @@ repository root.
 - **Running Veritas:** [deployment](docs/deployment.md),
   [forward-auth](docs/forward-auth.md), [SAML 2.0](docs/saml.md),
   [MCP server](docs/mcp.md), [torrent manager](docs/torrent-manager.md),
-  [home agent](docs/home-agent.md).
+  [streaming platform](docs/stream.md), [home agent](docs/home-agent.md).
 - **Building on Veritas:** [working from the template](docs/template.md)
   (taking Airi's updates), [adding a module](docs/add-a-module.md).
 - **Developing Veritas:** [build and test](docs/build-and-test.md),

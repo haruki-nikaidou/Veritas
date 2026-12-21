@@ -10,6 +10,7 @@
 - [SAML 2.0](saml.md)
 - [MCP server](mcp.md)
 - [Torrent manager](torrent-manager.md)
+- [Streaming platform](stream.md)
 - [Bookkeeping](bookkeeping.md)
 - [AI agent](ai-agent.md)
 - [Home agent](home-agent.md)

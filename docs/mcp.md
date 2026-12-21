@@ -83,6 +83,9 @@ your roles the next time the client asks for it.
 | `torrents_start`, `torrents_stop`, `torrents_remove` | Start, stop or remove torrents. | also hold `torrents.manage` |
 | `bookkeeping_accounts`, `bookkeeping_categories`, `bookkeeping_transactions`, `bookkeeping_upcoming` | Your own [bookkeeping](bookkeeping.md) accounts, the categories, and your own and the family's public transactions and upcoming payments. | hold `bookkeeping.base` |
 | `bookkeeping_add_transaction` | Record an expense or income in one of your accounts. | hold `bookkeeping.base` |
+| `stream_titles`, `stream_episodes` | The [streaming platform](stream.md)'s titles and a title's episodes. | hold `stream.base` |
+| `stream_create_title`, `stream_create_episode` | Create a title or an episode. | also hold `stream.manage` |
+| `stream_submit`, `stream_submission` | Submit a file from your storage (a read grant) as an episode's video, and follow the submission. | also hold `stream.manage` |
 
 `torrents_add` takes a link from a known source with `torrents.add`, and any
 other link only with `torrents.add_arbitrary`.

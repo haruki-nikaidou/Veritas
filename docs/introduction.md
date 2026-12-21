@@ -24,7 +24,7 @@ call it Airi.
 
 Veritas's behaviour lives in modules, one crate each under `modules/`. A
 module's README is its reference: what it owns, its events, permissions and
-settings. All but `mcp` and `torrent` are Airi's core modules.
+settings. All but `mcp`, `torrent` and `stream` are Airi's core modules.
 
 | Module | Owns |
 |---|---|
@@ -36,6 +36,7 @@ settings. All but `mcp` and `torrent` are Airi's core modules.
 | [`connection`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/connection/README.md) | Application registry, OIDC, SAML, forward-auth, webhooks |
 | [`mcp`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/mcp/README.md) | The Model Context Protocol server: tools for AI assistants, behind OAuth |
 | [`torrent`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/torrent/README.md) | The torrent manager: one qBittorrent through its agent, metadata and search |
+| `stream` | The streaming platform: titles, episodes, submitted videos packaged by its agent, playback |
 
 ## Stack
 
@@ -46,4 +47,5 @@ backend over gRPC. Three programs make a deployment
 `manage-tool`, which prepares what `app-server` needs, and the dashboard,
 the web app members and administrators use. The
 [torrent manager](torrent-manager.md) adds a web app of its own and an agent
-beside qBittorrent.
+beside qBittorrent, and the [streaming platform](stream.md) one and an agent
+beside ffmpeg.

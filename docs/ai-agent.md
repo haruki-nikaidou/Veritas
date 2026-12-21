@@ -152,6 +152,7 @@ permissions of the member who started the run, never more:
 | `permissions` | the member's own permissions |
 | `applications` | the applications signing in through Veritas: where they find the provider, list, read, create, update, delete, rotate a client secret |
 | `torrents` | the [torrent manager](torrent-manager.md)'s list, adding from a link, starting, stopping, removing |
+| `stream` | the [streaming platform](stream.md)'s titles and episodes; with `stream.manage`, creating them, submitting a file and following a submission |
 
 The agent is told only about the operations its member may use when the run
 starts: a member without `torrents.base` gets no `torrents` object, and one

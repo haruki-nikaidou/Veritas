@@ -12,8 +12,9 @@ Redis, Apache Iggy and Meilisearch:
 
 The [torrent manager](torrent-manager.md) adds two more, a second web app
 and the agent beside qBittorrent; its chapter has their setup.
-[Bookkeeping](bookkeeping.md) adds a third web app, and the
-[home agent](home-agent.md) a fourth.
+[Bookkeeping](bookkeeping.md) adds a third web app, the
+[home agent](home-agent.md) a fourth, and the
+[streaming platform](stream.md) a fifth and an agent beside ffmpeg.
 
 ## On every deploy
 
@@ -68,8 +69,10 @@ The flake at the repository root builds the programs from source:
 | `torrent-manager` | `bin/veritas-torrent-manager`, which runs the built torrent manager on Bun |
 | `bookkeeping` | `bin/veritas-bookkeeping`, which runs the built Bookkeeping on Bun |
 | `home-agent` | `bin/veritas-home-agent`, which runs the built home agent on Bun |
+| `stream` | `bin/veritas-stream`, which runs the built streaming platform on Bun, with `BODY_SIZE_LIMIT` 512 MiB |
 | `torrent-agent` | `bin/torrent-agent`, for the machine qBittorrent runs on |
-| `default` | every package but `torrent-agent` |
+| `stream-agent` | `bin/stream-agent` with ffmpeg, for the machine that packages videos |
+| `default` | every package but `torrent-agent` and `stream-agent` |
 
 ```sh
 nix build github:haruki-nikaidou/Veritas#app-server
