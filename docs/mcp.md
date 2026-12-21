@@ -78,7 +78,8 @@ your roles the next time the client asks for it.
 | `applications_update` | Replace an application's settings. | hold `connection.applications.write` |
 | `applications_remove` | Delete an application. | hold `connection.applications.write` |
 | `applications_rotate_secret` | Issue a new client secret to a confidential OIDC client. | hold `connection.applications.write` |
-| `torrents_list` | The [torrent manager](torrent-manager.md)'s torrents. | hold `torrents.base` |
+| `torrents_search` | Find the [torrent manager](torrent-manager.md)'s torrents by a fuzzy search over their names, titles, categories and attributes. | hold `torrents.base` |
+| `torrents_list` | The torrent manager's torrents, with their titles, categories and attributes. | hold `torrents.base` |
 | `torrents_add` | Add a torrent from a `.torrent` URL or a magnet link. | also hold `torrents.add` or `torrents.add_arbitrary` |
 | `torrents_start`, `torrents_stop`, `torrents_remove` | Start, stop or remove torrents. | also hold `torrents.manage` |
 | `bookkeeping_accounts`, `bookkeeping_categories`, `bookkeeping_transactions`, `bookkeeping_upcoming` | Your own [bookkeeping](bookkeeping.md) accounts, the categories, and your own and the family's public transactions and upcoming payments. | hold `bookkeeping.base` |

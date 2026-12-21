@@ -63,7 +63,7 @@ Every member-facing rule includes `torrents.base`.
 
 | Service | Operations | Rule |
 |---|---|---|
-| `TorrentService` | `ListTorrents`, `GetDetail`, `GetPeers` | `torrents.base` |
+| `TorrentService` | `ListTorrents`, `FindTorrents`, `GetDetail`, `GetPeers` | `torrents.base` |
 | | `AddKnown` (a URL on a known source) | + `torrents.add` or `torrents.add_arbitrary` |
 | | `AddArbitrary` (any URL, magnet or file) | + `torrents.add_arbitrary` |
 | | `Manage` | + `torrents.manage` |
@@ -97,13 +97,19 @@ gate lists an operation for a caller who satisfies that rule now.
 
 | Operation | Calls | Listed for |
 |---|---|---|
-| `list` | `ListTorrents` | `torrents.base` |
+| `list` | `ListTorrents`, `ListCategories` | `torrents.base` |
+| `search` | `FindTorrents` (`SearchTorrents`, joined to the live torrents), `ListCategories` | `torrents.base` |
 | `add` | `Classify`, then `AddKnown` or `AddArbitrary` | + `torrents.add` or `torrents.add_arbitrary` |
 | `start`, `stop`, `remove` | `Manage` | + `torrents.manage` |
 
 `add` takes a URL or a magnet link, never a file. Whether a URL is on a
 known source is known only once it is given, so a caller holding only
 `torrents.add` is listed `add` and refused an arbitrary URL.
+
+`search` is how a model finds a torrent it has no info-hash for: Meilisearch
+matches typos and the beginning of a word, best match first. `list` and
+`search` return the same fields, the category by name; qBittorrent's own
+category is `qb_category`.
 
 ## The agent
 

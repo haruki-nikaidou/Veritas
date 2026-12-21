@@ -2,7 +2,7 @@ Use this when the member asks to encode, convert or prepare a Blu-ray torrent fo
 
 Every long step is a copy, a task or a submission. After you start one, tell the member its ID and end your reply; you are told when it ends.
 
-1. Find the disc: `torrents.list()`, then `torrents.files({info_hash})`. A disc is a folder holding `BDMV/index.bdmv`. If the torrent holds several discs, ask which one unless the member said.
+1. Find the disc: `torrents.search({query})` with the work's name as the member gave it, then `torrents.files({info_hash})`. If several torrents fit, ask which one. A disc is a folder holding `BDMV/index.bdmv`. If the torrent holds several discs, ask which one unless the member said.
 2. Copy the disc's small files first: every file of the disc folder except those under `BDMV/STREAM/`. Get `files.grant({path: "/session/disc", access: "write"})` and call `torrents.copy({info_hash, files: [indexes], grant})`. The answer names where each file is stored under /session/disc.
 3. Read the disc: queue `bdinfo` with input `disc` (a read grant on /session/disc), arguments `["in/disc/<disc folder as stored>"]`, and a write grant on a new directory such as /session/bdinfo. When it ends, read `disc.json` there.
 4. Choose what to encode from `disc.json`:

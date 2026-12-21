@@ -10,7 +10,7 @@ use crate::model::{
     AddOptions, Command, CommandOutcome, InfoHash, LiveTorrent, MAX_TORRENT_FILE_BYTES,
     ManageAction, ManageKind, Peer, QbCategory, TorrentDetail, TorrentSource, TransferInfo,
 };
-use crate::services::catalog::{CatalogService, ListMetadata};
+use crate::services::catalog::{CatalogService, ListMetadata, SearchTorrents};
 use crate::services::hub::{AgentHub, AgentStatus, Dispatch, Holds, Snapshot, unexpected};
 use crate::services::source::KnownUrl;
 use crate::services::{AddArbitraryGuard, AddKnownGuard, BaseGuard, ManageGuard};
@@ -32,6 +32,48 @@ pub struct TorrentService {
 impl TorrentService {
     pub const fn new(hub: AgentHub, catalog: CatalogService) -> Self {
         Self { hub, catalog }
+    }
+
+    /// Every torrent with its metadata, newest first. Unguarded: each
+    /// operation calling it is guarded.
+    async fn list(&self) -> Result<TorrentList, Error> {
+        let snapshot = self.hub.process(Snapshot).await?;
+        let mut metadata: HashMap<InfoHash, _> = self
+            .catalog
+            .process(ListMetadata)
+            .await?
+            .into_iter()
+            .map(|row| (row.info_hash.clone(), row))
+            .collect();
+        let mut torrents: Vec<TorrentItem> = snapshot
+            .torrents
+            .into_iter()
+            .map(|torrent| match metadata.remove(&torrent.info_hash) {
+                Some(row) => TorrentItem {
+                    torrent,
+                    title: row.title,
+                    category_id: row.category_id,
+                    attributes: row.attributes.0,
+                },
+                None => TorrentItem {
+                    torrent,
+                    title: None,
+                    category_id: None,
+                    attributes: Attributes::new(),
+                },
+            })
+            .collect();
+        torrents.sort_unstable_by(|a, b| {
+            (b.torrent.added_at.cmp(&a.torrent.added_at))
+                .then_with(|| a.torrent.info_hash.cmp(&b.torrent.info_hash))
+        });
+        Ok(TorrentList {
+            agent: snapshot.agent,
+            torrents,
+            transfer: snapshot.transfer,
+            qb_categories: snapshot.qb_categories,
+            qb_tags: snapshot.qb_tags,
+        })
     }
 
     /// `NotFound` unless qBittorrent has the torrent, as last reported.
@@ -90,44 +132,69 @@ impl Processor<ListTorrents> for TorrentService {
 
     #[tracing::instrument(skip_all, err)]
     async fn process(&self, _: ListTorrents) -> Result<TorrentList, Error> {
-        let snapshot = self.hub.process(Snapshot).await?;
-        let mut metadata: HashMap<InfoHash, _> = self
+        self.list().await
+    }
+}
+
+/// The torrents a fuzzy search over names, titles, category names and
+/// attributes matches, best match first, at most `limit`, with their
+/// metadata. A blank `query` is `InvalidInput`.
+pub struct FindTorrents {
+    pub guard: BaseGuard,
+    pub query: String,
+    pub limit: usize,
+}
+
+/// What [`FindTorrents`] found, and the state of the agent.
+#[derive(Debug, Clone)]
+pub struct FoundTorrents {
+    pub agent: AgentStatus,
+    pub torrents: Vec<TorrentItem>,
+}
+
+impl Processor<FindTorrents> for TorrentService {
+    type Output = FoundTorrents;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, input: FindTorrents) -> Result<FoundTorrents, Error> {
+        let hits = self
             .catalog
-            .process(ListMetadata)
-            .await?
-            .into_iter()
-            .map(|row| (row.info_hash.clone(), row))
-            .collect();
-        let mut torrents: Vec<TorrentItem> = snapshot
-            .torrents
-            .into_iter()
-            .map(|torrent| match metadata.remove(&torrent.info_hash) {
-                Some(row) => TorrentItem {
-                    torrent,
-                    title: row.title,
-                    category_id: row.category_id,
-                    attributes: row.attributes.0,
-                },
-                None => TorrentItem {
-                    torrent,
-                    title: None,
-                    category_id: None,
-                    attributes: Attributes::new(),
-                },
+            .process(SearchTorrents {
+                guard: input.guard,
+                query: input.query,
+                category: None,
             })
-            .collect();
-        torrents.sort_unstable_by(|a, b| {
-            (b.torrent.added_at.cmp(&a.torrent.added_at))
-                .then_with(|| a.torrent.info_hash.cmp(&b.torrent.info_hash))
-        });
-        Ok(TorrentList {
-            agent: snapshot.agent,
-            torrents,
-            transfer: snapshot.transfer,
-            qb_categories: snapshot.qb_categories,
-            qb_tags: snapshot.qb_tags,
+            .await?;
+        let list = self.list().await?;
+        Ok(FoundTorrents {
+            agent: list.agent,
+            torrents: in_order(
+                list.torrents,
+                |item| &item.torrent.info_hash,
+                &hits,
+                input.limit,
+            ),
         })
     }
+}
+
+/// The items `hits` names, in its order, at most `limit`. A hit no item has
+/// is left out: the search index lags behind qBittorrent.
+fn in_order<T>(
+    items: Vec<T>,
+    key: impl Fn(&T) -> &InfoHash,
+    hits: &[InfoHash],
+    limit: usize,
+) -> Vec<T> {
+    let mut by_hash: HashMap<InfoHash, T> = items
+        .into_iter()
+        .map(|item| (key(&item).clone(), item))
+        .collect();
+    hits.iter()
+        .filter_map(|hash| by_hash.remove(hash))
+        .take(limit)
+        .collect()
 }
 
 /// Properties, trackers and files of a torrent, asked of qBittorrent now.
@@ -326,5 +393,21 @@ mod tests {
             upload_limit: 0,
         };
         assert!(!is_valid(&action(1, limits)));
+    }
+
+    #[test]
+    fn found_torrents_follow_the_hits() {
+        let hash = |c: char| InfoHash::parse(&c.to_string().repeat(40)).unwrap();
+        let items = vec![hash('a'), hash('b'), hash('c')];
+        // `d` is in the index but no longer in qBittorrent.
+        let hits = [hash('c'), hash('d'), hash('a'), hash('b')];
+        assert_eq!(
+            in_order(items.clone(), |item| item, &hits, 10),
+            [hash('c'), hash('a'), hash('b')]
+        );
+        assert_eq!(
+            in_order(items, |item| item, &hits, 2),
+            [hash('c'), hash('a')]
+        );
     }
 }

@@ -947,6 +947,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             // torrent
             Arc::new(torrent::ai::Torrents::new(
                 s.provide::<TorrentService, _>().clone(),
+                s.provide::<CategoryService, _>().clone(),
                 s.provide::<SourceService, _>().clone(),
                 s.provide::<CopyService, _>().clone(),
                 resolver.clone(),
