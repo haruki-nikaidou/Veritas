@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 # Internal
+ai_toolset = { path = "../../lib/ai_toolset" }
 app_protobuf = { path = "../../lib/app_protobuf" }
 bucket_client = { path = "../../lib/bucket_client" }
 base = { path = "../base" }
@@ -27,6 +28,7 @@ tonic = { workspace = true }
 
 # Serialization
 serde = { workspace = true }
+serde_json = { workspace = true }
 bytes = { workspace = true }
 rkyv = { workspace = true }
 base64 = { workspace = true }

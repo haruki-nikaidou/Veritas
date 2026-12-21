@@ -30,8 +30,8 @@ const fn yes() -> bool {
 pub struct InputRef {
     /// The name of one of the task's `inputs`.
     pub input: InputName,
-    /// The file's path under that input, as `files.list` shows it under the
-    /// granted directory; for a granted file, its name.
+    /// The file's path under that input's directory, as
+    /// `DirectoryVFD.list()` shows it; for a file input, its name.
     pub path: RelPath,
 }
 

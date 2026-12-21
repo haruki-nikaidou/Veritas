@@ -6,7 +6,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+ai_toolset = { path = "../ai_toolset" }
 boa_engine = { workspace = true }
+boa_gc = { workspace = true }
+bytes = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }

@@ -1,7 +1,9 @@
 //! The arguments and results of the operations.
 
+use ai_toolset::ReadVfd;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use service_storage::services::grant::Grant;
 
 /// The titles of the library, by name.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -61,8 +63,8 @@ pub struct Created {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct SubmitArgs {
     pub episode_id: String,
-    /// A read grant from `files.grant` naming one video file.
-    pub grant: String,
+    /// The FileVFD of the video file.
+    pub file: ReadVfd<Grant>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]

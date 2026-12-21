@@ -8,7 +8,11 @@ depends on no module.
 ## Use
 
 ```rust
-let session = ScriptSession::spawn(hosts, Limits::default(), tokio::runtime::Handle::current())?;
+#[global_allocator]
+static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
+
+let globals = Globals { hosts, files: Some(file_system) };
+let session = ScriptSession::spawn(globals, Limits::default(), tokio::runtime::Handle::current())?;
 let out = session.eval("print('count', torrents.list().torrents.length)".into()).await?;
 // out.result, out.outputs, out.logs
 ```
@@ -17,23 +21,58 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
   `MethodSpec` (name, description, optional JSON Schema of the single
   argument). `call` gets the arguments as JSON and returns JSON or a
   `HostError`.
-- `api_index(&hosts)` renders one line per object for a system prompt: its
-  description and its calls, `add(args)` or `list()`, without what a method
-  does or the schema of its argument.
+- A `FileSystem`, when given, backs the classes `VirtualFileDescriptor`,
+  `FileVFD` and `DirectoryVFD` (below).
+- `api_index(&globals)` renders one line per object and class for a system
+  prompt: its description and its calls, `add(args)` or `list()`, without
+  what a method does or the schema of its argument.
 - A script reads those when it needs them: `describe("torrents")` returns
   the object with every method, `describe("torrents.add")` one method, each
   as `{ method, description, args }` with `args` the argument's JSON Schema
-  or `null`. A name nothing has is a catchable JS `Error`. It is no host
-  call, so it does not count against `host_calls_per_eval`.
+  or `null`; `describe("FileVFD")` and `describe("FileVFD.read")` the same
+  for a class, with `call` instead of `args`. A name nothing has is a
+  catchable JS `Error`. It is no host call, so it does not count against
+  `host_calls_per_eval`.
 - A script calls methods synchronously; a `HostError` or a host-call timeout
   is a catchable JS `Error` with its message.
 - `print(name, value)` keeps `value` as an output and returns it, so
-  `const g = print("grant", files.grant(…))` binds and shows it. Outputs
-  are an ordered list: a loop or a repeated name keeps every value.
+  `const f = print("file", dir.write("a.txt", "…"))` binds and shows it.
+  Outputs are an ordered list: a loop or a repeated name keeps every value.
 - `console.log`/`info`/`warn`/`error` lines are returned in `logs`.
 - The value of the last expression is echoed as `result`, as JSON
   (`undefined` is `null`). When an input throws or hits a limit, `result` is
   the error, and the outputs and console lines from before it are kept.
+
+## Values as JSON
+
+Host-call arguments, printed values and the result are converted as
+`JSON.stringify` would (`toJSON`, enumerable own string keys, `undefined`
+left out), not with boa's `to_json`, which ignores both. The runtime's own
+objects differ:
+
+| Value | Host-call argument | Printed, logged, echoed |
+|---|---|---|
+| A VFD | `{"$vfd": …}`, what `FileSystem::send` makes of it; refused unless `canSend` | `{path, kind, canSend}` |
+| `Uint8Array` | its bytes, as numbers | `"<N bytes>"` |
+| A function | refused | left out |
+| An object of the script's own with the key `$vfd` | refused | as any object |
+
+So `{"$vfd": …}` reaches a host only from a real VFD, which is what lets
+an operation trust it (`ai_toolset::ReadVfd`/`WriteVfd`).
+
+## VFDs
+
+`new FileVFD(path, {create})` and `new DirectoryVFD(path, {create})` name a
+file or a directory of the `FileSystem`; both extend
+`VirtualFileDescriptor`, whose readonly `path` and `canSend` they share.
+`create` defaults to true: a `FileVFD` then skips the check that the file
+exists (its first `write` creates it), a `DirectoryVFD` makes the directory
+when it is missing. With `create: false` both throw unless the path exists
+as that kind. The path is kept in native data that only the constructors
+and the file system's answers (`list`, `write`, `copyTo`, `file`, `dir`)
+set, so an object given the prototype by hand is refused. Bytes cross as
+`Uint8Array`; `readText()` decodes UTF-8 on the host. Every method is a host
+call.
 
 ## A REPL
 
@@ -61,13 +100,14 @@ boa's `Context` is `!Send`, so each session owns one OS thread
 (`automation-script`) holding the context for its life; `eval` sends jobs to
 it. Globals therefore persist between evaluations, and dropping the session
 ends the thread. Native functions capture only indices and read the
-session's state from a thread-local: no traced captures, no `unsafe`. Host
+session's state from a thread-local: no traced captures. The only `unsafe`
+is `Allocator`, which passes every call on to the system allocator. Host
 calls block that thread on the given Tokio runtime.
 
-Nothing but the host objects, `console`, `describe` and `print` is
-registered: no `boa_runtime`, `fetch`, module loader, file or process
-access. `console`, `describe` and `print` are registered last, so a host
-object of any of these names is replaced.
+Nothing but the host objects, the VFD classes, `console`, `describe` and
+`print` is registered: no `boa_runtime` (so no `TextDecoder`), `fetch`,
+module loader, file or process access. `console`, `describe` and `print` are
+registered last, so a host object of any of these names is replaced.
 
 A prompt that carried every method's description and schema would grow with
 the embedder's whole API and be paid on every model call. The index is one
@@ -81,23 +121,52 @@ methods actually used.
 |---|---|---|
 | `loop_iterations` | 1 000 000 | `ScriptError::Limit("loop iterations")`, uncatchable |
 | `recursion` | 128 | `Limit("recursion")`, uncatchable |
-| `host_calls_per_eval` | 64 | a catchable `Error("too many host calls")` |
+| `host_calls_per_eval` | 64 | a catchable `Error("too many host calls")`; VFD methods count |
 | `host_call_timeout` | 15 s | a catchable `Error("the call timed out")` |
 | `eval_timeout` | 60 s | `SessionError::Timeout`; drop the session |
 | `max_code_bytes` | 32 KiB | `Limit("code size")` |
 | `max_result_bytes` | 64 KiB | outputs and result together; a `print` past it is a catchable `Error`, a result past it `Limit("result size")` |
 | `max_log_bytes` | 16 KiB | further lines dropped |
+| `max_memory_bytes` | 512 MiB | see below |
 
 boa has no time budget, so a script stuck in a host-free loop is stopped by
 the iteration limit, not the timeout; after `Timeout` the thread may still
 be busy, which is why the caller discards the session.
 
+### Memory
+
+boa has no heap limit, and bindings persist across inputs, so the limit is
+the session's and ours to keep. `Allocator`, which the binary installs as
+its global allocator, counts what each session thread allocates and frees;
+`ScriptSession::spawn` refuses to start without it. A failed allocation
+aborts the process, so the allocator never refuses one; the count is
+checked where the runtime can still throw, each time after a garbage
+collection:
+
+- an `ArrayBuffer` (and so a `Uint8Array` or a file read) may take only
+  what is left, else a catchable `RangeError`; a read checks the file's
+  size before reading it;
+- a native call (a host call, a VFD method, `print`, `console`,
+  `describe`) past the limit stops the input with an uncatchable
+  `Limit("memory")`;
+- after an input, a session still past the limit starts over with a fresh
+  context: `ScriptError::OutOfMemory`, and what earlier inputs declared is
+  gone.
+
+What crosses to another thread (a job's code, a host call's arguments and
+answer, the output) is moved uncounted, so the count is what the session
+thread itself holds. A single allocation between two checks (a huge
+`'x'.repeat(n)`) is not stopped before it happens.
+
 ## Tests
 
-Unit tests in `src/session.rs` (`cargo test -p automation_script`):
-globals persisting, declaring a name again in a later input, a failed input
-keeping the session's declarations, prints kept in order through a throw,
-the output limit, JSON round trips, catchable host errors, an endless loop
-hitting the limit with the session still usable, no ambient capabilities,
-captured console lines, `describe` for an object, a method and an unknown
-name, and the index.
+Unit tests in `src/session.rs` and `src/memory.rs` (`cargo test -p
+automation_script`): globals persisting, declaring a name again in a later
+input, a failed input keeping the session's declarations, prints kept in
+order through a throw, the output limit, JSON round trips, catchable host
+errors, an endless loop hitting the limit with the session still usable,
+no ambient capabilities, captured console lines, `describe` for an object,
+a class, a method and an unknown name, the index, the VFD classes over an
+in-memory file system, VFDs that cannot be forged, VFD arguments and the
+`$vfd` refusal, how VFDs and bytes are shown, the memory limit (a buffer, a
+read, a stopped input, a reset session), and the thread count.

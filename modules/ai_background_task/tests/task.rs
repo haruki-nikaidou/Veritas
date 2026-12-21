@@ -32,7 +32,7 @@ use rebac::{AuthMethod, Caller, Organization, Subject};
 use service_storage::entities::db::quota::UpsertMemberQuota;
 use service_storage::scope::Scope;
 use service_storage::services::bucket::Bucket;
-use service_storage::services::grant::{GrantAccess, GrantService, IssueGrant};
+use service_storage::services::grant::{Grant, GrantAccess, GrantService, IssueGrant};
 use service_storage::services::quota::QuotaService;
 use service_storage::services::storage::{PutObject, StatObject, Storage};
 use service_storage::services::transfer::TransferService;
@@ -199,8 +199,9 @@ impl Env {
             .unwrap();
     }
 
-    async fn grant(&self, prefix: &str, access: GrantAccess) -> String {
-        self.grants
+    async fn grant(&self, prefix: &str, access: GrantAccess) -> Grant {
+        let token = self
+            .grants
             .process(IssueGrant::<Media>::directory(
                 self.member,
                 prefix.into(),
@@ -208,7 +209,8 @@ impl Env {
                 "test:label".into(),
             ))
             .await
-            .unwrap()
+            .unwrap();
+        Grant::Token(token)
     }
 
     /// Queue `job`, reading `disc/` as its input `disc` and writing into

@@ -38,7 +38,7 @@ use crate::entities::redis::turn::{
 use crate::error::Error;
 use crate::services::approval::ApprovalGate;
 use crate::services::files::{FilesService, GrantOrigin};
-use crate::services::hosts::files::FilesHost;
+use crate::services::hosts::files::AgentFiles;
 use crate::services::hosts::memory::MemoryHost;
 use crate::services::hosts::skills::SkillsHost;
 use crate::services::hosts::web::WebHost;
@@ -452,22 +452,20 @@ impl TurnService {
 
         let vfs = self.files.vfs(member, Some(session.id));
         let (tasks_host, builtin) = self.runner_extras(member).await?;
-        let mut hosts: Vec<Arc<dyn HostObject>> = vec![
-            Arc::new(FilesHost::new(
-                vfs.clone(),
-                self.files.clone(),
-                GrantOrigin {
-                    member,
-                    session: session.id,
-                    turn: turn.0,
-                },
-            )),
-            Arc::new(SkillsHost::new(
-                self.skills.clone(),
+        let files = AgentFiles::new(
+            vfs.clone(),
+            self.files.clone(),
+            GrantOrigin {
                 member,
-                builtin.clone(),
-            )),
-        ];
+                session: session.id,
+                turn: turn.0,
+            },
+        );
+        let mut hosts: Vec<Arc<dyn HostObject>> = vec![Arc::new(SkillsHost::new(
+            self.skills.clone(),
+            member,
+            builtin.clone(),
+        ))];
         let hindsight = self
             .hindsight
             .process(Configured)
@@ -484,6 +482,7 @@ impl TurnService {
             hosts.push(Arc::new(WebHost::new(
                 self.web.clone(),
                 vfs,
+                session.id,
                 search,
                 session.internet,
             )));
@@ -512,6 +511,7 @@ impl TurnService {
                 toolsets: session.toolsets.clone(),
                 gate: Some(Arc::new(gate)),
                 hosts,
+                files: Some(Arc::new(files)),
             })
             .await?)
     }

@@ -4,17 +4,17 @@
 
 use crate::entities::db::session::{FindSession, SessionId};
 use crate::error::Error;
-use crate::services::mounts::{
-    HomeFiles, S3Mount, SessionFiles, SkillFiles, SkillsMount, fs_error,
-};
+use crate::services::mounts::{Directories, S3Mount, SkillFiles, SkillsMount, fs_error};
 use crate::services::{UseGuard, member_of};
-use agent_fs::{Access, Entry, FsError, MountPoint, Vfs, safe_name};
+use agent_fs::{Access, Entry, FsError, MountPoint, Node, Vfs, safe_name};
 use base::entities::redis::RedisDb;
 use bytes::Bytes;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
-use service_storage::scope::Scope;
-use service_storage::services::grant::{GrantAccess, GrantService, IssueGrant};
+use service_storage::scope::{HomeFiles, Scope, SessionFiles};
+use service_storage::services::grant::{
+    AgentFile, AgentStore, GrantAccess, GrantService, IssueGrant,
+};
 use service_storage::services::storage::{DeleteObject, ListObjects, Storage};
 use service_storage::services::transfer::{CopyObject, TransferService};
 use service_storage::utils::key::ObjectKey;
@@ -34,16 +34,25 @@ pub struct FilesService {
     session: Storage<SessionFiles>,
     home: Storage<HomeFiles>,
     skills: Storage<SkillFiles>,
+    directories: Storage<Directories>,
     grants: GrantService,
     transfers: TransferService,
 }
 
-/// The turn a grant is issued in: its label names the session and turn.
+/// The turn a grant is issued in, or a file is handed in: its label names
+/// the session and turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GrantOrigin {
     pub member: MemberId,
     pub session: SessionId,
     pub turn: Uuid,
+}
+
+impl GrantOrigin {
+    /// What work started in this turn is recognized by.
+    fn label(&self) -> String {
+        format!("home_agent:{}:{}", self.session.0, self.turn)
+    }
 }
 
 /// The mount a path is under.
@@ -104,6 +113,7 @@ impl FilesService {
         session: Storage<SessionFiles>,
         home: Storage<HomeFiles>,
         skills: Storage<SkillFiles>,
+        directories: Storage<Directories>,
         grants: GrantService,
         transfers: TransferService,
     ) -> Self {
@@ -113,6 +123,7 @@ impl FilesService {
             session,
             home,
             skills,
+            directories,
             grants,
             transfers,
         }
@@ -130,6 +141,7 @@ impl FilesService {
                 access: Access::ReadWrite,
                 mount: Arc::new(S3Mount::new(
                     self.session.clone(),
+                    self.directories.clone(),
                     member,
                     format!("{}/", session.0),
                 )),
@@ -139,85 +151,102 @@ impl FilesService {
             name: "home",
             description: "Your lasting files for this member, kept across conversations.",
             access: Access::ReadWrite,
-            mount: Arc::new(S3Mount::new(self.home.clone(), member, String::new())),
+            mount: Arc::new(S3Mount::new(
+                self.home.clone(),
+                self.directories.clone(),
+                member,
+                String::new(),
+            )),
         });
         mounts.push(MountPoint {
             name: "skills",
             description: "The member's skills: <name>/SKILL.md and its supporting files.",
             access: Access::ReadWrite,
             mount: Arc::new(SkillsMount::new(
-                S3Mount::new(self.skills.clone(), member, String::new()),
+                S3Mount::new(
+                    self.skills.clone(),
+                    self.directories.clone(),
+                    member,
+                    String::new(),
+                ),
                 self.redis.clone(),
             )),
         });
         Vfs::new(mounts)
     }
 
-    /// Delete every file of `member`'s session `session`.
+    /// Delete every file of `member`'s session `session`, and the
+    /// directories made there.
     pub async fn purge_session(&self, member: MemberId, session: SessionId) -> Result<(), Error> {
-        loop {
-            let objects = self
-                .session
-                .process(ListObjects {
-                    member,
-                    prefix: format!("{}/", session.0),
-                    after: None,
-                    limit: PURGE_BATCH,
-                })
-                .await?;
-            if objects.is_empty() {
-                return Ok(());
-            }
-            for object in objects {
-                self.session
-                    .process(DeleteObject {
-                        member,
-                        key: object.key,
-                    })
-                    .await?;
-            }
-        }
+        purge(&self.session, member, format!("{}/", session.0)).await?;
+        purge(
+            &self.directories,
+            member,
+            format!("{}/{}/", SessionFiles::NAME, session.0),
+        )
+        .await
     }
 
-    /// A grant on the file or directory `path` of the origin's
-    /// conversation, labelled with its session and turn. Only `/session`
-    /// and `/home` can be granted; a read grant names a file or a directory
-    /// that holds files, a write grant a directory that is not a file.
+    /// What an operation is handed for the file or directory `path` of the
+    /// origin's conversation, a VFD its script passes: only `/session` and
+    /// `/home` can be sent. The operation grants itself access along the
+    /// call.
+    pub fn send(
+        &self,
+        origin: &GrantOrigin,
+        path: &str,
+        directory: bool,
+    ) -> Result<AgentFile, FsError> {
+        let (kind, key) = object_of(origin.session, path)?;
+        let store = match kind {
+            MountKind::Session => AgentStore::Session,
+            MountKind::Home => AgentStore::Home,
+            MountKind::Skills => {
+                return Err(FsError::InvalidPath("files under /skills cannot be sent"));
+            }
+        };
+        Ok(AgentFile {
+            member: origin.member.0,
+            store,
+            base: if directory {
+                directory_prefix(key)
+            } else {
+                key
+            },
+            directory,
+            label: origin.label(),
+        })
+    }
+
+    /// A grant token on the file or the directory `path` of the origin's
+    /// conversation, labelled with its session and turn, for work one
+    /// call does not cover. Only `/session` and `/home` can be granted; a
+    /// read grant names a file or a directory that exists, a write grant a
+    /// directory below a mount.
     pub async fn grant(
         &self,
         origin: &GrantOrigin,
         path: &str,
+        directory: bool,
         access: GrantAccess,
     ) -> Result<String, Error> {
         let (kind, key) = object_of(origin.session, path)?;
         if kind == MountKind::Skills {
             return Err(FsError::InvalidPath("only /session and /home can be granted").into());
         }
+        if access == GrantAccess::Write && (!directory || is_mount_root(&key)) {
+            return Err(FsError::InvalidPath("name a directory to write into").into());
+        }
         let vfs = self.vfs(origin.member, Some(origin.session));
-        let root = is_mount_root(&key);
-        let target = match access {
-            GrantAccess::Read => {
-                if !root && vfs.stat(path).await?.is_some() {
-                    Target::File(
-                        ObjectKey::parse(key).map_err(|_| FsError::InvalidPath("too long"))?,
-                    )
-                } else if !vfs.list(path).await?.is_empty() {
-                    Target::Directory(directory_prefix(key))
-                } else {
-                    return Err(FsError::NotFound.into());
-                }
+        let target = match vfs.node(path).await? {
+            Some(Node::File(_)) if !directory => {
+                Target::File(ObjectKey::parse(key).map_err(|_| FsError::InvalidPath("too long"))?)
             }
-            GrantAccess::Write => {
-                if root {
-                    return Err(FsError::InvalidPath("name a directory to write into").into());
-                }
-                if vfs.stat(path).await?.is_some() {
-                    return Err(FsError::InvalidPath("that path is a file").into());
-                }
-                Target::Directory(directory_prefix(key))
-            }
+            Some(Node::Directory) if directory => Target::Directory(directory_prefix(key)),
+            Some(Node::File(_)) => return Err(FsError::IsFile.into()),
+            Some(Node::Directory) | None => return Err(FsError::NotFound.into()),
         };
-        let label = format!("home_agent:{}:{}", origin.session.0, origin.turn);
+        let label = origin.label();
         match kind {
             MountKind::Session => {
                 self.issue::<SessionFiles>(origin.member, target, access, label)
@@ -287,6 +316,51 @@ impl FilesService {
                 .ok_or(base::Error::NotFound)?;
         }
         Ok(self.vfs(member, session))
+    }
+}
+
+/// Delete every object of `member` under `prefix` in `storage`.
+async fn purge<S: Scope>(
+    storage: &Storage<S>,
+    member: MemberId,
+    prefix: String,
+) -> Result<(), Error> {
+    loop {
+        let objects = storage
+            .process(ListObjects {
+                member,
+                prefix: prefix.clone(),
+                after: None,
+                limit: PURGE_BATCH,
+            })
+            .await?;
+        if objects.is_empty() {
+            return Ok(());
+        }
+        for object in objects {
+            storage
+                .process(DeleteObject {
+                    member,
+                    key: object.key,
+                })
+                .await?;
+        }
+    }
+}
+
+/// The path of the file `file` of conversation `session` handed back to
+/// the agent's own objects; `None` for one of another conversation or a
+/// directory.
+pub(crate) fn path_of(session: SessionId, file: &AgentFile) -> Option<String> {
+    if file.directory {
+        return None;
+    }
+    match file.store {
+        AgentStore::Session => file
+            .base
+            .strip_prefix(&format!("{}/", session.0))
+            .map(|rel| format!("/session/{rel}")),
+        AgentStore::Home => Some(format!("/home/{}", file.base)),
     }
 }
 

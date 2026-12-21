@@ -86,13 +86,14 @@ first.
 
 The home agent can copy downloaded files of a torrent into a member's
 storage, keeping the torrent's folders: `torrents.files` lists a torrent's
-files, `torrents.copy` takes the chosen ones and a write grant from
-`files.grant`, and the agent is told when the copy ends. `torrents.base` is
-enough. The torrent agent uploads the files itself, one copy at a time, so
-it needs a key that may write to the bucket `service_storage` uses. A name
-that cannot be stored as it is (anything but `A-Z a-z 0-9 . _ -`) is stored
-cleaned, with a hash of the original name. A copy the agent stops reporting
-on for ten minutes fails, and what it stored is deleted.
+files, `torrents.copy` takes the chosen ones and the `DirectoryVFD` to copy
+into, which the agent's script opens, and the agent is told when the copy
+ends. `torrents.base` is enough. The torrent agent uploads the files
+itself, one copy at a time, so it needs a key that may write to the bucket
+`service_storage` uses. A name that cannot be stored as it is (anything but
+`A-Z a-z 0-9 . _ -`) is stored cleaned, with a hash of the original name. A
+copy the agent stops reporting on for ten minutes fails, and what it stored
+is deleted.
 
 Give the bucket a lifecycle rule that aborts incomplete multipart uploads:
 an agent stopped mid-upload leaves parts behind. Deploy `app-server` before

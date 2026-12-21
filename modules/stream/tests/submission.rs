@@ -8,6 +8,7 @@ mod common;
 
 use common::{Env, env, member};
 use kanau::processor::Processor;
+use service_storage::services::grant::Grant;
 use sqlx::PgPool;
 use std::time::{Duration, SystemTime};
 use stream::entities::db::episode::EpisodeId;
@@ -57,7 +58,7 @@ fn packaged() -> Outcome {
 }
 
 impl Env {
-    async fn submit(&self, episode: EpisodeId, grant: String) -> Result<Uuid, Error> {
+    async fn submit(&self, episode: EpisodeId, grant: Grant) -> Result<Uuid, Error> {
         self.submissions
             .process(Submit {
                 guard: self.manage().await,

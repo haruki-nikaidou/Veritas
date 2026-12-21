@@ -79,7 +79,7 @@ use connection::services::webhook::WebhookService;
 use connection::services::webhook::client::WebhookClient;
 use home_agent::services::files::FilesService;
 use home_agent::services::memory::MemoryBank;
-use home_agent::services::mounts::{HomeFiles, SessionFiles, SkillFiles};
+use home_agent::services::mounts::{Directories, SkillFiles};
 use home_agent::services::notice::NoticeService;
 use home_agent::services::session::SessionService as AgentSessionService;
 use home_agent::services::skills::SkillService as HomeSkillService;
@@ -109,6 +109,7 @@ use notification::services::email::EmailChannel;
 use notification::services::inbox::{InboxChannel, InboxService};
 use notification::services::mail::MailAdminService;
 use notification::services::preference::PreferenceService;
+use service_storage::scope::{HomeFiles, SessionFiles};
 use service_storage::services::backend::BackendService;
 use service_storage::services::bucket::Bucket;
 use service_storage::services::grant::GrantService;
@@ -203,6 +204,7 @@ pub type Services = registry![
     MemoryBank,
     HomeSkillService,
     FilesService,
+    Storage<Directories>,
     Storage<SkillFiles>,
     Storage<HomeFiles>,
     Storage<SessionFiles>,
@@ -1054,12 +1056,20 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
         )
     })
     .compose_subservice(|s| {
+        Storage::<Directories>::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<Bucket, _>().clone(),
+            s.provide::<QuotaService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
         FilesService::new(
             s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
             s.provide::<RedisDb<ReadWrite>, _>().clone(),
             s.provide::<Storage<SessionFiles>, _>().clone(),
             s.provide::<Storage<HomeFiles>, _>().clone(),
             s.provide::<Storage<SkillFiles>, _>().clone(),
+            s.provide::<Storage<Directories>, _>().clone(),
             s.provide::<GrantService, _>().clone(),
             s.provide::<TransferService, _>().clone(),
         )

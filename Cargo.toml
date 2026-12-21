@@ -184,6 +184,9 @@ askama = "0.16"
 rig = { version = "0.47", default-features = false, features = ["agent", "derive", "reqwest", "rustls"] }
 # The JavaScript engine `automation_script` runs agent scripts in.
 boa_engine = { version = "0.22", default-features = false }
+# Its garbage collector: the derive macros of the script runtime's native
+# classes name it.
+boa_gc = "0.22"
 # HTML to Markdown, for the pages the home agent fetches.
 htmd = "0.8"
 

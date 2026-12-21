@@ -115,18 +115,20 @@ reads text files; it does not see images.
 
 ## What the agent reaches
 
-The agent answers by running JavaScript. Each script sees, as objects:
+The agent answers by running JavaScript. Each script sees, as objects and
+classes:
 
 | Object | What |
 |---|---|
-| The toolsets | `directory`, `permissions`, `applications`, `torrents`, `bookkeeping` and every other module's, as the conversation settings choose, each with only the operations the member may use. The same operations as the [MCP server's tools](mcp.md#tools). |
-| `files` | Files by absolute path, under three directories, and nothing else: `/session` (this conversation's files; uploads land in `/session/uploads`), `/home` (the member's lasting files) and `/skills`. A file is at most 8 MiB. |
+| The toolsets | `directory`, `permissions`, `applications`, `torrents`, `bookkeeping` and every other module's, as the conversation settings choose, each with only the operations the member may use. The same operations as the [MCP server's tools](mcp.md#tools), and those that take a file. |
+| `FileVFD`, `DirectoryVFD` | Files and directories by absolute path, under three directories, and nothing else: `/session` (this conversation's files; uploads land in `/session/uploads`), `/home` (the member's lasting files) and `/skills`. A file is at most 8 MiB. |
 | `skills` | The member's skills: list, load, save, remove. |
 | `memory` | The member's records: save, get, search, list, remove, and `recall` from Hindsight when it is set up. |
 | `web` | `search` when a search backend is set, `fetch` when the conversation has internet. Without either, there is no `web`. |
 
-Variables last until the reply ends. The agent keeps what it needs later
-in a file or in memory.
+Variables last until the reply ends, within 512 MiB: a reply whose
+variables hold more starts its scripts over. The agent keeps what it needs
+later in a file or in memory.
 
 ### Approvals
 
@@ -144,6 +146,15 @@ conversations; `/session` belongs to one conversation and goes with it.
 Files are kept in the storage bucket, under each member's limit, and are
 read and written whole. The member reaches the same files from the
 **Files** sheet.
+
+A script names a file with `new FileVFD("/session/notes.md")` and a
+directory with `new DirectoryVFD("/session/out")`, which makes it when it
+is missing, and reads, writes, lists, copies and removes through their
+methods. Where an operation takes a file, such as `torrents.copy`,
+`stream.submit` or `tasks.queue`, the agent passes the VFD itself, and the
+operation is given access to it for that call only: there is no token to
+copy, and a file it reads cannot become one it writes. Only `/session` and
+`/home` can be passed; `/skills` stays with the agent.
 
 ## Skills
 

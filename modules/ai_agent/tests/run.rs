@@ -184,6 +184,7 @@ impl Env {
                 toolsets,
                 gate: None,
                 hosts,
+                files: None,
             })
             .await
     }

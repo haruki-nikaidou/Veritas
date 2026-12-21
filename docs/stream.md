@@ -126,12 +126,13 @@ A file is refused when:
 
 ## From the home agent
 
-The home agent's `stream` object (and the MCP tools `stream_*`) list titles
-and episodes, create them, and submit a file from the member's storage:
-`stream.submit` takes an episode and a read grant from `files.grant` naming
-the file. It returns at once with a submission ID; `app-server` copies the
-file into the platform bucket, and the agent is told when the submission is
-ready, refused or failed. Keep the file until then.
+The home agent's `stream` object (and the MCP tools `stream_*`, except
+`stream_submit`) list titles and episodes, create them, and submit a file
+from the member's storage: `stream.submit` takes an episode and the
+`FileVFD` of the file, which the agent's script opens. It returns at once
+with a submission ID; `app-server` copies the file into the platform
+bucket, and the agent is told when the submission is ready, refused or
+failed. Keep the file until then.
 
 ## When it does not work
 

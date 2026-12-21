@@ -18,7 +18,9 @@ use base::entities::redis::RedisDb;
 use bytes::Bytes;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
-use service_storage::services::grant::{GrantAccess, GrantService, RedeemGrant, ReportWorkEnded};
+use service_storage::services::grant::{
+    Grant, GrantAccess, GrantService, RedeemGrant, ReportWorkEnded,
+};
 use service_storage::services::transfer::{LocateObjects, SendObject, TransferService};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -307,7 +309,8 @@ impl SubmissionService {
     }
 }
 
-/// Submit the file the read grant `grant` names as `episode`'s video:
+/// Submit the file `grant` names (a token, or a FileVFD an agent's script
+/// handed) as `episode`'s video:
 /// copied into the platform bucket in the background, then packaged by the
 /// agent; the end is told to the grant's issuer. Answers at once.
 ///
@@ -319,7 +322,7 @@ impl SubmissionService {
 pub struct Submit {
     pub guard: ManageGuard,
     pub episode: EpisodeId,
-    pub grant: String,
+    pub grant: Grant,
 }
 
 impl Processor<Submit> for SubmissionService {
@@ -333,7 +336,7 @@ impl Processor<Submit> for SubmissionService {
         let redeemed = self
             .grants
             .process(RedeemGrant {
-                token: input.grant,
+                grant: input.grant,
                 access: GrantAccess::Read,
             })
             .await?;

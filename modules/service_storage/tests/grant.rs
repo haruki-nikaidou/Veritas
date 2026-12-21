@@ -7,7 +7,7 @@ use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use service_storage::error::Error;
 use service_storage::scope::Scope;
-use service_storage::services::grant::{GrantAccess, GrantService, IssueGrant, RedeemGrant};
+use service_storage::services::grant::{Grant, GrantAccess, GrantService, IssueGrant, RedeemGrant};
 use service_storage::utils::key::ObjectKey;
 use uuid::Uuid;
 
@@ -38,7 +38,7 @@ async fn a_grant_is_redeemed_for_what_it_allows() {
     assert!(file.starts_with("grt_"));
     let redeemed = grants
         .process(RedeemGrant {
-            token: file.clone(),
+            grant: Grant::Token(file.clone()),
             access: GrantAccess::Read,
         })
         .await
@@ -52,7 +52,7 @@ async fn a_grant_is_redeemed_for_what_it_allows() {
     assert!(
         grants
             .process(RedeemGrant {
-                token: file,
+                grant: Grant::Token(file),
                 access: GrantAccess::Read,
             })
             .await
@@ -70,7 +70,7 @@ async fn a_grant_is_redeemed_for_what_it_allows() {
         .unwrap();
     let redeemed = grants
         .process(RedeemGrant {
-            token: dir,
+            grant: Grant::Token(dir),
             access: GrantAccess::Write,
         })
         .await
@@ -106,7 +106,7 @@ async fn a_read_grant_does_not_write() {
         .unwrap();
     let redeemed = grants
         .process(RedeemGrant {
-            token,
+            grant: Grant::Token(token),
             access: GrantAccess::Write,
         })
         .await;
@@ -119,7 +119,7 @@ async fn an_unknown_token_is_refused() {
     for token in ["grt_unknown", "inv_x", ""] {
         let redeemed = grants
             .process(RedeemGrant {
-                token: token.into(),
+                grant: Grant::Token(token.into()),
                 access: GrantAccess::Read,
             })
             .await;

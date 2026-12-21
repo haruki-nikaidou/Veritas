@@ -1,6 +1,11 @@
 //! The mounts of the agent's file system: a member's objects in
 //! `service_storage`, one scope per mount, so the storage page's usage by
-//! scope tells them apart.
+//! scope tells them apart. The scopes of `/session` and `/home` are
+//! `service_storage`'s, since a module the agent hands a file to grants
+//! itself access there.
+//!
+//! A directory made with nothing in it is an empty object in a scope of its
+//! own, [`Directories`], so nothing reading a mount's files sees it.
 
 use crate::entities::redis::skill_index::SKILL_INDEX;
 use agent_fs::{FileMeta, FsError, FsFuture, Mount};
@@ -16,20 +21,6 @@ use service_storage::services::storage::{
 use service_storage::utils::key::ObjectKey;
 use wakuwaku::entity::ReadWrite;
 
-/// The files of a conversation: `<session id>/…`.
-pub struct SessionFiles;
-
-impl Scope for SessionFiles {
-    const NAME: &'static str = "home_agent_session";
-}
-
-/// The agent's lasting files for a member.
-pub struct HomeFiles;
-
-impl Scope for HomeFiles {
-    const NAME: &'static str = "home_agent_home";
-}
-
 /// The member's skills: `<name>/SKILL.md` and its supporting files.
 pub struct SkillFiles;
 
@@ -37,18 +28,32 @@ impl Scope for SkillFiles {
     const NAME: &'static str = "home_agent_skill";
 }
 
+/// The directories made in the mounts: `<scope of the mount>/<key>`, empty.
+pub struct Directories;
+
+impl Scope for Directories {
+    const NAME: &'static str = "home_agent_directory";
+}
+
 /// `member`'s objects of scope `S` under `prefix` (empty, or ending in
-/// `/`), as a mount.
+/// `/`), as a mount; the directories made there are in `directories`.
 pub struct S3Mount<S: Scope> {
     storage: Storage<S>,
+    directories: Storage<Directories>,
     member: MemberId,
     prefix: String,
 }
 
 impl<S: Scope> S3Mount<S> {
-    pub const fn new(storage: Storage<S>, member: MemberId, prefix: String) -> Self {
+    pub fn new(
+        storage: Storage<S>,
+        directories: Storage<Directories>,
+        member: MemberId,
+        prefix: String,
+    ) -> Self {
         Self {
             storage,
+            directories,
             member,
             prefix,
         }
@@ -58,6 +63,11 @@ impl<S: Scope> S3Mount<S> {
     fn key(&self, rel: &str) -> Result<ObjectKey, FsError> {
         ObjectKey::parse(format!("{}{rel}", self.prefix))
             .map_err(|_| FsError::InvalidPath("too long"))
+    }
+
+    /// Where the directories made in this mount start.
+    fn directory_prefix(&self) -> String {
+        format!("{}/{}", S::NAME, self.prefix)
     }
 
     /// `object` as a file of this mount.
@@ -167,6 +177,42 @@ impl<S: Scope> Mount for S3Mount<S> {
                 .map_err(fs_error)
         })
     }
+
+    fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()> {
+        Box::pin(async move {
+            let key = ObjectKey::parse(format!("{}{rel}", self.directory_prefix()))
+                .map_err(|_| FsError::InvalidPath("too long"))?;
+            self.directories
+                .process(PutObject {
+                    member: self.member,
+                    key,
+                    body: Bytes::new(),
+                })
+                .await
+                .map_err(fs_error)?;
+            Ok(())
+        })
+    }
+
+    fn dirs<'a>(&'a self, prefix: &'a str, limit: u32) -> FsFuture<'a, Vec<String>> {
+        Box::pin(async move {
+            let base = self.directory_prefix();
+            let objects = self
+                .directories
+                .process(ListObjects {
+                    member: self.member,
+                    prefix: format!("{base}{prefix}"),
+                    after: None,
+                    limit,
+                })
+                .await
+                .map_err(fs_error)?;
+            Ok(objects
+                .into_iter()
+                .filter_map(|object| object.key.as_str().strip_prefix(&base).map(str::to_owned))
+                .collect())
+        })
+    }
 }
 
 /// The member's skills: an [`S3Mount`] that forgets the member's skill
@@ -221,5 +267,13 @@ impl Mount for SkillsMount {
             self.forget_index().await;
             removed
         })
+    }
+
+    fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()> {
+        self.inner.make_dir(rel)
+    }
+
+    fn dirs<'a>(&'a self, prefix: &'a str, limit: u32) -> FsFuture<'a, Vec<String>> {
+        self.inner.dirs(prefix, limit)
     }
 }

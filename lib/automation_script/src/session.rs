@@ -10,18 +10,23 @@
 //! alone, and it follows a line break, so positions in errors stay those of
 //! the input.
 
-use std::{cell::RefCell, sync::Arc, sync::mpsc, time::Duration};
+use std::{cell::RefCell, rc::Rc, sync::Arc, sync::mpsc, time::Duration};
 
 use boa_engine::{
     Context, JsError, JsNativeError, JsObject, JsResult, JsString, JsValue, NativeFunction, Source,
-    error::{EngineError, RuntimeLimitError},
+    context::{ContextBuilder, HostHooks},
+    error::{EngineError, PanicError, RuntimeLimitError},
+    gc,
     object::ObjectInitializer,
     property::Attribute,
 };
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use crate::host::{HostObject, describe};
+use crate::convert::{self, Mode};
+use crate::files::FileSystem;
+use crate::host::{Globals, HostError, HostObject, describe};
+use crate::{memory, vfd};
 
 /// The scope an input runs in: it evaluates the input and hands the next
 /// scope to `__repl_box.next`. An input that declares nothing of this name,
@@ -39,7 +44,7 @@ pub struct Limits {
     pub loop_iterations: u64,
     /// Depth of recursive calls.
     pub recursion: usize,
-    /// Host calls in one `eval`.
+    /// Host calls in one `eval`, the VFD methods' included.
     pub host_calls_per_eval: u32,
     /// Time one host call may take.
     pub host_call_timeout: Duration,
@@ -52,6 +57,9 @@ pub struct Limits {
     pub max_result_bytes: usize,
     /// Size of the console lines kept from one `eval`.
     pub max_log_bytes: usize,
+    /// What the session's thread may hold, whatever allocates it: its
+    /// bindings persist across inputs, so the limit is the session's.
+    pub max_memory_bytes: usize,
 }
 
 impl Default for Limits {
@@ -65,6 +73,7 @@ impl Default for Limits {
             max_code_bytes: 32 * 1024,
             max_result_bytes: 64 * 1024,
             max_log_bytes: 16 * 1024,
+            max_memory_bytes: 512 * 1024 * 1024,
         }
     }
 }
@@ -94,9 +103,17 @@ pub enum ScriptError {
     /// An uncaught exception or a syntax error.
     #[error("{0}")]
     Thrown(String),
-    /// A limit was hit: "loop iterations", "recursion", "code size" or "result size".
+    /// A limit was hit: "loop iterations", "recursion", "code size",
+    /// "result size", or "memory" (the input was stopped and the session
+    /// kept what earlier inputs declared).
     #[error("limit exceeded: {0}")]
     Limit(&'static str),
+    /// The session held more than [`Limits::max_memory_bytes`] after the
+    /// input: it started over, without what earlier inputs declared.
+    #[error(
+        "limit exceeded: memory; the session started over, and what earlier inputs declared is gone"
+    )]
+    OutOfMemory,
 }
 
 /// Why the session could not answer.
@@ -125,16 +142,23 @@ pub struct ScriptSession {
 }
 
 impl ScriptSession {
-    /// Starts the session's thread with `hosts` as globals.
+    /// Starts the session's thread with `globals`. Refused unless
+    /// [`Allocator`](crate::Allocator) is the global allocator, without
+    /// which the memory limit could not hold.
     pub fn spawn(
-        hosts: Vec<Arc<dyn HostObject>>,
+        globals: Globals,
         limits: Limits,
         runtime: tokio::runtime::Handle,
     ) -> std::io::Result<Self> {
+        if !memory::installed() {
+            return Err(std::io::Error::other(
+                "automation_script::Allocator is not the global allocator",
+            ));
+        }
         let (jobs, receiver) = mpsc::channel::<Job>();
         std::thread::Builder::new()
             .name("automation-script".into())
-            .spawn(move || run(hosts, limits, runtime, &receiver))?;
+            .spawn(move || run(globals, limits, runtime, &receiver))?;
         Ok(Self {
             jobs,
             eval_timeout: limits.eval_timeout,
@@ -158,6 +182,7 @@ impl ScriptSession {
 struct State {
     hosts: Vec<Arc<dyn HostObject>>,
     methods: Vec<Vec<&'static str>>,
+    files: Option<Arc<dyn FileSystem>>,
     runtime: tokio::runtime::Handle,
     limits: Limits,
     logs: Vec<String>,
@@ -165,51 +190,91 @@ struct State {
     outputs: Vec<Output>,
     output_bytes: usize,
     host_calls: u32,
+    /// A native call found the memory full and stopped the input.
+    out_of_memory: bool,
 }
 
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
+/// `f` on the session's state; `None` outside a session's thread.
+fn with_state<T>(f: impl FnOnce(&mut State) -> T) -> Option<T> {
+    STATE.with_borrow_mut(|state| state.as_mut().map(f))
+}
+
+/// One context and the scope of its next input.
+struct Repl {
+    context: Context,
+    scope: JsObject,
+}
+
+impl Repl {
+    /// A fresh context with the session's globals; `None`, logged, when it
+    /// cannot be made.
+    fn start(hosts: &[Arc<dyn HostObject>], files: bool, limits: &Limits) -> Option<Self> {
+        let mut context = match ContextBuilder::new().host_hooks(Rc::new(Hooks)).build() {
+            Ok(context) => context,
+            Err(error) => {
+                tracing::error!(%error, "creating the script context failed");
+                return None;
+            }
+        };
+        context
+            .runtime_limits_mut()
+            .set_loop_iteration_limit(limits.loop_iterations);
+        context
+            .runtime_limits_mut()
+            .set_recursion_limit(limits.recursion);
+        if let Err(error) = register(&mut context, hosts, files) {
+            tracing::error!(%error, "registering the script globals failed");
+            return None;
+        }
+        match context
+            .eval(Source::from_bytes(&format!("({SCOPE})")))
+            .map(|scope| scope.as_callable())
+        {
+            Ok(Some(scope)) => Some(Self { context, scope }),
+            Ok(None) => {
+                tracing::error!("the REPL scope is no function");
+                None
+            }
+            Err(error) => {
+                tracing::error!(%error, "creating the REPL scope failed");
+                None
+            }
+        }
+    }
+}
+
+/// The engine's hooks: an `ArrayBuffer` may take what the memory limit has
+/// left.
+struct Hooks;
+
+impl HostHooks for Hooks {
+    fn max_buffer_size(&self, _: &mut Context) -> u64 {
+        u64::try_from(free_memory()).unwrap_or(u64::MAX)
+    }
+}
+
 fn run(
-    hosts: Vec<Arc<dyn HostObject>>,
+    globals: Globals,
     limits: Limits,
     runtime: tokio::runtime::Handle,
     jobs: &mpsc::Receiver<Job>,
 ) {
-    let mut context = Context::default();
-    context
-        .runtime_limits_mut()
-        .set_loop_iteration_limit(limits.loop_iterations);
-    context
-        .runtime_limits_mut()
-        .set_recursion_limit(limits.recursion);
+    memory::start();
+    let Globals { hosts, files } = globals;
     let methods = hosts
         .iter()
         .map(|host| host.methods().iter().map(|m| m.name).collect())
         .collect();
-    if let Err(error) = register(&mut context, &hosts) {
-        tracing::error!(%error, "registering the script globals failed");
-        return;
-    }
-    let mut scope = match context
-        .eval(Source::from_bytes(&format!("({SCOPE})")))
-        .map(|scope| scope.as_callable())
-    {
-        Ok(Some(scope)) => scope,
-        Ok(None) => {
-            tracing::error!("the REPL scope is no function");
-            return;
-        }
-        Err(error) => {
-            tracing::error!(%error, "creating the REPL scope failed");
-            return;
-        }
-    };
+    let has_files = files.is_some();
     STATE.with_borrow_mut(|state| {
         *state = Some(State {
-            hosts,
+            hosts: hosts.clone(),
             methods,
+            files,
             runtime,
             limits,
             logs: Vec::new(),
@@ -217,16 +282,133 @@ fn run(
             outputs: Vec::new(),
             output_bytes: 0,
             host_calls: 0,
+            out_of_memory: false,
         });
     });
-    while let Ok(job) = jobs.recv() {
-        let output = eval(&mut context, &mut scope, &job.code, &limits);
+    let Some(mut repl) = Repl::start(&hosts, has_files, &limits) else {
+        return;
+    };
+    while let Ok(Job { code, reply }) = jobs.recv() {
+        let mut output = eval(&mut repl, &code, &limits);
+        // Allocated on the caller's thread.
+        memory::release(code);
+        if let Some(error) = memory_outcome() {
+            output.result = Err(error);
+        }
+        if output.result == Err(ScriptError::OutOfMemory) {
+            drop(repl);
+            gc::force_collect();
+            let Some(fresh) = Repl::start(&hosts, has_files, &limits) else {
+                let _ = reply.send(memory::hand_over(output));
+                return;
+            };
+            repl = fresh;
+        }
         // The caller may have timed out and gone.
-        let _ = job.reply.send(output);
+        let _ = reply.send(memory::hand_over(output));
     }
 }
 
-fn register(context: &mut Context, hosts: &[Arc<dyn HostObject>]) -> JsResult<()> {
+/// How the input ended for memory: [`ScriptError::OutOfMemory`] when the
+/// session holds more than its limit after a collection,
+/// `Limit("memory")` when a native call stopped the input but the session
+/// fits again.
+fn memory_outcome() -> Option<ScriptError> {
+    let stopped = with_state(|state| std::mem::take(&mut state.out_of_memory)).unwrap_or(false);
+    if !stopped && memory::held() <= memory_limit() {
+        return None;
+    }
+    gc::force_collect();
+    if memory::held() > memory_limit() {
+        Some(ScriptError::OutOfMemory)
+    } else if stopped {
+        Some(ScriptError::Limit("memory"))
+    } else {
+        None
+    }
+}
+
+fn memory_limit() -> usize {
+    with_state(|state| state.limits.max_memory_bytes).unwrap_or(0)
+}
+
+/// What the memory limit has left for a new allocation. Below half the
+/// limit, garbage is collected first: buffers count little for boa's own
+/// collector, so dropped ones may still be held.
+pub(crate) fn free_memory() -> usize {
+    let limit = memory_limit();
+    let free = limit.saturating_sub(memory::held());
+    if free >= limit / 2 {
+        return free;
+    }
+    gc::force_collect();
+    limit.saturating_sub(memory::held())
+}
+
+/// Where every native call starts: past the memory limit even after a
+/// collection, the input stops with an error it cannot catch.
+pub(crate) fn check_memory() -> JsResult<()> {
+    if memory::held() <= memory_limit() {
+        return Ok(());
+    }
+    gc::force_collect();
+    if memory::held() <= memory_limit() {
+        return Ok(());
+    }
+    with_state(|state| state.out_of_memory = true);
+    Err(PanicError::new("the script's memory is full").into())
+}
+
+/// The session's file system.
+pub(crate) fn files() -> JsResult<Arc<dyn FileSystem>> {
+    with_state(|state| state.files.clone())
+        .flatten()
+        .ok_or_else(|| js_error("this session has no files"))
+}
+
+/// Whether the VFD `path` can be handed to a tool.
+pub(crate) fn can_send(path: &str) -> bool {
+    files().is_ok_and(|files| files.can_send(path))
+}
+
+/// What a host call is handed for the VFD `path`.
+pub(crate) fn send(path: &str, directory: bool) -> JsResult<Value> {
+    files()?
+        .send(path, directory)
+        .map_err(|error| js_error(error.message))
+}
+
+/// Run the host call `call` makes, counted against
+/// [`Limits::host_calls_per_eval`] and bounded by
+/// [`Limits::host_call_timeout`]. It runs [`paused`](memory::paused): what
+/// it allocates is the host's, and it must not touch the engine.
+pub(crate) fn block_on<T, F>(call: impl FnOnce() -> F) -> JsResult<T>
+where
+    F: Future<Output = Result<T, HostError>>,
+{
+    let admitted = with_state(|state| {
+        if state.host_calls >= state.limits.host_calls_per_eval {
+            return None;
+        }
+        state.host_calls = state.host_calls.saturating_add(1);
+        Some((state.runtime.clone(), state.limits.host_call_timeout))
+    });
+    let (runtime, timeout) = match admitted {
+        Some(Some(admitted)) => admitted,
+        Some(None) => return Err(js_error("too many host calls")),
+        None => return Err(js_error("no session")),
+    };
+    let outcome = memory::paused(|| {
+        runtime.block_on(async move { tokio::time::timeout(timeout, call()).await })
+    });
+    match outcome {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(error)) => Err(js_error(error.message)),
+        Err(_) => Err(js_error("the call timed out")),
+    }
+}
+
+fn register(context: &mut Context, hosts: &[Arc<dyn HostObject>], files: bool) -> JsResult<()> {
     for (host_index, host) in hosts.iter().enumerate() {
         let mut object = ObjectInitializer::new(context);
         for (method_index, method) in host.methods().iter().enumerate() {
@@ -237,6 +419,9 @@ fn register(context: &mut Context, hosts: &[Arc<dyn HostObject>]) -> JsResult<()
         }
         let object = object.build();
         context.register_global_property(JsString::from(host.name()), object, Attribute::all())?;
+    }
+    if files {
+        vfd::register(context)?;
     }
     let mut console = ObjectInitializer::new(context);
     for name in ["log", "info", "warn", "error"] {
@@ -267,80 +452,69 @@ fn call_host(
     args: &[JsValue],
     context: &mut Context,
 ) -> JsResult<JsValue> {
+    check_memory()?;
     let mut json_args = Vec::with_capacity(args.len());
     for arg in args {
-        json_args.push(arg.to_json(context)?.unwrap_or(Value::Null));
+        json_args.push(convert::to_json(arg, Mode::Argument, context)?.unwrap_or(Value::Null));
     }
-    let call = STATE.with_borrow_mut(|state| {
-        let state = state.as_mut()?;
-        if state.host_calls >= state.limits.host_calls_per_eval {
-            return Some(Err(()));
-        }
-        state.host_calls = state.host_calls.saturating_add(1);
+    let json_args = memory::hand_over(json_args);
+    let call = with_state(|state| {
         let host = Arc::clone(state.hosts.get(host_index)?);
         let method = *state.methods.get(host_index)?.get(method_index)?;
-        Some(Ok((
-            host,
-            method,
-            state.runtime.clone(),
-            state.limits.host_call_timeout,
-        )))
-    });
-    let (host, method, runtime, timeout) = match call {
-        Some(Ok(call)) => call,
-        Some(Err(())) => return Err(js_error("too many host calls")),
-        None => return Err(js_error("no such method")),
+        Some((host, method))
+    })
+    .flatten();
+    let Some((host, method)) = call else {
+        memory::release(json_args);
+        return Err(js_error("no such method"));
     };
-    let result = runtime
-        .block_on(async move { tokio::time::timeout(timeout, host.call(method, json_args)).await });
-    match result {
-        Ok(Ok(value)) => JsValue::from_json(&value, context),
-        Ok(Err(error)) => Err(js_error(error.message)),
-        Err(_) => Err(js_error("the call timed out")),
-    }
+    let value = block_on(|| host.call(method, json_args))?;
+    let result = JsValue::from_json(&value, context);
+    memory::release(value);
+    result
 }
 
-fn js_error(message: impl Into<std::borrow::Cow<'static, str>>) -> JsError {
+pub(crate) fn js_error(message: impl Into<std::borrow::Cow<'static, str>>) -> JsError {
     JsNativeError::error().with_message(message).into()
 }
 
-/// `describe(name)`: the reference of the host object `name`, or of its
-/// method `object.method`. It reads what the objects say about themselves,
-/// so it is no host call.
+/// `describe(name)`: the reference of the host object or class `name`, or
+/// of its method `object.method`. It reads what the objects say about
+/// themselves, so it is no host call.
 fn describe_global(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    check_memory()?;
     let Some(name) = args.first().and_then(JsValue::as_string) else {
         return Err(js_error(
             "describe takes the name of an object or of one of its methods",
         ));
     };
     let name = name.to_std_string_escaped();
-    let reference = STATE.with_borrow(|state| {
-        state
-            .as_ref()
-            .and_then(|state| describe(&state.hosts, &name))
-    });
+    let reference =
+        with_state(|state| describe(&state.hosts, state.files.is_some(), &name)).flatten();
     match reference {
         Some(reference) => JsValue::from_json(&reference, context),
         None => Err(js_error(format!("nothing is named `{name}`"))),
     }
 }
 
-fn console_line(_: &JsValue, args: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
+fn console_line(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    check_memory()?;
     let line = args
         .iter()
         .map(|arg| match arg.as_string() {
             Some(text) => text.to_std_string_escaped(),
-            None => arg.display().to_string(),
+            None => arg
+                .as_object()
+                .and_then(|object| vfd::logged(&object, context))
+                .unwrap_or_else(|| arg.display().to_string()),
         })
         .collect::<Vec<_>>()
         .join(" ");
-    STATE.with_borrow_mut(|state| {
-        if let Some(state) = state.as_mut() {
-            let bytes = state.log_bytes.saturating_add(line.len());
-            if bytes <= state.limits.max_log_bytes {
-                state.log_bytes = bytes;
-                state.logs.push(line);
-            }
+    with_state(|state| {
+        let bytes = state.log_bytes.saturating_add(line.len());
+        if bytes <= state.limits.max_log_bytes {
+            state.log_bytes = bytes;
+            state.logs.push(line);
         }
     });
     Ok(JsValue::undefined())
@@ -350,22 +524,25 @@ fn console_line(_: &JsValue, args: &[JsValue], _: &mut Context) -> JsResult<JsVa
 /// returns it. A print that would take the outputs over
 /// [`Limits::max_result_bytes`] throws and keeps nothing.
 fn print(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    check_memory()?;
     let Some(name) = args.first().and_then(JsValue::as_string) else {
         return Err(js_error("print takes a name and a value"));
     };
     let name = name.to_std_string_escaped();
     let value = args.get(1).cloned().unwrap_or_default();
-    let Ok(json) = value.to_json(context) else {
-        return Err(js_error(format!("the value of `{name}` is not JSON")));
+    let json = match convert::to_json(&value, Mode::Output, context) {
+        Ok(json) => json.unwrap_or(Value::Null),
+        Err(error) => {
+            return Err(js_error(format!(
+                "the value of `{name}` is not JSON: {}",
+                thrown_message(&error)
+            )));
+        }
     };
-    let json = json.unwrap_or(Value::Null);
     let size = serde_json::to_vec(&json)
         .map_or(usize::MAX, |bytes| bytes.len())
         .saturating_add(name.len());
-    let kept = STATE.with_borrow_mut(|state| {
-        let Some(state) = state.as_mut() else {
-            return false;
-        };
+    let kept = with_state(|state| {
         let bytes = state.output_bytes.saturating_add(size);
         if bytes > state.limits.max_result_bytes {
             return false;
@@ -373,14 +550,15 @@ fn print(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsVal
         state.output_bytes = bytes;
         state.outputs.push(Output { name, value: json });
         true
-    });
+    })
+    .unwrap_or(false);
     if !kept {
         return Err(js_error("the output limit is reached"));
     }
     Ok(value)
 }
 
-fn eval(context: &mut Context, scope: &mut JsObject, code: &str, limits: &Limits) -> EvalOutput {
+fn eval(repl: &mut Repl, code: &str, limits: &Limits) -> EvalOutput {
     if code.len() > limits.max_code_bytes {
         return EvalOutput {
             result: Err(ScriptError::Limit("code size")),
@@ -388,15 +566,14 @@ fn eval(context: &mut Context, scope: &mut JsObject, code: &str, limits: &Limits
             logs: Vec::new(),
         };
     }
-    STATE.with_borrow_mut(|state| {
-        if let Some(state) = state.as_mut() {
-            state.logs.clear();
-            state.log_bytes = 0;
-            state.outputs.clear();
-            state.output_bytes = 0;
-            state.host_calls = 0;
-        }
+    with_state(|state| {
+        state.logs.clear();
+        state.log_bytes = 0;
+        state.outputs.clear();
+        state.output_bytes = 0;
+        state.host_calls = 0;
     });
+    let Repl { context, scope } = repl;
     let source = JsString::from(format!("{code}\n{SCOPE}").as_str());
     let handoff = ObjectInitializer::new(context).build();
     let result = scope.call(
@@ -413,18 +590,23 @@ fn eval(context: &mut Context, scope: &mut JsObject, code: &str, limits: &Limits
     }
     // Run promise jobs a script may have queued.
     let _ = context.run_jobs();
-    let (outputs, output_bytes, logs) = STATE.with_borrow_mut(|state| match state.as_mut() {
-        Some(state) => (
+    let (outputs, output_bytes, logs) = with_state(|state| {
+        (
             std::mem::take(&mut state.outputs),
             state.output_bytes,
             std::mem::take(&mut state.logs),
-        ),
-        None => (Vec::new(), 0, Vec::new()),
-    });
+        )
+    })
+    .unwrap_or_default();
     let result = result.map_err(script_error).and_then(|value| {
-        let value = match value.to_json(context) {
+        let value = match convert::to_json(&value, Mode::Output, context) {
             Ok(value) => value.unwrap_or(Value::Null),
-            Err(_) => return Err(ScriptError::Thrown("the result is not JSON".into())),
+            Err(error) => {
+                return Err(ScriptError::Thrown(format!(
+                    "the result is not JSON: {}",
+                    thrown_message(&error)
+                )));
+            }
         };
         let size = serde_json::to_vec(&value).map_or(usize::MAX, |bytes| bytes.len());
         if size > limits.max_result_bytes.saturating_sub(output_bytes) {
@@ -445,6 +627,7 @@ fn script_error(error: JsError) -> ScriptError {
             ScriptError::Limit("loop iterations")
         }
         Some(EngineError::RuntimeLimit(_)) => ScriptError::Limit("recursion"),
+        // The memory check's own is told apart by `memory_outcome`.
         _ => ScriptError::Thrown(thrown_message(&error)),
     }
 }
@@ -476,9 +659,14 @@ fn thrown_message(error: &JsError) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::sync::Mutex;
+
+    use bytes::Bytes;
     use serde_json::json;
 
     use super::*;
+    use crate::files::{Child, FileFuture, Node};
     use crate::host::{HostError, HostFuture, MethodSpec, api_index};
 
     struct Echo;
@@ -514,13 +702,161 @@ mod tests {
         }
     }
 
+    /// Files in memory under two mounts: `/m`, whose files can be sent,
+    /// and `/ro`, whose cannot.
+    #[derive(Default)]
+    struct Disk {
+        files: Mutex<BTreeMap<String, Vec<u8>>>,
+        dirs: Mutex<BTreeSet<String>>,
+    }
+
+    impl Disk {
+        fn files(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Vec<u8>>> {
+            self.files.lock().unwrap()
+        }
+
+        fn is_dir(&self, path: &str) -> bool {
+            path == "/m"
+                || path == "/ro"
+                || self.dirs.lock().unwrap().contains(path)
+                || self
+                    .files()
+                    .keys()
+                    .any(|file| file.starts_with(&format!("{path}/")))
+        }
+    }
+
+    impl FileSystem for Disk {
+        fn canonical(&self, path: &str, directory: bool) -> Result<String, HostError> {
+            let path = path.strip_suffix('/').unwrap_or(path);
+            if !(path == "/m"
+                || path.starts_with("/m/")
+                || path == "/ro"
+                || path.starts_with("/ro/"))
+                || path.contains("..")
+            {
+                return Err(HostError::new("outside"));
+            }
+            if !directory && (path == "/m" || path == "/ro") {
+                return Err(HostError::new("a file path is needed"));
+            }
+            Ok(path.to_owned())
+        }
+
+        fn can_send(&self, path: &str) -> bool {
+            path.starts_with("/m")
+        }
+
+        fn send(&self, path: &str, directory: bool) -> Result<Value, HostError> {
+            if !self.can_send(path) {
+                return Err(HostError::new("cannot be sent"));
+            }
+            Ok(json!({ "path": path, "directory": directory }))
+        }
+
+        fn stat<'a>(&'a self, path: &'a str) -> FileFuture<'a, Option<Node>> {
+            Box::pin(async move {
+                if let Some(body) = self.files().get(path) {
+                    return Ok(Some(Node::File {
+                        size_bytes: body.len() as u64,
+                        modified: "2026-01-01T00:00:00Z".to_owned(),
+                    }));
+                }
+                Ok(self.is_dir(path).then_some(Node::Directory))
+            })
+        }
+
+        fn make_dir<'a>(&'a self, path: &'a str) -> FileFuture<'a, ()> {
+            Box::pin(async move {
+                if self.files().contains_key(path) {
+                    return Err(HostError::new("that path is a file"));
+                }
+                self.dirs.lock().unwrap().insert(path.to_owned());
+                Ok(())
+            })
+        }
+
+        fn list<'a>(&'a self, path: &'a str) -> FileFuture<'a, Vec<Child>> {
+            Box::pin(async move {
+                let prefix = format!("{path}/");
+                let mut children = BTreeMap::new();
+                let dirs = self.dirs.lock().unwrap().clone();
+                for (entry, directory) in self
+                    .files()
+                    .keys()
+                    .map(|file| (file.clone(), false))
+                    .chain(dirs.into_iter().map(|dir| (dir, true)))
+                {
+                    if let Some(rest) = entry.strip_prefix(&prefix) {
+                        match rest.split_once('/') {
+                            Some((name, _)) => children.insert(format!("{prefix}{name}"), true),
+                            None => children.insert(entry.clone(), directory),
+                        };
+                    }
+                }
+                Ok(children
+                    .into_iter()
+                    .map(|(path, directory)| Child { path, directory })
+                    .collect())
+            })
+        }
+
+        fn read<'a>(&'a self, path: &'a str, max_bytes: u64) -> FileFuture<'a, Bytes> {
+            Box::pin(async move {
+                let body = self
+                    .files()
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| HostError::new("no such file"))?;
+                if body.len() as u64 > max_bytes {
+                    return Err(HostError::new("past the memory"));
+                }
+                Ok(Bytes::from(body))
+            })
+        }
+
+        fn write<'a>(&'a self, path: &'a str, body: Bytes) -> FileFuture<'a, ()> {
+            Box::pin(async move {
+                self.files().insert(path.to_owned(), body.to_vec());
+                Ok(())
+            })
+        }
+
+        fn copy<'a>(&'a self, from: &'a str, to: &'a str) -> FileFuture<'a, ()> {
+            Box::pin(async move {
+                let body = self
+                    .files()
+                    .get(from)
+                    .cloned()
+                    .ok_or_else(|| HostError::new("no such file"))?;
+                self.files().insert(to.to_owned(), body);
+                Ok(())
+            })
+        }
+
+        fn remove<'a>(&'a self, path: &'a str) -> FileFuture<'a, bool> {
+            Box::pin(async move { Ok(self.files().remove(path).is_some()) })
+        }
+
+        fn grant<'a>(&'a self, _: &'a str, _: bool, write: bool) -> FileFuture<'a, String> {
+            Box::pin(async move { Ok(if write { "grt_w" } else { "grt_r" }.to_owned()) })
+        }
+    }
+
     fn session() -> ScriptSession {
         session_with(Limits::default())
     }
 
+    fn globals() -> Globals {
+        Globals {
+            hosts: vec![Arc::new(Echo)],
+            files: Some(Arc::new(Disk::default())),
+        }
+    }
+
     fn session_with(limits: Limits) -> ScriptSession {
-        let hosts: Vec<Arc<dyn HostObject>> = vec![Arc::new(Echo)];
-        let Ok(session) = ScriptSession::spawn(hosts, limits, tokio::runtime::Handle::current())
+        let Ok(session) =
+            ScriptSession::spawn(globals(), limits, tokio::runtime::Handle::current())
         else {
             unreachable!("spawning the thread failed")
         };
@@ -728,10 +1064,201 @@ mod tests {
 
     #[test]
     fn the_index_names_each_objects_calls_without_their_schemas() {
-        let hosts: Vec<Arc<dyn HostObject>> = vec![Arc::new(Echo)];
+        let globals = globals();
+        let index = api_index(&globals);
+        let mut lines = index.lines();
         assert_eq!(
-            api_index(&hosts),
-            "- echo: Echoes Methods: say(args), fail()\n"
+            lines.next(),
+            Some("- echo: Echoes Methods: say(args), fail()")
         );
+        assert!(
+            lines.any(|line| line.starts_with("- class FileVFD: ")
+                && line.ends_with(
+                    "Methods: read(), readText(), write(data), stat(), \
+                                   copyTo(target), remove(), grantRead()"
+                )),
+            "{index}"
+        );
+        let hosts_only = Globals {
+            files: None,
+            ..globals
+        };
+        assert!(!api_index(&hosts_only).contains("class"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn describe_documents_a_class_and_its_methods() {
+        let session = session();
+        assert_eq!(
+            value(&session, "describe('DirectoryVFD.write').call").await,
+            json!("write(name, data)")
+        );
+        assert_eq!(
+            value(&session, "describe('FileVFD').methods.length").await,
+            json!(7)
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn vfds_reach_the_file_system() {
+        let session = session();
+        assert_eq!(
+            value(
+                &session,
+                "const out = new DirectoryVFD('/m/out/'); \
+                 const note = out.write('a.txt', 'hi'); \
+                 out.dir('sub').write('b.bin', new Uint8Array([1, 2, 255])); \
+                 const copy = note.copyTo(new DirectoryVFD('/m/kept')); \
+                 [note instanceof FileVFD, note instanceof VirtualFileDescriptor, \
+                  out instanceof DirectoryVFD, note.path, note.canSend, \
+                  new FileVFD('/ro/x').canSend, note.readText(), \
+                  Array.from(out.file('sub').path === '/m/out/sub' && new FileVFD('/m/out/sub/b.bin', { create: false }).read()), \
+                  out.list().map(v => [v.path, v instanceof DirectoryVFD]), \
+                  copy.path, copy.stat().size_bytes, note.remove(), note.remove(), \
+                  out.grantWrite()]"
+            )
+            .await,
+            json!([
+                true, true, true, "/m/out/a.txt", true, false, "hi", [1, 2, 255],
+                [["/m/out/a.txt", false], ["/m/out/sub", true]],
+                "/m/kept/a.txt", 2, true, false, "grt_w",
+            ])
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_vfd_is_only_what_a_constructor_checked() {
+        let session = session();
+        assert_eq!(
+            value(
+                &session,
+                "[() => Object.create(FileVFD.prototype).read(), \
+                  () => FileVFD.prototype.read.call(new DirectoryVFD('/m/d')), \
+                  () => new VirtualFileDescriptor('/m/x'), \
+                  () => new FileVFD('/m/missing', { create: false }), \
+                  () => new DirectoryVFD('/m/missing', { create: false }), \
+                  () => new FileVFD('/m'), \
+                  () => new FileVFD('/etc/passwd'), \
+                 ].map(f => { try { f(); return 'built' } catch (e) { return e.message } })"
+            )
+            .await,
+            json!([
+                "not a FileVFD",
+                "not a FileVFD",
+                "VirtualFileDescriptor is not built itself: build a FileVFD or a DirectoryVFD",
+                "no such file",
+                "no such directory",
+                "a file path is needed",
+                "outside",
+            ])
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_host_call_is_handed_vfds_and_never_a_forged_one() {
+        let session = session();
+        assert_eq!(
+            value(&session, "echo.say({ into: new DirectoryVFD('/m/out') })").await,
+            json!({ "said": { "into": { "$vfd": { "path": "/m/out", "directory": true } } } })
+        );
+        assert_eq!(
+            value(
+                &session,
+                "[() => echo.say({ into: { '$vfd': { path: '/m/out' } } }), \
+                  () => echo.say({ f: () => 1 }), \
+                  () => echo.say({ into: new DirectoryVFD('/ro/x') })] \
+                 .map(f => { try { f(); return 'passed' } catch (e) { return e.message } })"
+            )
+            .await,
+            json!([
+                "`$vfd` is reserved for VFDs",
+                "a function cannot be passed to a host call",
+                "cannot be sent",
+            ])
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn vfds_and_bytes_are_shown_short() {
+        let session = session();
+        let output = run(
+            &session,
+            "const f = new FileVFD('/m/a'); f.write('xyz'); \
+             print('f', f); console.log(f.read()); f.read()",
+        )
+        .await;
+        assert_eq!(
+            output.outputs,
+            vec![self::output(
+                "f",
+                json!({ "path": "/m/a", "kind": "file", "canSend": true })
+            )]
+        );
+        assert_eq!(output.logs, vec!["<3 bytes>".to_owned()]);
+        assert_eq!(output.result, Ok(json!("<3 bytes>")));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn memory_is_refused_past_the_limit() {
+        let session = session_with(Limits {
+            max_memory_bytes: 64 * 1024 * 1024,
+            ..Limits::default()
+        });
+        // A buffer is refused before it is allocated, and the error is
+        // catchable.
+        assert_eq!(
+            value(
+                &session,
+                "try { new Uint8Array(100 * 1024 * 1024); 'allocated' } catch (e) { e.name }"
+            )
+            .await,
+            json!("RangeError")
+        );
+        // A read that would not fit is refused before it is made.
+        assert_eq!(
+            value(
+                &session,
+                "const big = new FileVFD('/m/big'); big.write(new Uint8Array(40 * 1024 * 1024)); \
+                 const held = big.read(); \
+                 try { big.read(); 'read' } catch (e) { e.message }"
+            )
+            .await,
+            json!("past the memory")
+        );
+        // A native call past the limit stops the input, uncatchably. Whether
+        // the session still holds too much once the input unwound depends
+        // on what the engine keeps of the stopped frame.
+        let stopped = run(
+            &session,
+            "try { const keep = []; \
+                   for (let i = 0; i < 96; i++) keep.push('x'.repeat(1024).repeat(1024) + i); \
+                   print('n', 1) } \
+             catch (e) { 'caught' }",
+        )
+        .await;
+        assert!(
+            matches!(
+                stopped.result,
+                Err(ScriptError::Limit("memory") | ScriptError::OutOfMemory)
+            ),
+            "{stopped:?}"
+        );
+        assert_eq!(value(&session, "1 + 1").await, json!(2));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_input_over_the_limit_resets_the_session() {
+        let session = session_with(Limits {
+            max_memory_bytes: 64 * 1024 * 1024,
+            ..Limits::default()
+        });
+        value(&session, "var kept = 1").await;
+        let over = run(
+            &session,
+            "var keep = []; for (let i = 0; i < 96; i++) keep.push('x'.repeat(1024).repeat(1024) + i); 1",
+        )
+        .await;
+        assert_eq!(over.result, Err(ScriptError::OutOfMemory));
+        assert_eq!(value(&session, "typeof kept").await, json!("undefined"));
     }
 }

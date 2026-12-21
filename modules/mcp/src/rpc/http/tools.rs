@@ -79,11 +79,17 @@ impl ToolsetServer {
         let entries = toolsets
             .iter()
             .flat_map(|toolset| {
-                toolset.ops().iter().map(move |spec| Entry {
-                    toolset: toolset.clone(),
-                    op: spec.name,
-                    tool: tool(toolset.namespace(), spec),
-                })
+                // An MCP client has no script runtime and no files to hand,
+                // so an operation that takes a VFD is not served.
+                toolset
+                    .ops()
+                    .iter()
+                    .filter(|spec| !spec.takes_files())
+                    .map(move |spec| Entry {
+                        toolset: toolset.clone(),
+                        op: spec.name,
+                        tool: tool(toolset.namespace(), spec),
+                    })
             })
             .collect();
         Self { entries }

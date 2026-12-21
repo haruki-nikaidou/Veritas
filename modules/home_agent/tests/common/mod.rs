@@ -8,6 +8,10 @@
 
 #![allow(dead_code)]
 
+/// Script sessions refuse to start without it.
+#[global_allocator]
+static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
+
 pub mod env;
 
 use base::entities::redis::RedisDb;

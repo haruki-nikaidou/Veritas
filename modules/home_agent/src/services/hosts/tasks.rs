@@ -1,16 +1,19 @@
-//! `tasks`: long tool runs on granted files, done by the task runner.
+//! `tasks`: long tool runs on files the script hands, done by the task
+//! runner.
 
 use super::{args, bare, method, no_such_method};
 use ai_background_task::entities::db::task::TaskEntity;
 use ai_background_task::error::Error as TaskError;
 use ai_background_task::model::job::Job;
 use ai_background_task::services::task::{CancelTask, GetTask, ListTasks, QueueTask, TaskService};
+use ai_toolset::{ReadVfd, WriteVfd};
 use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use service_storage::services::grant::Grant;
 use uuid::Uuid;
 
 #[derive(Deserialize, JsonSchema)]
@@ -18,8 +21,8 @@ struct InputArgs {
     /// The name the job calls this input by: 1 to 32 of a-z, 0-9, `_` and
     /// `-`.
     name: String,
-    /// A read grant from files.grant, on a file or a directory.
-    grant: String,
+    /// The FileVFD or DirectoryVFD the job reads.
+    file: ReadVfd<Grant>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -30,8 +33,8 @@ struct QueueArgs {
     /// The files the job reads.
     #[serde(default)]
     inputs: Vec<InputArgs>,
-    /// A write grant from files.grant on an empty directory.
-    output: String,
+    /// An empty DirectoryVFD, where everything the job writes is stored.
+    output: WriteVfd<Grant>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -66,9 +69,9 @@ impl TasksHost {
                         job,
                         inputs: inputs
                             .into_iter()
-                            .map(|input| (input.name, input.grant))
+                            .map(|input| (input.name, input.file.0))
                             .collect(),
-                        output,
+                        output: output.0,
                     })
                     .await
                     .map_err(thrown)?;
@@ -131,11 +134,11 @@ fn thrown(error: TaskError) -> HostError {
     match error {
         TaskError::Internal(base::Error::InvalidInput) => HostError::new(
             "invalid task: at most 8 inputs with distinct names of a-z 0-9 _ -, and an output \
-             grant on a directory",
+             DirectoryVFD",
         ),
         TaskError::Internal(base::Error::NotFound) => HostError::new("no such task"),
         TaskError::Internal(base::Error::PermissionsDenied) => {
-            HostError::new("a grant belongs to another member")
+            HostError::new("a file belongs to another member")
         }
         TaskError::Internal(error) => {
             tracing::warn!(%error, "a task operation failed");
@@ -176,20 +179,20 @@ impl HostObject for TasksHost {
     }
 
     fn description(&self) -> &'static str {
-        "Long tool runs (ffmpeg, ffprobe, mkvmerge, mkvextract, bdinfo) on granted files, done by \
-         the task runner after your reply ends. A run is a typed job, never a command line: it \
-         names its files as `{input, path}` under the inputs you grant, and what it writes is \
-         stored in the output directory. There is no network."
+        "Long tool runs (ffmpeg, ffprobe, mkvmerge, mkvextract, bdinfo) on files you hand it as \
+         VFDs, done by the task runner after your reply ends. A run is a typed job, never a \
+         command line: it names its files as `{input, path}` under its inputs, and what it \
+         writes is stored in the output directory. There is no network."
     }
 
     fn methods(&self) -> Vec<MethodSpec> {
         vec![
             method::<QueueArgs>(
                 "queue",
-                "Queue a run of `job`. `inputs` are read grants, each under the name the job \
-                 calls it by; `output` is a write grant on an empty directory, where everything \
-                 the job writes is stored, with a tool's stdout.log and stderr.log. You are told \
-                 when it ends. Answers `{id, state}`.",
+                "Queue a run of `job`. `inputs` are `{name, file}`: each FileVFD or DirectoryVFD \
+                 under the name the job calls it by; `output` is an empty DirectoryVFD, where \
+                 everything the job writes is stored, with a tool's stdout.log and stderr.log. \
+                 You are told when it ends. Answers `{id, state}`.",
             ),
             method::<IdArgs>(
                 "get",

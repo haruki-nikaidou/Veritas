@@ -27,7 +27,7 @@ use serde_json::json;
 use service_storage::entities::db::quota::UpsertMemberQuota;
 use service_storage::scope::Scope;
 use service_storage::services::bucket::Bucket;
-use service_storage::services::grant::{GrantAccess, GrantService, IssueGrant};
+use service_storage::services::grant::{Grant, GrantAccess, GrantService, IssueGrant};
 use service_storage::services::quota::{Allowance, QuotaService};
 use service_storage::services::transfer::TransferService;
 use service_storage::utils::time::utc;
@@ -416,7 +416,7 @@ async fn copy(
             guard,
             info_hash: InfoHash::parse(ALPHA).unwrap(),
             indexes,
-            grant,
+            grant: Grant::Token(grant),
         })
         .await
 }

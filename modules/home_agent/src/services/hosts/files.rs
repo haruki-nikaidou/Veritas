@@ -1,207 +1,125 @@
-//! `files`: the conversation's file system, by absolute path.
+//! The conversation's file system behind the scripts' `FileVFD` and
+//! `DirectoryVFD`.
 
-use super::{args, entry, method, no_such_method, thrown};
+use super::thrown;
 use crate::services::files::{FilesService, GrantOrigin};
-use agent_fs::{FsError, Vfs};
-use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
+use agent_fs::{FsError, Node, Vfs};
+use automation_script::{Child, FileFuture, FileSystem, HostError};
 use bytes::Bytes;
-use schemars::JsonSchema;
-use serde::Deserialize;
-use serde_json::{Value, json};
-use service_storage::services::grant::{GRANT_TTL, GrantAccess};
+use serde_json::Value;
+use service_storage::services::grant::GrantAccess;
 
-/// How a file's content travels.
-#[derive(Debug, Clone, Copy, Default, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum Encoding {
-    /// UTF-8 text.
-    #[default]
-    Utf8,
-    /// Any bytes, as base64.
-    Base64,
-}
-
-#[derive(Deserialize, JsonSchema)]
-struct PathArgs {
-    /// An absolute path, e.g. `/home/notes.md`.
-    path: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-struct ReadArgs {
-    path: String,
-    /// `utf8` (default) or `base64`.
-    #[serde(default)]
-    encoding: Encoding,
-}
-
-#[derive(Deserialize, JsonSchema)]
-struct WriteArgs {
-    path: String,
-    content: String,
-    /// How `content` is written: `utf8` (default) or `base64`.
-    #[serde(default)]
-    encoding: Encoding,
-}
-
-#[derive(Deserialize, JsonSchema)]
-struct CopyArgs {
-    from: String,
-    to: String,
-}
-
-/// What a grant allows.
-#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-enum Access {
-    /// Read a file, or everything under a directory.
-    Read,
-    /// Create files under a directory.
-    Write,
-}
-
-#[derive(Deserialize, JsonSchema)]
-struct GrantArgs {
-    /// An absolute path under /session or /home.
-    path: String,
-    /// `read` or `write`.
-    access: Access,
-}
-
-/// The `files` global.
-pub struct FilesHost {
+/// The files one turn's scripts reach: `/session`, `/home` and `/skills`.
+pub struct AgentFiles {
     vfs: Vfs,
     files: FilesService,
     origin: GrantOrigin,
 }
 
-impl FilesHost {
+impl AgentFiles {
     pub const fn new(vfs: Vfs, files: FilesService, origin: GrantOrigin) -> Self {
         Self { vfs, files, origin }
     }
-
-    async fn call(&self, method: &str, arguments: Vec<Value>) -> Result<Value, HostError> {
-        match method {
-            "list" => {
-                let PathArgs { path } = args(arguments)?;
-                let entries = self.vfs.list(&path).await.map_err(thrown)?;
-                Ok(Value::Array(entries.into_iter().map(entry).collect()))
-            }
-            "stat" => {
-                let PathArgs { path } = args(arguments)?;
-                let found = self.vfs.stat(&path).await.map_err(thrown)?;
-                Ok(found.map_or(Value::Null, entry))
-            }
-            "read" => {
-                let ReadArgs { path, encoding } = args(arguments)?;
-                let body = self.vfs.read(&path).await.map_err(thrown)?;
-                let size_bytes = body.len();
-                let content = match encoding {
-                    Encoding::Utf8 => String::from_utf8(body.to_vec()).map_err(|_| {
-                        HostError::new("not UTF-8 text: read it with encoding \"base64\"")
-                    })?,
-                    Encoding::Base64 => STANDARD.encode(&body),
-                };
-                Ok(json!({ "content": content, "size_bytes": size_bytes }))
-            }
-            "write" => {
-                let WriteArgs {
-                    path,
-                    content,
-                    encoding,
-                } = args(arguments)?;
-                let body = match encoding {
-                    Encoding::Utf8 => Bytes::from(content),
-                    Encoding::Base64 => Bytes::from(
-                        STANDARD
-                            .decode(content.trim())
-                            .map_err(|_| HostError::new("content is not base64"))?,
-                    ),
-                };
-                let written = self.vfs.write(&path, body).await.map_err(thrown)?;
-                Ok(entry(written))
-            }
-            "remove" => {
-                let PathArgs { path } = args(arguments)?;
-                Ok(Value::Bool(self.vfs.remove(&path).await.map_err(thrown)?))
-            }
-            "copy" => {
-                let CopyArgs { from, to } = args(arguments)?;
-                let copied = match self.vfs.copy(&from, &to).await {
-                    Err(FsError::TooLarge) => self
-                        .files
-                        .copy_large(self.origin.member, self.origin.session, &from, &to)
-                        .await
-                        .map_err(thrown)?,
-                    other => other.map_err(thrown)?,
-                };
-                Ok(entry(copied))
-            }
-            "grant" => {
-                let GrantArgs { path, access } = args(arguments)?;
-                let access = match access {
-                    Access::Read => GrantAccess::Read,
-                    Access::Write => GrantAccess::Write,
-                };
-                let grant = self
-                    .files
-                    .grant(&self.origin, &path, access)
-                    .await
-                    .map_err(thrown)?;
-                Ok(json!({ "grant": grant, "expires_in_seconds": GRANT_TTL.as_secs() }))
-            }
-            other => Err(no_such_method(other)),
-        }
-    }
 }
 
-impl HostObject for FilesHost {
-    fn name(&self) -> &'static str {
-        "files"
+/// Where a handed file can go: `/session` and `/home`.
+fn sendable(path: &str) -> bool {
+    matches!(agent_fs::parse(path), Ok(("session" | "home", _)))
+}
+
+impl FileSystem for AgentFiles {
+    fn canonical(&self, path: &str, directory: bool) -> Result<String, HostError> {
+        self.vfs.canonical(path, directory).map_err(thrown)
     }
 
-    fn description(&self) -> &'static str {
-        "Files this conversation may reach, by absolute path: /session, /home and /skills. \
-         Nothing else exists."
+    fn can_send(&self, path: &str) -> bool {
+        sendable(path)
     }
 
-    fn methods(&self) -> Vec<MethodSpec> {
-        vec![
-            method::<PathArgs>(
-                "list",
-                "The files under a mount (`/home`) or a directory, at most 1000: \
-                 `[{path, size_bytes, modified}]`.",
-            ),
-            method::<PathArgs>(
-                "stat",
-                "File `path`'s entry, or null when it does not exist.",
-            ),
-            method::<ReadArgs>(
-                "read",
-                "File `path`'s content: `{content, size_bytes}`. Files over 8 MiB cannot be read.",
-            ),
-            method::<WriteArgs>(
-                "write",
-                "Store `content` as file `path`, replacing a file already there. Answers its entry.",
-            ),
-            method::<PathArgs>("remove", "Delete file `path`; whether it existed."),
-            method::<CopyArgs>(
-                "copy",
-                "Copy file `from` to `to`, replacing a file already there.",
-            ),
-            method::<GrantArgs>(
-                "grant",
-                "A token another object's operation takes to reach one file or directory for 15 \
-                 minutes: read to let it read a file or everything under a directory, write to \
-                 let it create files under a directory. Only /session and /home. Answers \
-                 `{grant, expires_in_seconds}`.",
-            ),
-        ]
+    fn send(&self, path: &str, directory: bool) -> Result<Value, HostError> {
+        let file = self
+            .files
+            .send(&self.origin, path, directory)
+            .map_err(thrown)?;
+        serde_json::to_value(file).map_err(thrown)
     }
 
-    fn call<'a>(&'a self, method: &'a str, args: Vec<Value>) -> HostFuture<'a> {
-        Box::pin(self.call(method, args))
+    fn stat<'a>(&'a self, path: &'a str) -> FileFuture<'a, Option<automation_script::Node>> {
+        Box::pin(async move {
+            Ok(match self.vfs.node(path).await.map_err(thrown)? {
+                Some(Node::File(entry)) => Some(automation_script::Node::File {
+                    size_bytes: entry.size_bytes,
+                    modified: base::ai::rfc3339(entry.modified),
+                }),
+                Some(Node::Directory) => Some(automation_script::Node::Directory),
+                None => None,
+            })
+        })
+    }
+
+    fn make_dir<'a>(&'a self, path: &'a str) -> FileFuture<'a, ()> {
+        Box::pin(async move { self.vfs.make_dir(path).await.map_err(thrown) })
+    }
+
+    fn list<'a>(&'a self, path: &'a str) -> FileFuture<'a, Vec<Child>> {
+        Box::pin(async move {
+            Ok(self
+                .vfs
+                .children(path)
+                .await
+                .map_err(thrown)?
+                .into_iter()
+                .map(|child| Child {
+                    path: child.path,
+                    directory: child.directory,
+                })
+                .collect())
+        })
+    }
+
+    fn read<'a>(&'a self, path: &'a str, max_bytes: u64) -> FileFuture<'a, Bytes> {
+        Box::pin(async move { self.vfs.read_within(path, max_bytes).await.map_err(thrown) })
+    }
+
+    fn write<'a>(&'a self, path: &'a str, body: Bytes) -> FileFuture<'a, ()> {
+        Box::pin(async move {
+            self.vfs.write(path, body).await.map_err(thrown)?;
+            Ok(())
+        })
+    }
+
+    fn copy<'a>(&'a self, from: &'a str, to: &'a str) -> FileFuture<'a, ()> {
+        Box::pin(async move {
+            match self.vfs.copy(from, to).await {
+                Err(FsError::TooLarge) => {
+                    self.files
+                        .copy_large(self.origin.member, self.origin.session, from, to)
+                        .await
+                        .map_err(thrown)?;
+                }
+                other => {
+                    other.map_err(thrown)?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    fn remove<'a>(&'a self, path: &'a str) -> FileFuture<'a, bool> {
+        Box::pin(async move { self.vfs.remove(path).await.map_err(thrown) })
+    }
+
+    fn grant<'a>(&'a self, path: &'a str, directory: bool, write: bool) -> FileFuture<'a, String> {
+        Box::pin(async move {
+            let access = if write {
+                GrantAccess::Write
+            } else {
+                GrantAccess::Read
+            };
+            self.files
+                .grant(&self.origin, path, directory, access)
+                .await
+                .map_err(thrown)
+        })
     }
 }

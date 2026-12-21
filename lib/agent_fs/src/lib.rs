@@ -6,6 +6,9 @@
 //! leaves its mount: its segments are made only of `A-Z a-z 0-9 . _ -` and
 //! are never `.` or `..`, so every path also maps to an object key.
 //!
+//! A directory is a path some file is under, or one made with
+//! [`Vfs::make_dir`], which exists with nothing in it.
+//!
 //! This crate is the contract only, as `ai_toolset` is for operations: a
 //! module offers a mount without depending on the agent that uses it.
 
@@ -66,16 +69,35 @@ pub enum FsError {
     InvalidPath(&'static str),
     #[error("the file is larger than 8 MiB")]
     TooLarge,
+    #[error("the file is larger than what the script's memory has left")]
+    OverMemory,
+    #[error("that path is a file")]
+    IsFile,
     #[error("the storage limit is reached")]
     NoSpace,
     #[error("file storage is unavailable")]
     Unavailable,
 }
 
+/// What a path names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Node {
+    File(Entry),
+    Directory,
+}
+
+/// What a directory holds directly.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Child {
+    pub path: String,
+    pub directory: bool,
+}
+
 /// The future a mount's operation returns.
 pub type FsFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, FsError>> + Send + 'a>>;
 
-/// Files under one root. Every `rel` it is given passed [`parse`].
+/// Files under one root, and the directories made there. Every `rel` it is
+/// given passed [`parse`].
 pub trait Mount: Send + Sync + 'static {
     /// File `rel`, if it exists.
     fn stat<'a>(&'a self, rel: &'a str) -> FsFuture<'a, Option<FileMeta>>;
@@ -88,6 +110,12 @@ pub trait Mount: Send + Sync + 'static {
     fn write<'a>(&'a self, rel: &'a str, body: Bytes) -> FsFuture<'a, FileMeta>;
     /// Delete file `rel`; whether it existed.
     fn remove<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool>;
+    /// Keep directory `rel` existing, with or without files under it. Out
+    /// of sight of [`list`](Self::list) and of anything reading the files.
+    fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()>;
+    /// The directories made whose `rel` starts with `prefix` (empty, or
+    /// ending in `/`), by `rel`, at most `limit`.
+    fn dirs<'a>(&'a self, prefix: &'a str, limit: u32) -> FsFuture<'a, Vec<String>>;
 }
 
 /// A mount under its name.
@@ -131,14 +159,9 @@ impl Vfs {
     /// The files under `path`, a mount or a directory under it, by path.
     pub async fn list(&self, path: &str) -> Result<Vec<Entry>, FsError> {
         let (point, rel) = self.resolve(path)?;
-        let prefix = if rel.is_empty() {
-            String::new()
-        } else {
-            format!("{rel}/")
-        };
         Ok(point
             .mount
-            .list(&prefix, MAX_LIST)
+            .list(&prefix_of(rel), MAX_LIST)
             .await?
             .into_iter()
             .map(|meta| entry(point.name, meta))
@@ -148,12 +171,98 @@ impl Vfs {
     /// File `path`'s content; [`FsError::NotFound`] when it does not exist,
     /// [`FsError::TooLarge`] over [`MAX_FILE_BYTES`], before reading it.
     pub async fn read(&self, path: &str) -> Result<Bytes, FsError> {
+        self.read_within(path, u64::MAX).await
+    }
+
+    /// [`read`](Self::read), and [`FsError::OverMemory`], before reading
+    /// it, for a file over `max_bytes`.
+    pub async fn read_within(&self, path: &str, max_bytes: u64) -> Result<Bytes, FsError> {
         let (point, rel) = self.file(path)?;
         let meta = point.mount.stat(rel).await?.ok_or(FsError::NotFound)?;
         if meta.size_bytes > MAX_FILE_BYTES as u64 {
             return Err(FsError::TooLarge);
         }
+        if meta.size_bytes > max_bytes {
+            return Err(FsError::OverMemory);
+        }
         point.mount.read(rel).await?.ok_or(FsError::NotFound)
+    }
+
+    /// `path` as it is always written: without a trailing `/`. It must be
+    /// under a mount, and name a file below the mount unless `directory`.
+    pub fn canonical(&self, path: &str, directory: bool) -> Result<String, FsError> {
+        let (point, rel) = if directory {
+            self.resolve(path)?
+        } else {
+            self.file(path)?
+        };
+        Ok(if rel.is_empty() {
+            format!("/{}", point.name)
+        } else {
+            format!("/{}/{rel}", point.name)
+        })
+    }
+
+    /// What `path` names: a file, a directory (a mount, a path some file is
+    /// under, or one made), or nothing.
+    pub async fn node(&self, path: &str) -> Result<Option<Node>, FsError> {
+        let (point, rel) = self.resolve(path)?;
+        if rel.is_empty() {
+            return Ok(Some(Node::Directory));
+        }
+        if let Some(meta) = point.mount.stat(rel).await? {
+            return Ok(Some(Node::File(entry(point.name, meta))));
+        }
+        let prefix = prefix_of(rel);
+        let made = point.mount.dirs(rel, MAX_LIST).await?;
+        let directory = made
+            .iter()
+            .any(|dir| dir == rel || dir.starts_with(&prefix))
+            || !point.mount.list(&prefix, 1).await?.is_empty();
+        Ok(directory.then_some(Node::Directory))
+    }
+
+    /// Make directory `path` exist: nothing when it does;
+    /// [`FsError::IsFile`] when a file is there.
+    pub async fn make_dir(&self, path: &str) -> Result<(), FsError> {
+        if self.node(path).await? == Some(Node::Directory) {
+            return Ok(());
+        }
+        let (point, rel) = self.writable(path)?;
+        if point.mount.stat(rel).await?.is_some() {
+            return Err(FsError::IsFile);
+        }
+        point.mount.make_dir(rel).await
+    }
+
+    /// What directory `path` holds directly, by path; at most
+    /// [`MAX_LIST`] files and as many made directories are looked at.
+    pub async fn children(&self, path: &str) -> Result<Vec<Child>, FsError> {
+        let (point, rel) = self.resolve(path)?;
+        let prefix = prefix_of(rel);
+        let files = point.mount.list(&prefix, MAX_LIST).await?;
+        let made = point.mount.dirs(&prefix, MAX_LIST).await?;
+        let mut children = std::collections::BTreeMap::new();
+        let under = files
+            .iter()
+            .map(|meta| (meta.rel.as_str(), false))
+            .chain(made.iter().map(|dir| (dir.as_str(), true)));
+        for (child, directory) in under {
+            let Some(rest) = child.strip_prefix(&prefix) else {
+                continue;
+            };
+            let (name, directory) = match rest.split_once('/') {
+                Some((name, _)) => (name, true),
+                None => (rest, directory),
+            };
+            if !name.is_empty() {
+                children.insert(format!("/{}/{prefix}{name}", point.name), directory);
+            }
+        }
+        Ok(children
+            .into_iter()
+            .map(|(path, directory)| Child { path, directory })
+            .collect())
     }
 
     /// Store `body` as `path`, replacing a file already there.
@@ -218,6 +327,15 @@ fn entry(name: &str, meta: FileMeta) -> Entry {
     }
 }
 
+/// The key prefix of what is under `rel`: empty for a mount, else `rel/`.
+fn prefix_of(rel: &str) -> String {
+    if rel.is_empty() {
+        String::new()
+    } else {
+        format!("{rel}/")
+    }
+}
+
 /// Whether `byte` may appear in a path segment.
 const fn is_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
@@ -276,7 +394,7 @@ pub fn safe_name(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -286,6 +404,7 @@ mod tests {
     #[derive(Default)]
     struct Memory {
         files: Mutex<BTreeMap<String, Bytes>>,
+        dirs: Mutex<BTreeSet<String>>,
         writes: AtomicUsize,
     }
 
@@ -337,6 +456,27 @@ mod tests {
 
         fn remove<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool> {
             Box::pin(async move { Ok(self.files().remove(rel).is_some()) })
+        }
+
+        fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()> {
+            Box::pin(async move {
+                self.dirs.lock().unwrap().insert(rel.to_owned());
+                Ok(())
+            })
+        }
+
+        fn dirs<'a>(&'a self, prefix: &'a str, limit: u32) -> FsFuture<'a, Vec<String>> {
+            Box::pin(async move {
+                Ok(self
+                    .dirs
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .filter(|rel| rel.starts_with(prefix))
+                    .take(limit as usize)
+                    .cloned()
+                    .collect())
+            })
         }
     }
 
@@ -475,6 +615,14 @@ mod tests {
         fn remove<'a>(&'a self, _: &'a str) -> FsFuture<'a, bool> {
             Box::pin(async move { Ok(false) })
         }
+
+        fn make_dir<'a>(&'a self, _: &'a str) -> FsFuture<'a, ()> {
+            unreachable!("nothing is made")
+        }
+
+        fn dirs<'a>(&'a self, _: &'a str, _: u32) -> FsFuture<'a, Vec<String>> {
+            Box::pin(async move { Ok(Vec::new()) })
+        }
     }
 
     #[tokio::test]
@@ -495,6 +643,57 @@ mod tests {
         assert!(matches!(
             vfs.copy("/big/film.m2ts", "/a/film.m2ts").await,
             Err(FsError::TooLarge)
+        ));
+        assert!(matches!(
+            vfs.read_within("/a/x", 0).await,
+            Err(FsError::NotFound)
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_directory_is_made_or_has_files_under_it() {
+        let vfs = Vfs::new(vec![point("a", Access::ReadWrite, Arc::default())]);
+        vfs.write("/a/disc/BDMV/index.bdmv", Bytes::from_static(b"1"))
+            .await
+            .unwrap();
+        vfs.write("/a/disc/x.txt", Bytes::from_static(b"12"))
+            .await
+            .unwrap();
+        vfs.make_dir("/a/out").await.unwrap();
+        vfs.make_dir("/a/out").await.unwrap();
+        vfs.make_dir("/a/disc/empty").await.unwrap();
+        assert!(matches!(
+            vfs.make_dir("/a/disc/x.txt").await,
+            Err(FsError::IsFile)
+        ));
+        assert_eq!(vfs.node("/a/out").await.unwrap(), Some(Node::Directory));
+        assert_eq!(vfs.node("/a/disc").await.unwrap(), Some(Node::Directory));
+        assert_eq!(vfs.node("/a").await.unwrap(), Some(Node::Directory));
+        assert_eq!(vfs.node("/a/di").await.unwrap(), None);
+        assert!(matches!(
+            vfs.node("/a/disc/x.txt").await.unwrap(),
+            Some(Node::File(Entry { size_bytes: 2, .. }))
+        ));
+        let children: Vec<(String, bool)> = vfs
+            .children("/a/disc")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|child| (child.path, child.directory))
+            .collect();
+        assert_eq!(
+            children,
+            [
+                ("/a/disc/BDMV".to_owned(), true),
+                ("/a/disc/empty".to_owned(), true),
+                ("/a/disc/x.txt".to_owned(), false),
+            ]
+        );
+        // Made directories are no files.
+        assert_eq!(vfs.list("/a").await.unwrap().len(), 2);
+        assert!(matches!(
+            vfs.read_within("/a/disc/x.txt", 1).await,
+            Err(FsError::OverMemory)
         ));
     }
 

@@ -14,7 +14,9 @@ use crate::services::hub::{AgentHub, Dispatch, Holds, unexpected};
 use crate::utils::stored_path::stored_path;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
-use service_storage::services::grant::{GrantAccess, GrantService, RedeemGrant, ReportWorkEnded};
+use service_storage::services::grant::{
+    Grant, GrantAccess, GrantService, RedeemGrant, ReportWorkEnded,
+};
 use service_storage::services::transfer::{
     ConfirmUpload, Location, ReleaseUpload, RenewUploads, ReserveUpload, TransferService,
 };
@@ -187,8 +189,9 @@ fn indexes_allowed(indexes: &[u32]) -> bool {
 }
 
 /// Copy the downloaded files `indexes` of torrent `info_hash` into the
-/// directory the write grant `grant` names, keeping the torrent's folders.
-/// Returns at once; the end is told to the grant's issuer.
+/// directory `grant` names (a token, or a DirectoryVFD an agent's script
+/// handed), keeping the torrent's folders. Returns at once; the end is told
+/// to the grant's issuer.
 ///
 /// `NotFound` for a torrent qBittorrent does not have, `InvalidInput` for
 /// an unknown index or a name that cannot be stored, [`Error::Incomplete`]
@@ -198,7 +201,7 @@ pub struct CopyFiles {
     pub guard: BaseGuard,
     pub info_hash: InfoHash,
     pub indexes: Vec<u32>,
-    pub grant: String,
+    pub grant: Grant,
 }
 
 /// A file a copy stores.
@@ -276,7 +279,7 @@ impl Processor<CopyFiles> for CopyService {
         let redeemed = self
             .grants
             .process(RedeemGrant {
-                token: input.grant,
+                grant: input.grant,
                 access: GrantAccess::Write,
             })
             .await?;

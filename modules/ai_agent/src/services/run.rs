@@ -22,7 +22,7 @@ use crate::utils::cost::{Prices, Tokens, cost_nano_usd, within_budget};
 use crate::utils::period::hour_start_unix;
 use crate::utils::preamble::{Preamble, Slot};
 use ai_toolset::Toolsets;
-use automation_script::{HostObject, api_index};
+use automation_script::{FileSystem, Globals, HostObject, api_index};
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
@@ -88,6 +88,8 @@ pub struct StartRun {
     pub gate: Option<Arc<dyn OpGate>>,
     /// The application's own script globals, after the toolsets.
     pub hosts: Vec<Arc<dyn HostObject>>,
+    /// The files the run's scripts reach as VFDs, and hand to tools.
+    pub files: Option<Arc<dyn FileSystem>>,
 }
 
 /// Why a run ended without an answer.
@@ -477,21 +479,26 @@ impl Processor<StartRun> for AgentService {
                 base::Error::Io(anyhow::anyhow!("the toolsets' permission gate: {error}"))
             })?;
         hosts.extend(input.hosts);
+        let globals = Globals {
+            hosts,
+            files: input.files,
+        };
 
         let mut preamble = Preamble::default();
         preamble.set(Slot::Site, metering.config.system_prompt.as_str());
         preamble.set(Slot::Application, input.instructions);
-        if !hosts.is_empty() {
+        if !globals.is_empty() {
             preamble.set(
                 Slot::Scripting,
                 format!(
-                    "Use the `run_script` tool to call these objects. A method takes one \
-                     object (`args`) or nothing, is synchronous, and throws on failure. Pass \
-                     each value you need to read to `print(name, value)`. Only the names are \
-                     listed here: evaluate `describe(\"<object>\")` or \
-                     `describe(\"<object>.<method>\")` to read what a method does and the \
+                    "Use the `run_script` tool to call these objects and classes. An \
+                     object's method takes one object (`args`) or nothing, is synchronous, and \
+                     throws on failure; a field whose schema has `x-vfd` takes a FileVFD or a \
+                     DirectoryVFD. Pass each value you need to read to `print(name, value)`. \
+                     Only the names are listed here: evaluate `describe(\"<name>\")` or \
+                     `describe(\"<name>.<method>\")` to read what a method does and the \
                      schema of its `args` before you rely on either.\n\n{}",
-                    api_index(&hosts)
+                    api_index(&globals)
                 ),
             );
         }
@@ -508,8 +515,8 @@ impl Processor<StartRun> for AgentService {
         {
             builder = builder.reasoning(reasoning);
         }
-        if !hosts.is_empty() {
-            builder = builder.tool(RunScript::new(hosts));
+        if !globals.is_empty() {
+            builder = builder.tool(RunScript::new(globals));
         }
         let history_len = input.history.len();
         let stream = builder

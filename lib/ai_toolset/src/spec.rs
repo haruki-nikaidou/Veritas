@@ -1,5 +1,6 @@
 //! What a model is told about an operation.
 
+use crate::vfd::has_vfd;
 use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
 use serde_json::{Map, Value};
@@ -63,6 +64,15 @@ impl OpSpec {
         self.output = Some(schema::<T>(SchemaSettings::draft2020_12().for_serialize()));
         self
     }
+
+    /// Whether its argument holds a file a script hands it, a
+    /// [`ReadVfd`](crate::ReadVfd) or [`WriteVfd`](crate::WriteVfd): only
+    /// a transport with a script runtime can run it.
+    pub fn takes_files(&self) -> bool {
+        self.input
+            .as_deref()
+            .is_some_and(|input| input.values().any(has_vfd))
+    }
 }
 
 /// The schema of `T` without what a model does not need at its root: the
@@ -108,6 +118,22 @@ mod tests {
                 .iter()
                 .all(|noise| !input.contains_key(*noise))
         );
+    }
+
+    #[test]
+    fn an_operation_takes_files_when_a_field_is_a_vfd() {
+        #[derive(Deserialize, JsonSchema)]
+        struct Copy {
+            #[allow(dead_code)]
+            files: Vec<u32>,
+            /// Where to.
+            #[allow(dead_code)]
+            into: Option<crate::WriteVfd<String>>,
+        }
+        let plain = OpSpec::new("add", "Add.", Effect::Create).input::<Args>();
+        let copy = OpSpec::new("copy", "Copy.", Effect::Create).input::<Copy>();
+        assert!(!plain.takes_files());
+        assert!(copy.takes_files());
     }
 
     #[test]

@@ -22,7 +22,7 @@ use rebac::{AuthMethod, Caller, Organization, Subject};
 use service_storage::entities::db::quota::UpsertMemberQuota;
 use service_storage::scope::Scope;
 use service_storage::services::bucket::Bucket;
-use service_storage::services::grant::{GrantAccess, GrantService, IssueGrant};
+use service_storage::services::grant::{Grant, GrantAccess, GrantService, IssueGrant};
 use service_storage::services::quota::QuotaService;
 use service_storage::services::storage::{PutObject, Storage};
 use service_storage::services::transfer::TransferService;
@@ -226,7 +226,7 @@ impl Env {
 
     /// Store `body` as `name` in `member`'s media storage and grant reading
     /// it.
-    pub async fn granted(&self, member: MemberId, name: &str, body: &'static [u8]) -> String {
+    pub async fn granted(&self, member: MemberId, name: &str, body: &'static [u8]) -> Grant {
         self.media
             .process(PutObject {
                 member,
@@ -235,7 +235,8 @@ impl Env {
             })
             .await
             .unwrap();
-        self.grants
+        let token = self
+            .grants
             .process(IssueGrant::<Media>::file(
                 member,
                 &key(name),
@@ -243,7 +244,8 @@ impl Env {
                 "test:label".into(),
             ))
             .await
-            .unwrap()
+            .unwrap();
+        Grant::Token(token)
     }
 
     /// A new title holding episode 1.

@@ -155,8 +155,8 @@ impl Torrents {
                 .output::<TorrentFiles>(),
                 OpSpec::new(
                     COPY,
-                    "Copy downloaded files of a torrent into the directory a write grant from \
-                     files.grant names, keeping the torrent's folders. Returns at once with where \
+                    "Copy downloaded files of a torrent into the DirectoryVFD `into`, keeping \
+                     the torrent's folders. Returns at once with where \
                      each file will be stored; you are told when the copy ends. The torrent is \
                      not changed.",
                     Effect::Create,
@@ -209,7 +209,7 @@ impl Torrents {
                 guard,
                 info_hash,
                 indexes: args.files,
-                grant: args.grant,
+                grant: args.into.0,
             })
             .await
             .map_err(tool_error)?;

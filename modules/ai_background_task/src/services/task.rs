@@ -15,7 +15,7 @@ use base::entities::redis::RedisDb;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use service_storage::services::grant::{
-    GrantAccess, GrantService, RedeemGrant, Redeemed, ReportWorkEnded,
+    Grant, GrantAccess, GrantService, RedeemGrant, Redeemed, ReportWorkEnded,
 };
 use service_storage::services::transfer::{
     LocateObjects, Location, ReleaseUpload, TransferService,
@@ -101,14 +101,14 @@ impl TaskService {
         }
     }
 
-    /// Redeem `token` for `access`, as `member`'s own.
+    /// Redeem `grant` for `access`, as `member`'s own.
     async fn redeem(
         &self,
         member: MemberId,
-        token: String,
+        grant: Grant,
         access: GrantAccess,
     ) -> Result<Redeemed, Error> {
-        let redeemed = self.grants.process(RedeemGrant { token, access }).await?;
+        let redeemed = self.grants.process(RedeemGrant { grant, access }).await?;
         if redeemed.location.member != member {
             return Err(base::Error::PermissionsDenied.into());
         }
@@ -147,8 +147,9 @@ fn input_names_allowed<'a>(names: impl ExactSizeIterator<Item = &'a str>) -> boo
     true
 }
 
-/// Queue `job` for `member`: `inputs` are `(name, read grant)`, `output` a
-/// write grant on an empty directory. [`Error::Job`] for a job that fails
+/// Queue `job` for `member`: `inputs` are `(name, grant to read)`, `output`
+/// a grant to write an empty directory; a grant is a token or a file an
+/// agent's script handed. [`Error::Job`] for a job that fails
 /// its [check](Job::check) or reads an input that is not in `inputs`,
 /// `InvalidInput` for inputs over the limits, a grant that is invalid
 /// ([`GrantInvalid`](service_storage::error::Error::GrantInvalid)) or not
@@ -157,8 +158,8 @@ fn input_names_allowed<'a>(names: impl ExactSizeIterator<Item = &'a str>) -> boo
 pub struct QueueTask {
     pub member: MemberId,
     pub job: Job,
-    pub inputs: Vec<(String, String)>,
-    pub output: String,
+    pub inputs: Vec<(String, Grant)>,
+    pub output: Grant,
 }
 
 impl Processor<QueueTask> for TaskService {
@@ -182,9 +183,9 @@ impl Processor<QueueTask> for TaskService {
             return Err(Invalid("the job reads an input that is not in inputs").into());
         }
         let mut redeemed = Vec::with_capacity(inputs.len());
-        for (name, token) in inputs {
+        for (name, grant) in inputs {
             let location = self
-                .redeem(member, token, GrantAccess::Read)
+                .redeem(member, grant, GrantAccess::Read)
                 .await?
                 .location;
             redeemed.push(TaskInput {

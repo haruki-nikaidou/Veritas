@@ -2,13 +2,17 @@
 //! public pages when the conversation has internet access.
 
 use super::{args, entry, method, no_such_method, thrown};
+use crate::entities::db::session::SessionId;
+use crate::services::files::path_of;
 use crate::services::web::WebService;
 use agent_fs::Vfs;
 use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
 use bytes::Bytes;
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use service_storage::services::grant::AgentFile;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -33,11 +37,32 @@ struct FetchArgs {
     headers: BTreeMap<String, String>,
     /// The request body, at most 1 MiB.
     body: Option<String>,
-    /// Store the response body as this file instead of answering it.
-    save_to: Option<String>,
+    /// Store the response body as this FileVFD instead of answering it.
+    save_to: Option<SavedFile>,
     /// Answer HTML as it is instead of as Markdown.
     #[serde(default)]
     raw: bool,
+}
+
+/// A FileVFD of this conversation's files, as the script hands it.
+#[derive(Deserialize)]
+struct SavedFile {
+    #[serde(rename = "$vfd")]
+    file: AgentFile,
+}
+
+impl JsonSchema for SavedFile {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "FileVFD".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({ "description": "A FileVFD under /session or /home." })
+    }
 }
 
 /// `text` cut to its first `chars` characters, and whether it was cut.
@@ -66,6 +91,7 @@ fn markdown(html: String) -> String {
 pub struct WebHost {
     web: WebService,
     vfs: Vfs,
+    session: SessionId,
     /// Whether a search backend is configured.
     search: bool,
     /// Whether the conversation has internet access.
@@ -73,10 +99,17 @@ pub struct WebHost {
 }
 
 impl WebHost {
-    pub const fn new(web: WebService, vfs: Vfs, search: bool, internet: bool) -> Self {
+    pub const fn new(
+        web: WebService,
+        vfs: Vfs,
+        session: SessionId,
+        search: bool,
+        internet: bool,
+    ) -> Self {
         Self {
             web,
             vfs,
+            session,
             search,
             internet,
         }
@@ -114,7 +147,9 @@ impl WebHost {
             )
             .await
             .map_err(HostError::new)?;
-        if let Some(path) = request.save_to {
+        if let Some(SavedFile { file }) = request.save_to {
+            let path = path_of(self.session, &file)
+                .ok_or_else(|| HostError::new("save_to is a FileVFD of this conversation"))?;
             let size_bytes = fetched.body.len();
             let saved = self.vfs.write(&path, fetched.body).await.map_err(thrown)?;
             return Ok(json!({
@@ -165,8 +200,8 @@ impl HostObject for WebHost {
             methods.push(method::<FetchArgs>(
                 "fetch",
                 "Fetch a public URL: `{status, content_type, text, truncated}`, HTML as \
-                 Markdown, at most 100 000 characters. With `save_to`, stores the body as that \
-                 file instead: `{status, content_type, saved, size_bytes}`.",
+                 Markdown, at most 100 000 characters. With `save_to`, a FileVFD, stores the \
+                 body as that file instead: `{status, content_type, saved, size_bytes}`.",
             ));
         }
         methods

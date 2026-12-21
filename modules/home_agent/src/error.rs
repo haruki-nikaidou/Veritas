@@ -58,9 +58,11 @@ impl From<Error> for tonic::Status {
 fn fs_status(error: FsError) -> tonic::Status {
     match error {
         FsError::NotFound => tonic::Status::not_found("no such file"),
-        FsError::NoSuchMount | FsError::InvalidPath(_) | FsError::TooLarge => {
-            tonic::Status::invalid_argument(error.to_string())
-        }
+        FsError::NoSuchMount
+        | FsError::InvalidPath(_)
+        | FsError::TooLarge
+        | FsError::OverMemory
+        | FsError::IsFile => tonic::Status::invalid_argument(error.to_string()),
         FsError::ReadOnly(_) => tonic::Status::permission_denied(error.to_string()),
         FsError::NoSpace => tonic::Status::resource_exhausted("storage limit reached"),
         FsError::Unavailable => tonic::Status::unavailable(error.to_string()),

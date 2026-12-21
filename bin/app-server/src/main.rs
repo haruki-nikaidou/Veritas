@@ -43,6 +43,10 @@ use std::process::ExitCode;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
+/// Counts what each agent script session holds, for its memory limit.
+#[global_allocator]
+static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let settings = Settings::parse();

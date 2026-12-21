@@ -25,7 +25,7 @@ use home_agent::entities::redis::turn::TurnChunk;
 use home_agent::error::Error;
 use home_agent::services::files::FilesService;
 use home_agent::services::memory::MemoryBank;
-use home_agent::services::mounts::{HomeFiles, SessionFiles, SkillFiles};
+use home_agent::services::mounts::{Directories, SkillFiles};
 use home_agent::services::notice::NoticeService;
 use home_agent::services::session::{CreateSession, SessionService};
 use home_agent::services::skills::SkillService;
@@ -43,6 +43,7 @@ use rig::completion::Usage;
 use rig::test_utils::{MockCompletionModel, MockStreamEvent};
 use serde_json::{Value, json};
 use service_storage::entities::db::quota::UpsertMemberQuota;
+use service_storage::scope::{HomeFiles, SessionFiles};
 use service_storage::services::bucket::Bucket;
 use service_storage::services::grant::GrantService;
 use service_storage::services::quota::QuotaService;
@@ -60,7 +61,7 @@ use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::proof::{CheckOrder, prove};
 
 /// A toolset counting its `remove`s; `wait` signals `waiting`, then takes
-/// three seconds.
+/// three seconds; `echo` answers its argument.
 pub struct Fake {
     pub removes: Arc<AtomicUsize>,
     pub waiting: Arc<Notify>,
@@ -81,10 +82,10 @@ impl Toolset for Fake {
     }
 
     fn permitted<'a>(&'a self, _: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
-        Box::pin(async { Ok(vec!["ping", "remove", "wait"]) })
+        Box::pin(async { Ok(vec!["ping", "remove", "wait", "echo"]) })
     }
 
-    fn call<'a>(&'a self, _: &'a Caller, op: &'a str, _: Value) -> ToolFuture<'a, Value> {
+    fn call<'a>(&'a self, _: &'a Caller, op: &'a str, args: Value) -> ToolFuture<'a, Value> {
         Box::pin(async move {
             match op {
                 "remove" => {
@@ -96,6 +97,7 @@ impl Toolset for Fake {
                     tokio::time::sleep(Duration::from_secs(3)).await;
                     Ok(json!("waited"))
                 }
+                "echo" => Ok(args),
                 _ => Ok(json!("pong")),
             }
         })
@@ -115,6 +117,7 @@ pub struct Env {
     pub files: FilesService,
     pub skills: SkillService,
     pub session_files: Storage<SessionFiles>,
+    pub directories: Storage<Directories>,
     pub grants: GrantService,
     pub tasks: TaskService,
     pub notices: NoticeService,
@@ -193,6 +196,7 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
             OpSpec::new("ping", "Ping.", Effect::Read),
             OpSpec::new("remove", "Remove for good.", Effect::Destroy),
             OpSpec::new("wait", "Take a while.", Effect::Read),
+            OpSpec::new("echo", "Echo.", Effect::Read),
         ],
     })]);
     let agents = AgentService::new(
@@ -211,6 +215,7 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
     let bucket = Bucket::fixed(Arc::new(InMemory::new()));
     let session_files: Storage<SessionFiles> =
         Storage::new(pg(&pool), bucket.clone(), quota.clone());
+    let directories: Storage<Directories> = Storage::new(pg(&pool), bucket.clone(), quota.clone());
     let grants = GrantService::new(redis.clone(), publisher.clone());
     let transfers = TransferService::new(pg(&pool), bucket.clone(), quota.clone());
     let files = FilesService::new(
@@ -219,6 +224,7 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
         session_files.clone(),
         Storage::<HomeFiles>::new(pg(&pool), bucket.clone(), quota.clone()),
         Storage::<SkillFiles>::new(pg(&pool), bucket, quota),
+        directories.clone(),
         grants.clone(),
         transfers.clone(),
     );
@@ -298,6 +304,7 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
         files,
         skills,
         session_files,
+        directories,
         grants,
         tasks,
         notices,

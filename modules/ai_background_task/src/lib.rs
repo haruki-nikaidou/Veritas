@@ -18,8 +18,9 @@
 //! [`model`] is what both halves speak, the typed job above all, and has no
 //! feature.
 //!
-//! Inputs and the output directory come from `service_storage` grants,
-//! redeemed when a task is queued; the end of a task is reported through
+//! Inputs and the output directory come from `service_storage` grants (a
+//! token, or a file an agent's script handed), redeemed when a task is
+//! queued; the end of a task is reported through
 //! `service_storage`'s `WorkEnded`, so the module that queued it is told
 //! without this module knowing it.
 

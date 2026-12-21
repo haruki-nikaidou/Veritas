@@ -93,8 +93,8 @@ impl Stream {
                 .output::<Created>(),
                 OpSpec::new(
                     SUBMIT,
-                    "Submit one video file as an episode's video: a read grant from files.grant \
-                     naming the file. It must be Matroska or MP4 with one AV1 video stream and \
+                    "Submit one video file, the FileVFD `file`, as an episode's video. It must \
+                     be Matroska or MP4 with one AV1 video stream and \
                      FLAC, AAC or Opus audio. Returns at once; you are told when it is ready or \
                      why it was refused. Keep the file until then.",
                     Effect::Create,
@@ -206,7 +206,7 @@ impl Stream {
             .process(Submit {
                 guard,
                 episode,
-                grant: args.grant,
+                grant: args.file.0,
             })
             .await
             .map_err(tool_error)?;

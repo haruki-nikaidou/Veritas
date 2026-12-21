@@ -1,6 +1,6 @@
-//! The agent's file system, through the `files` object of a run and the
-//! web app's operations: what a session reaches, what deleting it leaves,
-//! and the skill index.
+//! The agent's file system, through the VFDs of a run and the web app's
+//! operations: what a session reaches, what deleting it leaves, what a
+//! tool is handed, and the skill index.
 
 mod common;
 
@@ -13,7 +13,7 @@ use home_agent::services::session::DeleteSession;
 use home_agent::utils::skill_file::SkillFile;
 use kanau::processor::Processor;
 use service_storage::entities::db::quota::UpsertMemberQuota;
-use service_storage::services::grant::{GrantAccess, GrantService, RedeemGrant};
+use service_storage::services::grant::{Grant, GrantAccess, GrantService, RedeemGrant};
 use service_storage::services::storage::{ListObjects, PutObject};
 use service_storage::utils::key::ObjectKey;
 use sqlx::PgPool;
@@ -26,10 +26,10 @@ async fn a_session_reaches_its_own_files_only(pool: PgPool) {
         vec![
             script(
                 "c1",
-                "files.write({ path: '/session/notes/a.txt', content: 'kept' }); \
-                 const read = files.read({ path: '/session/notes/a.txt' }).content; \
+                "new DirectoryVFD('/session/notes').write('a.txt', 'kept'); \
+                 const read = new FileVFD('/session/notes/a.txt', { create: false }).readText(); \
                  let outside; \
-                 try { files.read({ path: '/etc/passwd' }) } catch (e) { outside = e.message } \
+                 try { new FileVFD('/etc/passwd') } catch (e) { outside = e.message } \
                  ({ read, outside })",
             ),
             answer("Done."),
@@ -74,8 +74,18 @@ async fn a_session_reaches_its_own_files_only(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn deleting_a_session_deletes_its_files(pool: PgPool) {
-    let env = env(pool, vec![]).await;
+    let env = env(
+        pool,
+        vec![
+            script("c1", "new DirectoryVFD('/session/out'); 1"),
+            answer("Done."),
+        ],
+    )
+    .await;
     let session = env.session(env.root).await;
+    let turn = env.send(session.id, "Make a directory").await.unwrap();
+    env.chunks(session.id, turn).await;
+    env.settle(session.id).await;
     let guard = env.guard(env.root).await;
     let uploaded = env
         .files
@@ -88,6 +98,18 @@ async fn deleting_a_session_deletes_its_files(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(uploaded.path, "/session/uploads/_My_r_sum_.pdf");
+    let made = || async {
+        env.directories
+            .process(ListObjects {
+                member: env.root,
+                prefix: format!("home_agent_session/{}/", session.id.0),
+                after: None,
+                limit: 10,
+            })
+            .await
+            .unwrap()
+    };
+    assert_eq!(made().await.len(), 1);
 
     let guard = env.guard(env.root).await;
     env.sessions
@@ -108,6 +130,7 @@ async fn deleting_a_session_deletes_its_files(pool: PgPool) {
         .await
         .unwrap();
     assert!(left.is_empty());
+    assert!(made().await.is_empty());
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -117,8 +140,8 @@ async fn the_skill_index_follows_writes(pool: PgPool) {
         vec![
             script(
                 "c1",
-                "files.write({ path: '/skills/weekly-report/SKILL.md', content: \
-                 '---\\nname: weekly-report\\ndescription: Rewritten by a script.\\n---\\nBody' })",
+                "new FileVFD('/skills/weekly-report/SKILL.md').write( \
+                 '---\\nname: weekly-report\\ndescription: Rewritten by a script.\\n---\\nBody')",
             ),
             answer("Done."),
         ],
@@ -154,13 +177,12 @@ async fn a_large_file_is_copied_and_granted_but_not_read(pool: PgPool) {
         vec![
             script(
                 "c1",
-                "let read; \
-                 try { files.read({ path: '/session/big/film.m2ts' }) } catch (e) { read = e.message } \
-                 const copied = files.copy({ from: '/session/big/film.m2ts', to: '/home/film.m2ts' }); \
-                 const file = files.grant({ path: '/session/big/film.m2ts', access: 'read' }); \
-                 const dir = files.grant({ path: '/session/big', access: 'read' }); \
-                 ({ read, copied: copied.size_bytes, file: file.grant, dir: dir.grant, \
-                    expires: file.expires_in_seconds })",
+                "const film = new FileVFD('/session/big/film.m2ts', { create: false }); \
+                 let read; \
+                 try { film.read() } catch (e) { read = e.message } \
+                 const copied = film.copyTo(new DirectoryVFD('/home')); \
+                 ({ read, copied: copied.stat().size_bytes, path: copied.path, \
+                    file: film.grantRead(), dir: new DirectoryVFD('/session/big').grantRead() })",
             ),
             answer("Done."),
         ],
@@ -191,12 +213,12 @@ async fn a_large_file_is_copied_and_granted_but_not_read(pool: PgPool) {
         serde_json::from_str::<serde_json::Value>(&results(&chunks)[0]).unwrap()["result"].clone();
     assert_eq!(output["read"], "the file is larger than 8 MiB");
     assert_eq!(output["copied"], size);
-    assert_eq!(output["expires"], 900);
+    assert_eq!(output["path"], "/home/film.m2ts");
 
     let grants = GrantService::new(env.redis.clone(), common::publisher().await);
     let file = grants
         .process(RedeemGrant {
-            token: output["file"].as_str().unwrap().to_owned(),
+            grant: Grant::Token(output["file"].as_str().unwrap().to_owned()),
             access: GrantAccess::Read,
         })
         .await
@@ -213,7 +235,7 @@ async fn a_large_file_is_copied_and_granted_but_not_read(pool: PgPool) {
     );
     let dir = grants
         .process(RedeemGrant {
-            token: output["dir"].as_str().unwrap().to_owned(),
+            grant: Grant::Token(output["dir"].as_str().unwrap().to_owned()),
             access: GrantAccess::Read,
         })
         .await
@@ -223,50 +245,84 @@ async fn a_large_file_is_copied_and_granted_but_not_read(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_write_grant_names_a_directory(pool: PgPool) {
+async fn a_tool_is_handed_a_vfd_as_a_grant_of_its_call(pool: PgPool) {
     let env = env(
         pool,
         vec![
             script(
                 "c1",
-                "const refused = []; \
-                 for (const path of ['/session', '/session/a.txt', '/skills/x']) { \
-                   if (path === '/session/a.txt') files.write({ path, content: 'x' }); \
-                   try { files.grant({ path, access: 'write' }) } catch (e) { refused.push(e.message) } \
+                "const out = new DirectoryVFD('/session/out'); \
+                 const note = new DirectoryVFD('/home').write('note.txt', 'x'); \
+                 const refused = []; \
+                 for (const f of [() => fake.echo({ into: new DirectoryVFD('/skills/x') }), \
+                                  () => fake.echo({ into: { '$vfd': {} } }), \
+                                  () => new DirectoryVFD('/session').grantWrite(), \
+                                  () => new FileVFD('/skills/x/SKILL.md').grantRead()]) { \
+                   try { f() } catch (e) { refused.push(e.message) } \
                  } \
-                 ({ refused, grant: files.grant({ path: '/session/out', access: 'write' }).grant })",
+                 ({ refused, canSend: [out.canSend, new DirectoryVFD('/skills').canSend], \
+                    handed: fake.echo({ into: out, file: note }), grant: out.grantWrite() })",
             ),
             answer("Done."),
         ],
     )
     .await;
     let session = env.session(env.root).await;
-    let turn = env.send(session.id, "Grant").await.unwrap();
+    let turn = env.send(session.id, "Hand a directory").await.unwrap();
     let chunks = env.chunks(session.id, turn).await;
     let output: serde_json::Value =
         serde_json::from_str::<serde_json::Value>(&results(&chunks)[0]).unwrap()["result"].clone();
     assert_eq!(
         output["refused"],
         serde_json::json!([
+            "invalid path: files under /skills cannot be sent",
+            "`$vfd` is reserved for VFDs",
             "invalid path: name a directory to write into",
-            "invalid path: that path is a file",
             "invalid path: only /session and /home can be granted",
         ])
     );
+    assert_eq!(output["canSend"], serde_json::json!([true, false]));
+
+    let label = format!("home_agent:{}:{}", session.id.0, turn.0);
     let grants = GrantService::new(env.redis.clone(), common::publisher().await);
-    let token = output["grant"].as_str().unwrap().to_owned();
-    let redeemed = grants
+    let handed =
+        |field: &str| -> Grant { serde_json::from_value(output["handed"][field].clone()).unwrap() };
+    let into = grants
         .process(RedeemGrant {
-            token: token.clone(),
+            grant: handed("into"),
             access: GrantAccess::Write,
         })
         .await
         .unwrap();
-    assert!(redeemed.location.directory);
+    assert!(into.location.directory);
+    assert_eq!(into.location.member, env.root);
+    assert_eq!(into.location.scope, "home_agent_session");
+    assert_eq!(into.location.base, format!("{}/out/", session.id.0));
+    assert_eq!(into.label, label);
+    let file = grants
+        .process(RedeemGrant {
+            grant: handed("file"),
+            access: GrantAccess::Read,
+        })
+        .await
+        .unwrap();
+    assert!(!file.location.directory);
+    assert_eq!(file.location.scope, "home_agent_home");
+    assert_eq!(file.location.base, "note.txt");
+
+    let token = output["grant"].as_str().unwrap().to_owned();
+    let redeemed = grants
+        .process(RedeemGrant {
+            grant: Grant::Token(token.clone()),
+            access: GrantAccess::Write,
+        })
+        .await
+        .unwrap();
     assert_eq!(redeemed.location.base, format!("{}/out/", session.id.0));
+    assert_eq!(redeemed.label, label);
     let read = grants
         .process(RedeemGrant {
-            token,
+            grant: Grant::Token(token),
             access: GrantAccess::Read,
         })
         .await;

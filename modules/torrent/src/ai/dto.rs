@@ -1,7 +1,9 @@
 //! The arguments and results of the operations.
 
+use ai_toolset::WriteVfd;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use service_storage::services::grant::Grant;
 use std::collections::BTreeMap;
 
 /// The torrents.
@@ -109,8 +111,8 @@ pub struct CopyArgs {
     pub info_hash: String,
     /// Indexes from `files`, at most 2000.
     pub files: Vec<u32>,
-    /// A write grant from `files.grant` naming a directory.
-    pub grant: String,
+    /// The DirectoryVFD to copy into.
+    pub into: WriteVfd<Grant>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -122,7 +124,7 @@ pub struct CopyStartedDto {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct CopiedFileDto {
     pub index: u32,
-    /// Where it is stored, relative to the granted directory.
+    /// Where it is stored, relative to the directory `into`.
     pub path: String,
 }
 

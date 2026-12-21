@@ -8,6 +8,22 @@ pub trait Scope: Send + Sync + 'static {
     const NAME: &'static str;
 }
 
+/// The files of one home-agent conversation: `<session id>/…`. Kept here,
+/// not in `home_agent`, because a module an agent hands such a file to
+/// grants itself access to it ([`Grant::File`](crate::services::grant::Grant)).
+pub struct SessionFiles;
+
+impl Scope for SessionFiles {
+    const NAME: &'static str = "home_agent_session";
+}
+
+/// The home agent's lasting files for a member.
+pub struct HomeFiles;
+
+impl Scope for HomeFiles {
+    const NAME: &'static str = "home_agent_home";
+}
+
 /// Whether `name` is a scope name (the table's `object_scope_format`).
 pub const fn is_scope_name(name: &str) -> bool {
     let bytes = name.as_bytes();

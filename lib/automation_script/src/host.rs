@@ -1,5 +1,7 @@
-//! What a script can call: host objects and their methods.
+//! What a script can call: host objects and their methods, and the VFD
+//! classes over a file system.
 
+use crate::files::{CLASSES, ClassSpec, FileSystem};
 use std::{fmt::Write as _, future::Future, pin::Pin, sync::Arc};
 
 /// One method of a [`HostObject`].
@@ -46,6 +48,22 @@ pub trait HostObject: Send + Sync + 'static {
     fn call<'a>(&'a self, method: &'a str, args: Vec<serde_json::Value>) -> HostFuture<'a>;
 }
 
+/// What a session's scripts reach besides `console`, `describe` and
+/// `print`: the host objects, and with a file system the VFD classes
+/// `VirtualFileDescriptor`, `FileVFD` and `DirectoryVFD`.
+#[derive(Clone, Default)]
+pub struct Globals {
+    pub hosts: Vec<Arc<dyn HostObject>>,
+    pub files: Option<Arc<dyn FileSystem>>,
+}
+
+impl Globals {
+    /// Whether a script would reach nothing.
+    pub fn is_empty(&self) -> bool {
+        self.hosts.is_empty() && self.files.is_none()
+    }
+}
+
 /// The call a script writes for `method`, without its object: `add(args)`,
 /// or `list()` for a method that takes nothing.
 fn signature(method: &MethodSpec) -> String {
@@ -53,12 +71,13 @@ fn signature(method: &MethodSpec) -> String {
     format!("{}({args})", method.name)
 }
 
-/// One line per object of `hosts`, for a system prompt: what the object is
-/// and the calls it takes. What a method does and the schema of its argument
-/// are not in it: a script reads them with `describe`, when it needs them.
-pub fn api_index(hosts: &[Arc<dyn HostObject>]) -> String {
+/// One line per object and class of `globals`, for a system prompt: what
+/// it is and the calls it takes. What a method does and the schema of its
+/// argument are not in it: a script reads them with `describe`, when it
+/// needs them.
+pub fn api_index(globals: &Globals) -> String {
     let mut out = String::new();
-    for host in hosts {
+    for host in &globals.hosts {
         let methods = host
             .methods()
             .iter()
@@ -72,19 +91,68 @@ pub fn api_index(hosts: &[Arc<dyn HostObject>]) -> String {
             host.description()
         );
     }
+    if globals.files.is_some() {
+        for class in &CLASSES {
+            let _ = write!(out, "- class {}: {}", class.name, class.summary);
+            if !class.methods.is_empty() {
+                let calls = class
+                    .methods
+                    .iter()
+                    .map(|method| method.call)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let _ = write!(out, " Methods: {calls}");
+            }
+            out.push('\n');
+        }
+    }
     out
 }
 
-/// What a script's `describe(name)` answers: the object `name` with every
-/// method, or the one method `object.method`; `None` when nothing has the
-/// name. `args` is the JSON Schema of a method's argument, `null` when it
-/// takes none.
-pub(crate) fn describe(hosts: &[Arc<dyn HostObject>], name: &str) -> Option<serde_json::Value> {
+/// What `describe` answers for `class`, or its method `method`.
+fn describe_class(class: &ClassSpec, method: Option<&str>) -> Option<serde_json::Value> {
+    let reference = |method: &crate::files::ClassMethod| {
+        serde_json::json!({
+            "method": format!("{}.{}", class.name, method.name),
+            "call": method.call,
+            "description": method.description,
+        })
+    };
+    match method {
+        Some(name) => class
+            .methods
+            .iter()
+            .find(|method| method.name == name)
+            .map(reference),
+        None => Some(serde_json::json!({
+            "class": class.name,
+            "description": class.description,
+            "methods": class.methods.iter().map(reference).collect::<Vec<_>>(),
+        })),
+    }
+}
+
+/// What a script's `describe(name)` answers: the object or class `name`
+/// with every method, or the one method `object.method`; `None` when
+/// nothing has the name. `args` is the JSON Schema of a host method's
+/// argument, `null` when it takes none; a class method has `call`, how it
+/// is called, instead.
+pub(crate) fn describe(
+    hosts: &[Arc<dyn HostObject>],
+    files: bool,
+    name: &str,
+) -> Option<serde_json::Value> {
     let (object, method) = match name.split_once('.') {
         Some((object, method)) => (object, Some(method)),
         None => (name, None),
     };
-    let host = hosts.iter().find(|host| host.name() == object)?;
+    let Some(host) = hosts.iter().find(|host| host.name() == object) else {
+        return CLASSES
+            .iter()
+            .filter(|_| files)
+            .find(|class| class.name == object)
+            .and_then(|class| describe_class(class, method));
+    };
     let reference = |spec: &MethodSpec| {
         serde_json::json!({
             "method": format!("{object}.{}", spec.name),

@@ -59,6 +59,8 @@
 
 mod spec;
 mod toolset;
+mod vfd;
 
 pub use spec::{Effect, OpSpec, Schema};
 pub use toolset::{ToolError, ToolFuture, Toolset, Toolsets, decode, encode};
+pub use vfd::{ReadVfd, VFD_KEY, WriteVfd};

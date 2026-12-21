@@ -3,7 +3,7 @@
 
 use ai_toolset::{Effect, ToolError, Toolset, Toolsets};
 use automation_script::{
-    HostError, HostFuture, HostObject, Limits, MethodSpec, ScriptSession, SessionError,
+    Globals, HostError, HostFuture, HostObject, Limits, MethodSpec, ScriptSession, SessionError,
 };
 use rebac::Caller;
 use rig::tool::{Tool, ToolContext, ToolExecutionError};
@@ -130,17 +130,17 @@ pub struct RunScriptArgs {
     pub code: String,
 }
 
-/// Runs the agent's JavaScript against [`HostObject`]s. One script session
+/// Runs the agent's JavaScript against [`Globals`]. One script session
 /// lives as long as the tool, so each call is the next input of one REPL.
 pub struct RunScript {
-    hosts: Vec<Arc<dyn HostObject>>,
+    globals: Globals,
     session: Arc<Mutex<Option<ScriptSession>>>,
 }
 
 impl RunScript {
-    pub fn new(hosts: Vec<Arc<dyn HostObject>>) -> Self {
+    pub fn new(globals: Globals) -> Self {
         Self {
-            hosts,
+            globals,
             session: Arc::new(Mutex::new(None)),
         }
     }
@@ -153,11 +153,12 @@ impl Tool for RunScript {
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
-        "Run JavaScript against the objects the system prompt lists, as the next input of a \
-         REPL: what earlier calls in this run declared stays reachable, and declaring a name \
-         again replaces it. `print(name, value)` adds a value to the result and returns it; \
-         only the value of the last expression is echoed, so print every other value you need \
-         to read. `describe(name)` returns the reference of an object or of one of its methods."
+        "Run JavaScript against the objects and classes the system prompt lists, as the next \
+         input of a REPL: what earlier calls in this run declared stays reachable, and \
+         declaring a name again replaces it. `print(name, value)` adds a value to the result \
+         and returns it; only the value of the last expression is echoed, so print every other \
+         value you need to read. `describe(name)` returns the reference of an object or class, \
+         or of one of its methods."
             .to_owned()
     }
 
@@ -174,7 +175,7 @@ impl Tool for RunScript {
         let session = match slot.take() {
             Some(session) => session,
             None => ScriptSession::spawn(
-                self.hosts.clone(),
+                self.globals.clone(),
                 Limits::default(),
                 tokio::runtime::Handle::current(),
             )
