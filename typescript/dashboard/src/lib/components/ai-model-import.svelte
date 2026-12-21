@@ -1,18 +1,25 @@
 <script lang="ts">
-	import { IconAlertCircle } from '@tabler/icons-svelte';
+	import {
+		Button,
+		Checkbox,
+		ComposedModal,
+		DataTable,
+		InlineNotification,
+		ModalBody,
+		ModalFooter,
+		ModalHeader,
+		SkeletonText,
+		Stack,
+		Tag,
+		Text,
+		TextInput,
+		Toggle
+	} from 'carbon-components-svelte';
+	import type { DataTableHeader } from 'carbon-components-svelte/src/DataTable/DataTable.svelte';
+	import DocumentImport from 'carbon-icons-svelte/lib/DocumentImport.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { importModels, scanModels, type ModelCandidate } from '#lib/ai-models.remote.js';
 	import FormAlert from '#lib/components/form-alert.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { formatPrice } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -66,166 +73,217 @@
 		}
 	}
 
+	/** Whether the checkbox a change event came from is checked now. */
+	function checkedOf(event: Event): boolean {
+		return (event.target as HTMLInputElement).checked;
+	}
+
 	const id = $derived(`import-models-${providerId}`);
+
+	const headers: DataTableHeader<ModelCandidate & { id: string }>[] = $derived([
+		{ key: 'select', value: m.ai_model_import_select_all(), sort: false, width: '3rem' },
+		{ key: 'displayName', value: m.ai_model_display_name() },
+		{ key: 'input', value: m.ai_model_price_input(), sort: false, columnAlign: 'end' },
+		{ key: 'output', value: m.ai_model_price_output(), sort: false, columnAlign: 'end' }
+	]);
 </script>
 
-<Dialog.Root bind:open onOpenChange={(next) => next && reset()}>
-	<Dialog.Trigger>
-		{#snippet child({ props })}
-			<Button {...props} variant="outline" size="sm">{m.ai_model_import()}</Button>
-		{/snippet}
-	</Dialog.Trigger>
-	<Dialog.Content class="sm:max-w-3xl">
-		<form
-			{...importer.enhance(async ({ submit }) => {
-				tried = true;
-				if (await submit()) open = false;
-			})}
-			class="flex min-w-0 flex-col gap-6"
-		>
-			<Dialog.Header>
-				<Dialog.Title>{m.ai_model_import_title({ provider: vendor })}</Dialog.Title>
-				<Dialog.Description>{m.ai_model_import_description()}</Dialog.Description>
-			</Dialog.Header>
-			<FormAlert issues={tried ? importer.fields.allIssues() : undefined} />
-			{#each selected as model (model)}
-				<input type="hidden" name={importer.fields.models.as('checkbox', model).name} value={model} />
-			{/each}
-			<svelte:boundary>
-				{@const candidates = await scanModels(providerId)}
-				{@const shown = candidates.filter((candidate) => matches(candidate, search))}
-				{@const selectable = shown.filter((candidate) => !candidate.added)}
-				{@const checkedCount = selectable.filter((candidate) => selected.has(candidate.model)).length}
-				{@const example = candidates.find((candidate) => selected.has(candidate.model)) ?? candidates[0]}
-				<Field.FieldGroup>
-					<Field.Field>
-						<Field.FieldLabel for="{id}-prefix">{m.ai_model_import_prefix()}</Field.FieldLabel>
-						<Input
-							id="{id}-prefix"
-							name={importer.fields.display_name_prefix.as('text').name}
-							autocomplete="off"
-							spellcheck="false"
-							bind:value={prefix}
-						/>
-						<Field.FieldDescription>
-							{m.ai_model_import_prefix_hint()}
-							{#if example}
-								{m.ai_model_import_prefix_example({ name: `${prefix}${example.displayName}`.trim() })}
-							{/if}
-						</Field.FieldDescription>
-					</Field.Field>
-					<Field.Field orientation="horizontal">
-						<Switch id="{id}-enabled" name={importer.fields.enabled.as('checkbox').name} checked />
-						<Field.FieldContent>
-							<Field.FieldLabel for="{id}-enabled">{m.ai_model_import_enabled()}</Field.FieldLabel>
-							<Field.FieldDescription>{m.ai_model_import_enabled_hint()}</Field.FieldDescription>
-						</Field.FieldContent>
-					</Field.Field>
-					{#if candidates.length === 0}
-						<p class="text-sm text-muted-foreground">{m.ai_model_import_none()}</p>
-					{:else}
-						<Field.Field>
-							<Field.FieldLabel for="{id}-search">{m.ai_model_import_search()}</Field.FieldLabel>
-							<Input
-								id="{id}-search"
-								type="search"
+<Button
+	kind="tertiary"
+	size="small"
+	icon={DocumentImport}
+	onclick={() => {
+		reset();
+		open = true;
+	}}
+>
+	{m.ai_model_import()}
+</Button>
+<ComposedModal bind:open lazy size="lg">
+	<form
+		{...importer.enhance(async ({ submit }) => {
+			tried = true;
+			if (await submit()) open = false;
+		})}
+	>
+		<ModalHeader title={m.ai_model_import_title({ provider: vendor })} iconDescription={m.dialog_close()} />
+		<ModalBody hasForm>
+			<Stack gap={6}>
+				<p>{m.ai_model_import_description()}</p>
+				<FormAlert issues={tried ? importer.fields.allIssues() : undefined} />
+				{#each selected as model (model)}
+					<input type="hidden" name={importer.fields.models.as('checkbox', model).name} value={model} />
+				{/each}
+				<!-- Only while open: each opening asks the provider afresh. -->
+				{#if open}
+					<svelte:boundary>
+						{@const candidates = await scanModels(providerId)}
+						{@const shown = candidates.filter((candidate) => matches(candidate, search))}
+						{@const selectable = shown.filter((candidate) => !candidate.added)}
+						{@const checkedCount = selectable.filter((candidate) => selected.has(candidate.model)).length}
+						{@const example = candidates.find((candidate) => selected.has(candidate.model)) ?? candidates[0]}
+						<Stack gap={6}>
+							<TextInput
+								id="{id}-prefix"
+								name={importer.fields.display_name_prefix.as('text').name}
+								labelText={m.ai_model_import_prefix()}
+								helperText={example
+									? `${m.ai_model_import_prefix_hint()} ${m.ai_model_import_prefix_example({ name: `${prefix}${example.displayName}`.trim() })}`
+									: m.ai_model_import_prefix_hint()}
 								autocomplete="off"
 								spellcheck="false"
-								placeholder={m.ai_model_import_search_placeholder()}
-								bind:value={search}
-								onkeydown={(event) => {
-									if (event.key === 'Enter') event.preventDefault();
-								}}
+								bind:value={prefix}
 							/>
-						</Field.Field>
-						<div class="max-h-80 overflow-y-auto rounded-md border">
-							<Table.Root>
-								<Table.Header>
-									<Table.Row>
-										<Table.Head class="w-10">
-											<Checkbox
-												aria-label={m.ai_model_import_select_all()}
-												checked={selectable.length > 0 && checkedCount === selectable.length}
-												indeterminate={checkedCount > 0 && checkedCount < selectable.length}
-												disabled={selectable.length === 0}
-												onCheckedChange={(checked) => check(selectable, checked)}
-											/>
-										</Table.Head>
-										<Table.Head>{m.ai_model_display_name()}</Table.Head>
-										<Table.Head class="text-end">{m.ai_model_price_input()}</Table.Head>
-										<Table.Head class="text-end">{m.ai_model_price_output()}</Table.Head>
-									</Table.Row>
-								</Table.Header>
-								<Table.Body>
-									{#each shown as candidate (candidate.model)}
-										<Table.Row>
-											<Table.Cell>
-												<Checkbox
-													id="{id}-{candidate.model}"
-													aria-label={candidate.displayName}
-													checked={candidate.added || selected.has(candidate.model)}
-													disabled={candidate.added}
-													onCheckedChange={(checked) => check([candidate], checked)}
-												/>
-											</Table.Cell>
-											<Table.Cell>
-												<label for="{id}-{candidate.model}" class="flex flex-col gap-1">
-													<span class="flex flex-wrap items-center gap-2">
-														<span class="font-medium">{candidate.displayName}</span>
-														{#if candidate.added}
-															<Badge variant="secondary">{m.ai_model_import_added()}</Badge>
-														{/if}
-														{#if candidate.prices === null}
-															<Badge variant="outline">{m.ai_model_import_unpriced()}</Badge>
-														{/if}
-														{#if candidate.deprecated}
-															<Badge variant="destructive">{m.ai_model_import_deprecated()}</Badge>
-														{/if}
-													</span>
-													<code class="text-xs text-muted-foreground">{candidate.model}</code>
-												</label>
-											</Table.Cell>
-											<Table.Cell class="text-end tabular-nums">
-												{candidate.prices ? formatPrice(BigInt(candidate.prices.inputPrice)) : '—'}
-											</Table.Cell>
-											<Table.Cell class="text-end tabular-nums">
-												{candidate.prices ? formatPrice(BigInt(candidate.prices.outputPrice)) : '—'}
-											</Table.Cell>
-										</Table.Row>
-									{:else}
-										<Table.Row>
-											<Table.Cell colspan={4} class="text-muted-foreground">
-												{m.ai_model_import_no_match()}
-											</Table.Cell>
-										</Table.Row>
-									{/each}
-								</Table.Body>
-							</Table.Root>
-						</div>
-						<Field.FieldDescription>{m.ai_model_price_hint()}</Field.FieldDescription>
-					{/if}
-				</Field.FieldGroup>
+							<!-- No on/off text beside the switch: the label and hint say what it does. -->
+							<Toggle
+								id="{id}-enabled"
+								name={importer.fields.enabled.as('checkbox').name}
+								toggled
+								labelText={m.ai_model_import_enabled()}
+								helperText={m.ai_model_import_enabled_hint()}
+								labelA=""
+								labelB=""
+							/>
+							{#if candidates.length === 0}
+								<Text color="secondary">{m.ai_model_import_none()}</Text>
+							{:else}
+								<TextInput
+									id="{id}-search"
+									type="search"
+									labelText={m.ai_model_import_search()}
+									placeholder={m.ai_model_import_search_placeholder()}
+									autocomplete="off"
+									spellcheck="false"
+									bind:value={search}
+									onkeydown={(event: KeyboardEvent) => {
+										if (event.key === 'Enter') event.preventDefault();
+									}}
+								/>
+								<Stack gap={3}>
+									<div class="scroll">
+										<DataTable
+											{headers}
+											rows={shown.map((candidate) => ({ ...candidate, id: candidate.model }))}
+											size="short"
+										>
+											<svelte:fragment slot="cellHeader" let:header>
+												{#if header.key === 'select'}
+													<!-- The native change, not `check`: that one also fires when `checked` follows the rows. -->
+													<Checkbox
+														aria-label={m.ai_model_import_select_all()}
+														checked={selectable.length > 0 && checkedCount === selectable.length}
+														indeterminate={checkedCount > 0 && checkedCount < selectable.length}
+														disabled={selectable.length === 0}
+														on:change={(event) => check(selectable, checkedOf(event))}
+													/>
+												{:else}
+													{header.value}
+												{/if}
+											</svelte:fragment>
+											<svelte:fragment slot="cell" let:row let:cell>
+												{#if cell.key === 'select'}
+													<Checkbox
+														id="{id}-{row.model}"
+														aria-label={row.displayName}
+														checked={row.added || selected.has(row.model)}
+														disabled={row.added}
+														on:change={(event) => check([row], checkedOf(event))}
+													/>
+												{:else if cell.key === 'displayName'}
+													<label for="{id}-{row.model}" class="candidate">
+														<span class="tags">
+															<span class="name">{row.displayName}</span>
+															{#if row.added}
+																<Tag size="sm" type="gray">{m.ai_model_import_added()}</Tag>
+															{/if}
+															{#if row.prices === null}
+																<Tag size="sm" type="outline">{m.ai_model_import_unpriced()}</Tag>
+															{/if}
+															{#if row.deprecated}
+																<Tag size="sm" type="red">{m.ai_model_import_deprecated()}</Tag>
+															{/if}
+														</span>
+														<code>{row.model}</code>
+													</label>
+												{:else if cell.key === 'input'}
+													<span class="num">{row.prices ? formatPrice(BigInt(row.prices.inputPrice)) : '—'}</span>
+												{:else if cell.key === 'output'}
+													<span class="num">{row.prices ? formatPrice(BigInt(row.prices.outputPrice)) : '—'}</span>
+												{/if}
+											</svelte:fragment>
+										</DataTable>
+										{#if shown.length === 0}
+											<p class="no-match">{m.ai_model_import_no_match()}</p>
+										{/if}
+									</div>
+									<Text type="helper-text-01" color="helper">{m.ai_model_price_hint()}</Text>
+								</Stack>
+							{/if}
+						</Stack>
 
-				{#snippet pending()}
-					<div class="flex flex-col gap-2">
-						<Skeleton class="h-9 w-full" />
-						<Skeleton class="h-9 w-full" />
-						<Skeleton class="h-9 w-full" />
-					</div>
-				{/snippet}
+						{#snippet pending()}
+							<SkeletonText paragraph lines={3} width="100%" />
+						{/snippet}
 
-				{#snippet failed()}
-					<Alert.Root variant="destructive">
-						<IconAlertCircle />
-						<Alert.Description>{m.ai_model_scan_failed()}</Alert.Description>
-					</Alert.Root>
-				{/snippet}
-			</svelte:boundary>
-			<Dialog.Footer>
-				<Button type="submit" disabled={selected.size === 0}>
-					{m.ai_model_import_submit({ count: selected.size })}
-				</Button>
-			</Dialog.Footer>
-		</form>
-	</Dialog.Content>
-</Dialog.Root>
+						{#snippet failed()}
+							<InlineNotification kind="error" lowContrast hideCloseButton title={m.ai_model_scan_failed()} />
+						{/snippet}
+					</svelte:boundary>
+				{/if}
+			</Stack>
+		</ModalBody>
+		<ModalFooter>
+			<Button kind="secondary" onclick={() => (open = false)}>{m.dialog_cancel()}</Button>
+			<Button type="submit" disabled={selected.size === 0}>
+				{m.ai_model_import_submit({ count: selected.size })}
+			</Button>
+		</ModalFooter>
+	</form>
+</ComposedModal>
+
+<style>
+	/* The modal lays out its header, body and footer as its own grid rows. */
+	form {
+		display: contents;
+	}
+
+	.scroll {
+		max-height: 20rem;
+		overflow-y: auto;
+		border: 1px solid var(--cds-border-subtle);
+	}
+
+	.candidate {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+		padding-block: var(--cds-spacing-03);
+	}
+
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.name {
+		font-weight: var(--cds-heading-compact-01-font-weight);
+	}
+
+	code {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+		color: var(--cds-text-secondary);
+		overflow-wrap: anywhere;
+	}
+
+	.num {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.no-match {
+		padding: var(--cds-spacing-05);
+		color: var(--cds-text-secondary);
+	}
+</style>

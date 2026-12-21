@@ -1,17 +1,24 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { IconBell } from '@tabler/icons-svelte';
+	import {
+		Button,
+		ContainedList,
+		ContainedListItem,
+		DataTable,
+		EmptyState,
+		Heading,
+		Section,
+		Stack,
+		Tag,
+		Text
+	} from 'carbon-components-svelte';
+	import type { DataTableHeader } from 'carbon-components-svelte/src/DataTable/DataTable.svelte';
+	import Notification from 'carbon-icons-svelte/lib/Notification.svelte';
 	import { formatDate } from '#lib/admin.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import Pager from '#lib/components/pager.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { inbox, markAllRead, markRead, preferences, setPreference } from '#lib/notifications.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
@@ -45,117 +52,171 @@
 				return channel;
 		}
 	}
+
+	/** The preferences as table rows, keyed like their forms. */
+	const rows = $derived(settings.map((preference) => ({ ...preference, id: keyOf(preference) })));
+	type Row = (typeof rows)[number];
+	const headers: DataTableHeader<Row>[] = [
+		{ key: 'category', value: m.notifications_category() },
+		{ key: 'channel', value: m.notifications_channel() },
+		{ key: 'setting', value: m.notifications_setting() }
+	];
 </script>
 
-<div class="flex flex-col gap-8">
-	<h1 class="text-2xl font-semibold">{m.notifications_title()}</h1>
+<Stack gap={7}>
+	<Heading type="heading-04">{m.notifications_title()}</Heading>
 
-	<section class="flex flex-col gap-4">
-		<h2 class="text-xl font-semibold">{m.notifications_inbox()}</h2>
-		<Deferred value={inbox(page.url.searchParams.get('page') ?? '')}>
-			{#snippet skeleton()}
-				<div class="flex flex-col gap-2.5">
-					{#each { length: 4 }, row (row)}
-						<Skeleton class="h-20 w-full" />
-					{/each}
-				</div>
-			{/snippet}
-			{#snippet children({ items, nextPage })}
-				{#if items.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconBell /></Empty.Media>
-							<Empty.Title>{m.notifications_inbox_none()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					{#if items.some((item) => item.unread)}
-						<form {...markAllRead} class="self-end">
-							<Button type="submit" variant="outline" size="sm">{m.notifications_mark_all_read()}</Button>
+	<Section level={2}>
+		<Stack gap={5}>
+			<Heading type="heading-03">{m.notifications_inbox()}</Heading>
+			<Deferred value={inbox(page.url.searchParams.get('page') ?? '')} rows={4}>
+				{#snippet children({ items, nextPage })}
+					<Stack gap={5}>
+						{#if items.length === 0}
+							<EmptyState size="sm" titleText={m.notifications_inbox_none()}>
+								<svelte:fragment slot="illustration"><Notification size={32} /></svelte:fragment>
+							</EmptyState>
+						{:else}
+							{#if items.some((item) => item.unread)}
+								<form {...markAllRead} class="mark-all">
+									<Button type="submit" kind="tertiary" size="small">{m.notifications_mark_all_read()}</Button>
+								</form>
+							{/if}
+							<ContainedList>
+								{#each items as item (item.id)}
+									<ContainedListItem icon={Notification}>
+										<div class="item" class:read={!item.unread}>
+											<div class="info">
+												<Stack gap={3}>
+													<div class="heading">
+														<span class="title">{item.title}</span>
+														{#if item.unread}
+															<Tag size="sm" type="blue">{m.notifications_unread()}</Tag>
+														{/if}
+													</div>
+													<p class="body">{item.body}</p>
+													{#if item.createdAt}
+														<Text type="helper-text-01" color="secondary">{formatDate(item.createdAt)}</Text>
+													{/if}
+												</Stack>
+											</div>
+											{#if item.unread}
+												<Button
+													form="mark-read"
+													{...markRead.fields.item_id.as('submit', item.id)}
+													kind="ghost"
+													size="small"
+												>
+													{m.notifications_mark_read()}
+												</Button>
+											{/if}
+										</div>
+									</ContainedListItem>
+								{/each}
+							</ContainedList>
+						{/if}
+						<Pager next={nextPage} />
+					</Stack>
+				{/snippet}
+			</Deferred>
+			<form id="mark-read" {...markRead}></form>
+		</Stack>
+	</Section>
+
+	<Section level={2}>
+		<Stack gap={5}>
+			<Stack gap={3}>
+				<Heading type="heading-03">{m.notifications_preferences()}</Heading>
+				<Text color="secondary">{m.notifications_preferences_hint()}</Text>
+			</Stack>
+			<DataTable {headers} {rows}>
+				<svelte:fragment slot="cell" let:row let:cell>
+					{#if cell.key === 'category'}
+						<span class="category">{CATEGORY_LABELS[row.category]()}</span>
+					{:else if cell.key === 'channel'}
+						{channelLabel(row.channel)}
+					{:else}
+						{@const id = `preference-${row.category}-${row.channel}`}
+						{@const save = setPreference.for(row.id)}
+						<form {...save.enhance(keepValues)} class="preference">
+							<label for={id} class="bx--visually-hidden">
+								{m.notifications_setting_label({
+									category: CATEGORY_LABELS[row.category](),
+									channel: channelLabel(row.channel)
+								})}
+							</label>
+							<FormSelect
+								{id}
+								name={save.fields.setting.as('text').name}
+								value={row.setting}
+								items={[
+									{ value: 'default', label: m.notifications_default() },
+									{ value: 'on', label: m.notifications_on() },
+									{ value: 'off', label: m.notifications_off() }
+								]}
+							/>
+							<Button type="submit" kind="tertiary" size="small">{m.notifications_save()}</Button>
 						</form>
 					{/if}
-					<Item.Group>
-						{#each items as item (item.id)}
-							<Item.Root variant={item.unread ? 'outline' : 'muted'} size="sm">
-								<Item.Media variant="icon"><IconBell /></Item.Media>
-								<Item.Content>
-									<Item.Title>
-										{item.title}
-										{#if item.unread}
-											<Badge>{m.notifications_unread()}</Badge>
-										{/if}
-									</Item.Title>
-									<Item.Description class="line-clamp-none whitespace-pre-line">{item.body}</Item.Description>
-									{#if item.createdAt}
-										<Item.Description>{formatDate(item.createdAt)}</Item.Description>
-									{/if}
-								</Item.Content>
-								{#if item.unread}
-									<Item.Actions>
-										<Button
-											form="mark-read"
-											{...markRead.fields.item_id.as('submit', item.id)}
-											variant="ghost"
-											size="sm"
-										>
-											{m.notifications_mark_read()}
-										</Button>
-									</Item.Actions>
-								{/if}
-							</Item.Root>
-						{/each}
-					</Item.Group>
-				{/if}
-				<Pager next={nextPage} />
-			{/snippet}
-		</Deferred>
-		<form id="mark-read" {...markRead}></form>
-	</section>
+				</svelte:fragment>
+			</DataTable>
+		</Stack>
+	</Section>
+</Stack>
 
-	<section class="flex flex-col gap-4">
-		<div class="flex flex-col gap-1">
-			<h2 class="text-xl font-semibold">{m.notifications_preferences()}</h2>
-			<p class="text-sm text-muted-foreground">{m.notifications_preferences_hint()}</p>
-		</div>
-		<Table.Root>
-			<Table.Header>
-				<Table.Row>
-					<Table.Head>{m.notifications_category()}</Table.Head>
-					<Table.Head>{m.notifications_channel()}</Table.Head>
-					<Table.Head>{m.notifications_setting()}</Table.Head>
-				</Table.Row>
-			</Table.Header>
-			<Table.Body>
-				{#each settings as preference (keyOf(preference))}
-					{@const id = `preference-${preference.category}-${preference.channel}`}
-					{@const save = setPreference.for(keyOf(preference))}
-					<Table.Row>
-						<Table.Cell class="font-medium">{CATEGORY_LABELS[preference.category]()}</Table.Cell>
-						<Table.Cell>{channelLabel(preference.channel)}</Table.Cell>
-						<Table.Cell>
-							<form {...save.enhance(keepValues)} class="flex items-center gap-2">
-								<label for={id} class="sr-only">
-									{m.notifications_setting_label({
-										category: CATEGORY_LABELS[preference.category](),
-										channel: channelLabel(preference.channel)
-									})}
-								</label>
-								<FormSelect
-									{id}
-									name={save.fields.setting.as('text').name}
-									value={preference.setting}
-									items={[
-										{ value: 'default', label: m.notifications_default() },
-										{ value: 'on', label: m.notifications_on() },
-										{ value: 'off', label: m.notifications_off() }
-									]}
-								/>
-								<Button type="submit" variant="outline" size="sm">{m.notifications_save()}</Button>
-							</form>
-						</Table.Cell>
-					</Table.Row>
-				{/each}
-			</Table.Body>
-		</Table.Root>
-	</section>
-</div>
+<style>
+	.mark-all {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	/* Carbon's item action slot fits one icon button: text buttons sit beside the text, below it when narrow. */
+	.item {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cds-spacing-04);
+	}
+
+	.info {
+		flex: 1 1 15rem;
+		min-width: 0;
+	}
+
+	/* A notice already read steps back. */
+	.read .title,
+	.read .body {
+		color: var(--cds-text-secondary);
+	}
+
+	.heading {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.title {
+		font-size: var(--cds-heading-compact-01-font-size);
+		font-weight: var(--cds-heading-compact-01-font-weight);
+		line-height: var(--cds-heading-compact-01-line-height);
+		overflow-wrap: anywhere;
+	}
+
+	.body {
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+	}
+
+	.category {
+		font-weight: var(--cds-heading-compact-01-font-weight);
+	}
+
+	.preference {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+</style>

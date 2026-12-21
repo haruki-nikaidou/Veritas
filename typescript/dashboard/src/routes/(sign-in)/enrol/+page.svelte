@@ -1,11 +1,8 @@
 <script lang="ts">
+	import { Button, Heading, PasswordInput, Stack, TextInput, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import UpstreamButtons from '#lib/components/upstream-buttons.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { enrolPasskey, enrolPasskeyOptions, enrolPassword, enrolUpstream, nameEnrolment } from '#lib/enrol.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { alertIssues } from '#lib/passkey.js';
@@ -25,93 +22,125 @@
 	const issues = $derived(alertIssues(ceremonyError, [names, password, upstream], submitted));
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title><h1>{m.enrol_title()}</h1></Card.Title>
-		<Card.Description>{m.enrol_description()}</Card.Description>
-	</Card.Header>
-	<Card.Content
-		class="flex flex-col gap-6"
-		onsubmitcapture={(event) => {
-			ceremonyError = null;
-			submitted = event.target;
-		}}
-	>
-		<FormAlert {issues} />
+<Tile>
+	<Stack gap={6}>
+		<Stack gap={3}>
+			<Heading type="heading-03">{m.enrol_title()}</Heading>
+			<p class="description">{m.enrol_description()}</p>
+		</Stack>
+		<div
+			class="body"
+			onsubmitcapture={(event) => {
+				ceremonyError = null;
+				submitted = event.target;
+			}}
+		>
+			<FormAlert {issues} />
 
-		<form {...names.enhance(keepValues)}>
-			<Field.FieldGroup>
-				<Field.Field>
-					<Field.FieldLabel for="username">{m.enrol_username()}</Field.FieldLabel>
-					{#if data.usernameFixed}
-						<p id="username" class="font-medium">{data.username}</p>
-						<input {...names.fields.username.as('hidden', data.username)} />
-						<Field.FieldDescription>{m.enrol_username_fixed()}</Field.FieldDescription>
-					{:else}
-						<!-- svelte-ignore a11y_autofocus -->
-						<Input
-							id="username"
-							{...names.fields.username.as('text', data.username)}
-							autocomplete="username"
-							autocapitalize="none"
-							spellcheck="false"
-							required
-							autofocus={data.methods.length === 0}
-						/>
-					{/if}
-				</Field.Field>
-				<Field.Field>
-					<Field.FieldLabel for="display_name">{m.enrol_display_name()}</Field.FieldLabel>
-					<Input id="display_name" {...names.fields.display_name.as('text', data.displayName)} autocomplete="name" />
-					<Field.FieldDescription>{m.enrol_display_name_hint()}</Field.FieldDescription>
-				</Field.Field>
-				<Button type="submit" variant={data.methods.length === 0 ? 'default' : 'outline'}>
+			<form {...names.enhance(keepValues)}>
+				{#if data.usernameFixed}
+					<!-- Shown only: the hidden field submits it. -->
+					<TextInput
+						id="username"
+						labelText={m.enrol_username()}
+						value={data.username}
+						readonly
+						helperText={m.enrol_username_fixed()}
+					/>
+					<input {...names.fields.username.as('hidden', data.username)} />
+				{:else}
+					<TextInput
+						id="username"
+						labelText={m.enrol_username()}
+						{...names.fields.username.as('text', data.username)}
+						autocomplete="username"
+						autocapitalize="none"
+						spellcheck="false"
+						required
+						autofocus={data.methods.length === 0}
+					/>
+				{/if}
+				<TextInput
+					id="display_name"
+					labelText={m.enrol_display_name()}
+					helperText={m.enrol_display_name_hint()}
+					{...names.fields.display_name.as('text', data.displayName)}
+					autocomplete="name"
+				/>
+				<Button type="submit" kind={data.methods.length === 0 ? 'primary' : 'tertiary'} fullWidth>
 					{m.enrol_save()}
 				</Button>
-			</Field.FieldGroup>
-		</form>
+			</form>
 
-		{#if data.methods.length === 0}
-			<p class="text-sm text-muted-foreground">{m.enrol_pick_username()}</p>
-		{:else}
-			<Field.FieldSeparator>{m.enrol_credential()}</Field.FieldSeparator>
-			{#each data.methods as method (method)}
-				{#if method === 'passkey'}
-					<PasskeyButton
-						mode="enrol"
-						label={m.passkey_create()}
-						begin={enrolPasskeyOptions}
-						finish={enrolPasskey}
-						onerror={(message) => (ceremonyError = message)}
-					/>
-				{:else if method === 'password'}
-					<form {...password}>
-						<Field.FieldGroup>
-							<Field.Field>
-								<Field.FieldLabel for="password">{m.enrol_password()}</Field.FieldLabel>
-								<Input
-									id="password"
-									{...password.fields._password.as('password')}
-									autocomplete="new-password"
-									required
-								/>
-							</Field.Field>
-							<Field.Field>
-								<Field.FieldLabel for="confirm">{m.enrol_password_confirm()}</Field.FieldLabel>
-								<Input
-									id="confirm"
-									{...password.fields._confirm.as('password')}
-									autocomplete="new-password"
-									required
-								/>
-							</Field.Field>
-							<Button type="submit" variant="outline">{m.enrol_password_set()}</Button>
-						</Field.FieldGroup>
-					</form>
-				{:else if method === 'upstream'}
-					<UpstreamButtons providers={data.providers} form={upstream} provider={upstream.fields.provider} />
-				{/if}
-			{/each}
-		{/if}
-	</Card.Content>
-</Card.Root>
+			{#if data.methods.length === 0}
+				<p class="description">{m.enrol_pick_username()}</p>
+			{:else}
+				<p class="separator">{m.enrol_credential()}</p>
+				{#each data.methods as method (method)}
+					{#if method === 'passkey'}
+						<PasskeyButton
+							mode="enrol"
+							label={m.passkey_create()}
+							begin={enrolPasskeyOptions}
+							finish={enrolPasskey}
+							onerror={(message) => (ceremonyError = message)}
+						/>
+					{:else if method === 'password'}
+						<form {...password}>
+							<PasswordInput
+								id="password"
+								labelText={m.enrol_password()}
+								showPasswordLabel={m.password_show()}
+								hidePasswordLabel={m.password_hide()}
+								{...password.fields._password.as('password')}
+								autocomplete="new-password"
+								required
+							/>
+							<PasswordInput
+								id="confirm"
+								labelText={m.enrol_password_confirm()}
+								showPasswordLabel={m.password_show()}
+								hidePasswordLabel={m.password_hide()}
+								{...password.fields._confirm.as('password')}
+								autocomplete="new-password"
+								required
+							/>
+							<Button type="submit" kind="tertiary" fullWidth>{m.enrol_password_set()}</Button>
+						</form>
+					{:else if method === 'upstream'}
+						<UpstreamButtons providers={data.providers} form={upstream} provider={upstream.fields.provider} />
+					{/if}
+				{/each}
+			{/if}
+		</div>
+	</Stack>
+</Tile>
+
+<style>
+	.description {
+		color: var(--cds-text-secondary);
+	}
+
+	.body,
+	form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-06);
+	}
+
+	/* A labelled rule between the name and the ways to sign in. */
+	.separator {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-04);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+	}
+
+	.separator::before,
+	.separator::after {
+		content: '';
+		flex: 1;
+		border-top: 1px solid var(--cds-border-subtle);
+	}
+</style>

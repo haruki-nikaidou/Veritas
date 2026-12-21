@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { Button, Heading, Stack, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import { startEnrolmentFromLink } from '#lib/enrol.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -12,16 +11,22 @@
 	const start = startEnrolmentFromLink.for('page');
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title><h1>{m.enrolment_link_title()}</h1></Card.Title>
-		<Card.Description>{m.enrolment_link_description()}</Card.Description>
-	</Card.Header>
-	<Card.Content class="flex flex-col gap-6">
+<Tile>
+	<Stack gap={6}>
+		<Stack gap={3}>
+			<Heading type="heading-03">{m.enrolment_link_title()}</Heading>
+			<p class="description">{m.enrolment_link_description()}</p>
+		</Stack>
 		<FormAlert issues={start.fields.allIssues()} />
 		<form {...start}>
 			<input {...start.fields.token.as('hidden', page.params.token ?? '')} />
-			<Button type="submit" class="w-full">{m.enrolment_link_continue()}</Button>
+			<Button type="submit" fullWidth>{m.enrolment_link_continue()}</Button>
 		</form>
-	</Card.Content>
-</Card.Root>
+	</Stack>
+</Tile>
+
+<style>
+	.description {
+		color: var(--cds-text-secondary);
+	}
+</style>

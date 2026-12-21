@@ -1,10 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import {
+		Heading,
+		Link,
+		ProgressBar,
+		Section,
+		Stack,
+		StructuredList,
+		StructuredListBody,
+		StructuredListCell,
+		StructuredListRow,
+		Text,
+		Tile
+	} from 'carbon-components-svelte';
 	import { formatBytes, percentUsed } from '#lib/bytes.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import LaunchableApps from '#lib/components/launchable-apps.svelte';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { formatTokens, formatUsd } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -24,94 +35,129 @@
 	}
 </script>
 
-<div class="flex flex-col gap-8">
-	<h1 class="text-2xl font-semibold">{m.home_title()}</h1>
+<Stack gap={7}>
+	<Heading type="heading-04">{m.home_title()}</Heading>
 
-	<section class="flex flex-col gap-4">
-		<div class="flex flex-wrap items-center gap-3">
-			<h2 class="text-xl font-semibold">{m.home_apps()}</h2>
-			<a href={resolve('/(account)/account/apps')} class="ms-auto text-sm underline-offset-4 hover:underline">
-				{m.home_apps_manage()}
-			</a>
-		</div>
-		<LaunchableApps applications={data.applications} />
-	</section>
+	<Section level={2}>
+		<Stack gap={5}>
+			<div class="header">
+				<Heading type="heading-03">{m.home_apps()}</Heading>
+				<Link href={resolve('/(account)/account/apps')}>{m.home_apps_manage()}</Link>
+			</div>
+			<LaunchableApps applications={data.applications} />
+		</Stack>
+	</Section>
 
 	{#if data.usage !== null}
-		<section class="flex flex-col gap-4">
-			<h2 class="text-xl font-semibold">{m.home_ai()}</h2>
-			<Deferred value={data.usage} rows={2}>
-				{#snippet children(usage)}
-					<Card.Root>
-						<Card.Content class="flex flex-col gap-4">
-							{#if usage === null || BigInt(usage.budgetMicroUsd) === 0n}
-								<p>{m.home_ai_no_budget()}</p>
-							{:else}
-								<div class="flex flex-col gap-2">
-									<p>
-										{m.home_ai_spent({
+		<Section level={2}>
+			<Stack gap={5}>
+				<Heading type="heading-03">{m.home_ai()}</Heading>
+				<Deferred value={data.usage} rows={2}>
+					{#snippet children(usage)}
+						<Tile>
+							<Stack gap={5}>
+								{#if usage === null || BigInt(usage.budgetMicroUsd) === 0n}
+									<Text>{m.home_ai_no_budget()}</Text>
+								{:else}
+									<ProgressBar
+										value={percentSpent(usage)}
+										max={100}
+										labelText={m.home_ai_spent({
 											spent: formatUsd(BigInt(usage.spentNanoUsd)),
 											budget: formatUsd(BigInt(usage.budgetMicroUsd) * 1000n)
 										})}
-									</p>
-									<Progress value={percentSpent(usage)} max={100} />
-								</div>
-							{/if}
-							{#if usage === null || usage.models.length === 0}
-								<p class="text-sm text-muted-foreground">{m.home_ai_none()}</p>
-							{:else}
-								<p class="text-sm text-muted-foreground">
-									{m.home_ai_tokens({
-										input: formatTokens(total(usage, 'inputTokens')),
-										output: formatTokens(total(usage, 'outputTokens'))
-									})}
-									·
-									{m.home_ai_requests({ count: total(usage, 'requests').toString() })}
-								</p>
-								<ul class="flex flex-col gap-1 text-sm">
-									{#each usage.models.slice(0, 3) as row (`${row.provider}/${row.model}`)}
-										<li class="flex gap-2">
-											<span class="truncate">{row.provider} / {row.model}</span>
-											<span class="ms-auto tabular-nums">{formatUsd(BigInt(row.costNanoUsd))}</span>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</Card.Content>
-					</Card.Root>
-				{/snippet}
-			</Deferred>
-		</section>
+									/>
+								{/if}
+								{#if usage === null || usage.models.length === 0}
+									<Text type="body-compact-01" color="secondary">{m.home_ai_none()}</Text>
+								{:else}
+									<Text type="body-compact-01" color="secondary">
+										{m.home_ai_tokens({
+											input: formatTokens(total(usage, 'inputTokens')),
+											output: formatTokens(total(usage, 'outputTokens'))
+										})}
+										·
+										{m.home_ai_requests({ count: total(usage, 'requests').toString() })}
+									</Text>
+									<StructuredList condensed flush>
+										<StructuredListBody>
+											{#each usage.models.slice(0, 3) as row (`${row.provider}/${row.model}`)}
+												<StructuredListRow>
+													<StructuredListCell>
+														<span class="key">{row.provider} / {row.model}</span>
+													</StructuredListCell>
+													<StructuredListCell>
+														<span class="amount">{formatUsd(BigInt(row.costNanoUsd))}</span>
+													</StructuredListCell>
+												</StructuredListRow>
+											{/each}
+										</StructuredListBody>
+									</StructuredList>
+								{/if}
+							</Stack>
+						</Tile>
+					{/snippet}
+				</Deferred>
+			</Stack>
+		</Section>
 	{/if}
 
 	{#await data.storage then storage}
 		{#if storage !== null}
-			<section class="flex flex-col gap-4">
-				<h2 class="text-xl font-semibold">{m.home_storage()}</h2>
-				<Card.Root>
-					<Card.Content class="flex flex-col gap-4">
-						<div class="flex flex-col gap-2">
-							<p>
-								{m.home_storage_used({
+			<Section level={2}>
+				<Stack gap={5}>
+					<Heading type="heading-03">{m.home_storage()}</Heading>
+					<Tile>
+						<Stack gap={5}>
+							<ProgressBar
+								value={percentUsed(storage.usedBytes, storage.limitBytes)}
+								max={100}
+								labelText={m.home_storage_used({
 									used: formatBytes(BigInt(storage.usedBytes)),
 									limit: formatBytes(BigInt(storage.limitBytes))
 								})}
-							</p>
-							<Progress value={percentUsed(storage.usedBytes, storage.limitBytes)} max={100} />
-						</div>
-						{#if storage.scopes.length > 0}
-							<ul class="flex flex-col gap-1 text-sm">
-								{#each storage.scopes.slice(0, 3) as row (row.scope)}
-									<li class="flex gap-2">
-										<span class="truncate">{row.scope}</span>
-										<span class="ms-auto tabular-nums">{formatBytes(BigInt(row.bytes))}</span>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</Card.Content>
-				</Card.Root>
-			</section>
+							/>
+							{#if storage.scopes.length > 0}
+								<StructuredList condensed flush>
+									<StructuredListBody>
+										{#each storage.scopes.slice(0, 3) as row (row.scope)}
+											<StructuredListRow>
+												<StructuredListCell>
+													<span class="key">{row.scope}</span>
+												</StructuredListCell>
+												<StructuredListCell>
+													<span class="amount">{formatBytes(BigInt(row.bytes))}</span>
+												</StructuredListCell>
+											</StructuredListRow>
+										{/each}
+									</StructuredListBody>
+								</StructuredList>
+							{/if}
+						</Stack>
+					</Tile>
+				</Stack>
+			</Section>
 		{/if}
 	{/await}
-</div>
+</Stack>
+
+<style>
+	.header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.key {
+		overflow-wrap: anywhere;
+	}
+
+	.amount {
+		display: block;
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+</style>

@@ -1,7 +1,6 @@
 <script lang="ts">
+	import { Checkbox } from 'carbon-components-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { manageTorrents } from '#lib/torrents.remote.js';
 	import type { TorrentView } from '#lib/torrents.js';
@@ -25,8 +24,5 @@
 	{#each torrents as torrent, index (torrent.infoHash)}
 		<input {...remove.fields.hashes[index].as('hidden', torrent.infoHash)} />
 	{/each}
-	<Field.Field orientation="horizontal">
-		<Checkbox id="delete-files" name={remove.fields.delete_files.as('checkbox').name} />
-		<Field.FieldLabel for="delete-files">{m.delete_files()}</Field.FieldLabel>
-	</Field.Field>
+	<Checkbox id="delete-files" name={remove.fields.delete_files.as('checkbox').name} labelText={m.delete_files()} />
 </ConfirmForm>

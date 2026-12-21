@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { RemoteFormField } from '$app/server';
-	import { IconCoin } from '@tabler/icons-svelte';
+	import { Button, DataTable, EmptyState, ProgressBar, Stack, Tag, Text, TextInput } from 'carbon-components-svelte';
+	import type { DataTableHeader } from 'carbon-components-svelte/src/DataTable/DataTable.svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Money from 'carbon-icons-svelte/lib/Money.svelte';
 	import {
 		clearMemberBudget,
 		defaultBudget,
@@ -13,17 +16,12 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import UsernameField from '#lib/components/username-field.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Progress } from '#lib/components/ui/progress/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { formatUsd, microToUsdInput } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';
+
+	type Member = Awaited<ReturnType<typeof memberSpend>>[number] & { id: string };
 
 	const defaultBudgetMicroUsd = $derived(await defaultBudget());
 
@@ -37,138 +35,175 @@
 		const budgetNano = Number(budgetMicroUsd) * 1000;
 		return budgetNano === 0 ? 100 : Math.min(100, (Number(spentNanoUsd) / budgetNano) * 100);
 	}
+
+	const headers: DataTableHeader<Member>[] = $derived([
+		{ key: 'name', value: m.ai_spend_member() },
+		{ key: 'budgetMicroUsd', value: m.ai_spend_budget() },
+		{ key: 'spentNanoUsd', value: m.ai_spend_spent() },
+		{ key: 'progress', empty: true, value: m.ai_spend_spent(), width: '10rem' },
+		{ key: 'actions', empty: true, value: m.actions() }
+	]);
 </script>
 
 {#snippet budgetField(id: string, field: RemoteFormField<string>, value: string)}
-	<Field.Field>
-		<Field.FieldLabel for={id}>{m.ai_spend_budget()}</Field.FieldLabel>
-		<Input {id} {...field.as('text', value)} inputmode="decimal" pattern={'\\d+(\\.\\d{1,6})?'} required />
-		<Field.FieldDescription>{m.ai_spend_budget_hint()}</Field.FieldDescription>
-	</Field.Field>
+	<TextInput
+		{id}
+		{...field.as('text', value)}
+		labelText={m.ai_spend_budget()}
+		helperText={m.ai_spend_budget_hint()}
+		inputmode="decimal"
+		pattern={'\\d+(\\.\\d{1,6})?'}
+		required
+	/>
 {/snippet}
 
-<div class="flex flex-col gap-8">
-	<div class="flex flex-col gap-1">
-		<h2 class="text-xl font-semibold">{m.ai_nav_spend()}</h2>
-		<p class="text-muted-foreground">{m.ai_spend_page_description()}</p>
-	</div>
+<Stack gap={9}>
+	<Stack gap={2}>
+		<Text tag="h2" type="heading-03">{m.ai_nav_spend()}</Text>
+		<Text color="secondary">{m.ai_spend_page_description()}</Text>
+	</Stack>
 
-	<section class="flex flex-col gap-4">
-		<div class="flex flex-col gap-1">
-			<h3 class="text-lg font-semibold">{m.ai_spend_default_budget()}</h3>
-			<p class="text-sm text-muted-foreground">{m.ai_spend_description()}</p>
-		</div>
-		<form {...setDefaultBudget.enhance(keepValues)} class="flex flex-wrap items-end gap-3">
-			<Field.Field class="w-48">
-				<Field.FieldLabel for="default-budget">{m.ai_spend_budget()}</Field.FieldLabel>
-				<Input
+	<Stack tag="section" gap={5}>
+		<Stack gap={2}>
+			<Text tag="h3" type="heading-02">{m.ai_spend_default_budget()}</Text>
+			<Text type="body-compact-01" color="secondary">{m.ai_spend_description()}</Text>
+		</Stack>
+		<form {...setDefaultBudget.enhance(keepValues)} class="inline-form">
+			<div class="amount">
+				<TextInput
 					id="default-budget"
 					{...setDefaultBudget.fields.budget.as('text', microToUsdInput(BigInt(defaultBudgetMicroUsd)))}
+					labelText={m.ai_spend_budget()}
 					inputmode="decimal"
 					pattern={'\\d+(\\.\\d{1,6})?'}
 					required
 				/>
-			</Field.Field>
-			<Button type="submit">{m.save()}</Button>
-		</form>
-		<p class="text-sm text-muted-foreground">{m.ai_spend_default_budget_hint()}</p>
-	</section>
-
-	<section class="flex flex-col gap-4">
-		<div class="flex flex-wrap items-center gap-3">
-			<h3 class="text-lg font-semibold">{m.ai_spend_members()}</h3>
-			<div class="ms-auto">
-				<FormDialog
-					form={setBudgetByUsername}
-					label={m.ai_spend_set_budget_for()}
-					title={m.ai_spend_set_budget_for()}
-					submit={m.save()}
-					success={() => m.ai_spend_budget_set()}
-					variant="default"
-					size="default"
-				>
-					<UsernameField id="set-budget-for-username" field={setBudgetByUsername.fields.username} />
-					{@render budgetField('set-budget-for-budget', setBudgetByUsername.fields.budget, '')}
-				</FormDialog>
 			</div>
-		</div>
+			<Button type="submit" size="field">{m.save()}</Button>
+		</form>
+		<Text type="helper-text-01" color="helper">{m.ai_spend_default_budget_hint()}</Text>
+	</Stack>
+
+	<Stack tag="section" gap={5}>
+		<Stack orientation="horizontal" wrap="wrap" justify="space-between" align="center" gap={5}>
+			<Text tag="h3" type="heading-02">{m.ai_spend_members()}</Text>
+			<FormDialog
+				form={setBudgetByUsername}
+				label={m.ai_spend_set_budget_for()}
+				title={m.ai_spend_set_budget_for()}
+				submit={m.save()}
+				success={() => m.ai_spend_budget_set()}
+				kind="primary"
+				size="field"
+				icon={Add}
+			>
+				<UsernameField id="set-budget-for-username" field={setBudgetByUsername.fields.username} />
+				{@render budgetField('set-budget-for-budget', setBudgetByUsername.fields.budget, '')}
+			</FormDialog>
+		</Stack>
 
 		<Deferred value={memberSpend()}>
 			{#snippet children(members)}
 				{#if members.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconCoin /></Empty.Media>
-							<Empty.Title>{m.ai_spend_none()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
+					<EmptyState size="sm" titleText={m.ai_spend_none()}>
+						<svelte:fragment slot="illustration"><Money size={32} /></svelte:fragment>
+					</EmptyState>
 				{:else}
-					<Table.Root>
-						<Table.Header>
-							<Table.Row>
-								<Table.Head>{m.ai_spend_member()}</Table.Head>
-								<Table.Head>{m.ai_spend_budget()}</Table.Head>
-								<Table.Head>{m.ai_spend_spent()}</Table.Head>
-								<Table.Head class="w-40"><span class="sr-only">{m.ai_spend_spent()}</span></Table.Head>
-								<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
-							</Table.Row>
-						</Table.Header>
-						<Table.Body>
-							{#each members as member (member.memberId)}
-								{@const setBudget = setMemberBudget.for(member.memberId)}
-								<Table.Row>
-									<Table.Cell>
-										<div class="flex flex-col">
-											<span class="font-medium">{member.name}</span>
-											{#if member.username !== null && member.username !== member.name}
-												<span class="text-xs text-muted-foreground">@{member.username}</span>
-											{/if}
-										</div>
-									</Table.Cell>
-									<Table.Cell>
-										<div class="flex items-center gap-2">
-											<span class="tabular-nums">{formatUsd(BigInt(member.budgetMicroUsd) * 1000n)}</span>
-											{#if member.budgetOverridden}
-												<Badge variant="outline">{m.ai_spend_budget_own()}</Badge>
-											{/if}
-										</div>
-									</Table.Cell>
-									<Table.Cell class="tabular-nums">{formatUsd(BigInt(member.spentNanoUsd))}</Table.Cell>
-									<Table.Cell>
-										<Progress value={percentSpent(member.spentNanoUsd, member.budgetMicroUsd)} max={100} />
-									</Table.Cell>
-									<Table.Cell>
-										<div class="flex justify-end gap-2">
-											<FormDialog
-												form={setBudget}
-												label={m.ai_spend_set_budget()}
-												title={m.ai_spend_set_budget_title({ member: member.name })}
-												submit={m.save()}
-												success={() => m.ai_spend_budget_set()}
-											>
-												{@render budgetField(
-													`set-budget-${member.memberId}`,
-													setBudget.fields.budget,
-													microToUsdInput(BigInt(member.budgetMicroUsd))
-												)}
-											</FormDialog>
-											{#if member.budgetOverridden}
-												<ConfirmForm
-													form={clearMemberBudget.for(member.memberId)}
-													label={m.ai_spend_clear_budget()}
-													title={m.ai_spend_clear_budget_title({ member: member.name })}
-													description={m.ai_spend_clear_budget_description()}
-													success={() => m.ai_spend_budget_cleared()}
-												/>
-											{/if}
-										</div>
-									</Table.Cell>
-								</Table.Row>
-							{/each}
-						</Table.Body>
-					</Table.Root>
+					<DataTable
+						{headers}
+						rows={members.map((member) => ({ ...member, id: member.memberId }))}
+						size="short"
+					>
+						<svelte:fragment slot="cell" let:row let:cell>
+							{#if cell.key === 'name'}
+								<span class="member">
+									<span class="name">{row.name}</span>
+									{#if row.username !== null && row.username !== row.name}
+										<span class="username">@{row.username}</span>
+									{/if}
+								</span>
+							{:else if cell.key === 'budgetMicroUsd'}
+								<Stack orientation="horizontal" wrap="wrap" align="center" gap={3}>
+									<span class="num">{formatUsd(BigInt(row.budgetMicroUsd) * 1000n)}</span>
+									{#if row.budgetOverridden}
+										<Tag size="sm" type="outline">{m.ai_spend_budget_own()}</Tag>
+									{/if}
+								</Stack>
+							{:else if cell.key === 'spentNanoUsd'}
+								<span class="num">{formatUsd(BigInt(row.spentNanoUsd))}</span>
+							{:else if cell.key === 'progress'}
+								<ProgressBar
+									value={percentSpent(row.spentNanoUsd, row.budgetMicroUsd)}
+									max={100}
+									size="sm"
+									labelText={m.ai_spend_spent()}
+									hideLabel
+								/>
+							{:else if cell.key === 'actions'}
+								{@const setBudget = setMemberBudget.for(row.memberId)}
+								<Stack orientation="horizontal" justify="end" gap={3}>
+									<FormDialog
+										form={setBudget}
+										label={m.ai_spend_set_budget()}
+										title={m.ai_spend_set_budget_title({ member: row.name })}
+										submit={m.save()}
+										success={() => m.ai_spend_budget_set()}
+										kind="ghost"
+									>
+										{@render budgetField(
+											`set-budget-${row.memberId}`,
+											setBudget.fields.budget,
+											microToUsdInput(BigInt(row.budgetMicroUsd))
+										)}
+									</FormDialog>
+									{#if row.budgetOverridden}
+										<ConfirmForm
+											form={clearMemberBudget.for(row.memberId)}
+											label={m.ai_spend_clear_budget()}
+											title={m.ai_spend_clear_budget_title({ member: row.name })}
+											description={m.ai_spend_clear_budget_description()}
+											success={() => m.ai_spend_budget_cleared()}
+											kind="danger-ghost"
+										/>
+									{/if}
+								</Stack>
+							{/if}
+						</svelte:fragment>
+					</DataTable>
 				{/if}
 			{/snippet}
 		</Deferred>
-	</section>
-</div>
+	</Stack>
+</Stack>
+
+<style>
+	/* The amount and its save button on one line, the button level with the field. */
+	.inline-form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--cds-spacing-05);
+	}
+
+	.amount {
+		width: 12rem;
+	}
+
+	.member {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.name {
+		font-weight: var(--cds-heading-compact-01-font-weight);
+	}
+
+	.username {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-helper-text-01-font-size);
+	}
+
+	.num {
+		font-variant-numeric: tabular-nums;
+	}
+</style>

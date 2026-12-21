@@ -2,7 +2,7 @@ import { error, type Cookies } from '@sveltejs/kit';
 import { InboxServiceDefinition } from 'app-protobuf/notification/api/inbox';
 import { RoleServiceDefinition } from 'app-protobuf/membership/api/role';
 import type { Abilities } from '#lib/abilities.js';
-import { SIDEBAR_COOKIE_NAME } from '#lib/components/ui/sidebar/constants.js';
+import { SIDEBAR_COOKIE_NAME } from '#lib/sidebar.js';
 import { memberName } from '#lib/server/session.js';
 
 /**

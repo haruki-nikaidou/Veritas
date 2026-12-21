@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { IconPlus, IconX } from '@tabler/icons-svelte';
+	import { Button, FormGroup, TextInput } from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Close from 'carbon-icons-svelte/lib/Close.svelte';
 	import { untrack } from 'svelte';
 	import type { RemoteFormField } from '$app/server';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -27,45 +26,69 @@
 	);
 </script>
 
-<Field.FieldSet>
-	<Field.FieldLegend variant="label">{m.metadata_attributes()}</Field.FieldLegend>
-	<Field.FieldDescription>{m.metadata_attributes_hint()}</Field.FieldDescription>
+<FormGroup legendText={m.metadata_attributes()} noMargin>
+	<p class="hint">{m.metadata_attributes_hint()}</p>
 	{#each rows as row (row.id)}
-		<div class="flex items-center gap-2">
-			<Input
-				name={field[row.id].key.as('text').name}
-				bind:value={row.key}
-				maxlength={64}
-				autocomplete="off"
-				placeholder={m.metadata_attribute_name()}
-				aria-label={m.metadata_attribute_name()}
-				class="w-40"
-			/>
-			<Input
-				name={field[row.id].value.as('text').name}
-				bind:value={row.value}
-				maxlength={1024}
-				autocomplete="off"
-				placeholder={m.metadata_attribute_value()}
-				aria-label={m.metadata_attribute_value()}
-			/>
+		<div class="row">
+			<div class="key">
+				<TextInput
+					name={field[row.id].key.as('text').name}
+					bind:value={row.key}
+					maxlength={64}
+					autocomplete="off"
+					size="sm"
+					placeholder={m.metadata_attribute_name()}
+					labelText={m.metadata_attribute_name()}
+					hideLabel
+				/>
+			</div>
+			<div class="value">
+				<TextInput
+					name={field[row.id].value.as('text').name}
+					bind:value={row.value}
+					maxlength={1024}
+					autocomplete="off"
+					size="sm"
+					placeholder={m.metadata_attribute_value()}
+					labelText={m.metadata_attribute_value()}
+					hideLabel
+				/>
+			</div>
 			<Button
-				variant="ghost"
-				size="icon-sm"
-				aria-label={m.metadata_attribute_remove()}
+				kind="ghost"
+				size="small"
+				icon={Close}
+				iconDescription={m.metadata_attribute_remove()}
 				onclick={() => (rows = rows.filter((other) => other !== row))}
-			>
-				<IconX />
-			</Button>
+			/>
 		</div>
 	{/each}
-	<Button
-		variant="outline"
-		size="sm"
-		class="self-start"
-		onclick={() => rows.push({ id: created++, key: '', value: '' })}
-	>
-		<IconPlus data-icon="inline-start" />
+	<Button kind="tertiary" size="small" icon={Add} onclick={() => rows.push({ id: created++, key: '', value: '' })}>
 		{m.metadata_attribute_add()}
 	</Button>
-</Field.FieldSet>
+</FormGroup>
+
+<style>
+	.hint {
+		margin-block-end: var(--cds-spacing-03);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-helper-text-01-font-size);
+		line-height: var(--cds-helper-text-01-line-height);
+	}
+
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		margin-block-end: var(--cds-spacing-03);
+	}
+
+	.key {
+		flex: 0 0 10rem;
+	}
+
+	.value {
+		flex: 1;
+		min-width: 0;
+	}
+</style>

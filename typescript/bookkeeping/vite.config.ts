@@ -1,6 +1,6 @@
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { svelteDevtools } from '@sveltejs/vite-devtools-svelte';
-import tailwindcss from '@tailwindcss/vite';
+import { carbon } from 'ui-carbon/vite';
 import adapter from '@sveltejs/adapter-bun';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
@@ -8,7 +8,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
 	plugins: [
 		svelteDevtools(),
-		tailwindcss(),
+		carbon(),
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
@@ -25,8 +25,8 @@ export default defineConfig({
 					'default-src': ['self'],
 					'script-src': ['self'],
 					'style-src': ['self'],
-					// Style attributes: app.html's wrapper and shadcn-svelte components
-					// render them. They cannot run script.
+					// Style attributes: app.html's wrapper and Carbon components render
+					// them. They cannot run script.
 					'style-src-attr': ['unsafe-inline'],
 					// Member avatars are `https` URLs on other origins.
 					'img-src': ['self', 'https:'],

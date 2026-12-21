@@ -1,6 +1,21 @@
 <script lang="ts">
+	import {
+		DataTable,
+		EmptyState,
+		InlineNotification,
+		Link,
+		Stack,
+		StructuredList,
+		StructuredListBody,
+		StructuredListCell,
+		StructuredListRow,
+		Tag,
+		TextInput,
+		Tile
+	} from 'carbon-components-svelte';
+	import Security from 'carbon-icons-svelte/lib/Security.svelte';
+	import TreeView from 'carbon-icons-svelte/lib/TreeView.svelte';
 	import { resolve } from '$app/paths';
-	import { IconHierarchy2, IconShield } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import CopyButton from '#lib/components/copy-button.svelte';
@@ -9,12 +24,6 @@
 	import MemberAvatar from '#lib/components/member-avatar.svelte';
 	import MemberStateBadge from '#lib/components/member-state-badge.svelte';
 	import WindowText from '#lib/components/window-text.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import {
 		issueEnrolmentLink,
 		memberAccess,
@@ -34,14 +43,60 @@
 	const mayLink = $derived(can(data.abilities, 'auth.enrolment_links.write'));
 	/** The enrolment link stays below until the next result: it is shown only once. */
 	let issued = $state<{ link: string; expiresAt: Date | null } | null>(null);
+
+	type Access = Awaited<ReturnType<typeof memberAccess>>;
+	type Membership = NonNullable<Access['memberships']>[number];
+	type OrganizationGrant = NonNullable<Access['organizationGrants']>[number];
+	type GroupGrant = NonNullable<Access['groupGrants']>[number];
+	/** One row of the grants table: an organization grant, or a group grant with its group. */
+	type GrantRow = { id: string; roleId: string; roleName: string; window: OrganizationGrant['window'] } & (
+		| { group: null }
+		| { group: { id: string; name: string } }
+	);
+
+	const membershipHeaders = [
+		{ key: 'groupName', value: m.grant_group() },
+		{ key: 'window', value: m.window_legend() }
+	] as const;
+	const grantHeaders = [
+		{ key: 'roleName', value: m.grant_role() },
+		{ key: 'group', value: m.grant_scope() },
+		{ key: 'window', value: m.window_legend() }
+	] as const;
+
+	function membershipRows(memberships: Membership[]) {
+		const rows: (Membership & { id: string })[] = [];
+		for (const membership of memberships) rows.push({ ...membership, id: membership.groupId });
+		return rows;
+	}
+
+	/** Organization grants first, then group grants. */
+	function grantRows(organizationGrants: OrganizationGrant[], groupGrants: GroupGrant[]): GrantRow[] {
+		const rows: GrantRow[] = [];
+		for (const grant of organizationGrants) {
+			rows.push({ id: grant.id, roleId: grant.roleId, roleName: grant.roleName, window: grant.window, group: null });
+		}
+		for (const grant of groupGrants) {
+			rows.push({
+				id: grant.id,
+				roleId: grant.roleId,
+				roleName: grant.roleName,
+				window: grant.window,
+				group: { id: grant.groupId, name: grant.groupName }
+			});
+		}
+		return rows;
+	}
 </script>
 
-<div class="flex flex-col gap-8">
-	<div class="flex flex-wrap items-center gap-3">
-		<MemberAvatar src={member.avatarUrl} name={member.name} size="lg" />
-		<h1 class="text-2xl font-semibold">{member.name}</h1>
-		<MemberStateBadge state={member.state} />
-		<div class="ms-auto flex gap-2">
+<Stack gap={7}>
+	<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">
+		<span class="title">
+			<MemberAvatar src={member.avatarUrl} name={member.name} size="lg" />
+			<h1>{member.name}</h1>
+			<MemberStateBadge state={member.state} />
+		</span>
+		<Stack orientation="horizontal" gap={3} wrap="wrap">
 			{#if mayWrite && member.state === 'active'}
 				<ConfirmForm
 					form={suspendMember.for(member.id)}
@@ -49,6 +104,7 @@
 					title={m.member_suspend_title({ name: member.name })}
 					description={m.member_suspend_description()}
 					success={() => ((issued = null), null)}
+					size="field"
 				/>
 			{:else if mayWrite && member.state === 'suspended'}
 				<ConfirmForm
@@ -57,7 +113,8 @@
 					title={m.member_reinstate_title({ name: member.name })}
 					description={m.member_reinstate_description()}
 					success={() => ((issued = null), null)}
-					variant="outline"
+					kind="tertiary"
+					size="field"
 				/>
 			{/if}
 			{#if mayLink && member.state === 'invited'}
@@ -67,7 +124,8 @@
 					title={m.member_enrolment_link_title({ name: member.name })}
 					description={m.member_enrolment_link_description()}
 					success={(result) => ((issued = result), null)}
-					variant="default"
+					kind="primary"
+					size="field"
 				/>
 			{/if}
 			{#if mayRevoke}
@@ -77,162 +135,176 @@
 					title={m.member_revoke_sessions_title({ name: member.name })}
 					description={m.member_revoke_sessions_description()}
 					success={(result) => ((issued = null), m.member_sessions_revoked({ count: result.revoked }))}
+					size="field"
 				/>
 			{/if}
-		</div>
-	</div>
+		</Stack>
+	</Stack>
 
 	{#if issued !== null}
-		<Alert.Root>
-			<Alert.Title>{m.member_enrolment_link_issued()}</Alert.Title>
-			<Alert.Description class="flex flex-col gap-3">
-				{#if issued.expiresAt}
-					<p>{m.member_enrolment_link_once({ date: formatDate(issued.expiresAt) })}</p>
-				{/if}
-				<div class="flex w-full gap-2">
-					<Input value={issued.link} readonly aria-label={m.member_enrolment_link()} />
-					<CopyButton value={issued.link} />
-				</div>
-			</Alert.Description>
-		</Alert.Root>
+		<Stack gap={3}>
+			<InlineNotification
+				kind="success"
+				lowContrast
+				hideCloseButton
+				fullWidth
+				title={m.member_enrolment_link_issued()}
+				subtitle={issued.expiresAt ? m.member_enrolment_link_once({ date: formatDate(issued.expiresAt) }) : ''}
+			/>
+			<div class="link">
+				<TextInput value={issued.link} readonly labelText={m.member_enrolment_link()} hideLabel />
+				<CopyButton value={issued.link} />
+			</div>
+		</Stack>
 	{/if}
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{m.member_profile()}</h2></Card.Title>
-		</Card.Header>
-		<Card.Content>
-			<dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-				<dt class="text-muted-foreground">{m.members_username()}</dt>
-				<dd>{member.username ?? '—'}</dd>
-				<dt class="text-muted-foreground">{m.member_display_name()}</dt>
-				<dd>{member.displayName ?? '—'}</dd>
-				<dt class="text-muted-foreground">{m.member_avatar_url()}</dt>
-				<dd class="break-all">{member.avatarUrl ?? '—'}</dd>
-				<dt class="text-muted-foreground">{m.member_birthday()}</dt>
-				<dd>{member.birthday ?? '—'}</dd>
-				<dt class="text-muted-foreground">{m.created_at()}</dt>
-				<dd>{member.createdAt ? formatDate(member.createdAt) : '—'}</dd>
-				{#if member.deletedAt}
-					<dt class="text-muted-foreground">{m.member_deleted_at()}</dt>
-					<dd>{formatDate(member.deletedAt)}</dd>
-				{/if}
-				<dt class="text-muted-foreground">{m.member_contact_addresses()}</dt>
-				<dd class="flex flex-col gap-1">
-					{#each member.contactAddresses as address (address.id)}
-						<span class="flex flex-wrap items-center gap-2">
-							{address.address}
-							{#if address.isPrimary}<Badge variant="secondary">{m.member_address_primary()}</Badge>{/if}
-							{#if !address.verified}<Badge variant="outline">{m.member_address_unverified()}</Badge>{/if}
-						</span>
-					{:else}
-						<span>—</span>
-					{/each}
-				</dd>
-			</dl>
-		</Card.Content>
-	</Card.Root>
+	<Tile>
+		<Stack gap={5}>
+			<h2>{m.member_profile()}</h2>
+			<StructuredList condensed flush>
+				<StructuredListBody>
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.members_username()}</StructuredListCell>
+						<StructuredListCell>{member.username ?? '—'}</StructuredListCell>
+					</StructuredListRow>
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.member_display_name()}</StructuredListCell>
+						<StructuredListCell>{member.displayName ?? '—'}</StructuredListCell>
+					</StructuredListRow>
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.member_avatar_url()}</StructuredListCell>
+						<StructuredListCell><span class="break">{member.avatarUrl ?? '—'}</span></StructuredListCell>
+					</StructuredListRow>
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.member_birthday()}</StructuredListCell>
+						<StructuredListCell>{member.birthday ?? '—'}</StructuredListCell>
+					</StructuredListRow>
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.created_at()}</StructuredListCell>
+						<StructuredListCell>{member.createdAt ? formatDate(member.createdAt) : '—'}</StructuredListCell>
+					</StructuredListRow>
+					{#if member.deletedAt}
+						<StructuredListRow>
+							<StructuredListCell noWrap>{m.member_deleted_at()}</StructuredListCell>
+							<StructuredListCell>{formatDate(member.deletedAt)}</StructuredListCell>
+						</StructuredListRow>
+					{/if}
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.member_contact_addresses()}</StructuredListCell>
+						<StructuredListCell>
+							<Stack gap={2}>
+								{#each member.contactAddresses as address (address.id)}
+									<span class="address">
+										<span class="break">{address.address}</span>
+										{#if address.isPrimary}<Tag type="cool-gray" size="sm">{m.member_address_primary()}</Tag>{/if}
+										{#if !address.verified}<Tag type="outline" size="sm">{m.member_address_unverified()}</Tag>{/if}
+									</span>
+								{:else}
+									<span>—</span>
+								{/each}
+							</Stack>
+						</StructuredListCell>
+					</StructuredListRow>
+				</StructuredListBody>
+			</StructuredList>
+		</Stack>
+	</Tile>
 
 	<Deferred value={memberAccess(params.id)} rows={4}>
 		{#snippet children({ memberships, organizationGrants, groupGrants })}
-			{#if memberships !== null}
-				<section class="flex flex-col gap-3">
-					<h2 class="text-xl font-semibold">{m.member_groups()}</h2>
-					{#if memberships.length === 0}
-						<Empty.Root class="border border-dashed">
-							<Empty.Header>
-								<Empty.Media variant="icon"><IconHierarchy2 /></Empty.Media>
-								<Empty.Title>{m.member_groups_none()}</Empty.Title>
-							</Empty.Header>
-						</Empty.Root>
-					{:else}
-						<Table.Root>
-							<Table.Header>
-								<Table.Row>
-									<Table.Head>{m.grant_group()}</Table.Head>
-									<Table.Head>{m.window_legend()}</Table.Head>
-								</Table.Row>
-							</Table.Header>
-							<Table.Body>
-								{#each memberships as membership (membership.groupId)}
-									<Table.Row>
-										<Table.Cell>
-											<a
-												href={resolve('/(admin)/admin/groups/[id]', { id: membership.groupId })}
-												class="font-medium underline-offset-4 hover:underline"
-											>
+			<Stack gap={9}>
+				{#if memberships !== null}
+					<section>
+						<Stack gap={5}>
+							<h2>{m.member_groups()}</h2>
+							{#if memberships.length === 0}
+								<EmptyState size="sm" titleText={m.member_groups_none()}>
+									<svelte:fragment slot="illustration"><TreeView size={32} /></svelte:fragment>
+								</EmptyState>
+							{:else}
+								<DataTable headers={membershipHeaders} rows={membershipRows(memberships)} size="short">
+									<svelte:fragment slot="cell" let:row={membership} let:cell>
+										{#if cell.key === 'groupName'}
+											<Link href={resolve('/(admin)/admin/groups/[id]', { id: membership.groupId })}>
 												{membership.groupName}
-											</a>
-										</Table.Cell>
-										<Table.Cell><WindowText window={membership.window} /></Table.Cell>
-									</Table.Row>
-								{/each}
-							</Table.Body>
-						</Table.Root>
-					{/if}
-				</section>
-			{/if}
+											</Link>
+										{:else}
+											<WindowText window={membership.window} />
+										{/if}
+									</svelte:fragment>
+								</DataTable>
+							{/if}
+						</Stack>
+					</section>
+				{/if}
 
-			{#if organizationGrants !== null && groupGrants !== null}
-				<section class="flex flex-col gap-3">
-					<h2 class="text-xl font-semibold">{m.member_grants()}</h2>
-					{#if organizationGrants.length === 0 && groupGrants.length === 0}
-						<Empty.Root class="border border-dashed">
-							<Empty.Header>
-								<Empty.Media variant="icon"><IconShield /></Empty.Media>
-								<Empty.Title>{m.member_grants_none()}</Empty.Title>
-							</Empty.Header>
-						</Empty.Root>
-					{:else}
-						<Table.Root>
-							<Table.Header>
-								<Table.Row>
-									<Table.Head>{m.grant_role()}</Table.Head>
-									<Table.Head>{m.grant_scope()}</Table.Head>
-									<Table.Head>{m.window_legend()}</Table.Head>
-								</Table.Row>
-							</Table.Header>
-							<Table.Body>
-								{#each organizationGrants as grant (grant.id)}
-									<Table.Row>
-										<Table.Cell>
-											<a
-												href={resolve('/(admin)/admin/roles/[id]', { id: grant.roleId })}
-												class="font-medium underline-offset-4 hover:underline"
-											>
-												{grant.roleName}
-											</a>
-										</Table.Cell>
-										<Table.Cell>{m.scope_organization()}</Table.Cell>
-										<Table.Cell><WindowText window={grant.window} /></Table.Cell>
-									</Table.Row>
-								{/each}
-								{#each groupGrants as grant (grant.id)}
-									<Table.Row>
-										<Table.Cell>
-											<a
-												href={resolve('/(admin)/admin/roles/[id]', { id: grant.roleId })}
-												class="font-medium underline-offset-4 hover:underline"
-											>
-												{grant.roleName}
-											</a>
-										</Table.Cell>
-										<Table.Cell>
-											<a
-												href={resolve('/(admin)/admin/groups/[id]/roles', { id: grant.groupId })}
-												class="underline-offset-4 hover:underline"
-											>
-												{grant.groupName}
-											</a>
-										</Table.Cell>
-										<Table.Cell><WindowText window={grant.window} /></Table.Cell>
-									</Table.Row>
-								{/each}
-							</Table.Body>
-						</Table.Root>
-					{/if}
-				</section>
-			{/if}
+				{#if organizationGrants !== null && groupGrants !== null}
+					<section>
+						<Stack gap={5}>
+							<h2>{m.member_grants()}</h2>
+							{#if organizationGrants.length === 0 && groupGrants.length === 0}
+								<EmptyState size="sm" titleText={m.member_grants_none()}>
+									<svelte:fragment slot="illustration"><Security size={32} /></svelte:fragment>
+								</EmptyState>
+							{:else}
+								<DataTable headers={grantHeaders} rows={grantRows(organizationGrants, groupGrants)} size="short">
+									<svelte:fragment slot="cell" let:row={grant} let:cell>
+										{#if cell.key === 'roleName'}
+											<Link href={resolve('/(admin)/admin/roles/[id]', { id: grant.roleId })}>{grant.roleName}</Link>
+										{:else if cell.key === 'group'}
+											{#if grant.group === null}
+												{m.scope_organization()}
+											{:else}
+												<Link href={resolve('/(admin)/admin/groups/[id]/roles', { id: grant.group.id })}>
+													{grant.group.name}
+												</Link>
+											{/if}
+										{:else}
+											<WindowText window={grant.window} />
+										{/if}
+									</svelte:fragment>
+								</DataTable>
+							{/if}
+						</Stack>
+					</section>
+				{/if}
+			</Stack>
 		{/snippet}
 	</Deferred>
-</div>
+</Stack>
+
+<style>
+	.title,
+	.address {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	h1 {
+		font-size: var(--cds-heading-04-font-size);
+		font-weight: var(--cds-heading-04-font-weight);
+		line-height: var(--cds-heading-04-line-height);
+	}
+
+	h2 {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.link {
+		display: flex;
+		align-items: flex-end;
+		gap: var(--cds-spacing-03);
+	}
+
+	.link > :global(:first-child) {
+		flex: 1;
+	}
+
+	.break {
+		overflow-wrap: anywhere;
+	}
+</style>

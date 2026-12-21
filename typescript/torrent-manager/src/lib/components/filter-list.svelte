@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { IconPlus, IconX } from '@tabler/icons-svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
+	import { Button } from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Close from 'carbon-icons-svelte/lib/Close.svelte';
 	import type { Filters } from '#lib/filters.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { matchesStatus, STATUS_FILTERS, STATUS_LABELS } from '#lib/states.js';
@@ -90,43 +91,129 @@
 	});
 </script>
 
-<nav class="flex flex-col gap-4" aria-label={m.filter_label()}>
+<nav aria-label={m.filter_label()}>
 	{#each groups as group (group.key)}
-		<section class="flex flex-col gap-1">
-			<div class="flex h-6 items-center justify-between">
-				<h2 class="px-2 text-xs font-medium text-muted-foreground">{group.title}</h2>
+		<section>
+			<div class="title">
+				<h2>{group.title}</h2>
 				{#if manage && group.key === 'qbCategory'}
-					<Button variant="ghost" size="icon-xs" aria-label={m.qb_category_create()} onclick={manage.create}>
-						<IconPlus />
-					</Button>
+					<Button
+						kind="ghost"
+						size="small"
+						icon={Add}
+						iconDescription={m.qb_category_create()}
+						tooltipPosition="left"
+						onclick={manage.create}
+					/>
 				{/if}
 			</div>
 			{#each group.choices as choice (choice.value)}
 				{@const active = filters[group.key] === choice.value}
-				<div class="flex items-center gap-1">
-					<Button
-						variant={active ? 'secondary' : 'ghost'}
-						size="sm"
-						class="min-w-0 flex-1 justify-start"
+				<div class="choice">
+					<button
+						type="button"
 						aria-pressed={active}
 						onclick={() => (filters = { ...filters, [group.key]: choice.value })}
 					>
-						<span class="truncate">{choice.label}</span>
-						<span class="ms-auto text-xs text-muted-foreground tabular-nums">{choice.count}</span>
-					</Button>
+						<span class="label">{choice.label}</span>
+						<span class="count">{choice.count}</span>
+					</button>
 					{#if manage && group.key === 'qbCategory' && choice.value}
 						{@const name = choice.value}
 						<Button
-							variant="ghost"
-							size="icon-xs"
-							aria-label={m.qb_category_remove_named({ name })}
+							kind="ghost"
+							size="small"
+							icon={Close}
+							iconDescription={m.qb_category_remove_named({ name })}
+							tooltipPosition="left"
 							onclick={() => manage.remove(name)}
-						>
-							<IconX />
-						</Button>
+						/>
 					{/if}
 				</div>
 			{/each}
 		</section>
 	{/each}
 </nav>
+
+<style>
+	nav {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-05);
+	}
+
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-01);
+	}
+
+	.title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 2rem;
+	}
+
+	h2 {
+		padding-inline: var(--cds-spacing-03);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+		font-weight: var(--cds-label-01-font-weight);
+		line-height: var(--cds-label-01-line-height);
+		letter-spacing: var(--cds-label-01-letter-spacing);
+	}
+
+	.choice {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-01);
+	}
+
+	.choice > button {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		min-width: 0;
+		min-height: 2rem;
+		padding: var(--cds-spacing-02) var(--cds-spacing-03);
+		border: none;
+		background: none;
+		color: var(--cds-text-secondary);
+		font: inherit;
+		font-size: var(--cds-body-compact-01-font-size);
+		line-height: var(--cds-body-compact-01-line-height);
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.choice > button:hover {
+		background-color: var(--cds-layer-hover);
+		color: var(--cds-text-primary);
+	}
+
+	.choice > button:focus-visible {
+		outline: 2px solid var(--cds-focus);
+		outline-offset: -2px;
+	}
+
+	.choice > button[aria-pressed='true'] {
+		background-color: var(--cds-layer-selected);
+		color: var(--cds-text-primary);
+		box-shadow: inset 3px 0 0 var(--cds-border-interactive);
+	}
+
+	.label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.count {
+		margin-inline-start: auto;
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+		font-variant-numeric: tabular-nums;
+	}
+</style>

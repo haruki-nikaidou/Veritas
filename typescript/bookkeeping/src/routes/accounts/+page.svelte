@@ -1,14 +1,25 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconBuildingBank, IconDots, IconPencil, IconTrash, IconWallet } from '@tabler/icons-svelte';
+	import {
+		Accordion,
+		AccordionItem,
+		Button,
+		ContainedList,
+		EmptyState,
+		OverflowMenu,
+		OverflowMenuItem,
+		Tag,
+		Text
+	} from 'carbon-components-svelte';
+	import Building from 'carbon-icons-svelte/lib/Building.svelte';
+	import Edit from 'carbon-icons-svelte/lib/Edit.svelte';
+	import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
+	import Wallet from 'carbon-icons-svelte/lib/Wallet.svelte';
 	import AccountDialog from '#lib/components/account-dialog.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import InstitutionDialog from '#lib/components/institution-dialog.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
+	import ListRow from '#lib/components/list-row.svelte';
+	import Page from '#lib/components/page.svelte';
 	import { accountList, deleteInstitution } from '#lib/accounts.remote.js';
 	import { accountLabel, exponentOf, type AccountView, type InstitutionView } from '#lib/books.js';
 	import { accountKindLabel } from '#lib/labels.js';
@@ -75,123 +86,97 @@
 
 <!-- `labelled`: outside an institution's section, an account is named with its institution. -->
 {#snippet list(accounts: AccountView[], labelled: boolean)}
-	<Item.Group class="gap-2">
+	<ContainedList>
 		{#each accounts as account (account.id)}
-			<Item.Root variant="outline" size="sm">
-				{#snippet child({ props })}
-					<a href={resolve('/accounts/[id]', { id: account.id })} {...props}>
-						<Item.Media variant="icon"><IconWallet /></Item.Media>
-						<Item.Content class="min-w-0">
-							<Item.Title>
-								<span class="truncate">{labelled ? accountLabel(account) : account.name}</span>
-								{#if account.archived}<Badge variant="outline">{m.account_archived()}</Badge>{/if}
-							</Item.Title>
-							<Item.Description>{accountKindLabel(account.kind)} · {account.currency}</Item.Description>
-						</Item.Content>
-						<span class="tabular-nums">
-							{formatAmount(account.balance, account.currency, exponentOf(data.currencies, account.currency))}
-						</span>
-					</a>
-				{/snippet}
-			</Item.Root>
+			{#snippet media()}<Wallet size={20} />{/snippet}
+			{#snippet title()}
+				<Text tag="span" type="inherit" lines={1}>{labelled ? accountLabel(account) : account.name}</Text>
+				{#if account.archived}<Tag type="outline" size="sm">{m.account_archived()}</Tag>{/if}
+			{/snippet}
+			{#snippet description()}{accountKindLabel(account.kind)} · {account.currency}{/snippet}
+			{#snippet aside()}
+				{formatAmount(account.balance, account.currency, exponentOf(data.currencies, account.currency))}
+			{/snippet}
+			<ListRow href={resolve('/accounts/[id]', { id: account.id })} {media} {title} {description} {aside} />
 		{/each}
-	</Item.Group>
+	</ContainedList>
 {/snippet}
 
 {#snippet heading(text: string)}
-	<svelte:element this={data.all ? 'h3' : 'h2'} class="min-w-0 truncate font-medium">{text}</svelte:element>
+	<Text tag={data.all ? 'h3' : 'h2'} type="heading-compact-02" lines={1}>{text}</Text>
 {/snippet}
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-			<h1 class="text-2xl font-semibold">{m.nav_accounts()}</h1>
-			<div class="flex flex-wrap gap-2">
-				<AccountDialog
-					label={m.account_add()}
-					currencies={data.currencies}
-					institutions={data.institutions}
-					owner={data.all}
-				/>
-				<Button href={resolve('/accounts/investments/new')} variant="outline" size="sm">{m.investment_add()}</Button>
-				<InstitutionDialog label={m.institution_add()} owner={data.all} />
-			</div>
+<Page size="md">
+	<div class="title">
+		<Text tag="h1" type="heading-05">{m.nav_accounts()}</Text>
+		<div class="buttons">
+			<AccountDialog
+				label={m.account_add()}
+				currencies={data.currencies}
+				institutions={data.institutions}
+				owner={data.all}
+			/>
+			<Button href={resolve('/accounts/investments/new')} kind="tertiary" size="small">{m.investment_add()}</Button>
+			<InstitutionDialog label={m.institution_add()} owner={data.all} />
 		</div>
-		{#if data.accounts.length === 0 && data.institutions.length === 0}
-			<Empty.Root class="border border-dashed">
-				<Empty.Header>
-					<Empty.Media variant="icon"><IconWallet /></Empty.Media>
-					<Empty.Title>{m.account_none()}</Empty.Title>
-				</Empty.Header>
-			</Empty.Root>
-		{/if}
-		{#each groups as group, i (i)}
-			<section class="flex flex-col gap-4">
-				{#if data.all}<h2 class="font-semibold">{group.name}</h2>{/if}
-				{#each group.sections as section (section.institution.id)}
-					<section class="flex flex-col gap-2">
-						<div class="flex items-center gap-2">
-							<IconBuildingBank class="size-4 shrink-0 text-muted-foreground" />
-							{@render heading(section.institution.name)}
-							{#if base !== undefined && section.accounts.length > 0}
-								<span class="ms-auto text-sm whitespace-nowrap text-muted-foreground tabular-nums">
-									{m.home_total({ amount: formatAmount(section.total, base.code, base.exponent) })}
-								</span>
-							{/if}
-							<DropdownMenu.Root>
-								<DropdownMenu.Trigger>
-									{#snippet child({ props })}
-										<Button
-											{...props}
-											variant="ghost"
-											size="icon-sm"
-											class={section.accounts.length > 0 && base !== undefined ? '' : 'ms-auto'}
-											aria-label={m.actions()}
-										>
-											<IconDots />
-										</Button>
-									{/snippet}
-								</DropdownMenu.Trigger>
-								<DropdownMenu.Content align="end">
-									<DropdownMenu.Item onSelect={() => choose(section.institution, () => (renameOpen = true))}>
-										<IconPencil />{m.institution_rename_action()}
-									</DropdownMenu.Item>
-									<DropdownMenu.Item
-										variant="destructive"
-										onSelect={() => choose(section.institution, () => (deleteOpen = true))}
-									>
-										<IconTrash />{m.delete()}
-									</DropdownMenu.Item>
-								</DropdownMenu.Content>
-							</DropdownMenu.Root>
-						</div>
-						{#if section.accounts.length === 0}
-							<p class="rounded-md border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
-								{m.institution_empty()}
-							</p>
-						{:else}
-							{@render list(section.accounts, false)}
-						{/if}
-					</section>
-				{/each}
-				{#if group.unassigned.length > 0}
-					<section class="flex flex-col gap-2">
-						{#if group.institutions > 0}{@render heading(m.institution_unassigned())}{/if}
-						{@render list(group.unassigned, false)}
-					</section>
-				{/if}
-			</section>
-		{/each}
-		{#if archived.length > 0}
-			<details class="flex flex-col gap-2">
-				<summary class="cursor-pointer text-sm text-muted-foreground">
-					{m.account_archived_count({ count: archived.length })}
-				</summary>
-				<div class="pt-2">{@render list(archived, true)}</div>
-			</details>
-		{/if}
 	</div>
-</div>
+	{#if data.accounts.length === 0 && data.institutions.length === 0}
+		<EmptyState size="sm" headingLevel={2} titleText={m.account_none()}>
+			<svelte:fragment slot="illustration"><Wallet size={32} /></svelte:fragment>
+		</EmptyState>
+	{/if}
+	{#each groups as group, i (i)}
+		<section class="group">
+			{#if data.all}<Text tag="h2" type="heading-03">{group.name}</Text>{/if}
+			{#each group.sections as section (section.institution.id)}
+				<section class="institution">
+					<div class="institution-heading">
+						<span class="building"><Building /></span>
+						{@render heading(section.institution.name)}
+						<span class="end">
+							{#if base !== undefined && section.accounts.length > 0}
+								<Text tag="span" type="body-compact-01" color="secondary" class="total">
+									{m.home_total({ amount: formatAmount(section.total, base.code, base.exponent) })}
+								</Text>
+							{/if}
+							<OverflowMenu flipped size="sm" iconDescription={m.actions()}>
+								<OverflowMenuItem
+									icon={Edit}
+									text={m.institution_rename_action()}
+									on:click={() => choose(section.institution, () => (renameOpen = true))}
+								/>
+								<OverflowMenuItem
+									danger
+									icon={TrashCan}
+									text={m.delete()}
+									on:click={() => choose(section.institution, () => (deleteOpen = true))}
+								/>
+							</OverflowMenu>
+						</span>
+					</div>
+					{#if section.accounts.length === 0}
+						<p class="empty">{m.institution_empty()}</p>
+					{:else}
+						{@render list(section.accounts, false)}
+					{/if}
+				</section>
+			{/each}
+			{#if group.unassigned.length > 0}
+				<section class="institution">
+					{#if group.institutions > 0}{@render heading(m.institution_unassigned())}{/if}
+					{@render list(group.unassigned, false)}
+				</section>
+			{/if}
+		</section>
+	{/each}
+	{#if archived.length > 0}
+		<Accordion>
+			<AccordionItem title={m.account_archived_count({ count: archived.length })}>
+				{@render list(archived, true)}
+			</AccordionItem>
+		</Accordion>
+	{/if}
+</Page>
 
 {#if selected !== null}
 	{#key selected.id}
@@ -206,3 +191,64 @@
 		bind:open={deleteOpen}
 	/>
 {/if}
+
+<style>
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cds-spacing-03) var(--cds-spacing-05);
+	}
+
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--cds-spacing-03);
+	}
+
+	.group {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-06);
+	}
+
+	.institution {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-03);
+	}
+
+	.institution-heading {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		min-inline-size: 0;
+	}
+
+	.building {
+		display: flex;
+		flex-shrink: 0;
+		color: var(--cds-icon-secondary);
+	}
+
+	.end {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		margin-inline-start: auto;
+	}
+
+	.end :global(.total) {
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.empty {
+		padding: var(--cds-spacing-04) var(--cds-spacing-05);
+		border: 1px dashed var(--cds-border-subtle);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-body-compact-01-font-size);
+	}
+</style>

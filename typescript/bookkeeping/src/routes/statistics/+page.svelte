@@ -1,13 +1,23 @@
 <script lang="ts">
-	import { IconChartBar } from '@tabler/icons-svelte';
+	import {
+		Button,
+		EmptyState,
+		Tab,
+		TabContent,
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow,
+		Tabs,
+		Text,
+		TextInput,
+		Tile
+	} from 'carbon-components-svelte';
+	import ChartColumn from 'carbon-icons-svelte/lib/ChartColumn.svelte';
 	import Icon from '#lib/components/icon.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
-	import * as Tabs from '#lib/components/ui/tabs/index.js';
+	import Page from '#lib/components/page.svelte';
 	import { exponentOf, type CategoryKind } from '#lib/books.js';
 	import { formatAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -15,6 +25,7 @@
 
 	let { data }: PageProps = $props();
 
+	const KINDS: CategoryKind[] = ['expense', 'income'];
 	let tab = $state<CategoryKind>('expense');
 
 	const baseExponent = $derived(data.baseCurrency === null ? 0 : exponentOf(data.currencies, data.baseCurrency));
@@ -63,112 +74,244 @@
 	const width = (amount: number, max: number) => `${Math.max(0, (amount / max) * 100)}%`;
 </script>
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-4xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<div class="flex flex-wrap items-end justify-between gap-4">
-			<h1 class="text-2xl font-semibold">{m.nav_statistics()}</h1>
-			<form method="GET" class="flex items-end gap-2">
-				<Field.Field class="w-40">
-					<Field.FieldLabel for="stats-from">{m.tx_from()}</Field.FieldLabel>
-					<Input id="stats-from" name="from" type="month" value={data.from} required />
-				</Field.Field>
-				<Field.Field class="w-40">
-					<Field.FieldLabel for="stats-to">{m.tx_to()}</Field.FieldLabel>
-					<Input id="stats-to" name="to" type="month" value={data.to} required />
-				</Field.Field>
-				<Button type="submit" variant="secondary">{m.tx_filter_apply()}</Button>
-			</form>
-		</div>
+<Page size="lg">
+	<div class="title">
+		<Text tag="h1" type="heading-05">{m.nav_statistics()}</Text>
+		<form method="GET" class="range">
+			<div class="month">
+				<TextInput id="stats-from" name="from" type="month" value={data.from} labelText={m.tx_from()} required />
+			</div>
+			<div class="month">
+				<TextInput id="stats-to" name="to" type="month" value={data.to} labelText={m.tx_to()} required />
+			</div>
+			<Button type="submit" kind="secondary" size="field">{m.tx_filter_apply()}</Button>
+		</form>
+	</div>
 
-		{#if data.totals.length === 0}
-			<Empty.Root class="border border-dashed">
-				<Empty.Header>
-					<Empty.Media variant="icon"><IconChartBar /></Empty.Media>
-					<Empty.Title>{m.stats_none()}</Empty.Title>
-				</Empty.Header>
-			</Empty.Root>
-		{:else}
-			<Card.Root>
-				<Card.Header>
-					<Card.Title><h2>{m.stats_monthly()}</h2></Card.Title>
-					{#if data.baseCurrency}<Card.Description>{m.stats_in_base({ code: data.baseCurrency })}</Card.Description>{/if}
-				</Card.Header>
-				<Card.Content class="flex flex-col gap-3">
+	{#if data.totals.length === 0}
+		<EmptyState size="sm" headingLevel={2} titleText={m.stats_none()}>
+			<svelte:fragment slot="illustration"><ChartColumn size={32} /></svelte:fragment>
+		</EmptyState>
+	{:else}
+		<Tile>
+			<div class="card">
+				<div class="heading">
+					<Text tag="h2" type="heading-03">{m.stats_monthly()}</Text>
+					{#if data.baseCurrency}
+						<Text type="body-compact-01" color="secondary">{m.stats_in_base({ code: data.baseCurrency })}</Text>
+					{/if}
+				</div>
+				<div class="months">
 					{#each months as [month, sums] (month)}
-						<div class="grid grid-cols-[4.5rem_1fr] items-center gap-x-3 gap-y-1 text-sm">
-							<span class="row-span-2 tabular-nums text-muted-foreground">{month}</span>
-							<div class="flex items-center gap-2">
-								<div class="h-3 rounded-sm bg-green-500" style:width={width(sums.income, monthMax)}></div>
-								<span class="shrink-0 tabular-nums">{base(sums.income)}</span>
+						<div class="month-row">
+							<span class="month-label">{month}</span>
+							<div class="bar-row">
+								<div class="bar income" style:width={width(sums.income, monthMax)}></div>
+								<span class="figure">{base(sums.income)}</span>
 							</div>
-							<div class="flex items-center gap-2">
-								<div class="h-3 rounded-sm bg-red-500" style:width={width(sums.expense, monthMax)}></div>
-								<span class="shrink-0 tabular-nums">{base(sums.expense)}</span>
+							<div class="bar-row">
+								<div class="bar expense" style:width={width(sums.expense, monthMax)}></div>
+								<span class="figure">{base(sums.expense)}</span>
 							</div>
 						</div>
 					{/each}
-					<div class="flex gap-4 pt-2 text-xs text-muted-foreground">
-						<span class="flex items-center gap-1"><span class="size-3 rounded-sm bg-green-500"></span>{m.kind_income()}</span>
-						<span class="flex items-center gap-1"><span class="size-3 rounded-sm bg-red-500"></span>{m.kind_expense()}</span>
-					</div>
-				</Card.Content>
-			</Card.Root>
+				</div>
+				<div class="legend">
+					<span><span class="swatch income"></span>{m.kind_income()}</span>
+					<span><span class="swatch expense"></span>{m.kind_expense()}</span>
+				</div>
+			</div>
+		</Tile>
 
-			<Card.Root>
-				<Card.Header><Card.Title><h2>{m.stats_by_category()}</h2></Card.Title></Card.Header>
-				<Card.Content>
-					<Tabs.Root bind:value={tab} class="gap-4">
-						<Tabs.List class="w-full">
-							<Tabs.Trigger value="expense">{m.kind_expense()}</Tabs.Trigger>
-							<Tabs.Trigger value="income">{m.kind_income()}</Tabs.Trigger>
-						</Tabs.List>
-						{#each ['expense', 'income'] as const as kind (kind)}
+		<Tile>
+			<div class="card">
+				<Text tag="h2" type="heading-03">{m.stats_by_category()}</Text>
+				<Tabs
+					fullWidth
+					bind:selected={() => KINDS.indexOf(tab), (index) => (tab = KINDS[index] ?? 'expense')}
+				>
+					<Tab label={m.kind_expense()} />
+					<Tab label={m.kind_income()} />
+					<svelte:fragment slot="content">
+						{#each KINDS as kind (kind)}
 							{@const { rows, max } = byCategory(kind)}
-							<Tabs.Content value={kind} class="flex flex-col gap-2">
-								{#each rows as row (row.category?.id ?? '')}
-									<div class="grid grid-cols-[minmax(0,12rem)_1fr_auto] items-center gap-3 text-sm">
-										<span class="flex min-w-0 items-center gap-2">
-											{#if row.category}<Icon icon={row.category.icon} />{/if}
-											<span class="truncate">{row.category?.name ?? m.tx_uncategorized()}</span>
-										</span>
-										<div class="h-3 rounded-sm bg-primary" style:width={width(row.amount, max)}></div>
-										<span class="tabular-nums">{base(row.amount)}</span>
-									</div>
-								{:else}
-									<p class="text-sm text-muted-foreground">{m.stats_none()}</p>
-								{/each}
-							</Tabs.Content>
+							<TabContent>
+								<div class="categories">
+									{#each rows as row (row.category?.id ?? '')}
+										<div class="category-row">
+											<span class="category">
+												{#if row.category}<Icon icon={row.category.icon} />{/if}
+												<Text tag="span" type="inherit" lines={1}>{row.category?.name ?? m.tx_uncategorized()}</Text>
+											</span>
+											<div class="bar total" style:width={width(row.amount, max)}></div>
+											<span class="figure">{base(row.amount)}</span>
+										</div>
+									{:else}
+										<Text type="body-compact-01" color="secondary">{m.stats_none()}</Text>
+									{/each}
+								</div>
+							</TabContent>
 						{/each}
-					</Tabs.Root>
-				</Card.Content>
-			</Card.Root>
+					</svelte:fragment>
+				</Tabs>
+			</div>
+		</Tile>
 
-			{#if perCurrency.length > 1}
-				<Card.Root>
-					<Card.Header><Card.Title><h2>{m.stats_per_currency()}</h2></Card.Title></Card.Header>
-					<Card.Content>
-						<Table.Root>
-							<Table.Header>
-								<Table.Row>
-									<Table.Head>{m.settings_code()}</Table.Head>
-									<Table.Head class="text-end">{m.kind_income()}</Table.Head>
-									<Table.Head class="text-end">{m.kind_expense()}</Table.Head>
-								</Table.Row>
-							</Table.Header>
-							<Table.Body>
+		{#if perCurrency.length > 1}
+			<Tile>
+				<div class="card">
+					<Text tag="h2" type="heading-03">{m.stats_per_currency()}</Text>
+					<div class="per-currency">
+						<Table size="medium">
+							<TableHead>
+								<TableRow>
+									<TableHeader>{m.settings_code()}</TableHeader>
+									<TableHeader class="sum">{m.kind_income()}</TableHeader>
+									<TableHeader class="sum">{m.kind_expense()}</TableHeader>
+								</TableRow>
+							</TableHead>
+							<TableBody>
 								{#each perCurrency as [currency, sums] (currency)}
 									{@const exponent = exponentOf(data.currencies, currency)}
-									<Table.Row>
-										<Table.Cell class="font-mono">{currency}</Table.Cell>
-										<Table.Cell class="text-end tabular-nums">{formatAmount(sums.income, currency, exponent)}</Table.Cell>
-										<Table.Cell class="text-end tabular-nums">{formatAmount(sums.expense, currency, exponent)}</Table.Cell>
-									</Table.Row>
+									<TableRow>
+										<TableCell><Text tag="span" type="code-02">{currency}</Text></TableCell>
+										<TableCell class="sum">{formatAmount(sums.income, currency, exponent)}</TableCell>
+										<TableCell class="sum">{formatAmount(sums.expense, currency, exponent)}</TableCell>
+									</TableRow>
 								{/each}
-							</Table.Body>
-						</Table.Root>
-					</Card.Content>
-				</Card.Root>
-			{/if}
+							</TableBody>
+						</Table>
+					</div>
+				</div>
+			</Tile>
 		{/if}
-	</div>
-</div>
+	{/if}
+</Page>
+
+<style>
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.range {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--cds-spacing-03);
+	}
+
+	.month {
+		inline-size: 10rem;
+	}
+
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-05);
+	}
+
+	.heading {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+	}
+
+	.months,
+	.categories {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-04);
+		font-size: var(--cds-body-compact-01-font-size);
+	}
+
+	.categories {
+		gap: var(--cds-spacing-03);
+		padding-block-start: var(--cds-spacing-05);
+	}
+
+	.month-row {
+		display: grid;
+		grid-template-columns: 4.5rem minmax(0, 1fr);
+		align-items: center;
+		gap: var(--cds-spacing-02) var(--cds-spacing-04);
+	}
+
+	.month-label {
+		grid-row: span 2;
+		color: var(--cds-text-secondary);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.bar-row {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.category-row {
+		display: grid;
+		grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--cds-spacing-04);
+	}
+
+	.category {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		min-inline-size: 0;
+	}
+
+	.bar {
+		block-size: var(--cds-spacing-04);
+	}
+
+	.figure {
+		flex-shrink: 0;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.income {
+		background-color: var(--cds-support-success);
+	}
+
+	.expense {
+		background-color: var(--cds-support-error);
+	}
+
+	.total {
+		background-color: var(--cds-interactive);
+	}
+
+	.legend {
+		display: flex;
+		gap: var(--cds-spacing-05);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-helper-text-01-font-size);
+	}
+
+	.legend > span {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-02);
+	}
+
+	.swatch {
+		inline-size: var(--cds-spacing-04);
+		block-size: var(--cds-spacing-04);
+	}
+
+	.per-currency :global(.sum) {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.per-currency :global(th.sum .bx--table-header-label) {
+		justify-content: flex-end;
+		text-align: end;
+	}
+</style>

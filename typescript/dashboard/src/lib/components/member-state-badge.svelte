@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { Tag } from 'carbon-components-svelte';
+	import type { TagProps } from 'carbon-components-svelte/src/Tag/Tag.svelte';
 	import type { MemberStateName } from '#lib/admin.js';
-	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	let { state }: { state: MemberStateName | null } = $props();
@@ -11,14 +12,14 @@
 		suspended: m.member_state_suspended,
 		deleted: m.member_state_deleted
 	};
-	const VARIANTS: Record<MemberStateName, BadgeVariant> = {
-		invited: 'secondary',
-		active: 'default',
-		suspended: 'destructive',
+	const TYPES: Record<MemberStateName, TagProps['type']> = {
+		invited: 'blue',
+		active: 'green',
+		suspended: 'red',
 		deleted: 'outline'
 	};
 </script>
 
 {#if state !== null}
-	<Badge variant={VARIANTS[state]}>{LABELS[state]()}</Badge>
+	<Tag type={TYPES[state]} size="sm">{LABELS[state]()}</Tag>
 {/if}

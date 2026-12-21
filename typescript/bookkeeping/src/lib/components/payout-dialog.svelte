@@ -1,9 +1,8 @@
 <script lang="ts">
+	import { TextInput } from 'carbon-components-svelte';
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { accountLabel, exponentOf, type AccountView, type CurrencyView, type InvestmentView } from '#lib/books.js';
 	import { localToday } from '#lib/done.js';
 	import { payoutAccounts, payoutPrincipal } from '#lib/investments.js';
@@ -59,32 +58,31 @@
 >
 	<input {...record.fields.payout_on.as('hidden', investment.payoutOn ?? '')} />
 	<input {...record.fields.currency.as('hidden', investment.currency)} />
-	<Field.Field>
-		<Field.FieldLabel for="payout-interest">{m.investment_interest()} ({investment.currency})</Field.FieldLabel>
-		<Input
-			id="payout-interest"
-			{...record.fields.interest.as(
-				'text',
-				investment.payoutInterest === null ? '' : decimalOf(investment.payoutInterest, exponent)
-			)}
-			inputmode="decimal"
-			required
-			autocomplete="off"
-		/>
-		<Field.FieldDescription>{m.investment_interest_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="payout-date">{m.tx_date()}</Field.FieldLabel>
-		<DatePicker id="payout-date" name={record.fields.occurred_on.as('text').name} value={occurredOn} required />
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="payout-account">{m.investment_payout_account()}</Field.FieldLabel>
-		<FormCombobox
-			id="payout-account"
-			name={record.fields.payout_account.as('text').name}
-			items={targets.map((a) => ({ value: a.id, label: accountLabel(a) }))}
-			bind:value={payoutAccountId}
-			required
-		/>
-	</Field.Field>
+	<TextInput
+		id="payout-interest"
+		{...record.fields.interest.as(
+			'text',
+			investment.payoutInterest === null ? '' : decimalOf(investment.payoutInterest, exponent)
+		)}
+		labelText="{m.investment_interest()} ({investment.currency})"
+		helperText={m.investment_interest_hint()}
+		inputmode="decimal"
+		required
+		autocomplete="off"
+	/>
+	<DatePicker
+		id="payout-date"
+		name={record.fields.occurred_on.as('text').name}
+		label={m.tx_date()}
+		value={occurredOn}
+		required
+	/>
+	<FormCombobox
+		id="payout-account"
+		name={record.fields.payout_account.as('text').name}
+		label={m.investment_payout_account()}
+		items={targets.map((a) => ({ value: a.id, label: accountLabel(a) }))}
+		bind:value={payoutAccountId}
+		required
+	/>
 </FormDialog>

@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { IconReceipt, IconRepeat } from '@tabler/icons-svelte';
+	import { Button, EmptyState } from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Receipt from 'carbon-icons-svelte/lib/Receipt.svelte';
+	import Repeat from 'carbon-icons-svelte/lib/Repeat.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PaymentList from '#lib/components/payment-list.svelte';
 	import RecordDialog from '#lib/components/record-dialog.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
 	import type { Platform, RecurringKind, RecurringView } from '#lib/books.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { paymentFormPath } from '#lib/paths.js';
@@ -37,23 +38,22 @@
 	};
 </script>
 
-<div class="flex justify-end">
-	<Button href={paymentFormPath(kind)} size="sm">
+<div class="add">
+	<Button href={paymentFormPath(kind)} size="small" icon={Add}>
 		{kind === 'bill' ? m.recurring_add_bill() : m.recurring_add_subscription()}
 	</Button>
 </div>
 {#if list.payments.length === 0}
-	<Empty.Root class="border border-dashed">
-		<Empty.Header>
-			<Empty.Media variant="icon">
-				{#if kind === 'bill'}<IconReceipt />{:else}<IconRepeat />{/if}
-			</Empty.Media>
-			<Empty.Title>{kind === 'bill' ? m.recurring_none_bill() : m.recurring_none_subscription()}</Empty.Title>
-			<Empty.Description>
-				{kind === 'bill' ? m.recurring_none_bill_hint() : m.recurring_none_subscription_hint()}
-			</Empty.Description>
-		</Empty.Header>
-	</Empty.Root>
+	<EmptyState
+		size="sm"
+		headingLevel={2}
+		titleText={kind === 'bill' ? m.recurring_none_bill() : m.recurring_none_subscription()}
+		subtitleText={kind === 'bill' ? m.recurring_none_bill_hint() : m.recurring_none_subscription_hint()}
+	>
+		<svelte:fragment slot="illustration">
+			{#if kind === 'bill'}<Receipt size={32} />{:else}<Repeat size={32} />{/if}
+		</svelte:fragment>
+	</EmptyState>
 {:else}
 	<PaymentList
 		payments={list.payments}
@@ -78,7 +78,7 @@
 		title={m.recurring_skip_title({ name: selected.name })}
 		description={m.recurring_skip_description({ day: selected.nextDueOn ?? '' })}
 		confirm={m.recurring_skip()}
-		variant="default"
+		kind="primary"
 		success={() => m.done_payment_skipped()}
 		bind:open={skipOpen}
 	>
@@ -93,3 +93,10 @@
 		bind:open={deleteOpen}
 	/>
 {/if}
+
+<style>
+	.add {
+		display: flex;
+		justify-content: flex-end;
+	}
+</style>

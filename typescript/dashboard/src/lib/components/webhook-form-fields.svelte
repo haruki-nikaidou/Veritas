@@ -1,9 +1,6 @@
 <script lang="ts">
 	import type { RemoteFormField } from '$app/server';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
+	import { Checkbox, FormGroup, FormHelperText, Stack, TextInput, Toggle } from 'carbon-components-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -28,42 +25,51 @@
 	} = $props();
 </script>
 
-<Field.Field>
-	<Field.FieldLabel for="{id}-url">{m.webhook_url()}</Field.FieldLabel>
-	<Input
-		id="{id}-url"
-		{...fields.url.as('url', endpoint?.url ?? '')}
-		placeholder="https://"
-		autocomplete="off"
-		required
-		{disabled}
-	/>
-	<Field.FieldDescription>{m.webhook_url_hint()}</Field.FieldDescription>
-</Field.Field>
-<Field.FieldSet>
-	<Field.FieldLegend variant="label">{m.webhook_event_types()}</Field.FieldLegend>
-	<Field.FieldDescription>{m.webhook_event_types_hint()}</Field.FieldDescription>
-	<Field.FieldGroup class="gap-3">
-		{#each eventTypes as type (type)}
-			<Field.Field orientation="horizontal">
+<TextInput
+	id="{id}-url"
+	{...fields.url.as('url', endpoint?.url ?? '')}
+	labelText={m.webhook_url()}
+	helperText={m.webhook_url_hint()}
+	placeholder="https://"
+	autocomplete="off"
+	required
+	{disabled}
+/>
+<FormGroup legendText={m.webhook_event_types()} noMargin>
+	<Stack gap={3}>
+		<FormHelperText>{m.webhook_event_types_hint()}</FormHelperText>
+		<div>
+			{#each eventTypes as type (type)}
 				<Checkbox
 					id="{id}-event-{type}"
 					name={fields.event_types.as('checkbox', type).name}
 					value={type}
 					checked={endpoint?.eventTypes.includes(type) ?? false}
 					{disabled}
-				/>
-				<Field.FieldLabel for="{id}-event-{type}"><code class="text-xs">{type}</code></Field.FieldLabel>
-			</Field.Field>
-		{/each}
-	</Field.FieldGroup>
-</Field.FieldSet>
+				>
+					<svelte:fragment slot="labelChildren"><code>{type}</code></svelte:fragment>
+				</Checkbox>
+			{/each}
+		</div>
+	</Stack>
+</FormGroup>
 {#if endpoint !== undefined && fields.enabled}
-	<Field.Field orientation="horizontal">
-		<Switch id="{id}-enabled" name={fields.enabled.as('checkbox').name} checked={endpoint.enabled} {disabled} />
-		<Field.FieldContent>
-			<Field.FieldLabel for="{id}-enabled">{m.webhook_enabled()}</Field.FieldLabel>
-			<Field.FieldDescription>{m.webhook_enabled_hint()}</Field.FieldDescription>
-		</Field.FieldContent>
-	</Field.Field>
+	<!-- No on/off text beside the switch: the label and hint say what it does. -->
+	<Toggle
+		id="{id}-enabled"
+		name={fields.enabled.as('checkbox').name}
+		toggled={endpoint.enabled}
+		labelText={m.webhook_enabled()}
+		helperText={m.webhook_enabled_hint()}
+		labelA=""
+		labelB=""
+		{disabled}
+	/>
 {/if}
+
+<style>
+	code {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+	}
+</style>

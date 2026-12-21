@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { IconAlertCircle } from '@tabler/icons-svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
+	import { InlineNotification } from 'carbon-components-svelte';
 </script>
 
-<Alert.Root variant="destructive">
-	<IconAlertCircle />
-	<Alert.Title>{page.status}</Alert.Title>
-	{#if page.error?.message}
-		<Alert.Description>{page.error.message}</Alert.Description>
-	{/if}
-</Alert.Root>
+<InlineNotification
+	kind="error"
+	lowContrast
+	hideCloseButton
+	title={String(page.status)}
+	subtitle={page.error?.message || undefined}
+/>

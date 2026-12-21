@@ -1,10 +1,9 @@
 <script lang="ts">
+	import { Button, SkeletonText } from 'carbon-components-svelte';
 	import type { Snippet } from 'svelte';
 	import type { TreeGroup } from '#lib/admin.js';
 	import GroupTreeLevel from '#lib/components/group-tree-level.svelte';
 	import GroupTreeNode from '#lib/components/group-tree-node.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { groupChildren } from '#lib/groups.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -27,7 +26,7 @@
 <svelte:boundary>
 	{@const level = await groupChildren({ parentId, pageToken })}
 	{#if level.groups.length === 0 && pageToken === ''}
-		<li class="py-1 ps-8 text-sm text-muted-foreground">{m.groups_tree_empty()}</li>
+		<li class="note">{m.groups_tree_empty()}</li>
 	{/if}
 	{#each level.groups as group (group.id)}
 		{#if group.id !== exclude}
@@ -38,17 +37,35 @@
 		{#if more}
 			<GroupTreeLevel {parentId} pageToken={level.next} {item} {exclude} />
 		{:else}
-			<li class="ps-8">
-				<Button variant="link" size="sm" onclick={() => (more = true)}>{m.groups_tree_more()}</Button>
+			<li class="indent">
+				<Button kind="ghost" size="small" onclick={() => (more = true)}>{m.groups_tree_more()}</Button>
 			</li>
 		{/if}
 	{/if}
 
 	{#snippet pending()}
-		<li class="ps-8"><Skeleton class="h-6 w-40" /></li>
+		<li class="indent"><SkeletonText width="10rem" /></li>
 	{/snippet}
 
 	{#snippet failed()}
-		<li class="py-1 ps-8 text-sm text-destructive">{m.groups_tree_failed()}</li>
+		<li class="note failed">{m.groups_tree_failed()}</li>
 	{/snippet}
 </svelte:boundary>
+
+<style>
+	/* Lined up with the labels beside the nodes' toggles: a small icon button and the gap after it. */
+	.indent,
+	.note {
+		padding-inline-start: calc(var(--cds-spacing-07) + var(--cds-spacing-02));
+	}
+
+	.note {
+		padding-block: var(--cds-spacing-02);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-body-compact-01-font-size);
+	}
+
+	.failed {
+		color: var(--cds-text-error);
+	}
+</style>

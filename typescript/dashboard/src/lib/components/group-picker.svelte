@@ -1,8 +1,7 @@
 <script lang="ts">
+	import { Button, ComposedModal, ModalBody, ModalHeader, Portal } from 'carbon-components-svelte';
 	import type { TreeGroup } from '#lib/admin.js';
 	import GroupTreeLevel from '#lib/components/group-tree-level.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -30,27 +29,34 @@
 	}
 </script>
 
-<Dialog.Root bind:open>
-	<Dialog.Trigger>
-		{#snippet child({ props })}
-			<Button {...props} variant="outline" size="sm">{label}</Button>
-		{/snippet}
-	</Dialog.Trigger>
-	<Dialog.Content class="sm:max-w-lg">
-		<Dialog.Header>
-			<Dialog.Title>{m.group_picker_title()}</Dialog.Title>
-		</Dialog.Header>
-		{#if allowTop}
-			<Button variant="outline" onclick={() => pick(null)}>{m.group_picker_top()}</Button>
-		{/if}
-		{#if open}
-			<ul class="max-h-96 overflow-y-auto">
-				<GroupTreeLevel parentId={null} {exclude}>
-					{#snippet item(group)}
-						<Button variant="ghost" size="sm" onclick={() => pick(group)}>{group.name}</Button>
-					{/snippet}
-				</GroupTreeLevel>
-			</ul>
-		{/if}
-	</Dialog.Content>
-</Dialog.Root>
+<Button kind="tertiary" size="small" onclick={() => (open = true)}>{label}</Button>
+<!--
+	In a portal: the picker is often inside another modal (a form dialog),
+	whose container would clip a modal drawn inside it, and whose form its
+	buttons would belong to.
+-->
+<Portal>
+	<ComposedModal bind:open lazy size="sm">
+		<ModalHeader title={m.group_picker_title()} iconDescription={m.dialog_close()} />
+		<ModalBody>
+			{#if allowTop}
+				<Button kind="tertiary" size="small" onclick={() => pick(null)}>{m.group_picker_top()}</Button>
+			{/if}
+			{#if open}
+				<ul>
+					<GroupTreeLevel parentId={null} {exclude}>
+						{#snippet item(group)}
+							<Button kind="ghost" size="small" onclick={() => pick(group)}>{group.name}</Button>
+						{/snippet}
+					</GroupTreeLevel>
+				</ul>
+			{/if}
+		</ModalBody>
+	</ComposedModal>
+</Portal>
+
+<style>
+	ul {
+		margin-block-start: var(--cds-spacing-05);
+	}
+</style>

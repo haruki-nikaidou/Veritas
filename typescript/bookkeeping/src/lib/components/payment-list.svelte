@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { IconDots, IconPencil, IconPlayerSkipForward, IconReceipt, IconTrash } from '@tabler/icons-svelte';
+	import { Button, ContainedList, OverflowMenu, OverflowMenuItem, Tag, Text } from 'carbon-components-svelte';
+	import Edit from 'carbon-icons-svelte/lib/Edit.svelte';
+	import Receipt from 'carbon-icons-svelte/lib/Receipt.svelte';
+	import SkipForward from 'carbon-icons-svelte/lib/SkipForward.svelte';
+	import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
 	import Icon from '#lib/components/icon.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
+	import ListRow from '#lib/components/list-row.svelte';
 	import {
 		exponentOf,
 		paymentIcon,
@@ -63,67 +64,51 @@
 	}
 </script>
 
-<Item.Group class="gap-2">
+<ContainedList>
 	{#each payments as payment (payment.id)}
 		{@const platform = platforms.find((p) => p.key === payment.platform)}
-		<Item.Root variant="outline" size="sm">
-			<Item.Media variant="icon">
-				<Icon icon={paymentIcon(payment, platforms, categories)} class="size-5" />
-			</Item.Media>
-			<Item.Content class="min-w-0">
-				<Item.Title class="flex flex-wrap items-center gap-2">
-					<span class="truncate">{payment.name}</span>
-					{#if payment.ownerId !== memberId && payment.ownerName}
-						<span class="text-xs font-normal text-muted-foreground">{payment.ownerName}</span>
-					{/if}
-					{#if payment.nextDueOn !== null && payment.nextDueOn < today}
-						<Badge variant="destructive">{m.recurring_overdue()}</Badge>
-					{/if}
-					{#if payment.public}<Badge variant="secondary">{m.tx_public()}</Badge>{/if}
-					{#if payment.autoRecord}<Badge variant="outline">{m.recurring_auto_badge()}</Badge>{/if}
-				</Item.Title>
-				<Item.Description>
-					{payment.nextDueOn === null ? m.recurring_ended() : m.recurring_due({ day: payment.nextDueOn })}
-					{#if schedule}· {every(payment)}{/if}
-					{#if platform}· {platform.name}{/if}
-				</Item.Description>
-			</Item.Content>
-			<span class="tabular-nums">
-				{payment.amount === null
-					? m.recurring_varies_short()
-					: formatAmount(payment.amount, payment.currency, exponentOf(currencies, payment.currency))}
-			</span>
-			{#if payment.editable}
-				<Item.Actions>
-					{#if payment.nextDueOn !== null}
-						<Button size="sm" variant="outline" onclick={() => onrecord(payment)}>
-							<IconReceipt data-icon="inline-start" />{m.recurring_record()}
-						</Button>
-					{/if}
-					<DropdownMenu.Root>
-						<DropdownMenu.Trigger>
-							{#snippet child({ props })}
-								<Button {...props} variant="ghost" size="icon-sm" aria-label={m.actions()}><IconDots /></Button>
-							{/snippet}
-						</DropdownMenu.Trigger>
-						<DropdownMenu.Content align="end">
-							{#if payment.nextDueOn !== null}
-								<DropdownMenu.Item onSelect={() => onskip(payment)}>
-									<IconPlayerSkipForward />{m.recurring_skip()}
-								</DropdownMenu.Item>
-							{/if}
-							{#if onedit}
-								<DropdownMenu.Item onSelect={() => onedit(payment)}><IconPencil />{m.edit()}</DropdownMenu.Item>
-							{/if}
-							{#if ondelete}
-								<DropdownMenu.Item variant="destructive" onSelect={() => ondelete(payment)}>
-									<IconTrash />{m.delete()}
-								</DropdownMenu.Item>
-							{/if}
-						</DropdownMenu.Content>
-					</DropdownMenu.Root>
-				</Item.Actions>
+		{#snippet media()}
+			<Icon icon={paymentIcon(payment, platforms, categories)} size="md" />
+		{/snippet}
+		{#snippet title()}
+			<Text tag="span" type="inherit" lines={1}>{payment.name}</Text>
+			{#if payment.ownerId !== memberId && payment.ownerName}
+				<Text tag="span" type="helper-text-01" color="secondary">{payment.ownerName}</Text>
 			{/if}
-		</Item.Root>
+			{#if payment.nextDueOn !== null && payment.nextDueOn < today}
+				<Tag type="red" size="sm">{m.recurring_overdue()}</Tag>
+			{/if}
+			{#if payment.public}<Tag type="gray" size="sm">{m.tx_public()}</Tag>{/if}
+			{#if payment.autoRecord}<Tag type="outline" size="sm">{m.recurring_auto_badge()}</Tag>{/if}
+		{/snippet}
+		{#snippet description()}
+			{payment.nextDueOn === null ? m.recurring_ended() : m.recurring_due({ day: payment.nextDueOn })}
+			{#if schedule}· {every(payment)}{/if}
+			{#if platform}· {platform.name}{/if}
+		{/snippet}
+		{#snippet aside()}
+			{payment.amount === null
+				? m.recurring_varies_short()
+				: formatAmount(payment.amount, payment.currency, exponentOf(currencies, payment.currency))}
+		{/snippet}
+		{#snippet actions()}
+			{#if payment.nextDueOn !== null}
+				<Button kind="tertiary" size="small" icon={Receipt} onclick={() => onrecord(payment)}>
+					{m.recurring_record()}
+				</Button>
+			{/if}
+			<OverflowMenu flipped size="sm" iconDescription={m.actions()}>
+				{#if payment.nextDueOn !== null}
+					<OverflowMenuItem icon={SkipForward} text={m.recurring_skip()} on:click={() => onskip(payment)} />
+				{/if}
+				{#if onedit}
+					<OverflowMenuItem icon={Edit} text={m.edit()} on:click={() => onedit(payment)} />
+				{/if}
+				{#if ondelete}
+					<OverflowMenuItem danger icon={TrashCan} text={m.delete()} on:click={() => ondelete(payment)} />
+				{/if}
+			</OverflowMenu>
+		{/snippet}
+		<ListRow {media} {title} {description} {aside} actions={payment.editable ? actions : undefined} />
 	{/each}
-</Item.Group>
+</ContainedList>

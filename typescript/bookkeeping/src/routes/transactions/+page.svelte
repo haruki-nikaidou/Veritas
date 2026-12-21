@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { Button, Text } from 'carbon-components-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import Page from '#lib/components/page.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import ShareDialog from '#lib/components/share-dialog.svelte';
+	import SwitchField from '#lib/components/switch-field.svelte';
 	import TransactionDialog from '#lib/components/transaction-dialog.svelte';
 	import TransactionTable from '#lib/components/transaction-table.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { accountLabel, type TransactionView } from '#lib/books.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { deleteTransaction, transactionList } from '#lib/transactions.remote.js';
@@ -51,95 +51,96 @@
 	let publicOnly = $derived(data.filter.public);
 </script>
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<div class="flex items-center justify-between gap-4">
-			<h1 class="text-2xl font-semibold">{m.nav_transactions()}</h1>
-			<TransactionDialog
-				label={m.tx_add()}
-				accounts={data.accounts}
-				categories={data.categories}
-				currencies={data.currencies}
-			/>
-		</div>
-
-		<form method="GET" class="flex flex-wrap items-end gap-3">
-			{#if data.all}
-				<Field.Field class="w-40">
-					<Field.FieldLabel for="filter-owner">{m.tx_filter_owner()}</Field.FieldLabel>
-					<FormSelect
-						id="filter-owner"
-						name="owner"
-						items={[{ value: '', label: m.tx_filter_anyone() }, ...owners.map(([id, name]) => ({ value: id, label: name || id }))]}
-						bind:value={owner}
-					/>
-				</Field.Field>
-			{/if}
-			<Field.Field class="w-48">
-				<Field.FieldLabel for="filter-account">{m.tx_account()}</Field.FieldLabel>
-				<FormCombobox
-					id="filter-account"
-					name="account"
-					items={[{ value: '', label: m.tx_filter_any_account() }, ...data.accounts.map((a) => ({ value: a.id, label: accountLabel(a) }))]}
-					bind:value={account}
-				/>
-			</Field.Field>
-			<Field.Field class="w-48">
-				<Field.FieldLabel for="filter-category">{m.tx_category()}</Field.FieldLabel>
-				<FormSelect id="filter-category" name="category" items={categoryOptions} bind:value={category} />
-			</Field.Field>
-			<Field.Field class="w-36">
-				<Field.FieldLabel for="filter-kind">{m.tx_kind()}</Field.FieldLabel>
-				<FormSelect
-					id="filter-kind"
-					name="kind"
-					items={[
-						{ value: '', label: m.tx_filter_any_kind() },
-						{ value: 'expense', label: m.kind_expense() },
-						{ value: 'income', label: m.kind_income() },
-						{ value: 'transfer', label: m.kind_transfer() }
-					]}
-					bind:value={kind}
-				/>
-			</Field.Field>
-			<Field.Field class="w-48">
-				<Field.FieldLabel for="filter-from">{m.tx_from()}</Field.FieldLabel>
-				<DatePicker id="filter-from" name="from" value={data.filter.from} />
-			</Field.Field>
-			<Field.Field class="w-48">
-				<Field.FieldLabel for="filter-to">{m.tx_to()}</Field.FieldLabel>
-				<DatePicker id="filter-to" name="to" value={data.filter.to} />
-			</Field.Field>
-			<Field.Field orientation="horizontal" class="w-auto">
-				<Switch id="filter-public" bind:checked={publicOnly} />
-				<Field.FieldLabel for="filter-public">{m.tx_filter_public()}</Field.FieldLabel>
-				{#if publicOnly}<input type="hidden" name="public" value="1" />{/if}
-			</Field.Field>
-			<Button type="submit" variant="secondary">{m.tx_filter_apply()}</Button>
-			<Button href={resolve('/transactions')} variant="ghost">{m.tx_filter_clear()}</Button>
-		</form>
-
-		<TransactionTable
-			transactions={data.transactions}
-			{accountName}
+<Page>
+	<div class="title">
+		<Text tag="h1" type="heading-05">{m.nav_transactions()}</Text>
+		<TransactionDialog
+			label={m.tx_add()}
+			accounts={data.accounts}
 			categories={data.categories}
 			currencies={data.currencies}
-			onedit={(tx) => {
-				selected = tx;
-				editOpen = true;
-			}}
-			ondelete={(tx) => {
-				selected = tx;
-				deleteOpen = true;
-			}}
-			onshare={(tx) => {
-				selected = tx;
-				shareOpen = true;
-			}}
 		/>
-		<Pager next={data.next} />
 	</div>
-</div>
+
+	<form method="GET" class="filter">
+		{#if data.all}
+			<div class="field narrow">
+				<FormSelect
+					id="filter-owner"
+					name="owner"
+					label={m.tx_filter_owner()}
+					items={[{ value: '', label: m.tx_filter_anyone() }, ...owners.map(([id, name]) => ({ value: id, label: name || id }))]}
+					bind:value={owner}
+				/>
+			</div>
+		{/if}
+		<div class="field">
+			<FormCombobox
+				id="filter-account"
+				name="account"
+				label={m.tx_account()}
+				items={[{ value: '', label: m.tx_filter_any_account() }, ...data.accounts.map((a) => ({ value: a.id, label: accountLabel(a) }))]}
+				bind:value={account}
+			/>
+		</div>
+		<div class="field">
+			<FormSelect id="filter-category" name="category" label={m.tx_category()} items={categoryOptions} bind:value={category} />
+		</div>
+		<div class="field narrow">
+			<FormSelect
+				id="filter-kind"
+				name="kind"
+				label={m.tx_kind()}
+				items={[
+					{ value: '', label: m.tx_filter_any_kind() },
+					{ value: 'expense', label: m.kind_expense() },
+					{ value: 'income', label: m.kind_income() },
+					{ value: 'transfer', label: m.kind_transfer() }
+				]}
+				bind:value={kind}
+			/>
+		</div>
+		<div class="field">
+			<DatePicker id="filter-from" name="from" label={m.tx_from()} value={data.filter.from} />
+		</div>
+		<div class="field">
+			<DatePicker id="filter-to" name="to" label={m.tx_to()} value={data.filter.to} />
+		</div>
+		<div class="toggle">
+			<SwitchField
+				id="filter-public"
+				label={m.tx_filter_public()}
+				checked={publicOnly}
+				onchange={(next) => (publicOnly = next)}
+			/>
+			{#if publicOnly}<input type="hidden" name="public" value="1" />{/if}
+		</div>
+		<div class="buttons">
+			<Button type="submit" kind="secondary" size="field">{m.tx_filter_apply()}</Button>
+			<Button href={resolve('/transactions')} kind="ghost" size="field">{m.tx_filter_clear()}</Button>
+		</div>
+	</form>
+
+	<TransactionTable
+		transactions={data.transactions}
+		{accountName}
+		categories={data.categories}
+		currencies={data.currencies}
+		onedit={(tx) => {
+			selected = tx;
+			editOpen = true;
+		}}
+		ondelete={(tx) => {
+			selected = tx;
+			deleteOpen = true;
+		}}
+		onshare={(tx) => {
+			selected = tx;
+			shareOpen = true;
+		}}
+	/>
+	<Pager next={data.next} />
+</Page>
 
 {#if selected !== null}
 	{#key selected.id}
@@ -161,3 +162,39 @@
 		bind:open={deleteOpen}
 	/>
 {/if}
+
+<style>
+	.title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.filter {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--cds-spacing-05) var(--cds-spacing-04);
+	}
+
+	.field {
+		inline-size: 12rem;
+	}
+
+	.field.narrow {
+		inline-size: 9rem;
+	}
+
+	.buttons {
+		display: flex;
+		gap: var(--cds-spacing-03);
+	}
+
+	@media (max-width: 42rem) {
+		.field,
+		.field.narrow {
+			inline-size: 100%;
+		}
+	}
+</style>

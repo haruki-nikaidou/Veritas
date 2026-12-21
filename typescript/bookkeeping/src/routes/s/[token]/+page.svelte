@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { Text, Tile } from 'carbon-components-svelte';
+	import Page from '#lib/components/page.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import TransactionTable from '#lib/components/transaction-table.svelte';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import { accountLabel, exponentOf } from '#lib/books.js';
 	import { accountKindLabel } from '#lib/labels.js';
 	import { formatAmount } from '#lib/money.js';
@@ -14,39 +15,47 @@
 	const accountName = () => (data.account === null ? data.accountName : accountLabel(data.account));
 </script>
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<p class="text-sm text-muted-foreground">{m.share_shared_view()}</p>
-		{#if data.account !== null}
-			<Card.Root>
-				<Card.Header>
-					<Card.Description>
-						{accountKindLabel(data.account.kind)} · {data.account.currency}
-						{#if data.account.ownerName}· {data.account.ownerName}{/if}
-					</Card.Description>
-					<Card.Title><h1 class="text-2xl font-semibold">{accountLabel(data.account)}</h1></Card.Title>
-				</Card.Header>
-				<Card.Content>
-					<span class="text-3xl font-semibold tabular-nums">
-						{formatAmount(data.account.balance, data.account.currency, exponentOf(data.currencies, data.account.currency))}
-					</span>
-				</Card.Content>
-			</Card.Root>
-			<TransactionTable
-				transactions={data.transactions}
-				{accountName}
-				categories={data.categories}
-				currencies={data.currencies}
-			/>
-			<Pager next={data.next} />
-		{:else if data.transaction !== null}
-			<h1 class="text-2xl font-semibold">{data.transaction.payee || m.share_transaction()}</h1>
-			<TransactionTable
-				transactions={[data.transaction]}
-				{accountName}
-				categories={data.categories}
-				currencies={data.currencies}
-			/>
-		{/if}
-	</div>
-</div>
+<Page>
+	<Text type="body-compact-01" color="secondary">{m.share_shared_view()}</Text>
+	{#if data.account !== null}
+		<Tile>
+			<div class="card">
+				<Text type="body-compact-01" color="secondary">
+					{accountKindLabel(data.account.kind)} · {data.account.currency}
+					{#if data.account.ownerName}· {data.account.ownerName}{/if}
+				</Text>
+				<Text tag="h1" type="heading-05">{accountLabel(data.account)}</Text>
+				<Text type="heading-06" class="amount">
+					{formatAmount(data.account.balance, data.account.currency, exponentOf(data.currencies, data.account.currency))}
+				</Text>
+			</div>
+		</Tile>
+		<TransactionTable
+			transactions={data.transactions}
+			{accountName}
+			categories={data.categories}
+			currencies={data.currencies}
+		/>
+		<Pager next={data.next} />
+	{:else if data.transaction !== null}
+		<Text tag="h1" type="heading-05">{data.transaction.payee || m.share_transaction()}</Text>
+		<TransactionTable
+			transactions={[data.transaction]}
+			{accountName}
+			categories={data.categories}
+			currencies={data.currencies}
+		/>
+	{/if}
+</Page>
+
+<style>
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-03);
+	}
+
+	.card :global(.amount) {
+		font-variant-numeric: tabular-nums;
+	}
+</style>

@@ -1,8 +1,8 @@
 <script lang="ts">
+	import { FormGroup, FormHelperText, Stack } from 'carbon-components-svelte';
 	import type { RemoteFormField } from '$app/server';
 	import { dateInputValue, type WindowView } from '#lib/admin.js';
 	import DateTimePicker from '#lib/components/date-time-picker.svelte';
-	import * as Field from '#lib/components/ui/field/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -21,17 +21,20 @@
 	} = $props();
 </script>
 
-<Field.FieldSet>
-	<Field.FieldLegend variant="label">{m.window_legend()}</Field.FieldLegend>
-	<Field.FieldDescription>{m.window_hint()}</Field.FieldDescription>
-	<div class="grid gap-4">
-		<Field.Field>
-			<Field.FieldLabel for="{id}-from">{m.window_from()}</Field.FieldLabel>
-			<DateTimePicker id="{id}-from" name={fields.valid_from.as('text').name} value={dateInputValue(window?.validFrom)} />
-		</Field.Field>
-		<Field.Field>
-			<Field.FieldLabel for="{id}-until">{m.window_until()}</Field.FieldLabel>
-			<DateTimePicker id="{id}-until" name={fields.valid_until.as('text').name} value={dateInputValue(window?.validUntil)} />
-		</Field.Field>
-	</div>
-</Field.FieldSet>
+<FormGroup legendText={m.window_legend()} noMargin>
+	<Stack gap={5}>
+		<FormHelperText>{m.window_hint()}</FormHelperText>
+		<DateTimePicker
+			id="{id}-from"
+			name={fields.valid_from.as('text').name}
+			labelText={m.window_from()}
+			value={dateInputValue(window?.validFrom)}
+		/>
+		<DateTimePicker
+			id="{id}-until"
+			name={fields.valid_until.as('text').name}
+			labelText={m.window_until()}
+			value={dateInputValue(window?.validUntil)}
+		/>
+	</Stack>
+</FormGroup>

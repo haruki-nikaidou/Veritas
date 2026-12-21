@@ -1,14 +1,25 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { IconClipboardList, IconKey, IconUserPlus, IconUsersGroup } from '@tabler/icons-svelte';
+	import {
+		Button,
+		ContainedList,
+		ContainedListItem,
+		EmptyState,
+		Heading,
+		Link,
+		Section,
+		Stack,
+		Tag,
+		Text
+	} from 'carbon-components-svelte';
+	import type { TagProps } from 'carbon-components-svelte/src/Tag/Tag.svelte';
+	import Group from 'carbon-icons-svelte/lib/Group.svelte';
+	import ListChecked from 'carbon-icons-svelte/lib/ListChecked.svelte';
+	import Password from 'carbon-icons-svelte/lib/Password.svelte';
+	import UserFollow from 'carbon-icons-svelte/lib/UserFollow.svelte';
 	import { joining, myMemberships, myRoles, requestToJoin } from '#lib/account-groups.remote.js';
 	import { formatDate } from '#lib/admin.js';
 	import Deferred from '#lib/components/deferred.svelte';
-	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import WindowText from '#lib/components/window-text.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -27,174 +38,183 @@
 		rejected: m.join_request_state_rejected,
 		expired: m.join_request_state_expired
 	};
-	const STATE_VARIANTS: Record<keyof typeof STATE_LABELS, BadgeVariant> = {
-		pending: 'secondary',
-		approved: 'default',
-		rejected: 'destructive',
+	const STATE_TAGS: Record<keyof typeof STATE_LABELS, TagProps['type']> = {
+		pending: 'blue',
+		approved: 'green',
+		rejected: 'red',
 		expired: 'outline'
 	};
 </script>
 
-{#snippet rows(count: number)}
-	<div class="flex flex-col gap-2.5">
-		{#each { length: count }, row (row)}
-			<Skeleton class="h-16 w-full" />
-		{/each}
-	</div>
-{/snippet}
+<Stack gap={7}>
+	<Heading type="heading-04">{m.groups_title()}</Heading>
 
-<div class="flex flex-col gap-8">
-	<h1 class="text-2xl font-semibold">{m.groups_title()}</h1>
+	<Section level={2}>
+		<Stack gap={5}>
+			<Heading type="heading-03">{m.groups_your_groups()}</Heading>
+			<Deferred value={myMemberships()} rows={2}>
+				{#snippet children(memberships)}
+					{#if memberships.length === 0}
+						<EmptyState size="sm" titleText={m.groups_no_memberships()}>
+							<svelte:fragment slot="illustration"><Group size={32} /></svelte:fragment>
+						</EmptyState>
+					{:else}
+						<ContainedList>
+							{#each memberships as membership (membership.groupId)}
+								<ContainedListItem icon={Group}>
+									<Stack gap={2}>
+										<span class="title">{membership.groupName}</span>
+										<WindowText window={membership.window} />
+									</Stack>
+								</ContainedListItem>
+							{/each}
+						</ContainedList>
+					{/if}
+				{/snippet}
+			</Deferred>
+		</Stack>
+	</Section>
 
-	<section class="flex flex-col gap-4">
-		<h2 class="text-xl font-semibold">{m.groups_your_groups()}</h2>
-		<Deferred value={myMemberships()}>
-			{#snippet skeleton()}{@render rows(2)}{/snippet}
-			{#snippet children(memberships)}
-				{#if memberships.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconUsersGroup /></Empty.Media>
-							<Empty.Title>{m.groups_no_memberships()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					<Item.Group>
-						{#each memberships as membership (membership.groupId)}
-							<Item.Root variant="outline" size="sm">
-								<Item.Media variant="icon"><IconUsersGroup /></Item.Media>
-								<Item.Content>
-									<Item.Title>{membership.groupName}</Item.Title>
-									<Item.Description><WindowText window={membership.window} /></Item.Description>
-								</Item.Content>
-							</Item.Root>
-						{/each}
-					</Item.Group>
-				{/if}
-			{/snippet}
-		</Deferred>
-	</section>
+	<Section level={2}>
+		<Stack gap={5}>
+			<Heading type="heading-03">{m.groups_your_roles()}</Heading>
+			<Deferred value={myRoles()} rows={2}>
+				{#snippet children(roles)}
+					{#if roles.length === 0}
+						<EmptyState size="sm" titleText={m.groups_no_roles()}>
+							<svelte:fragment slot="illustration"><Password size={32} /></svelte:fragment>
+						</EmptyState>
+					{:else}
+						<ContainedList>
+							{#each roles as role (role.id)}
+								<ContainedListItem icon={Password}>
+									<Stack gap={2}>
+										<span class="title">{role.roleName}</span>
+										<Text type="body-compact-01" color="secondary">
+											{#if role.where.kind === 'organization'}
+												{m.groups_role_organization()}
+											{:else if role.where.kind === 'through'}
+												{m.groups_role_through({ group: role.where.group })}
+											{:else}
+												{m.groups_role_in({ group: role.where.group })}
+											{/if}
+										</Text>
+										<WindowText window={role.window} />
+									</Stack>
+								</ContainedListItem>
+							{/each}
+						</ContainedList>
+					{/if}
+				{/snippet}
+			</Deferred>
+		</Stack>
+	</Section>
 
-	<section class="flex flex-col gap-4">
-		<h2 class="text-xl font-semibold">{m.groups_your_roles()}</h2>
-		<Deferred value={myRoles()}>
-			{#snippet skeleton()}{@render rows(2)}{/snippet}
-			{#snippet children(roles)}
-				{#if roles.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconKey /></Empty.Media>
-							<Empty.Title>{m.groups_no_roles()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					<Item.Group>
-						{#each roles as role (role.id)}
-							<Item.Root variant="outline" size="sm">
-								<Item.Media variant="icon"><IconKey /></Item.Media>
-								<Item.Content>
-									<Item.Title>{role.roleName}</Item.Title>
-									<Item.Description>
-										{#if role.where.kind === 'organization'}
-											{m.groups_role_organization()}
-										{:else if role.where.kind === 'through'}
-											{m.groups_role_through({ group: role.where.group })}
-										{:else}
-											{m.groups_role_in({ group: role.where.group })}
-										{/if}
-									</Item.Description>
-									<Item.Description><WindowText window={role.window} /></Item.Description>
-								</Item.Content>
-							</Item.Root>
-						{/each}
-					</Item.Group>
-				{/if}
-			{/snippet}
-		</Deferred>
-	</section>
+	<Section level={2}>
+		<Stack gap={5}>
+			<Heading type="heading-03">{m.groups_joinable()}</Heading>
+			<Deferred value={joiningPage} rows={3}>
+				{#snippet children({ groups, nextPage, requests })}
+					{@const pending = new Set(
+						requests.filter((request) => request.state === 'pending').map((request) => request.groupId)
+					)}
+					<Stack gap={5}>
+						{#if groups.length === 0}
+							<EmptyState size="sm" titleText={m.groups_none()}>
+								<svelte:fragment slot="illustration"><UserFollow size={32} /></svelte:fragment>
+							</EmptyState>
+						{:else}
+							<ContainedList>
+								{#each groups as group (group.id)}
+									<ContainedListItem icon={Group}>
+										<div class="item">
+											<div class="info">
+												<Stack gap={2}>
+													<span class="title">{group.name}</span>
+													{#if group.description}
+														<Text type="body-compact-01" color="secondary">{group.description}</Text>
+													{/if}
+												</Stack>
+											</div>
+											<Button
+												form="request-to-join"
+												{...requestToJoin.fields.group_id.as('submit', group.id)}
+												kind="tertiary"
+												size="small"
+												disabled={pending.has(group.id)}
+											>
+												{pending.has(group.id) ? m.groups_pending() : m.groups_request()}
+											</Button>
+										</div>
+									</ContainedListItem>
+								{/each}
+							</ContainedList>
+						{/if}
+						{#if nextPage !== null}
+							<div>
+								<Link href={`?page=${encodeURIComponent(nextPage)}`}>{m.groups_next_page()}</Link>
+							</div>
+						{/if}
+					</Stack>
+				{/snippet}
+			</Deferred>
+			<form id="request-to-join" {...requestToJoin}></form>
+		</Stack>
+	</Section>
 
-	<section class="flex flex-col gap-4">
-		<h2 class="text-xl font-semibold">{m.groups_joinable()}</h2>
-		<Deferred value={joiningPage}>
-			{#snippet skeleton()}{@render rows(3)}{/snippet}
-			{#snippet children({ groups, nextPage, requests })}
-				{@const pending = new Set(
-					requests.filter((request) => request.state === 'pending').map((request) => request.groupId)
-				)}
-				{#if groups.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconUserPlus /></Empty.Media>
-							<Empty.Title>{m.groups_none()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					<Item.Group>
-						{#each groups as group (group.id)}
-							<Item.Root variant="outline" size="sm">
-								<Item.Media variant="icon"><IconUsersGroup /></Item.Media>
-								<Item.Content>
-									<Item.Title>{group.name}</Item.Title>
-									{#if group.description}
-										<Item.Description>{group.description}</Item.Description>
-									{/if}
-								</Item.Content>
-								<Item.Actions>
-									<Button
-										form="request-to-join"
-										{...requestToJoin.fields.group_id.as('submit', group.id)}
-										variant="outline"
-										size="sm"
-										disabled={pending.has(group.id)}
-									>
-										{pending.has(group.id) ? m.groups_pending() : m.groups_request()}
-									</Button>
-								</Item.Actions>
-							</Item.Root>
-						{/each}
-					</Item.Group>
-				{/if}
-				{#if nextPage !== null}
-					<Button href={`?page=${encodeURIComponent(nextPage)}`} variant="link" class="self-start">
-						{m.groups_next_page()}
-					</Button>
-				{/if}
-			{/snippet}
-		</Deferred>
-		<form id="request-to-join" {...requestToJoin}></form>
-	</section>
+	<Section level={2}>
+		<Stack gap={5}>
+			<Heading type="heading-03">{m.groups_your_requests()}</Heading>
+			<Deferred value={joiningPage} rows={2}>
+				{#snippet children({ requests })}
+					{#if requests.length === 0}
+						<EmptyState size="sm" titleText={m.groups_no_requests()}>
+							<svelte:fragment slot="illustration"><ListChecked size={32} /></svelte:fragment>
+						</EmptyState>
+					{:else}
+						<ContainedList>
+							{#each requests as request (request.id)}
+								<ContainedListItem icon={ListChecked}>
+									<div class="item">
+										<div class="info">
+											<Stack gap={2}>
+												<span class="title">{request.groupName}</span>
+												{#if request.createdAt !== null}
+													<Text type="body-compact-01" color="secondary">{formatDate(request.createdAt)}</Text>
+												{/if}
+											</Stack>
+										</div>
+										<Tag size="sm" type={STATE_TAGS[request.state]}>{STATE_LABELS[request.state]()}</Tag>
+									</div>
+								</ContainedListItem>
+							{/each}
+						</ContainedList>
+					{/if}
+				{/snippet}
+			</Deferred>
+		</Stack>
+	</Section>
+</Stack>
 
-	<section class="flex flex-col gap-4">
-		<h2 class="text-xl font-semibold">{m.groups_your_requests()}</h2>
-		<Deferred value={joiningPage}>
-			{#snippet skeleton()}{@render rows(2)}{/snippet}
-			{#snippet children({ requests })}
-				{#if requests.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconClipboardList /></Empty.Media>
-							<Empty.Title>{m.groups_no_requests()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					<Item.Group>
-						{#each requests as request (request.id)}
-							<Item.Root variant="outline" size="sm">
-								<Item.Media variant="icon"><IconClipboardList /></Item.Media>
-								<Item.Content>
-									<Item.Title>{request.groupName}</Item.Title>
-									{#if request.createdAt !== null}
-										<Item.Description>{formatDate(request.createdAt)}</Item.Description>
-									{/if}
-								</Item.Content>
-								<Item.Actions>
-									<Badge variant={STATE_VARIANTS[request.state]}>{STATE_LABELS[request.state]()}</Badge>
-								</Item.Actions>
-							</Item.Root>
-						{/each}
-					</Item.Group>
-				{/if}
-			{/snippet}
-		</Deferred>
-	</section>
-</div>
+<style>
+	/* Carbon's item action slot fits one icon button: text buttons sit beside the text, below it when narrow. */
+	.item {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cds-spacing-04);
+	}
+
+	.info {
+		flex: 1 1 15rem;
+		min-width: 0;
+	}
+
+	.title {
+		font-size: var(--cds-heading-compact-01-font-size);
+		font-weight: var(--cds-heading-compact-01-font-weight);
+		line-height: var(--cds-heading-compact-01-line-height);
+		overflow-wrap: anywhere;
+	}
+</style>

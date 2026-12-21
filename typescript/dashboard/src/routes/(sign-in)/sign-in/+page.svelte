@@ -1,13 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { Button, Heading, InlineNotification, Stack, TextInput, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import UpstreamButtons from '#lib/components/upstream-buttons.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { alertIssues } from '#lib/passkey.js';
 	import {
@@ -32,56 +28,82 @@
 	const issues = $derived(alertIssues(ceremonyError, [identify, upstream], submitted));
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title><h1>{m.sign_in_title()}</h1></Card.Title>
-	</Card.Header>
-	<Card.Content
-		class="flex flex-col gap-6"
-		onsubmitcapture={(event) => {
-			ceremonyError = null;
-			submitted = event.target;
-		}}
-	>
-		{#if expired}
-			<Alert.Root><Alert.Description>{m.sign_in_expired()}</Alert.Description></Alert.Root>
-		{/if}
-		<FormAlert {issues} />
+<Tile>
+	<Stack gap={6}>
+		<Heading type="heading-03">{m.sign_in_title()}</Heading>
+		<div
+			class="body"
+			onsubmitcapture={(event) => {
+				ceremonyError = null;
+				submitted = event.target;
+			}}
+		>
+			{#if expired}
+				<InlineNotification kind="info" lowContrast hideCloseButton subtitle={m.sign_in_expired()} />
+			{/if}
+			<FormAlert {issues} />
 
-		<form {...identify}>
-			<input {...identify.fields.return_to.as('hidden', returnTo)} />
-			<Field.FieldGroup>
-				<Field.Field>
-					<Field.FieldLabel for="identifier">{m.sign_in_identifier()}</Field.FieldLabel>
-					<!-- svelte-ignore a11y_autofocus -->
-					<Input
-						id="identifier"
-						{...identify.fields.identifier.as('text')}
-						autocomplete="username webauthn"
-						autocapitalize="none"
-						spellcheck="false"
-						required
-						autofocus
-					/>
-				</Field.Field>
-				<Button type="submit">{m.sign_in_continue()}</Button>
-			</Field.FieldGroup>
-		</form>
+			<form {...identify}>
+				<input {...identify.fields.return_to.as('hidden', returnTo)} />
+				<TextInput
+					id="identifier"
+					labelText={m.sign_in_identifier()}
+					{...identify.fields.identifier.as('text')}
+					autocomplete="username webauthn"
+					autocapitalize="none"
+					spellcheck="false"
+					required
+					autofocus
+				/>
+				<Button type="submit" fullWidth>{m.sign_in_continue()}</Button>
+			</form>
 
-		<Field.FieldSeparator>{m.sign_in_or()}</Field.FieldSeparator>
+			<p class="separator">{m.sign_in_or()}</p>
 
-		<div class="flex flex-col gap-3">
-			<PasskeyButton
-				mode="sign-in"
-				autofill
-				label={m.passkey_sign_in()}
-				begin={() => beginPasskeySignIn(returnTo)}
-				finish={finishPasskeySignIn}
-				onerror={(message) => (ceremonyError = message)}
-			/>
-			<UpstreamButtons {providers} form={upstream} provider={upstream.fields.provider}>
-				<input {...upstream.fields.return_to.as('hidden', returnTo)} />
-			</UpstreamButtons>
+			<div class="others">
+				<PasskeyButton
+					mode="sign-in"
+					autofill
+					label={m.passkey_sign_in()}
+					begin={() => beginPasskeySignIn(returnTo)}
+					finish={finishPasskeySignIn}
+					onerror={(message) => (ceremonyError = message)}
+				/>
+				<UpstreamButtons {providers} form={upstream} provider={upstream.fields.provider}>
+					<input {...upstream.fields.return_to.as('hidden', returnTo)} />
+				</UpstreamButtons>
+			</div>
 		</div>
-	</Card.Content>
-</Card.Root>
+	</Stack>
+</Tile>
+
+<style>
+	.body,
+	form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-06);
+	}
+
+	.others {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-04);
+	}
+
+	/* A labelled rule between the identifier and the other ways in. */
+	.separator {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-04);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+	}
+
+	.separator::before,
+	.separator::after {
+		content: '';
+		flex: 1;
+		border-top: 1px solid var(--cds-border-subtle);
+	}
+</style>

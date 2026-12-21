@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { Button, Heading, Link, Stack, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { confirmMagicLink } from '#lib/sign-in.remote.js';
 	import type { PageProps } from './$types';
@@ -23,25 +22,29 @@
 	);
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title><h1>{m.magic_link_title()}</h1></Card.Title>
-		{#if data.state === 'confirm'}
-			<Card.Description>{m.magic_link_confirm({ username: data.username })}</Card.Description>
-		{:else}
-			<Card.Description>{message}</Card.Description>
-		{/if}
-	</Card.Header>
-	<Card.Content class="flex flex-col gap-6">
+<Tile>
+	<Stack gap={6}>
+		<Stack gap={3}>
+			<Heading type="heading-03">{m.magic_link_title()}</Heading>
+			<p class="description">
+				{data.state === 'confirm' ? m.magic_link_confirm({ username: data.username }) : message}
+			</p>
+		</Stack>
 		<FormAlert {issues} />
 		{#if data.state === 'confirm' && !issues?.length}
 			<form {...confirm}>
 				<input {...confirm.fields.token.as('hidden', page.params.token ?? '')} />
-				<Button type="submit" class="w-full">{m.magic_link_confirm_button()}</Button>
+				<Button type="submit" fullWidth>{m.magic_link_confirm_button()}</Button>
 			</form>
 		{/if}
-	</Card.Content>
-	<Card.Footer>
-		<Button href="/sign-in" variant="link">{m.sign_in_back()}</Button>
-	</Card.Footer>
-</Card.Root>
+		<div>
+			<Link href="/sign-in">{m.sign_in_back()}</Link>
+		</div>
+	</Stack>
+</Tile>
+
+<style>
+	.description {
+		color: var(--cds-text-secondary);
+	}
+</style>

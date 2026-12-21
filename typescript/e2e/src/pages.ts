@@ -88,10 +88,10 @@ export async function createOidcApplication(
 	await hydrated(page);
 	await page.locator('#application-name').fill(application.name);
 	await page.locator('#application-redirect-uris').fill(application.redirectUri);
-	for (const scope of application.scopes) await page.locator(`#application-scope-${scope}`).check();
-	await page.locator('#application-consent-policy').click();
-	await page.locator(`[role="option"][data-value="${application.consentPolicy}"]`).click();
-	await page.locator('#application-require-pkce').setChecked(application.requirePkce);
+	// Carbon draws a checkbox with its label, which covers the native input: check through the label.
+	for (const scope of application.scopes) await page.locator(`label[for="application-scope-${scope}"]`).check();
+	await page.locator('#application-consent-policy').selectOption(application.consentPolicy);
+	await page.locator('label[for="application-require-pkce"]').setChecked(application.requirePkce);
 	await page.getByRole('button', { name: 'Create application' }).click();
 	const clientId = await page.locator('#created-client-id').inputValue();
 	const clientSecret = await page.locator('#created-client-secret').inputValue();
@@ -119,7 +119,7 @@ export async function inviteMember(
 ): Promise<string> {
 	await page.goto('/admin/invitations/new');
 	await hydrated(page);
-	const form = page.locator('form[action$="/individual"]');
+	const form = page.locator('form[action$="createIndividualInvitation"]');
 	await form.locator('#email').fill(member.email);
 	await form.locator('#username').fill(member.username);
 	await form.locator('#display_name').fill(member.displayName);
@@ -132,8 +132,7 @@ export async function addGroupMember(page: Page, groupId: string, username: stri
 	await page.goto(`/admin/groups/${groupId}/members`);
 	await hydrated(page);
 	await page.getByRole('button', { name: 'Add member' }).click();
-	// The username's list is a dialog too.
-	const dialog = page.locator('[data-slot="dialog-content"]');
+	const dialog = page.getByRole('dialog');
 	await dialog.locator('#add-username').click();
 	await page.getByPlaceholder('Username or name').fill(username);
 	await page
@@ -149,11 +148,10 @@ export async function endMembershipAt(page: Page, groupId: string, username: str
 	await page.goto(`/admin/groups/${groupId}/members`);
 	await hydrated(page);
 	await page.getByRole('row').filter({ hasText: username }).getByRole('button', { name: 'Change dates' }).click();
-	// The date picker's calendar is a dialog too.
-	const dialog = page.locator('[data-slot="dialog-content"]');
+	const dialog = page.getByRole('dialog');
 	const iso = until.toISOString();
-	await dialog.locator('#window-0-until').click();
-	await page.locator(`[data-bits-day][data-value="${iso.slice(0, 10)}"]`).click();
+	// A complete typed day counts at once, which enables the time field.
+	await dialog.locator('#window-0-until').fill(iso.slice(0, 10));
 	await dialog.getByLabel('Time (UTC)').last().fill(iso.slice(11, 16));
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(dialog).toBeHidden();

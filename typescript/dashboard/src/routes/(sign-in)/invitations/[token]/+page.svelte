@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { Button, Heading, InlineNotification, Stack, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import { acceptInvitation, invitation } from '#lib/enrol.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -21,34 +19,43 @@
 	);
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title><h1>{m.invitation_title({ site: page.data.site.name })}</h1></Card.Title>
-		<Card.Description>
-			{data.inviterName === null ? m.invitation_by_someone() : m.invitation_by({ name: data.inviterName })}
-		</Card.Description>
-	</Card.Header>
-	<Card.Content class="flex flex-col gap-4">
-		{#if data.public && data.groupName !== null}
-			<p>{m.invitation_group({ group: data.groupName })}</p>
-		{/if}
-		{#if data.username !== null}
-			<p>{m.invitation_username({ username: data.username })}</p>
-		{/if}
-		{#if expires !== null}
-			<p class="text-sm text-muted-foreground">{m.invitation_expires({ date: expires })}</p>
-		{/if}
+<Tile>
+	<Stack gap={6}>
+		<Stack gap={3}>
+			<Heading type="heading-03">{m.invitation_title({ site: page.data.site.name })}</Heading>
+			<p class="description">
+				{data.inviterName === null ? m.invitation_by_someone() : m.invitation_by({ name: data.inviterName })}
+			</p>
+		</Stack>
+		<Stack gap={4}>
+			{#if data.public && data.groupName !== null}
+				<p>{m.invitation_group({ group: data.groupName })}</p>
+			{/if}
+			{#if data.username !== null}
+				<p>{m.invitation_username({ username: data.username })}</p>
+			{/if}
+			{#if expires !== null}
+				<p class="description">{m.invitation_expires({ date: expires })}</p>
+			{/if}
+		</Stack>
 		{#if data.signedInAs !== null}
-			<Alert.Root>
-				<Alert.Description>{m.invitation_signed_in_as({ name: data.signedInAs })}</Alert.Description>
-			</Alert.Root>
+			<InlineNotification
+				kind="info"
+				lowContrast
+				hideCloseButton
+				subtitle={m.invitation_signed_in_as({ name: data.signedInAs })}
+			/>
 		{/if}
 		<FormAlert issues={accept.fields.allIssues()} />
-	</Card.Content>
-	<Card.Footer>
-		<form {...accept} class="w-full">
+		<form {...accept}>
 			<input {...accept.fields.token.as('hidden', token)} />
-			<Button type="submit" class="w-full">{m.invitation_accept()}</Button>
+			<Button type="submit" fullWidth>{m.invitation_accept()}</Button>
 		</form>
-	</Card.Footer>
-</Card.Root>
+	</Stack>
+</Tile>
+
+<style>
+	.description {
+		color: var(--cds-text-secondary);
+	}
+</style>

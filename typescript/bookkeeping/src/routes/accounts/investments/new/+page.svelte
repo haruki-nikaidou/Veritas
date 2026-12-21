@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { Button, Text, TextArea, TextInput } from 'carbon-components-svelte';
+	import FieldGrid from '#lib/components/field-grid.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import InvestmentTermsFields from '#lib/components/investment-terms-fields.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import Page from '#lib/components/page.svelte';
 	import { accountLabel, exponentOf, INVESTMENT_KINDS, type InvestmentKind } from '#lib/books.js';
 	import { daysBetween } from '#lib/days.js';
 	import { localToday } from '#lib/done.js';
@@ -67,125 +66,138 @@
 	});
 </script>
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<div class="flex flex-col gap-1">
-			<h1 class="text-2xl font-semibold">{m.investment_new_title()}</h1>
-			<p class="text-sm text-muted-foreground">{m.investment_new_description()}</p>
-		</div>
-		<form {...create.enhance(keepValues)} class="flex flex-col gap-6">
-			<FormAlert issues={fields.allIssues()} />
-			<Field.FieldGroup>
-				<Field.Field>
-					<Field.FieldLabel for="new-kind">{m.account_kind()}</Field.FieldLabel>
-					<FormSelect
-						id="new-kind"
-						name={fields.kind.as('text').name}
-						items={INVESTMENT_KINDS.map((k) => ({ value: k, label: investmentKindLabel(k) }))}
-						bind:value={kind}
-						required
-						class="w-full"
-					/>
-				</Field.Field>
-				<Field.Field>
-					<Field.FieldLabel for="new-name">{m.account_name()}</Field.FieldLabel>
-					<Input id="new-name" {...fields.name.as('text')} required maxlength={64} autocomplete="off" />
-				</Field.Field>
-				<Field.Field>
-					<Field.FieldLabel for="new-funding">{m.investment_funding()}</Field.FieldLabel>
-					<FormCombobox
-						id="new-funding"
-						name={fields.funding_account.as('text').name}
-						items={[
-							{ value: '', label: m.investment_funding_none() },
-							...data.accounts.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))
-						]}
-						bind:value={() => fundingId, fund}
-					/>
-					<Field.FieldDescription>
-						{funding === undefined ? m.investment_funding_none_hint() : m.investment_funding_hint()}
-					</Field.FieldDescription>
-				</Field.Field>
-				<Field.Field>
-					<Field.FieldLabel for="new-institution">{m.institution_label()}</Field.FieldLabel>
-					<FormSelect
-						id="new-institution"
-						name={fields.institution.as('text').name}
-						items={[
-							{ value: '', label: m.institution_none() },
-							...data.institutions.map((i) => ({ value: i.id, label: i.name }))
-						]}
-						bind:value={
-							() => institutionId,
-							(next) => {
-								institutionId = next;
-								institutionChosen = true;
-							}
-						}
-						class="w-full"
-					/>
-				</Field.Field>
-				<div class="grid grid-cols-2 gap-4">
-					<Field.Field>
-						<Field.FieldLabel for="new-principal">{m.investment_principal()}</Field.FieldLabel>
-						<Input
-							id="new-principal"
-							name={fields.principal.as('text').name}
-							bind:value={principal}
-							inputmode="decimal"
-							required
-							autocomplete="off"
-						/>
-					</Field.Field>
-					<Field.Field>
-						<Field.FieldLabel for="new-currency">{m.account_currency()}</Field.FieldLabel>
-						<FormCombobox
-							id="new-currency"
-							name={fields.currency.as('text').name}
-							items={data.currencies.map((c) => ({ value: c.code, label: c.code }))}
-							bind:value={
-								() => currency,
-								(next) => {
-									ownCurrency = next;
-									keepPayout(next);
-								}
-							}
-							disabled={funding !== undefined}
-							required
-						/>
-					</Field.Field>
-				</div>
-				<InvestmentTermsFields
-					{fields}
-					{kind}
-					{payoutAccounts}
-					categories={data.categories}
-					bind:rate
-					bind:openedOn
-					bind:maturesOn
-					bind:payoutAccountId={
-						() => payoutAccountId,
-						(next) => {
-							payoutAccountId = next;
-							payoutChosen = true;
-						}
-					}
-				/>
-				<Field.Field>
-					<Field.FieldLabel for="new-note">{m.tx_note()}</Field.FieldLabel>
-					<Textarea id="new-note" {...fields.note.as('text')} maxlength={2000} rows={2} />
-				</Field.Field>
-			</Field.FieldGroup>
-			{#if estimate !== null}
-				<p class="rounded-md border border-dashed px-3 py-2.5 text-sm">
-					{m.investment_estimate({ amount: formatAmount(estimate.interest, currency, exponent) })}
-					<span class="block text-xs text-muted-foreground">{m.investment_estimate_hint({ days: estimate.days })}</span>
-				</p>
-			{/if}
-			<div class="flex justify-end gap-2">
-				<Button href={resolve('/accounts')} variant="ghost">{m.dialog_cancel()}</Button>
-				<Button type="submit">{m.investment_create()}</Button>
-			</div>
-		</form>
+<Page size="sm">
+	<div class="title">
+		<Text tag="h1" type="heading-05">{m.investment_new_title()}</Text>
+		<Text type="body-compact-01" color="secondary">{m.investment_new_description()}</Text>
 	</div>
-</div>
+	<form {...create.enhance(keepValues)} class="form">
+		<FormAlert issues={fields.allIssues()} />
+		<FormSelect
+			id="new-kind"
+			name={fields.kind.as('text').name}
+			label={m.account_kind()}
+			items={INVESTMENT_KINDS.map((k) => ({ value: k, label: investmentKindLabel(k) }))}
+			bind:value={kind}
+			required
+		/>
+		<TextInput
+			id="new-name"
+			{...fields.name.as('text')}
+			labelText={m.account_name()}
+			required
+			maxlength={64}
+			autocomplete="off"
+		/>
+		<FormCombobox
+			id="new-funding"
+			name={fields.funding_account.as('text').name}
+			label={m.investment_funding()}
+			helperText={funding === undefined ? m.investment_funding_none_hint() : m.investment_funding_hint()}
+			items={[
+				{ value: '', label: m.investment_funding_none() },
+				...data.accounts.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))
+			]}
+			bind:value={() => fundingId, (next) => fund(next ?? '')}
+		/>
+		<FormSelect
+			id="new-institution"
+			name={fields.institution.as('text').name}
+			label={m.institution_label()}
+			items={[
+				{ value: '', label: m.institution_none() },
+				...data.institutions.map((i) => ({ value: i.id, label: i.name }))
+			]}
+			bind:value={
+				() => institutionId,
+				(next) => {
+					institutionId = next ?? '';
+					institutionChosen = true;
+				}
+			}
+		/>
+		<FieldGrid>
+			<TextInput
+				id="new-principal"
+				name={fields.principal.as('text').name}
+				bind:value={() => principal, (next) => (principal = String(next ?? ''))}
+				labelText={m.investment_principal()}
+				inputmode="decimal"
+				required
+				autocomplete="off"
+			/>
+			<FormCombobox
+				id="new-currency"
+				name={fields.currency.as('text').name}
+				label={m.account_currency()}
+				items={data.currencies.map((c) => ({ value: c.code, label: c.code }))}
+				bind:value={
+					() => currency,
+					(next) => {
+						ownCurrency = next ?? '';
+						keepPayout(next ?? '');
+					}
+				}
+				disabled={funding !== undefined}
+				required
+			/>
+		</FieldGrid>
+		<InvestmentTermsFields
+			{fields}
+			{kind}
+			{payoutAccounts}
+			categories={data.categories}
+			bind:rate
+			bind:openedOn
+			bind:maturesOn
+			bind:payoutAccountId={
+				() => payoutAccountId,
+				(next) => {
+					payoutAccountId = next;
+					payoutChosen = true;
+				}
+			}
+		/>
+		<TextArea id="new-note" {...fields.note.as('text')} labelText={m.tx_note()} maxlength={2000} rows={2} />
+		{#if estimate !== null}
+			<div class="estimate">
+				<Text type="body-compact-01">
+					{m.investment_estimate({ amount: formatAmount(estimate.interest, currency, exponent) })}
+				</Text>
+				<Text type="helper-text-01" color="secondary">{m.investment_estimate_hint({ days: estimate.days })}</Text>
+			</div>
+		{/if}
+		<div class="buttons">
+			<Button href={resolve('/accounts')} kind="ghost">{m.dialog_cancel()}</Button>
+			<Button type="submit">{m.investment_create()}</Button>
+		</div>
+	</form>
+</Page>
+
+<style>
+	.title {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+	}
+
+	.form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-06);
+	}
+
+	.estimate {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+		padding: var(--cds-spacing-04) var(--cds-spacing-05);
+		border: 1px dashed var(--cds-border-subtle);
+	}
+
+	.buttons {
+		display: flex;
+		justify-content: flex-end;
+		gap: var(--cds-spacing-03);
+	}
+</style>

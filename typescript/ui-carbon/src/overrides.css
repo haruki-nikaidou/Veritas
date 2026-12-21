@@ -1,0 +1,9 @@
+/*
+ * A visually hidden label in a data table, such as the header of a column of
+ * row actions, is positioned against the table's container rather than its
+ * scrolling content. Left where its column stands, it would widen the whole
+ * page whenever the table scrolls sideways on a narrow screen.
+ */
+.bx--data-table-container .bx--visually-hidden {
+	inset-inline-start: 0;
+}

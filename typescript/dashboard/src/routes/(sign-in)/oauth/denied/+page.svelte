@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
+	import { Button, Heading, Stack, Tile } from 'carbon-components-svelte';
 	import { deniedRequest, leaveDenied } from '#lib/oauth.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -9,21 +8,33 @@
 	const data = $derived(await deniedRequest(request));
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title><h1>{m.oauth_denied_title({ application: data.applicationName })}</h1></Card.Title>
-		<Card.Description>{m.oauth_denied_description()}</Card.Description>
-	</Card.Header>
-	<!-- Going back is a redirect to the application's origin. -->
-	<Card.Footer>
-		<form {...leaveDenied} class="flex w-full flex-col gap-2">
+<Tile>
+	<Stack gap={6}>
+		<Stack gap={3}>
+			<Heading type="heading-03">{m.oauth_denied_title({ application: data.applicationName })}</Heading>
+			<p class="description">{m.oauth_denied_description()}</p>
+		</Stack>
+		<!-- Going back is a redirect to the application's origin. -->
+		<form {...leaveDenied}>
 			<input {...leaveDenied.fields.request.as('hidden', request)} />
-			<Button {...leaveDenied.fields.answer.as('submit', 'cancel')} class="w-full">
+			<Button {...leaveDenied.fields.answer.as('submit', 'cancel')} fullWidth>
 				{m.oauth_denied_back({ application: data.applicationName })}
 			</Button>
-			<Button {...leaveDenied.fields.answer.as('submit', 'switch')} variant="outline" class="w-full">
+			<Button {...leaveDenied.fields.answer.as('submit', 'switch')} kind="tertiary" fullWidth>
 				{m.oauth_denied_switch()}
 			</Button>
 		</form>
-	</Card.Footer>
-</Card.Root>
+	</Stack>
+</Tile>
+
+<style>
+	.description {
+		color: var(--cds-text-secondary);
+	}
+
+	form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-04);
+	}
+</style>

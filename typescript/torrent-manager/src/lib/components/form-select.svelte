@@ -1,48 +1,41 @@
 <script lang="ts" generics="T extends string">
-	import * as Select from '#lib/components/ui/select/index.js';
+	import { Select, SelectItem } from 'carbon-components-svelte';
 
 	/**
-	 * A form field choosing one of `items`, submitted as `name`. `id` is the
-	 * trigger's, for a label's `for`. An item with the empty value is shown
-	 * while nothing is chosen.
+	 * A form field choosing one of `items`, submitted as `name` by the native
+	 * select. An item with the empty value stands for "none".
 	 */
 	let {
 		id,
 		name,
+		labelText,
+		helperText = '',
 		items,
 		value = $bindable(),
 		disabled = false,
-		required = false,
-		class: className
+		required = false
 	}: {
 		id: string;
 		name: string;
+		labelText: string;
+		helperText?: string;
 		items: { value: T; label: string }[];
 		value?: T | undefined;
 		disabled?: boolean;
 		required?: boolean;
-		class?: string;
 	} = $props();
-
-	const placeholder = $derived(items.find((item) => item.value === '')?.label);
 </script>
 
-<Select.Root
-	type="single"
+<Select
+	{id}
 	{name}
-	{items}
+	{labelText}
+	{helperText}
 	{disabled}
 	{required}
-	bind:value={() => value ?? '', (chosen) => (value = chosen as T)}
+	bind:selected={() => value ?? '', (chosen) => (value = chosen as T)}
 >
-	<Select.Trigger {id} class={className}>
-		<Select.Value {placeholder} />
-	</Select.Trigger>
-	<Select.Content>
-		<Select.Group>
-			{#each items as item (item.value)}
-				<Select.Item value={item.value} label={item.label} />
-			{/each}
-		</Select.Group>
-	</Select.Content>
-</Select.Root>
+	{#each items as item (item.value)}
+		<SelectItem value={item.value} text={item.label} />
+	{/each}
+</Select>

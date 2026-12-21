@@ -1,11 +1,16 @@
 <script lang="ts">
+	import {
+		Button,
+		Checkbox,
+		FormGroup,
+		FormHelperText,
+		Heading,
+		Stack,
+		TextInput,
+		Tile,
+		Toggle
+	} from 'carbon-components-svelte';
 	import { can } from '#lib/abilities.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { signInSettings, updateSessionLifetimes, updateSignInPolicy } from '#lib/sign-in-settings.remote.js';
@@ -48,144 +53,174 @@
 	}
 </script>
 
-<div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-2xl font-semibold">{m.admin_sign_in()}</h1>
-		<p class="text-muted-foreground">{m.sign_in_settings_description()}</p>
-	</div>
+<Stack gap={7}>
+	<Stack gap={3}>
+		<Heading type="heading-04">{m.admin_sign_in()}</Heading>
+		<p class="secondary">{m.sign_in_settings_description()}</p>
+	</Stack>
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{m.sign_in_settings_policy()}</h2></Card.Title>
-		</Card.Header>
-		<Card.Content>
+	<Tile>
+		<Stack gap={6}>
+			<h2 class="section">{m.sign_in_settings_policy()}</h2>
 			<form {...updateSignInPolicy.enhance(keepValues)}>
-				<Field.FieldGroup>
-					<Field.FieldSet>
-						<Field.FieldLegend variant="label">{m.sign_in_settings_methods()}</Field.FieldLegend>
-						<Field.FieldDescription>{m.sign_in_settings_methods_hint()}</Field.FieldDescription>
-						<Field.FieldGroup class="gap-3">
-							{#each settings.methods as method (method)}
-								<Field.Field orientation="horizontal">
+				<Stack gap={7}>
+					<FormGroup legendText={m.sign_in_settings_methods()} noMargin>
+						<Stack gap={3}>
+							<FormHelperText>{m.sign_in_settings_methods_hint()}</FormHelperText>
+							<div>
+								{#each settings.methods as method (method)}
 									<Checkbox
 										id="method-{method}"
 										name={policy.methods.as('checkbox', method).name}
 										value={method}
+										labelText={methodLabel(method)}
 										checked={settings.policy.methods.includes(method)}
 										disabled={!mayWrite}
 									/>
-									<Field.FieldLabel for="method-{method}">{methodLabel(method)}</Field.FieldLabel>
-								</Field.Field>
-							{/each}
-						</Field.FieldGroup>
-					</Field.FieldSet>
+								{/each}
+							</div>
+						</Stack>
+					</FormGroup>
 
-					<Field.Field orientation="horizontal">
-						<Switch
-							id="require-second-factor"
-							name={policy.require_second_factor.as('checkbox').name}
-							checked={settings.policy.requireSecondFactor}
-							disabled={!mayWrite}
-						/>
-						<Field.FieldContent>
-							<Field.FieldLabel for="require-second-factor">{m.sign_in_settings_require_second_factor()}</Field.FieldLabel>
-							<Field.FieldDescription>{m.sign_in_settings_require_second_factor_hint()}</Field.FieldDescription>
-						</Field.FieldContent>
-					</Field.Field>
+					<!-- No on/off text beside the switches: the label and hint say what each does. -->
+					<Toggle
+						id="require-second-factor"
+						name={policy.require_second_factor.as('checkbox').name}
+						toggled={settings.policy.requireSecondFactor}
+						labelText={m.sign_in_settings_require_second_factor()}
+						helperText={m.sign_in_settings_require_second_factor_hint()}
+						labelA=""
+						labelB=""
+						disabled={!mayWrite}
+					/>
 
-					<Field.FieldSet>
-						<Field.FieldLegend variant="label">{m.sign_in_settings_second_factor_roles()}</Field.FieldLegend>
-						<Field.FieldDescription>{m.sign_in_settings_second_factor_roles_hint()}</Field.FieldDescription>
-						{#if settings.roles === null}
-							{#each settings.policy.secondFactorRoleIds as roleId (roleId)}
-								<input type="hidden" name={policy.second_factor_role_ids.as('checkbox', roleId).name} value={roleId} />
-								<code class="text-xs">{roleId}</code>
+					<FormGroup legendText={m.sign_in_settings_second_factor_roles()} noMargin>
+						<Stack gap={3}>
+							<FormHelperText>{m.sign_in_settings_second_factor_roles_hint()}</FormHelperText>
+							{#if settings.roles === null}
+								{#each settings.policy.secondFactorRoleIds as roleId (roleId)}
+									<input
+										type="hidden"
+										name={policy.second_factor_role_ids.as('checkbox', roleId).name}
+										value={roleId}
+									/>
+									<code>{roleId}</code>
+								{:else}
+									<p class="secondary">{m.sign_in_settings_second_factor_roles_none()}</p>
+								{/each}
 							{:else}
-								<p class="text-sm text-muted-foreground">{m.sign_in_settings_second_factor_roles_none()}</p>
-							{/each}
-						{:else}
-							<Field.FieldGroup class="gap-3">
-								{#each settings.roles as role (role.id)}
-									<Field.Field orientation="horizontal">
+								<div>
+									{#each settings.roles as role (role.id)}
 										<Checkbox
 											id="second-factor-role-{role.id}"
 											name={policy.second_factor_role_ids.as('checkbox', role.id).name}
 											value={role.id}
+											labelText={role.name}
 											checked={settings.policy.secondFactorRoleIds.includes(role.id)}
 											disabled={!mayWrite}
 										/>
-										<Field.FieldLabel for="second-factor-role-{role.id}">{role.name}</Field.FieldLabel>
-									</Field.Field>
-								{/each}
-							</Field.FieldGroup>
-						{/if}
-					</Field.FieldSet>
-
-					<Field.Field orientation="horizontal">
-						{#if data.abilities.root}
-							<Switch
-								id="permit-root"
-								name={policy.permit_root_sign_in.as('checkbox').name}
-								checked={settings.policy.permitRootSignIn}
-							/>
-						{:else}
-							<!-- Only root may change it; a disabled switch posts nothing, so keep the current value. -->
-							{#if settings.policy.permitRootSignIn}
-								<input {...policy.permit_root_sign_in.as('hidden', true)} />
+									{/each}
+								</div>
 							{/if}
-							<Switch id="permit-root" checked={settings.policy.permitRootSignIn} disabled />
+						</Stack>
+					</FormGroup>
+
+					{#if data.abilities.root}
+						<Toggle
+							id="permit-root"
+							name={policy.permit_root_sign_in.as('checkbox').name}
+							toggled={settings.policy.permitRootSignIn}
+							labelText={m.sign_in_settings_permit_root()}
+							helperText={m.sign_in_settings_permit_root_hint()}
+							labelA=""
+							labelB=""
+						/>
+					{:else}
+						<!-- Only root may change it; a disabled switch posts nothing, so keep the current value. -->
+						{#if settings.policy.permitRootSignIn}
+							<input {...policy.permit_root_sign_in.as('hidden', true)} />
 						{/if}
-						<Field.FieldContent>
-							<Field.FieldLabel for="permit-root">{m.sign_in_settings_permit_root()}</Field.FieldLabel>
-							<Field.FieldDescription>{m.sign_in_settings_permit_root_hint()}</Field.FieldDescription>
-						</Field.FieldContent>
-					</Field.Field>
+						<Toggle
+							id="permit-root"
+							toggled={settings.policy.permitRootSignIn}
+							labelText={m.sign_in_settings_permit_root()}
+							helperText={m.sign_in_settings_permit_root_hint()}
+							labelA=""
+							labelB=""
+							disabled
+						/>
+					{/if}
 
 					{#if mayWrite}
-						<Button type="submit" class="self-start">{m.save()}</Button>
+						<div><Button type="submit">{m.save()}</Button></div>
 					{/if}
-				</Field.FieldGroup>
+				</Stack>
 			</form>
-		</Card.Content>
-	</Card.Root>
+		</Stack>
+	</Tile>
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{m.sign_in_settings_sessions()}</h2></Card.Title>
-			<Card.Description>{m.sign_in_settings_sessions_hint()}</Card.Description>
-		</Card.Header>
-		<Card.Content>
+	<Tile>
+		<Stack gap={6}>
+			<Stack gap={3}>
+				<h2 class="section">{m.sign_in_settings_sessions()}</h2>
+				<p class="secondary">{m.sign_in_settings_sessions_hint()}</p>
+			</Stack>
 			<form {...updateSessionLifetimes.enhance(keepValues)}>
-				<Field.FieldGroup>
-					<div class="grid gap-4 sm:grid-cols-2">
-						<Field.Field>
-							<Field.FieldLabel for="idle-hours">{m.sign_in_settings_idle_hours()}</Field.FieldLabel>
-							<Input
-								id="idle-hours"
-								{...session.idle_hours.as('number', settings.session.idleHours)}
-								min="1"
-								step="1"
-								required
-								disabled={!mayWrite}
-							/>
-						</Field.Field>
-						<Field.Field>
-							<Field.FieldLabel for="absolute-hours">{m.sign_in_settings_absolute_hours()}</Field.FieldLabel>
-							<Input
-								id="absolute-hours"
-								{...session.absolute_hours.as('number', settings.session.absoluteHours)}
-								min="1"
-								step="1"
-								required
-								disabled={!mayWrite}
-							/>
-						</Field.Field>
+				<Stack gap={6}>
+					<div class="hours">
+						<TextInput
+							id="idle-hours"
+							labelText={m.sign_in_settings_idle_hours()}
+							{...session.idle_hours.as('number', settings.session.idleHours)}
+							min="1"
+							step="1"
+							required
+							disabled={!mayWrite}
+						/>
+						<TextInput
+							id="absolute-hours"
+							labelText={m.sign_in_settings_absolute_hours()}
+							{...session.absolute_hours.as('number', settings.session.absoluteHours)}
+							min="1"
+							step="1"
+							required
+							disabled={!mayWrite}
+						/>
 					</div>
 					{#if mayWrite}
-						<Button type="submit" class="self-start">{m.save()}</Button>
+						<div><Button type="submit">{m.save()}</Button></div>
 					{/if}
-				</Field.FieldGroup>
+				</Stack>
 			</form>
-		</Card.Content>
-	</Card.Root>
-</div>
+		</Stack>
+	</Tile>
+</Stack>
+
+<style>
+	.section {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.secondary {
+		color: var(--cds-text-secondary);
+	}
+
+	code {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+	}
+
+	.hours {
+		display: grid;
+		gap: var(--cds-spacing-05);
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	@media (min-width: 42rem) {
+		.hours {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+</style>

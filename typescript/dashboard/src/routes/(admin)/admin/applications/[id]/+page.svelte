@@ -1,6 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconKey } from '@tabler/icons-svelte';
+	import {
+		Breadcrumb,
+		BreadcrumbItem,
+		Button,
+		CodeSnippet,
+		DataTable,
+		EmptyState,
+		Heading,
+		InlineNotification,
+		Stack,
+		TextArea,
+		TextInput,
+		Tile
+	} from 'carbon-components-svelte';
+	import Checkmark from 'carbon-icons-svelte/lib/Checkmark.svelte';
+	import Password from 'carbon-icons-svelte/lib/Password.svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import type { SamlFormValues } from '#lib/applications.js';
@@ -18,15 +33,6 @@
 	import FormSelect from '#lib/components/form-select.svelte';
 	import ForwardAuthEndpoints from '#lib/components/forward-auth-endpoints.svelte';
 	import SamlIdpEndpoints from '#lib/components/saml-idp-endpoints.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
@@ -58,30 +64,23 @@
 	);
 </script>
 
-<div class="flex flex-col gap-6">
-	<Breadcrumb.Root>
-		<Breadcrumb.List>
-			<Breadcrumb.Item>
-				<Breadcrumb.Link href={resolve('/(admin)/admin/applications')}>{m.admin_applications()}</Breadcrumb.Link>
-			</Breadcrumb.Item>
-			<Breadcrumb.Separator />
-			<Breadcrumb.Item>
-				<Breadcrumb.Page>{application.name}</Breadcrumb.Page>
-			</Breadcrumb.Item>
-		</Breadcrumb.List>
-	</Breadcrumb.Root>
+<Stack gap={7}>
+	<Breadcrumb noTrailingSlash>
+		<BreadcrumbItem href={resolve('/(admin)/admin/applications')}>{m.admin_applications()}</BreadcrumbItem>
+		<BreadcrumbItem isCurrentPage let:props>
+			<span {...props}>{application.name}</span>
+		</BreadcrumbItem>
+	</Breadcrumb>
 
-	<div class="flex flex-wrap items-center gap-3">
-		<div class="flex flex-col gap-1">
-			<h1 class="text-2xl font-semibold">{application.name}</h1>
+	<div class="title-row">
+		<Stack gap={3}>
+			<Heading type="heading-04">{application.name}</Heading>
 			{#if application.createdAt}
-				<p class="text-sm text-muted-foreground">
-					{m.application_created_on({ date: formatDate(application.createdAt) })}
-				</p>
+				<p class="secondary">{m.application_created_on({ date: formatDate(application.createdAt) })}</p>
 			{/if}
-		</div>
-		<div class="ms-auto flex gap-2">
-			<Button href={resolve('/(admin)/admin/access/[id]', { id: application.id })} variant="outline" size="sm">
+		</Stack>
+		<div class="actions">
+			<Button href={resolve('/(admin)/admin/access/[id]', { id: application.id })} kind="tertiary" size="small">
 				{m.application_access()}
 			</Button>
 			{#if mayWrite}
@@ -96,77 +95,83 @@
 	</div>
 
 	{#if rotated !== null}
-		<Alert.Root>
-			<Alert.Title>{m.application_rotated()}</Alert.Title>
-			<Alert.Description class="flex flex-col gap-3">
-				<p>{m.application_secret_once()}</p>
-				<div class="flex w-full gap-2">
-					<Input value={rotated.value} readonly aria-label={m.application_client_secret()} />
-					<CopyButton value={rotated.value} />
+		<InlineNotification
+			kind="success"
+			lowContrast
+			hideCloseButton
+			title={m.application_rotated()}
+			subtitle={m.application_secret_once()}
+		>
+			<div class="copy-row">
+				<div class="grow">
+					<TextInput value={rotated.value} readonly labelText={m.application_client_secret()} hideLabel />
 				</div>
-			</Alert.Description>
-		</Alert.Root>
+				<CopyButton value={rotated.value} />
+			</div>
+		</InlineNotification>
 	{/if}
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{m.application_connect()}</h2></Card.Title>
-			<Card.Description>
-				{application.protocol === 'proxy'
-					? m.application_connect_proxy_description()
-					: application.protocol === 'saml'
-						? m.application_connect_saml_description()
-						: m.application_connect_description()}
-			</Card.Description>
-		</Card.Header>
-		<Card.Content>
-			<Field.FieldGroup>
-				{#if application.protocol === 'proxy'}
-					<ForwardAuthEndpoints
-						id="application"
-						endpoint={detail.forwardAuthEndpoint}
-						nginxEndpoint={detail.forwardAuthNginxEndpoint}
+	<Tile>
+		<Stack gap={6}>
+			<Stack gap={3}>
+				<h2 class="section">{m.application_connect()}</h2>
+				<p class="secondary">
+					{application.protocol === 'proxy'
+						? m.application_connect_proxy_description()
+						: application.protocol === 'saml'
+							? m.application_connect_saml_description()
+							: m.application_connect_description()}
+				</p>
+			</Stack>
+			{#if application.protocol === 'proxy'}
+				<ForwardAuthEndpoints
+					id="application"
+					endpoint={detail.forwardAuthEndpoint}
+					nginxEndpoint={detail.forwardAuthNginxEndpoint}
+				/>
+			{:else if application.protocol === 'saml'}
+				<SamlIdpEndpoints
+					id="application"
+					entityId={detail.samlEntityId}
+					metadataUrl={detail.samlMetadataUrl}
+					ssoUrl={detail.samlSsoUrl}
+					sloUrl={detail.samlSloUrl}
+				/>
+			{:else if detail.sample !== null}
+				<div class="copy-field">
+					<TextInput id="client-id" labelText={m.application_client_id()} value={application.clientId} readonly />
+					<CopyButton value={application.clientId} />
+				</div>
+				<div class="copy-field">
+					<TextInput id="discovery-url" labelText={m.application_discovery_url()} value={detail.discoveryUrl} readonly />
+					<CopyButton value={detail.discoveryUrl} />
+				</div>
+				<Stack gap={3}>
+					<span class="label">{m.application_sample()}</span>
+					<CodeSnippet
+						type="multi"
+						code={detail.sample}
+						codeLabel={m.application_sample()}
+						copyLabel={m.copy()}
+						feedback={m.copy_done()}
+						feedbackIcon={Checkmark}
+						showMoreLess={false}
+						maxCollapsedNumberOfRows={0}
 					/>
-				{:else if application.protocol === 'saml'}
-					<SamlIdpEndpoints
-						id="application"
-						entityId={detail.samlEntityId}
-						metadataUrl={detail.samlMetadataUrl}
-						ssoUrl={detail.samlSsoUrl}
-						sloUrl={detail.samlSloUrl}
-					/>
-				{:else if detail.sample !== null}
-					<Field.Field>
-						<Field.FieldLabel for="client-id">{m.application_client_id()}</Field.FieldLabel>
-						<div class="flex w-full gap-2">
-							<Input id="client-id" value={application.clientId} readonly />
-							<CopyButton value={application.clientId} />
-						</div>
-					</Field.Field>
-					<Field.Field>
-						<Field.FieldLabel for="discovery-url">{m.application_discovery_url()}</Field.FieldLabel>
-						<div class="flex w-full gap-2">
-							<Input id="discovery-url" value={detail.discoveryUrl} readonly />
-							<CopyButton value={detail.discoveryUrl} />
-						</div>
-					</Field.Field>
-					<Field.Field>
-						<Field.FieldLabel>{m.application_sample()}</Field.FieldLabel>
-						<pre class="overflow-x-auto rounded-md bg-muted p-3 text-xs">{detail.sample}</pre>
-						<div><CopyButton value={detail.sample} /></div>
-					</Field.Field>
-				{/if}
-			</Field.FieldGroup>
-		</Card.Content>
-	</Card.Root>
+				</Stack>
+			{/if}
+		</Stack>
+	</Tile>
 
 	{#if application.confidential}
-		<Card.Root>
-			<Card.Header>
-				<Card.Title><h2>{m.application_secrets()}</h2></Card.Title>
-				<Card.Description>{m.application_secrets_description()}</Card.Description>
-				{#if mayWrite}
-					<Card.Action>
+		<Tile>
+			<Stack gap={6}>
+				<div class="title-row">
+					<Stack gap={3}>
+						<h2 class="section">{m.application_secrets()}</h2>
+						<p class="secondary">{m.application_secrets_description()}</p>
+					</Stack>
+					{#if mayWrite}
 						<FormDialog
 							form={rotate}
 							label={m.application_rotate()}
@@ -174,61 +179,54 @@
 							description={m.application_rotate_description()}
 							submit={m.application_rotate()}
 						>
-							<Field.Field>
-								<Field.FieldLabel for="overlap-secs">{m.application_overlap()}</Field.FieldLabel>
-								<FormSelect
-									id="overlap-secs"
-									name={rotate.fields.overlap_secs.as('text').name}
-									value="86400"
-									items={[
-										{ value: '0', label: m.application_overlap_none() },
-										{ value: '3600', label: m.application_overlap_hour() },
-										{ value: '86400', label: m.application_overlap_day() },
-										{ value: '604800', label: m.application_overlap_week() }
-									]}
-								/>
-							</Field.Field>
+							<FormSelect
+								id="overlap-secs"
+								name={rotate.fields.overlap_secs.as('text').name}
+								labelText={m.application_overlap()}
+								value="86400"
+								items={[
+									{ value: '0', label: m.application_overlap_none() },
+									{ value: '3600', label: m.application_overlap_hour() },
+									{ value: '86400', label: m.application_overlap_day() },
+									{ value: '604800', label: m.application_overlap_week() }
+								]}
+							/>
 						</FormDialog>
-					</Card.Action>
-				{/if}
-			</Card.Header>
-			<Card.Content>
+					{/if}
+				</div>
 				{#if application.secrets.length === 0}
-					<Empty.Root>
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconKey /></Empty.Media>
-							<Empty.Title>{m.application_secrets_none()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
+					<EmptyState size="sm" titleText={m.application_secrets_none()}>
+						<svelte:fragment slot="illustration"><Password size={32} /></svelte:fragment>
+					</EmptyState>
 				{:else}
-					<Table.Root>
-						<Table.Header>
-							<Table.Row>
-								<Table.Head>{m.created_at()}</Table.Head>
-								<Table.Head>{m.application_secret_expires()}</Table.Head>
-							</Table.Row>
-						</Table.Header>
-						<Table.Body>
-							{#each application.secrets as secret (secret.id)}
-								<Table.Row>
-									<Table.Cell>{secret.createdAt ? formatDate(secret.createdAt) : ''}</Table.Cell>
-									<Table.Cell class="text-muted-foreground">
-										{secret.expiresAt ? formatDate(secret.expiresAt) : m.application_secret_no_expiry()}
-									</Table.Cell>
-								</Table.Row>
-							{/each}
-						</Table.Body>
-					</Table.Root>
+					<DataTable
+						size="short"
+						headers={[
+							{ key: 'createdAt', value: m.created_at() },
+							{ key: 'expiresAt', value: m.application_secret_expires() }
+						]}
+						rows={application.secrets}
+					>
+						<svelte:fragment slot="cell" let:row let:cell>
+							{#if cell.key === 'createdAt'}
+								{row.createdAt ? formatDate(row.createdAt) : ''}
+							{:else if cell.key === 'expiresAt'}
+								<span class="secondary">
+									{row.expiresAt ? formatDate(row.expiresAt) : m.application_secret_no_expiry()}
+								</span>
+							{/if}
+						</svelte:fragment>
+					</DataTable>
 				{/if}
-			</Card.Content>
-		</Card.Root>
+			</Stack>
+		</Tile>
 	{/if}
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{m.application_settings()}</h2></Card.Title>
-			{#if application.protocol === 'saml' && mayWrite}
-				<Card.Action>
+	<Tile>
+		<Stack gap={6}>
+			<div class="title-row">
+				<h2 class="section">{m.application_settings()}</h2>
+				{#if application.protocol === 'saml' && mayWrite}
 					<FormDialog
 						form={importer}
 						label={m.application_saml_import()}
@@ -236,34 +234,104 @@
 						description={m.application_saml_import_description()}
 						submit={m.application_saml_import_submit()}
 					>
-						<Field.Field>
-							<Field.FieldLabel for="saml-metadata">{m.application_saml_metadata_xml()}</Field.FieldLabel>
-							<Textarea
+						<div class="metadata">
+							<TextArea
 								id="saml-metadata"
+								labelText={m.application_saml_metadata_xml()}
 								{...importer.fields.metadata.as('text')}
 								rows={12}
-								class="max-h-72 font-mono text-xs"
 								required
 							/>
-						</Field.Field>
+						</div>
 					</FormDialog>
-				</Card.Action>
-			{/if}
-		</Card.Header>
-		<Card.Content>
+				{/if}
+			</div>
 			<form
 				{...save.enhance(async ({ submit }) => {
 					// What was saved replaces what was imported; the fields keep showing it.
 					if (await submit()) imported = null;
 				})}
 			>
-				<Field.FieldGroup>
+				<Stack gap={6}>
 					<ApplicationFormFields fields={save.fields} application={application.values} disabled={!mayWrite} {imported} />
 					{#if mayWrite}
-						<Button type="submit" class="self-start">{m.save()}</Button>
+						<div><Button type="submit">{m.save()}</Button></div>
 					{/if}
-				</Field.FieldGroup>
+				</Stack>
 			</form>
-		</Card.Content>
-	</Card.Root>
-</div>
+		</Stack>
+	</Tile>
+</Stack>
+
+<style>
+	.title-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.title-row :global(h1) {
+		overflow-wrap: anywhere;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--cds-spacing-03);
+	}
+
+	.section {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.secondary {
+		color: var(--cds-text-secondary);
+	}
+
+	.label {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+		letter-spacing: var(--cds-label-01-letter-spacing);
+		line-height: var(--cds-label-01-line-height);
+	}
+
+	.copy-row {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		width: 100%;
+		margin-block: var(--cds-spacing-03);
+	}
+
+	.grow {
+		flex: 1;
+		min-width: 0;
+	}
+
+	/* The copy button sits beside the field, level with it below the label. */
+	.copy-field {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--cds-spacing-03);
+	}
+
+	.copy-field > :global(.bx--form-item) {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.copy-field > :global(.bx--copy-btn) {
+		flex: none;
+		margin-block-start: var(--cds-spacing-06);
+	}
+
+	.metadata :global(textarea) {
+		max-height: 18rem;
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+	}
+</style>

@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconCoins } from '@tabler/icons-svelte';
+	import { Button, EmptyState } from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Money from 'carbon-icons-svelte/lib/Money.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PayoutDialog from '#lib/components/payout-dialog.svelte';
 	import PayoutList from '#lib/components/payout-list.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { accountLabel, type InvestmentView } from '#lib/books.js';
 	import { cancelNotice, payoutList } from '#lib/investments.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -21,19 +21,13 @@
 </script>
 
 {#if list.investments.length === 0}
-	<Empty.Root class="border border-dashed">
-		<Empty.Header>
-			<Empty.Media variant="icon"><IconCoins /></Empty.Media>
-			<Empty.Title>{m.investment_none()}</Empty.Title>
-			<Empty.Description>{m.investment_none_hint()}</Empty.Description>
-		</Empty.Header>
-		<Empty.Content>
-			<Button href={resolve('/accounts/investments/new')} variant="outline" size="sm">{m.investment_add()}</Button>
-		</Empty.Content>
-	</Empty.Root>
+	<EmptyState size="sm" headingLevel={2} titleText={m.investment_none()} subtitleText={m.investment_none_hint()}>
+		<svelte:fragment slot="illustration"><Money size={32} /></svelte:fragment>
+		<Button href={resolve('/accounts/investments/new')} kind="tertiary" size="small">{m.investment_add()}</Button>
+	</EmptyState>
 {:else}
-	<div class="flex justify-end">
-		<Button href={resolve('/accounts/investments/new')} size="sm">{m.investment_add()}</Button>
+	<div class="add">
+		<Button href={resolve('/accounts/investments/new')} size="small" icon={Add}>{m.investment_add()}</Button>
 	</div>
 	<PayoutList
 		investments={list.investments}
@@ -59,8 +53,15 @@
 		title={m.investment_cancel_notice_title({ name: accountLabel(selected) })}
 		description={m.investment_cancel_notice_description({ day: selected.payoutOn ?? '' })}
 		confirm={m.investment_cancel_notice()}
-		variant="default"
+		kind="primary"
 		success={() => m.done_notice_cancelled()}
 		bind:open={cancelOpen}
 	/>
 {/if}
+
+<style>
+	.add {
+		display: flex;
+		justify-content: flex-end;
+	}
+</style>

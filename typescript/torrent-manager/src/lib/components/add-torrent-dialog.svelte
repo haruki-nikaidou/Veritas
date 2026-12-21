@@ -1,13 +1,21 @@
 <script lang="ts">
+	import {
+		Button,
+		Checkbox,
+		ComposedModal,
+		ContentSwitcher,
+		FileUploaderButton,
+		FormGroup,
+		ModalBody,
+		ModalFooter,
+		ModalHeader,
+		Stack,
+		Switch,
+		TextInput
+	} from 'carbon-components-svelte';
 	import { untrack } from 'svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toastForm } from '#lib/toast.svelte.js';
 	import { addTorrent } from '#lib/torrents.remote.js';
@@ -34,11 +42,14 @@
 
 	const { fields } = addTorrent;
 
-	let tab = $state('link');
+	/** The source shown: 0 the link, 1 the file. */
+	let source = $state(0);
 	/** Whether the form was submitted since the dialog opened: only then are its issues this opening's. */
 	let tried = $state(false);
 	/** Whether the file chosen is larger than TorrentService takes: the form refuses it too, but this spares the upload. */
 	let tooLarge = $state(false);
+	/** Counts the openings: the modal keeps its content once opened, and each opening mounts the fields anew. */
+	let opening = $state(0);
 
 	const OPTIONS = [
 		{ name: 'stopped', label: m.add_stopped },
@@ -53,129 +64,129 @@
 		if (!open) return;
 		untrack(() => {
 			addTorrent.fields.set({});
-			tab = 'link';
+			source = 0;
 			tried = false;
 			tooLarge = false;
+			opening++;
 		});
 	});
+
+	const urlHint = $derived(
+		can.addArbitrary
+			? m.add_url_hint_any()
+			: hosts.length > 0
+				? m.add_url_hint_known({ hosts: hosts.join(', ') })
+				: m.add_url_hint_none()
+	);
 </script>
 
-{#snippet link()}
-	<Field.Field>
-		<Field.FieldLabel for="add-url">{m.add_url()}</Field.FieldLabel>
-		<Input id="add-url" {...fields.url.as('text', '')} required autocomplete="off" />
-		<Field.FieldDescription>
-			{#if can.addArbitrary}
-				{m.add_url_hint_any()}
-			{:else if hosts.length > 0}
-				{m.add_url_hint_known({ hosts: hosts.join(', ') })}
-			{:else}
-				{m.add_url_hint_none()}
-			{/if}
-		</Field.FieldDescription>
-	</Field.Field>
-{/snippet}
-
-<Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
-		<form
-			{...addTorrent.enhance(async ({ element, submit }) => {
-				const file = element.querySelector<HTMLInputElement>('input[type="file"]')?.files?.[0];
-				tooLarge = file !== undefined && file.size > MAX_TORRENT_FILE_BYTES;
-				if (tooLarge) return;
-				tried = true;
-				if (await submit()) open = false;
-			})}
-			enctype="multipart/form-data"
-			class="flex flex-col gap-6"
-		>
-			<Dialog.Header>
-				<Dialog.Title>{m.add_title()}</Dialog.Title>
-				<Dialog.Description>{m.add_description()}</Dialog.Description>
-			</Dialog.Header>
-			<FormAlert
-				issues={tooLarge
-					? [{ message: m.add_file_too_large(), path: [] }]
-					: tried
-						? addTorrent.fields.allIssues()
-						: undefined}
-			/>
-			<Field.FieldGroup>
-				{#if can.addArbitrary}
-					<Tabs.Root bind:value={tab}>
-						<Tabs.List>
-							<Tabs.Trigger value="link">{m.add_tab_link()}</Tabs.Trigger>
-							<Tabs.Trigger value="file">{m.add_tab_file()}</Tabs.Trigger>
-						</Tabs.List>
-						<!-- Only the tab shown is in the form: the other source is not submitted. -->
-						<Tabs.Content value="link">
-							{#if tab === 'link'}
-								{@render link()}
-							{/if}
-						</Tabs.Content>
-						<Tabs.Content value="file">
-							{#if tab === 'file'}
-								<Field.Field>
-									<Field.FieldLabel for="add-file">{m.add_file()}</Field.FieldLabel>
-									<Input
-										id="add-file"
-										{...fields.file.as('file')}
-										accept=".torrent,application/x-bittorrent"
-										required
-									/>
-									<Field.FieldDescription>{m.add_file_hint()}</Field.FieldDescription>
-								</Field.Field>
-							{/if}
-						</Tabs.Content>
-					</Tabs.Root>
-				{:else}
-					{@render link()}
-				{/if}
-				<Field.Field>
-					<Field.FieldLabel for="add-save-path">{m.add_save_path()}</Field.FieldLabel>
-					<Input id="add-save-path" {...fields.save_path.as('text', '')} autocomplete="off" />
-					<Field.FieldDescription>{m.add_save_path_hint()}</Field.FieldDescription>
-				</Field.Field>
-				<Field.Field>
-					<Field.FieldLabel for="add-rename">{m.add_rename()}</Field.FieldLabel>
-					<Input id="add-rename" {...fields.rename.as('text', '')} autocomplete="off" />
-					<Field.FieldDescription>{m.add_rename_hint()}</Field.FieldDescription>
-				</Field.Field>
-				<Field.Field>
-					<Field.FieldLabel for="add-category">{m.qb_category()}</Field.FieldLabel>
+<ComposedModal bind:open lazy>
+	<form
+		{...addTorrent.enhance(async ({ element, submit }) => {
+			const file = element.querySelector<HTMLInputElement>('input[type="file"]')?.files?.[0];
+			tooLarge = file !== undefined && file.size > MAX_TORRENT_FILE_BYTES;
+			if (tooLarge) return;
+			tried = true;
+			if (await submit()) open = false;
+		})}
+		enctype="multipart/form-data"
+	>
+		<ModalHeader title={m.add_title()} iconDescription={m.dialog_close()} />
+		<ModalBody hasForm>
+			{#key opening}
+				<Stack gap={6}>
+					<p>{m.add_description()}</p>
+					<FormAlert
+						issues={tooLarge
+							? [{ message: m.add_file_too_large(), path: [] }]
+							: tried
+								? addTorrent.fields.allIssues()
+								: undefined}
+					/>
+					{#if can.addArbitrary}
+						<ContentSwitcher bind:selectedIndex={source} size="sm">
+							<Switch text={m.add_tab_link()} />
+							<Switch text={m.add_tab_file()} />
+						</ContentSwitcher>
+					{/if}
+					<!-- Only the source shown is in the form: the other one is not submitted. -->
+					{#if source === 1 && can.addArbitrary}
+						<div class="bx--form-item">
+							<p class="bx--file--label">{m.add_file()}</p>
+							<p id="add-file-hint" class="bx--label-description">{m.add_file_hint()}</p>
+							<FileUploaderButton
+								id="add-file"
+								name={fields.file.as('file').name}
+								accept={['.torrent', 'application/x-bittorrent']}
+								required
+								kind="tertiary"
+								labelText={m.add_file()}
+								aria-describedby="add-file-hint"
+							/>
+						</div>
+					{:else}
+						<TextInput
+							id="add-url"
+							labelText={m.add_url()}
+							helperText={urlHint}
+							{...fields.url.as('text', '')}
+							required
+							autocomplete="off"
+						/>
+					{/if}
+					<TextInput
+						id="add-save-path"
+						labelText={m.add_save_path()}
+						helperText={m.add_save_path_hint()}
+						{...fields.save_path.as('text', '')}
+						autocomplete="off"
+					/>
+					<TextInput
+						id="add-rename"
+						labelText={m.add_rename()}
+						helperText={m.add_rename_hint()}
+						{...fields.rename.as('text', '')}
+						autocomplete="off"
+					/>
 					<FormSelect
 						id="add-category"
 						name={fields.category.as('text').name}
+						labelText={m.qb_category()}
 						value=""
-						class="w-full"
 						items={[
 							{ value: '', label: m.qb_category_none() },
 							...qbCategories.map(({ name }) => ({ value: name, label: name }))
 						]}
 					/>
-				</Field.Field>
-				<Field.Field>
-					<Field.FieldLabel for="add-tags">{m.tags()}</Field.FieldLabel>
-					<Input id="add-tags" {...fields.tags.as('text', '')} autocomplete="off" />
-					<Field.FieldDescription>
-						{qbTags.length > 0 ? m.tags_hint_existing({ tags: qbTags.join(', ') }) : m.tags_hint()}
-					</Field.FieldDescription>
-				</Field.Field>
-				<Field.FieldSet>
-					<Field.FieldLegend variant="label">{m.add_options()}</Field.FieldLegend>
-					<Field.FieldGroup class="gap-3">
+					<TextInput
+						id="add-tags"
+						labelText={m.tags()}
+						helperText={qbTags.length > 0 ? m.tags_hint_existing({ tags: qbTags.join(', ') }) : m.tags_hint()}
+						{...fields.tags.as('text', '')}
+						autocomplete="off"
+					/>
+					<FormGroup legendText={m.add_options()} noMargin>
 						{#each OPTIONS as option (option.name)}
-							<Field.Field orientation="horizontal">
-								<Checkbox id="add-{option.name}" name={fields[option.name].as('checkbox').name} />
-								<Field.FieldLabel for="add-{option.name}">{option.label()}</Field.FieldLabel>
-							</Field.Field>
+							<Checkbox
+								id="add-{option.name}"
+								name={fields[option.name].as('checkbox').name}
+								labelText={option.label()}
+							/>
 						{/each}
-					</Field.FieldGroup>
-				</Field.FieldSet>
-			</Field.FieldGroup>
-			<Dialog.Footer>
-				<Button type="submit" disabled={addTorrent.pending > 0}>{m.action_add()}</Button>
-			</Dialog.Footer>
-		</form>
-	</Dialog.Content>
-</Dialog.Root>
+					</FormGroup>
+				</Stack>
+			{/key}
+		</ModalBody>
+		<ModalFooter>
+			<Button kind="secondary" onclick={() => (open = false)}>{m.dialog_cancel()}</Button>
+			<Button type="submit" disabled={addTorrent.pending > 0}>{m.action_add()}</Button>
+		</ModalFooter>
+	</form>
+</ComposedModal>
+
+<style>
+	/* The modal lays out its header, body and footer as its own grid rows. */
+	form {
+		display: contents;
+	}
+</style>

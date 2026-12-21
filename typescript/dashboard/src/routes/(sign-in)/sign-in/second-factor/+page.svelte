@@ -1,10 +1,7 @@
 <script lang="ts">
+	import { Button, Heading, Link, Stack, TextInput, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { alertIssues } from '#lib/passkey.js';
 	import {
@@ -27,73 +24,94 @@
 	const issues = $derived(alertIssues(ceremonyError, [totp, recoveryCode], submitted));
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title><h1>{m.second_factor_title()}</h1></Card.Title>
-		<Card.Description>{m.second_factor_description()}</Card.Description>
-	</Card.Header>
-	<Card.Content
-		class="flex flex-col gap-6"
-		onsubmitcapture={(event) => {
-			ceremonyError = null;
-			submitted = event.target;
-		}}
-	>
-		<FormAlert {issues} />
-		{#each data.methods as method, index (method)}
-			{#if index > 0}
-				<Field.FieldSeparator>{m.sign_in_or()}</Field.FieldSeparator>
-			{/if}
-			{#if method === 'totp'}
-				<form {...totp}>
-					<Field.FieldGroup>
-						<Field.Field>
-							<Field.FieldLabel for="totp">{m.second_factor_totp()}</Field.FieldLabel>
-							<!-- svelte-ignore a11y_autofocus -->
-							<Input
-								id="totp"
-								{...totp.fields.code.as('text')}
-								inputmode="numeric"
-								autocomplete="one-time-code"
-								required
-								autofocus={index === 0}
-							/>
-						</Field.Field>
-						<Button type="submit">{m.sign_in_continue()}</Button>
-					</Field.FieldGroup>
-				</form>
-			{:else if method === 'recovery_code'}
-				<form {...recoveryCode}>
-					<Field.FieldGroup>
-						<Field.Field>
-							<Field.FieldLabel for="recovery">{m.second_factor_recovery_code()}</Field.FieldLabel>
-							<!-- svelte-ignore a11y_autofocus -->
-							<Input
-								id="recovery"
-								{...recoveryCode.fields.code.as('text')}
-								autocomplete="one-time-code"
-								autocapitalize="none"
-								spellcheck="false"
-								required
-								autofocus={index === 0}
-							/>
-							<Field.FieldDescription>{m.second_factor_recovery_hint()}</Field.FieldDescription>
-						</Field.Field>
-						<Button type="submit" variant="outline">{m.sign_in_continue()}</Button>
-					</Field.FieldGroup>
-				</form>
-			{:else if method === 'passkey'}
-				<PasskeyButton
-					mode="sign-in"
-					label={m.passkey_sign_in()}
-					begin={passkeySignInOptions}
-					finish={finishPasskeySignIn}
-					onerror={(message) => (ceremonyError = message)}
-				/>
-			{/if}
-		{/each}
-	</Card.Content>
-	<Card.Footer>
-		<Button href="/sign-in" variant="link">{m.sign_in_start_over()}</Button>
-	</Card.Footer>
-</Card.Root>
+<Tile>
+	<Stack gap={6}>
+		<Stack gap={3}>
+			<Heading type="heading-03">{m.second_factor_title()}</Heading>
+			<p class="description">{m.second_factor_description()}</p>
+		</Stack>
+		<div
+			class="body"
+			onsubmitcapture={(event) => {
+				ceremonyError = null;
+				submitted = event.target;
+			}}
+		>
+			<FormAlert {issues} />
+			{#each data.methods as method, index (method)}
+				{#if index > 0}
+					<p class="separator">{m.sign_in_or()}</p>
+				{/if}
+				{#if method === 'totp'}
+					<form {...totp}>
+						<TextInput
+							id="totp"
+							labelText={m.second_factor_totp()}
+							{...totp.fields.code.as('text')}
+							inputmode="numeric"
+							autocomplete="one-time-code"
+							required
+							autofocus={index === 0}
+						/>
+						<Button type="submit" fullWidth>{m.sign_in_continue()}</Button>
+					</form>
+				{:else if method === 'recovery_code'}
+					<form {...recoveryCode}>
+						<TextInput
+							id="recovery"
+							labelText={m.second_factor_recovery_code()}
+							helperText={m.second_factor_recovery_hint()}
+							{...recoveryCode.fields.code.as('text')}
+							autocomplete="one-time-code"
+							autocapitalize="none"
+							spellcheck="false"
+							required
+							autofocus={index === 0}
+						/>
+						<Button type="submit" kind="tertiary" fullWidth>{m.sign_in_continue()}</Button>
+					</form>
+				{:else if method === 'passkey'}
+					<PasskeyButton
+						mode="sign-in"
+						label={m.passkey_sign_in()}
+						begin={passkeySignInOptions}
+						finish={finishPasskeySignIn}
+						onerror={(message) => (ceremonyError = message)}
+					/>
+				{/if}
+			{/each}
+		</div>
+		<div>
+			<Link href="/sign-in">{m.sign_in_start_over()}</Link>
+		</div>
+	</Stack>
+</Tile>
+
+<style>
+	.description {
+		color: var(--cds-text-secondary);
+	}
+
+	.body,
+	form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-06);
+	}
+
+	/* A labelled rule between two ways in. */
+	.separator {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-04);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+	}
+
+	.separator::before,
+	.separator::after {
+		content: '';
+		flex: 1;
+		border-top: 1px solid var(--cds-border-subtle);
+	}
+</style>

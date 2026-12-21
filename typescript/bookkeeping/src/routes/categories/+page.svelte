@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { IconCategory, IconPencil, IconPlus, IconTrash } from '@tabler/icons-svelte';
+	import { Button, ContainedList, EmptyState, Tab, TabContent, Tabs, Text, TextInput } from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import CategoryIcon from 'carbon-icons-svelte/lib/Category.svelte';
+	import Edit from 'carbon-icons-svelte/lib/Edit.svelte';
+	import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import Icon from '#lib/components/icon.svelte';
 	import IconPicker from '#lib/components/icon-picker.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
-	import * as Tabs from '#lib/components/ui/tabs/index.js';
+	import ListRow from '#lib/components/list-row.svelte';
+	import Page from '#lib/components/page.svelte';
 	import type { CategoryKind, CategoryView } from '#lib/books.js';
 	import { categoryList, createCategory, deleteCategory, updateCategory } from '#lib/categories.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -20,6 +20,7 @@
 
 	const categories = $derived(await categoryList());
 
+	const KINDS: CategoryKind[] = ['expense', 'income'];
 	let tab = $state<CategoryKind>('expense');
 
 	/** What the category dialog does: add a top-level one, add a child, or edit one. */
@@ -54,79 +55,74 @@
 </script>
 
 {#snippet row(category: CategoryView, child: boolean)}
-	<Item.Root variant="outline" size="sm" class={child ? 'ms-8 w-auto' : ''}>
-		<Item.Media variant="icon"><Icon icon={category.icon} class="size-5" /></Item.Media>
-		<Item.Content><Item.Title>{category.name}</Item.Title></Item.Content>
-		<Item.Actions>
-			{#if !child}
-				<Button
-					variant="ghost"
-					size="icon-sm"
-					aria-label={m.category_add_child({ parent: category.name })}
-					title={m.category_add_child({ parent: category.name })}
-					onclick={() => open({ mode: 'child', parent: category })}
-				>
-					<IconPlus />
-				</Button>
-			{/if}
-			<Button variant="ghost" size="icon-sm" aria-label={m.edit()} title={m.edit()} onclick={() => open({ mode: 'edit', category })}>
-				<IconPencil />
-			</Button>
-			{#if data.can.control}
-				<Button
-					variant="ghost"
-					size="icon-sm"
-					aria-label={m.delete()}
-					title={m.delete()}
-					onclick={() => {
-						deleting = category;
-						deleteOpen = true;
-					}}
-				>
-					<IconTrash />
-				</Button>
-			{/if}
-		</Item.Actions>
-	</Item.Root>
+	{#snippet media()}<Icon icon={category.icon} size="md" />{/snippet}
+	{#snippet title()}{category.name}{/snippet}
+	{#snippet actions()}
+		{#if !child}
+			<Button
+				kind="ghost"
+				size="small"
+				icon={Add}
+				iconDescription={m.category_add_child({ parent: category.name })}
+				onclick={() => open({ mode: 'child', parent: category })}
+			/>
+		{/if}
+		<Button
+			kind="ghost"
+			size="small"
+			icon={Edit}
+			iconDescription={m.edit()}
+			onclick={() => open({ mode: 'edit', category })}
+		/>
+		{#if data.can.control}
+			<Button
+				kind="ghost"
+				size="small"
+				icon={TrashCan}
+				iconDescription={m.delete()}
+				onclick={() => {
+					deleting = category;
+					deleteOpen = true;
+				}}
+			/>
+		{/if}
+	{/snippet}
+	<ListRow indent={child} {media} {title} {actions} />
 {/snippet}
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<div class="flex items-center justify-between gap-4">
-			<h1 class="text-2xl font-semibold">{m.nav_categories()}</h1>
-			<Button size="sm" onclick={() => open({ mode: 'top', kind: tab })}>
-				<IconPlus data-icon="inline-start" />{m.category_add()}
-			</Button>
-		</div>
-		<Tabs.Root bind:value={tab} class="gap-4">
-			<Tabs.List class="w-full">
-				<Tabs.Trigger value="expense">{m.kind_expense()}</Tabs.Trigger>
-				<Tabs.Trigger value="income">{m.kind_income()}</Tabs.Trigger>
-			</Tabs.List>
-			{#each ['expense', 'income'] as const as kind (kind)}
-				<Tabs.Content value={kind}>
+<Page size="md">
+	<div class="title">
+		<Text tag="h1" type="heading-05">{m.nav_categories()}</Text>
+		<Button size="small" icon={Add} onclick={() => open({ mode: 'top', kind: tab })}>{m.category_add()}</Button>
+	</div>
+	<Tabs
+		fullWidth
+		bind:selected={() => KINDS.indexOf(tab), (index) => (tab = KINDS[index] ?? 'expense')}
+	>
+		<Tab label={m.kind_expense()} />
+		<Tab label={m.kind_income()} />
+		<svelte:fragment slot="content">
+			{#each KINDS as kind (kind)}
+				<TabContent>
 					{#if tops(kind).length === 0}
-						<Empty.Root class="border border-dashed">
-							<Empty.Header>
-								<Empty.Media variant="icon"><IconCategory /></Empty.Media>
-								<Empty.Title>{m.category_none()}</Empty.Title>
-							</Empty.Header>
-						</Empty.Root>
+						<EmptyState size="sm" headingLevel={2} titleText={m.category_none()}>
+							<svelte:fragment slot="illustration"><CategoryIcon size={32} /></svelte:fragment>
+						</EmptyState>
 					{:else}
-						<Item.Group class="gap-2">
+						<ContainedList>
 							{#each tops(kind) as parent (parent.id)}
 								{@render row(parent, false)}
 								{#each children(parent) as child (child.id)}
 									{@render row(child, true)}
 								{/each}
 							{/each}
-						</Item.Group>
+						</ContainedList>
 					{/if}
-				</Tabs.Content>
+				</TabContent>
 			{/each}
-		</Tabs.Root>
-	</div>
-</div>
+		</svelte:fragment>
+	</Tabs>
+</Page>
 
 {#if editing !== null}
 	{#key editing}
@@ -142,23 +138,19 @@
 			{:else if editing.mode === 'child'}
 				<input {...createCategory.fields.parent_id.as('hidden', editing.parent.id)} />
 			{/if}
-			<Field.Field>
-				<Field.FieldLabel for="category-name">{m.category_name()}</Field.FieldLabel>
-				<Input
-					id="category-name"
-					{...fields.name.as('text', editing.mode === 'edit' ? editing.category.name : '')}
-					required
-					maxlength={64}
-					autocomplete="off"
-				/>
-			</Field.Field>
-			<Field.Field>
-				<Field.FieldLabel>{m.category_icon()}</Field.FieldLabel>
-				<IconPicker
-					name={fields.icon.as('text').name}
-					value={editing.mode === 'edit' ? editing.category.icon : 'tabler:dots'}
-				/>
-			</Field.Field>
+			<TextInput
+				id="category-name"
+				{...fields.name.as('text', editing.mode === 'edit' ? editing.category.name : '')}
+				labelText={m.category_name()}
+				required
+				maxlength={64}
+				autocomplete="off"
+			/>
+			<IconPicker
+				name={fields.icon.as('text').name}
+				label={m.category_icon()}
+				value={editing.mode === 'edit' ? editing.category.icon : 'tabler:dots'}
+			/>
 		</FormDialog>
 	{/key}
 {/if}
@@ -173,3 +165,12 @@
 		bind:open={deleteOpen}
 	/>
 {/if}
+
+<style>
+	.title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+</style>

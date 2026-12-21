@@ -1,10 +1,9 @@
 <script lang="ts">
+	import { DescriptionList, DescriptionListItem, Tag, Text, Tile } from 'carbon-components-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import InvestmentTermsDialog from '#lib/components/investment-terms-dialog.svelte';
 	import NoticeDialog from '#lib/components/notice-dialog.svelte';
 	import PayoutDialog from '#lib/components/payout-dialog.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import {
 		accountLabel,
 		exponentOf,
@@ -69,70 +68,117 @@
 			[m.investment_payout_account(), payoutAccount === undefined ? m.institution_none() : accountLabel(payoutAccount)],
 			[m.investment_category(), category?.name ?? m.tx_uncategorized()]
 		);
+		if (open && investment.payoutOn !== null && investment.payoutInterest !== null) {
+			rows.push([
+				m.investment_payout_interest(),
+				m.investment_interest_estimate({ amount: amount(investment.payoutInterest) })
+			]);
+		}
 		return rows;
 	});
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Description class="flex flex-wrap items-center gap-2">
-			{investmentKindLabel(investment.kind)}
-			{#if investment.autoRecord}<Badge variant="outline">{m.recurring_auto_badge()}</Badge>{/if}
-			{#if investment.closedOn !== null}
-				<Badge variant="secondary">{m.investment_closed_on({ day: investment.closedOn })}</Badge>
-			{/if}
-		</Card.Description>
-		<Card.Title><h2 class="text-lg font-semibold">{m.investment_title()}</h2></Card.Title>
-		{#if open}
-			<Card.Action class="flex flex-wrap justify-end gap-2">
-				<InvestmentTermsDialog {investment} {accounts} {categories} />
-				{#if notice}
-					<NoticeDialog {investment} />
-				{/if}
-				{#if investment.payoutOn !== null}
-					<PayoutDialog {investment} {accounts} {currencies} label={m.investment_record_payout()} />
-					{#if notice}
-						<ConfirmForm
-							form={cancelNotice.for(investment.accountId)}
-							label={m.investment_cancel_notice()}
-							title={m.investment_cancel_notice_title({ name: accountLabel(investment) })}
-							description={m.investment_cancel_notice_description({ day: investment.payoutOn })}
-							confirm={m.investment_cancel_notice()}
-							variant="outline"
-							success={() => m.done_notice_cancelled()}
-						/>
+<Tile>
+	<div class="card">
+		<div class="header">
+			<div class="heading">
+				<div class="kind">
+					<Text tag="span" type="body-compact-01" color="secondary">{investmentKindLabel(investment.kind)}</Text>
+					{#if investment.autoRecord}<Tag type="outline" size="sm">{m.recurring_auto_badge()}</Tag>{/if}
+					{#if investment.closedOn !== null}
+						<Tag type="gray" size="sm">{m.investment_closed_on({ day: investment.closedOn })}</Tag>
 					{/if}
-				{/if}
-			</Card.Action>
-		{/if}
-	</Card.Header>
-	<Card.Content class="flex flex-col gap-4">
-		<div class="grid gap-4 sm:grid-cols-2">
-			<div class="flex flex-col">
-				<span class="text-sm text-muted-foreground">{m.investment_book_value()}</span>
-				<span class="text-xl font-semibold tabular-nums">{amount(investment.balance)}</span>
+				</div>
+				<Text tag="h2" type="heading-03">{m.investment_title()}</Text>
 			</div>
 			{#if open}
-				<div class="flex flex-col">
-					<span class="text-sm text-muted-foreground">{m.investment_estimated_value()}</span>
-					<span class="text-xl font-semibold tabular-nums">
-						{amount(investment.balance + investment.accruedInterest)}
-					</span>
-					<span class="text-xs text-muted-foreground">
-						{m.investment_estimated_value_hint({ interest: amount(investment.accruedInterest) })}
-					</span>
+				<div class="actions">
+					<InvestmentTermsDialog {investment} {accounts} {categories} />
+					{#if notice}
+						<NoticeDialog {investment} />
+					{/if}
+					{#if investment.payoutOn !== null}
+						<PayoutDialog {investment} {accounts} {currencies} label={m.investment_record_payout()} />
+						{#if notice}
+							<ConfirmForm
+								form={cancelNotice.for(investment.accountId)}
+								label={m.investment_cancel_notice()}
+								title={m.investment_cancel_notice_title({ name: accountLabel(investment) })}
+								description={m.investment_cancel_notice_description({ day: investment.payoutOn })}
+								confirm={m.investment_cancel_notice()}
+								kind="tertiary"
+								success={() => m.done_notice_cancelled()}
+							/>
+						{/if}
+					{/if}
 				</div>
 			{/if}
 		</div>
-		<dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-			{#each terms as [label, value] (label)}
-				<dt class="text-muted-foreground">{label}</dt>
-				<dd class="tabular-nums">{value}</dd>
-			{/each}
-			{#if open && investment.payoutOn !== null && investment.payoutInterest !== null}
-				<dt class="text-muted-foreground">{m.investment_payout_interest()}</dt>
-				<dd class="tabular-nums">{m.investment_interest_estimate({ amount: amount(investment.payoutInterest) })}</dd>
+		<div class="values">
+			<div>
+				<Text type="helper-text-01" color="secondary">{m.investment_book_value()}</Text>
+				<Text type="heading-04" class="amount">{amount(investment.balance)}</Text>
+			</div>
+			{#if open}
+				<div>
+					<Text type="helper-text-01" color="secondary">{m.investment_estimated_value()}</Text>
+					<Text type="heading-04" class="amount">{amount(investment.balance + investment.accruedInterest)}</Text>
+					<Text type="helper-text-01" color="secondary">
+						{m.investment_estimated_value_hint({ interest: amount(investment.accruedInterest) })}
+					</Text>
+				</div>
 			{/if}
-		</dl>
-	</Card.Content>
-</Card.Root>
+		</div>
+		<DescriptionList layout="horizontal" gap={3}>
+			{#each terms as [label, value] (label)}
+				<DescriptionListItem term={label}>{value}</DescriptionListItem>
+			{/each}
+		</DescriptionList>
+	</div>
+</Tile>
+
+<style>
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-06);
+	}
+
+	.header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.heading {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+	}
+
+	.kind,
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.values {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--cds-spacing-05);
+	}
+
+	.values :global(.amount) {
+		font-variant-numeric: tabular-nums;
+	}
+
+	@media (max-width: 42rem) {
+		.values {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

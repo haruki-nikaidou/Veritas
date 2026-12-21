@@ -1,15 +1,15 @@
 <script lang="ts" generics="Output extends object">
-	import { untrack, type Snippet } from 'svelte';
-	import { Button, type ButtonSize, type ButtonVariant } from '#lib/components/ui/button/index.js';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import { untrack, type Component, type Snippet } from 'svelte';
+	import { Button, ComposedModal, ModalBody, ModalFooter, ModalHeader, Stack } from 'carbon-components-svelte';
+	import type { ButtonProps } from 'carbon-components-svelte/src/Button/Button.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { FormInstance } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';
 
 	/**
-	 * A dialog that asks before it submits the remote form `form`, with the
+	 * A modal that asks before it submits the remote form `form`, with the
 	 * fields in `children` (bound through `form.fields`), if any. With a
-	 * `label` its button opens the dialog; without one a menu item does,
+	 * `label` its button opens the modal; without one a menu item does,
 	 * through `open`. It toasts `success(result)` unless that is `null`, or
 	 * why it was refused.
 	 */
@@ -18,10 +18,11 @@
 		label,
 		title,
 		description,
-		confirm,
+		confirm = label ?? '',
 		success,
-		variant = 'destructive',
-		size = 'sm',
+		kind = 'danger-tertiary',
+		size = 'small',
+		icon,
 		open = $bindable(false),
 		children
 	}: {
@@ -29,47 +30,60 @@
 		label?: string | undefined;
 		title: string;
 		description: string;
-		confirm: string;
+		confirm?: string;
 		success?: (result: Output) => string | null;
-		variant?: ButtonVariant;
-		size?: ButtonSize;
+		kind?: ButtonProps['kind'];
+		size?: ButtonProps['size'];
+		icon?: Component | undefined;
 		open?: boolean;
 		children?: Snippet;
 	} = $props();
+
+	const danger = $derived(kind?.startsWith('danger') ?? false);
+	/** Counts the openings: the modal keeps its content once opened, and each opening mounts the fields anew. */
+	let opening = $state(0);
 
 	toastForm(() => form, (result) => success?.(result) ?? null);
 
 	// Each opening starts from the page's values, not the last one's choices.
 	$effect.pre(() => {
-		if (open) untrack(() => form.fields.set({}));
+		if (!open) return;
+		untrack(() => {
+			form.fields.set({});
+			opening++;
+		});
 	});
 </script>
 
-<AlertDialog.Root bind:open>
-	{#if label !== undefined}
-		<AlertDialog.Trigger>
-			{#snippet child({ props })}
-				<Button {...props} {variant} {size} disabled={form.pending > 0}>{label}</Button>
-			{/snippet}
-		</AlertDialog.Trigger>
-	{/if}
-	<AlertDialog.Content>
-		<form
-			{...form.enhance(async ({ submit }) => {
-				open = false;
-				await submit();
-			})}
-			class="contents"
-		>
-			<AlertDialog.Header>
-				<AlertDialog.Title>{title}</AlertDialog.Title>
-				<AlertDialog.Description>{description}</AlertDialog.Description>
-			</AlertDialog.Header>
-			{@render children?.()}
-			<AlertDialog.Footer>
-				<AlertDialog.Cancel>{m.dialog_cancel()}</AlertDialog.Cancel>
-				<Button type="submit" variant={variant === 'destructive' ? 'destructive' : 'default'}>{confirm}</Button>
-			</AlertDialog.Footer>
-		</form>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+{#if label !== undefined}
+	<Button {kind} {size} {icon} disabled={form.pending > 0} onclick={() => (open = true)}>{label}</Button>
+{/if}
+<ComposedModal bind:open lazy size="xs" {danger} alert>
+	<form
+		{...form.enhance(async ({ submit }) => {
+			open = false;
+			await submit();
+		})}
+	>
+		<ModalHeader {title} iconDescription={m.dialog_close()} />
+		<ModalBody hasForm={children !== undefined}>
+			<Stack gap={5}>
+				<p>{description}</p>
+				{#key opening}
+					{@render children?.()}
+				{/key}
+			</Stack>
+		</ModalBody>
+		<ModalFooter>
+			<Button kind="secondary" onclick={() => (open = false)}>{m.dialog_cancel()}</Button>
+			<Button type="submit" kind={danger ? 'danger' : 'primary'}>{confirm}</Button>
+		</ModalFooter>
+	</form>
+</ComposedModal>
+
+<style>
+	/* The modal lays out its header, body and footer as its own grid rows. */
+	form {
+		display: contents;
+	}
+</style>

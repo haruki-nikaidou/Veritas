@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { DataTable, EmptyState, Stack } from 'carbon-components-svelte';
+	import type { DataTableHeader } from 'carbon-components-svelte/src/DataTable/DataTable.svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import UserMultiple from 'carbon-icons-svelte/lib/UserMultiple.svelte';
 	import { page } from '$app/state';
-	import { IconUsers } from '@tabler/icons-svelte';
 	import { can, canInGroup } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
@@ -11,8 +14,6 @@
 	import UsernameField from '#lib/components/username-field.svelte';
 	import WindowFields from '#lib/components/window-fields.svelte';
 	import WindowText from '#lib/components/window-text.svelte';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import {
 		addGroupMember,
 		groupDetails,
@@ -31,92 +32,123 @@
 			canInGroup(data.abilities, 'membership.group.members.write', path)
 	);
 	const add = $derived(addGroupMember.for(params.id));
+
+	type Membership = Awaited<ReturnType<typeof groupMembers>>['memberships'][number];
+	type Row = Membership & { id: string; index: number };
+
+	const headers = $derived.by(() => {
+		const all: DataTableHeader<Row>[] = [
+			{ key: 'subject', value: m.members_name() },
+			{ key: 'window', value: m.window_legend() },
+			{ key: 'createdAt', value: m.group_member_since() }
+		];
+		return mayWrite ? [...all, { key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' } as const] : all;
+	});
+
+	/** Table rows: a membership whose subject is gone still shows, keyed by its place. */
+	function rowsOf(memberships: Membership[]): Row[] {
+		const rows: Row[] = [];
+		for (const [index, membership] of memberships.entries()) {
+			const subject = membership.subject;
+			rows.push({ ...membership, id: subject ? `${subject.kind}:${subject.id}` : `gone:${index}`, index });
+		}
+		return rows;
+	}
 </script>
 
 <!-- The list shows what changed: the forms toast only why one was refused. -->
-<section class="flex flex-col gap-4">
-	<div class="flex items-center gap-3">
-		<h2 class="text-xl font-semibold">{m.group_tab_members()}</h2>
-		{#if mayWrite}
-			<div class="ms-auto">
+<section>
+	<Stack gap={5}>
+		<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">
+			<h2>{m.group_tab_members()}</h2>
+			{#if mayWrite}
 				<FormDialog
 					form={add}
 					label={m.group_member_add()}
 					title={m.group_member_add_title({ group: group.name })}
 					submit={m.group_member_add()}
-					variant="default"
+					kind="primary"
+					size="field"
+					icon={Add}
 				>
 					<UsernameField id="add-username" field={add.fields.username} />
 					<WindowFields id="add" fields={add.fields} />
 				</FormDialog>
-			</div>
-		{/if}
-	</div>
-
-	<Deferred value={groupMembers({ groupId: params.id, pageToken: page.url.searchParams.get('page') ?? '' })}>
-		{#snippet children({ memberships, nextPage })}
-			{#if memberships.length === 0}
-				<Empty.Root class="border border-dashed">
-					<Empty.Header>
-						<Empty.Media variant="icon"><IconUsers /></Empty.Media>
-						<Empty.Title>{m.group_members_none()}</Empty.Title>
-					</Empty.Header>
-				</Empty.Root>
-			{:else}
-				<Table.Root>
-					<Table.Header>
-						<Table.Row>
-							<Table.Head>{m.members_name()}</Table.Head>
-							<Table.Head>{m.window_legend()}</Table.Head>
-							<Table.Head>{m.group_member_since()}</Table.Head>
-							{#if mayWrite}<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>{/if}
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each memberships as membership, i (membership.subject?.id ?? i)}
-							<Table.Row>
-								<Table.Cell><SubjectName subject={membership.subject} /></Table.Cell>
-								<Table.Cell><WindowText window={membership.window} /></Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{membership.createdAt ? formatDate(membership.createdAt) : ''}
-								</Table.Cell>
-								{#if mayWrite && membership.subject !== null}
-									{@const subject = membership.subject}
-									{@const key = `${subject.kind}:${subject.id}`}
-									{@const setWindow = setGroupMembershipWindow.for(key)}
-									{@const remove = removeGroupMember.for(key)}
-									<Table.Cell>
-										<div class="flex justify-end gap-2">
-											<FormDialog
-												form={setWindow}
-												label={m.window_edit()}
-												title={m.window_edit_title({ name: subject.name })}
-												submit={m.save()}
-											>
-												<input {...setWindow.fields.group_id.as('hidden', group.id)} />
-												<input {...setWindow.fields.subject_kind.as('hidden', subject.kind)} />
-												<input {...setWindow.fields.subject_id.as('hidden', subject.id)} />
-												<WindowFields id="window-{i}" fields={setWindow.fields} window={membership.window} />
-											</FormDialog>
-											<ConfirmForm
-												form={remove}
-												label={m.group_member_remove()}
-												title={m.group_member_remove_title({ name: subject.name, group: group.name })}
-												description={m.group_member_remove_description()}
-											>
-												<input {...remove.fields.group_id.as('hidden', group.id)} />
-												<input {...remove.fields.subject_kind.as('hidden', subject.kind)} />
-												<input {...remove.fields.subject_id.as('hidden', subject.id)} />
-											</ConfirmForm>
-										</div>
-									</Table.Cell>
-								{/if}
-							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
 			{/if}
-			<Pager next={nextPage} />
-		{/snippet}
-	</Deferred>
+		</Stack>
+
+		<Deferred value={groupMembers({ groupId: params.id, pageToken: page.url.searchParams.get('page') ?? '' })}>
+			{#snippet children({ memberships, nextPage })}
+				<Stack gap={5}>
+					{#if memberships.length === 0}
+						<EmptyState size="sm" titleText={m.group_members_none()}>
+							<svelte:fragment slot="illustration"><UserMultiple size={32} /></svelte:fragment>
+						</EmptyState>
+					{:else}
+						<DataTable {headers} rows={rowsOf(memberships)} size="short">
+							<svelte:fragment slot="cell" let:row let:cell>
+								{#if cell.key === 'subject'}
+									<SubjectName subject={row.subject} />
+								{:else if cell.key === 'window'}
+									<WindowText window={row.window} />
+								{:else if cell.key === 'createdAt'}
+									<span class="muted">{row.createdAt ? formatDate(row.createdAt) : ''}</span>
+								{:else if cell.key === 'actions' && row.subject !== null}
+									{@const subject = row.subject}
+									{@const setWindow = setGroupMembershipWindow.for(row.id)}
+									{@const remove = removeGroupMember.for(row.id)}
+									<div class="actions">
+										<FormDialog
+											form={setWindow}
+											label={m.window_edit()}
+											title={m.window_edit_title({ name: subject.name })}
+											submit={m.save()}
+											kind="ghost"
+										>
+											<input {...setWindow.fields.group_id.as('hidden', group.id)} />
+											<input {...setWindow.fields.subject_kind.as('hidden', subject.kind)} />
+											<input {...setWindow.fields.subject_id.as('hidden', subject.id)} />
+											<WindowFields id="window-{row.index}" fields={setWindow.fields} window={row.window} />
+										</FormDialog>
+										<ConfirmForm
+											form={remove}
+											label={m.group_member_remove()}
+											title={m.group_member_remove_title({ name: subject.name, group: group.name })}
+											description={m.group_member_remove_description()}
+											kind="danger-ghost"
+										>
+											<input {...remove.fields.group_id.as('hidden', group.id)} />
+											<input {...remove.fields.subject_kind.as('hidden', subject.kind)} />
+											<input {...remove.fields.subject_id.as('hidden', subject.id)} />
+										</ConfirmForm>
+									</div>
+								{/if}
+							</svelte:fragment>
+						</DataTable>
+					{/if}
+					<Pager next={nextPage} />
+				</Stack>
+			{/snippet}
+		</Deferred>
+	</Stack>
 </section>
+
+<style>
+	h2 {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.muted {
+		color: var(--cds-text-secondary);
+		white-space: nowrap;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--cds-spacing-03);
+	}
+</style>

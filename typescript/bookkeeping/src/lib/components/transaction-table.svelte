@@ -1,15 +1,25 @@
 <script lang="ts">
-	import { IconDots, IconListDetails, IconPencil, IconShare, IconTrash } from '@tabler/icons-svelte';
+	import {
+		EmptyState,
+		OverflowMenu,
+		OverflowMenuItem,
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow,
+		Tag,
+		Text
+	} from 'carbon-components-svelte';
+	import Edit from 'carbon-icons-svelte/lib/Edit.svelte';
+	import ListBulleted from 'carbon-icons-svelte/lib/ListBulleted.svelte';
+	import Share from 'carbon-icons-svelte/lib/Share.svelte';
+	import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
 	import Icon from '#lib/components/icon.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
-	import { exponentOf, type AccountView, type CategoryView, type CurrencyView, type TransactionView } from '#lib/books.js';
+	import { exponentOf, type CategoryView, type CurrencyView, type TransactionView } from '#lib/books.js';
 	import { formatAmount } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { cn } from '#lib/utils.js';
 
 	/**
 	 * A list of transactions. `accountName` names an account by ID (a shared
@@ -47,85 +57,126 @@
 </script>
 
 {#if transactions.length === 0}
-	<Empty.Root class="border border-dashed">
-		<Empty.Header>
-			<Empty.Media variant="icon"><IconListDetails /></Empty.Media>
-			<Empty.Title>{m.tx_none()}</Empty.Title>
-		</Empty.Header>
-	</Empty.Root>
+	<EmptyState size="sm" titleText={m.tx_none()}>
+		<svelte:fragment slot="illustration"><ListBulleted size={32} /></svelte:fragment>
+	</EmptyState>
 {:else}
-	<Table.Root>
-		<Table.Header>
-			<Table.Row>
-				<Table.Head>{m.tx_date()}</Table.Head>
-				<Table.Head>{m.tx_payee()}</Table.Head>
-				<Table.Head class="max-md:hidden">{m.tx_category()}</Table.Head>
-				<Table.Head class="max-sm:hidden">{m.tx_account()}</Table.Head>
-				<Table.Head class="text-end">{m.tx_amount()}</Table.Head>
-				{#if menu}<Table.Head class="w-10"><span class="sr-only">{m.actions()}</span></Table.Head>{/if}
-			</Table.Row>
-		</Table.Header>
-		<Table.Body>
-			{#each transactions as tx (tx.id)}
-				{@const category = categoryOf(tx.categoryId)}
-				<Table.Row>
-					<Table.Cell class="whitespace-nowrap tabular-nums">{tx.occurredOn}</Table.Cell>
-					<Table.Cell>
-						<div class="flex items-center gap-2">
-							<span class="truncate">{tx.payee || (tx.kind === 'transfer' ? m.kind_transfer() : '')}</span>
-							{#if tx.public}<Badge variant="secondary">{m.tx_public()}</Badge>{/if}
-						</div>
-						{#if tx.note}<div class="truncate text-xs text-muted-foreground">{tx.note}</div>{/if}
-					</Table.Cell>
-					<Table.Cell class="max-md:hidden">
-						{#if category}
-							<span class="flex items-center gap-2"><Icon icon={category.icon} />{category.name}</span>
-						{:else if tx.kind !== 'transfer'}
-							<span class="text-muted-foreground">{m.tx_uncategorized()}</span>
-						{/if}
-					</Table.Cell>
-					<Table.Cell class="max-sm:hidden">{place(tx)}</Table.Cell>
-					<Table.Cell
-						class={cn(
-							'text-end whitespace-nowrap tabular-nums',
-							tx.kind === 'expense' && 'text-red-600 dark:text-red-400',
-							tx.kind === 'income' && 'text-green-600 dark:text-green-400'
-						)}
-					>
-						{tx.kind === 'expense' ? '−' : tx.kind === 'income' ? '+' : ''}{formatAmount(
-							tx.amount,
-							tx.currency,
-							exponentOf(currencies, tx.currency)
-						)}
-					</Table.Cell>
+	<!-- Narrow screens leave out the category, then the account. -->
+	<div class="transactions">
+		<Table size="medium">
+			<TableHead>
+				<TableRow>
+					<TableHeader>{m.tx_date()}</TableHeader>
+					<TableHeader>{m.tx_payee()}</TableHeader>
+					<TableHeader class="category">{m.tx_category()}</TableHeader>
+					<TableHeader class="account">{m.tx_account()}</TableHeader>
+					<TableHeader class="amount">{m.tx_amount()}</TableHeader>
 					{#if menu}
-						<Table.Cell>
-							{#if tx.editable}
-								<DropdownMenu.Root>
-									<DropdownMenu.Trigger>
-										{#snippet child({ props })}
-											<Button {...props} variant="ghost" size="icon-sm" aria-label={m.actions()}><IconDots /></Button>
-										{/snippet}
-									</DropdownMenu.Trigger>
-									<DropdownMenu.Content align="end">
+						<TableHeader class="menu"><span class="bx--visually-hidden">{m.actions()}</span></TableHeader>
+					{/if}
+				</TableRow>
+			</TableHead>
+			<TableBody>
+				{#each transactions as tx (tx.id)}
+					{@const category = categoryOf(tx.categoryId)}
+					<TableRow>
+						<TableCell class="date">{tx.occurredOn}</TableCell>
+						<TableCell>
+							<span class="payee">
+								<Text tag="span" type="inherit" lines={1}>
+									{tx.payee || (tx.kind === 'transfer' ? m.kind_transfer() : '')}
+								</Text>
+								{#if tx.public}<Tag type="gray" size="sm">{m.tx_public()}</Tag>{/if}
+							</span>
+							{#if tx.note}
+								<Text type="helper-text-01" color="secondary" lines={1}>{tx.note}</Text>
+							{/if}
+						</TableCell>
+						<TableCell class="category">
+							{#if category}
+								<span class="with-icon"><Icon icon={category.icon} />{category.name}</span>
+							{:else if tx.kind !== 'transfer'}
+								<Text tag="span" type="inherit" color="secondary">{m.tx_uncategorized()}</Text>
+							{/if}
+						</TableCell>
+						<TableCell class="account">{place(tx)}</TableCell>
+						<TableCell class="amount {tx.kind}">
+							{tx.kind === 'expense' ? '−' : tx.kind === 'income' ? '+' : ''}{formatAmount(
+								tx.amount,
+								tx.currency,
+								exponentOf(currencies, tx.currency)
+							)}
+						</TableCell>
+						{#if menu}
+							<TableCell class="menu">
+								{#if tx.editable}
+									<OverflowMenu flipped size="sm" iconDescription={m.actions()}>
 										{#if onedit}
-											<DropdownMenu.Item onSelect={() => onedit(tx)}><IconPencil />{m.edit()}</DropdownMenu.Item>
+											<OverflowMenuItem icon={Edit} text={m.edit()} on:click={() => onedit(tx)} />
 										{/if}
 										{#if onshare}
-											<DropdownMenu.Item onSelect={() => onshare(tx)}><IconShare />{m.share()}</DropdownMenu.Item>
+											<OverflowMenuItem icon={Share} text={m.share()} on:click={() => onshare(tx)} />
 										{/if}
 										{#if ondelete}
-											<DropdownMenu.Item variant="destructive" onSelect={() => ondelete(tx)}>
-												<IconTrash />{m.delete()}
-											</DropdownMenu.Item>
+											<OverflowMenuItem danger icon={TrashCan} text={m.delete()} on:click={() => ondelete(tx)} />
 										{/if}
-									</DropdownMenu.Content>
-								</DropdownMenu.Root>
-							{/if}
-						</Table.Cell>
-					{/if}
-				</Table.Row>
-			{/each}
-		</Table.Body>
-	</Table.Root>
+									</OverflowMenu>
+								{/if}
+							</TableCell>
+						{/if}
+					</TableRow>
+				{/each}
+			</TableBody>
+		</Table>
+	</div>
 {/if}
+
+<style>
+	.transactions :global(.date),
+	.transactions :global(.amount) {
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.transactions :global(.amount) {
+		text-align: end;
+	}
+
+	.transactions :global(th.amount .bx--table-header-label) {
+		justify-content: flex-end;
+		text-align: end;
+	}
+
+	.transactions :global(.amount.expense) {
+		color: var(--cds-text-error);
+	}
+
+	.transactions :global(.amount.income) {
+		color: var(--cds-support-success);
+	}
+
+	.transactions :global(.menu) {
+		inline-size: var(--cds-spacing-09);
+		padding-inline: 0;
+	}
+
+	.payee,
+	.with-icon {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		min-inline-size: 0;
+	}
+
+	@media (max-width: 42rem) {
+		.transactions :global(.category) {
+			display: none;
+		}
+	}
+
+	@media (max-width: 30rem) {
+		.transactions :global(.account) {
+			display: none;
+		}
+	}
+</style>

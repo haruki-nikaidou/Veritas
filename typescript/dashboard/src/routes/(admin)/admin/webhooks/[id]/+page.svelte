@@ -1,23 +1,36 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconAlertTriangle, IconHistory, IconSend } from '@tabler/icons-svelte';
+	import {
+		Breadcrumb,
+		BreadcrumbItem,
+		Button,
+		ComposedModal,
+		DataTable,
+		EmptyState,
+		Heading,
+		InlineNotification,
+		ModalBody,
+		ModalHeader,
+		Stack,
+		StructuredList,
+		StructuredListBody,
+		StructuredListCell,
+		StructuredListRow,
+		Tag,
+		TextInput,
+		Tile
+	} from 'carbon-components-svelte';
+	import History from 'carbon-icons-svelte/lib/History.svelte';
+	import Renew from 'carbon-icons-svelte/lib/Renew.svelte';
+	import Send from 'carbon-icons-svelte/lib/Send.svelte';
+	import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import Pager from '#lib/components/pager.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import WebhookFormFields from '#lib/components/webhook-form-fields.svelte';
 	import WebhookStateBadge from '#lib/components/webhook-state-badge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -50,6 +63,8 @@
 	const tested = $derived(test.result?.tested ?? null);
 	// Read by a block inside `{#if tested}`, which can re-run once `tested` is null again.
 	const testError = $derived(tested?.error ?? null);
+	/** The delivery whose details are open, if any: one modal for the whole table. */
+	let viewing = $state<Delivery | null>(null);
 
 	toastForm(
 		() => update,
@@ -84,43 +99,36 @@
 </script>
 
 {#snippet status(delivery: Delivery)}
-	<Badge
-		variant={delivery.status === 'delivered' ? 'secondary' : delivery.status === 'failed' ? 'destructive' : 'outline'}
+	<Tag
+		type={delivery.status === 'delivered' ? 'green' : delivery.status === 'failed' ? 'red' : 'outline'}
+		size="sm"
 	>
 		{statusLabel(delivery.status)}
-	</Badge>
+	</Tag>
 {/snippet}
 
-<div class="flex flex-col gap-6">
-	<Breadcrumb.Root>
-		<Breadcrumb.List>
-			<Breadcrumb.Item>
-				<Breadcrumb.Link href={resolve('/(admin)/admin/webhooks')}>{m.admin_webhooks()}</Breadcrumb.Link>
-			</Breadcrumb.Item>
-			<Breadcrumb.Separator />
-			<Breadcrumb.Item>
-				<Breadcrumb.Page class="max-w-md truncate">{endpoint.url}</Breadcrumb.Page>
-			</Breadcrumb.Item>
-		</Breadcrumb.List>
-	</Breadcrumb.Root>
+<Stack gap={6}>
+	<Breadcrumb noTrailingSlash>
+		<BreadcrumbItem href={resolve('/(admin)/admin/webhooks')}>{m.admin_webhooks()}</BreadcrumbItem>
+		<BreadcrumbItem isCurrentPage let:props>
+			<span {...props} class="crumb">{endpoint.url}</span>
+		</BreadcrumbItem>
+	</Breadcrumb>
 
-	<div class="flex flex-wrap items-center gap-3">
-		<div class="flex min-w-0 flex-col gap-1">
-			<div class="flex flex-wrap items-center gap-3">
-				<h1 class="text-2xl font-semibold break-all">{endpoint.url}</h1>
+	<div class="title">
+		<Stack gap={2}>
+			<div class="heading">
+				<Heading type="heading-04">{endpoint.url}</Heading>
 				<WebhookStateBadge enabled={endpoint.enabled} disabledAt={endpoint.disabledAt} />
 			</div>
 			{#if endpoint.createdAt}
-				<p class="text-sm text-muted-foreground">
-					{m.webhook_created_on({ date: formatDate(endpoint.createdAt) })}
-				</p>
+				<p class="secondary">{m.webhook_created_on({ date: formatDate(endpoint.createdAt) })}</p>
 			{/if}
-		</div>
+		</Stack>
 		{#if mayWrite}
-			<div class="ms-auto flex flex-wrap gap-2">
+			<div class="actions">
 				<form {...test.enhance(keepValues)}>
-					<Button type="submit" variant="outline" size="sm" disabled={test.pending > 0}>
-						<IconSend data-icon="inline-start" />
+					<Button type="submit" kind="tertiary" size="small" icon={Send} disabled={test.pending > 0}>
 						{m.webhook_test()}
 					</Button>
 				</form>
@@ -129,169 +137,279 @@
 					label={m.webhook_rotate()}
 					title={m.webhook_rotate_title()}
 					description={m.webhook_rotate_description()}
-					variant="outline"
+					kind="tertiary"
+					icon={Renew}
 				/>
 				<ConfirmForm
 					form={deleteWebhookEndpoint.for(id)}
 					label={m.webhook_delete()}
 					title={m.webhook_delete_title()}
 					description={m.webhook_delete_description()}
+					icon={TrashCan}
 				/>
 			</div>
 		{/if}
 	</div>
 
 	{#if !endpoint.enabled && endpoint.disabledAt !== null}
-		<Alert.Root variant="destructive">
-			<IconAlertTriangle />
-			<Alert.Title>{m.webhook_failing_title({ date: formatDate(endpoint.disabledAt) })}</Alert.Title>
-			<Alert.Description>{m.webhook_failing_description()}</Alert.Description>
-		</Alert.Root>
+		<InlineNotification
+			kind="error"
+			lowContrast
+			hideCloseButton
+			title={m.webhook_failing_title({ date: formatDate(endpoint.disabledAt) })}
+			subtitle={m.webhook_failing_description()}
+		/>
 	{/if}
 
 	{#if rotated !== null}
-		<Alert.Root>
-			<Alert.Title>{m.webhook_rotated()}</Alert.Title>
-			<Alert.Description class="flex flex-col gap-3">
-				<p>{m.webhook_secret_once()}</p>
-				<div class="flex w-full gap-2">
-					<Input value={rotated.secret} readonly aria-label={m.webhook_secret()} />
-					<CopyButton value={rotated.secret} />
+		<InlineNotification
+			kind="success"
+			lowContrast
+			hideCloseButton
+			title={m.webhook_rotated()}
+			subtitle={m.webhook_secret_once()}
+		>
+			<div class="copy-row">
+				<div class="grow">
+					<TextInput value={rotated.secret} readonly labelText={m.webhook_secret()} hideLabel />
 				</div>
-			</Alert.Description>
-		</Alert.Root>
+				<CopyButton value={rotated.secret} />
+			</div>
+		</InlineNotification>
 	{/if}
 
 	{#if tested !== null}
-		<Alert.Root variant={tested.status === 'delivered' ? 'default' : 'destructive'}>
-			<Alert.Title>
-				{tested.status === 'delivered' ? m.webhook_test_delivered() : m.webhook_test_failed()}
-			</Alert.Title>
-			<Alert.Description>
-				<p>{responseText(tested)}</p>
-				{#if testError}
-					<code class="text-xs break-all">{testError}</code>
-				{/if}
-			</Alert.Description>
-		</Alert.Root>
+		<InlineNotification
+			kind={tested.status === 'delivered' ? 'success' : 'error'}
+			lowContrast
+			hideCloseButton
+			title={tested.status === 'delivered' ? m.webhook_test_delivered() : m.webhook_test_failed()}
+			subtitle={responseText(tested)}
+		>
+			{#if testError}
+				<code class="error">{testError}</code>
+			{/if}
+		</InlineNotification>
 	{/if}
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{m.webhook_settings()}</h2></Card.Title>
-		</Card.Header>
-		<Card.Content>
+	<Tile>
+		<Stack gap={6}>
+			<h2 class="section">{m.webhook_settings()}</h2>
 			<form {...update.enhance(keepValues)}>
-				<Field.FieldGroup>
+				<Stack gap={6}>
 					<WebhookFormFields id="endpoint" fields={update.fields} {eventTypes} {endpoint} disabled={!mayWrite} />
 					{#if mayWrite}
-						<Button type="submit" class="self-start">{m.save()}</Button>
+						<div>
+							<Button type="submit">{m.save()}</Button>
+						</div>
 					{/if}
-				</Field.FieldGroup>
+				</Stack>
 			</form>
-		</Card.Content>
-	</Card.Root>
+		</Stack>
+	</Tile>
 
-	<section class="flex flex-col gap-3">
-		<div class="flex flex-col gap-1">
-			<h2 class="text-xl font-semibold">{m.webhook_deliveries()}</h2>
-			<p class="text-sm text-muted-foreground">{m.webhook_deliveries_hint()}</p>
-		</div>
-		<Deferred value={webhookDeliveries({ endpointId: id, pageToken: page.url.searchParams.get('page') ?? '' })}>
-			{#snippet children({ deliveries, nextPage })}
-				{#if deliveries.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconHistory /></Empty.Media>
-							<Empty.Title>{m.webhook_deliveries_none()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					<Table.Root>
-						<Table.Header>
-							<Table.Row>
-								<Table.Head>{m.webhook_delivery_event()}</Table.Head>
-								<Table.Head>{m.webhook_delivery_status()}</Table.Head>
-								<Table.Head>{m.webhook_delivery_attempts()}</Table.Head>
-								<Table.Head>{m.webhook_delivery_response()}</Table.Head>
-								<Table.Head>{m.webhook_delivery_last_attempt()}</Table.Head>
-								<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
-							</Table.Row>
-						</Table.Header>
-						<Table.Body>
-							{#each deliveries as delivery (delivery.eventId)}
-								<Table.Row>
-									<Table.Cell>
-										<div class="flex flex-col gap-1">
-											<code class="text-xs">{delivery.eventType}</code>
-											<span class="text-xs text-muted-foreground">
-												{delivery.createdAt ? formatDate(delivery.createdAt) : ''}
+	<section>
+		<Stack gap={5}>
+			<Stack gap={2}>
+				<h2 class="section">{m.webhook_deliveries()}</h2>
+				<p class="secondary">{m.webhook_deliveries_hint()}</p>
+			</Stack>
+			<Deferred value={webhookDeliveries({ endpointId: id, pageToken: page.url.searchParams.get('page') ?? '' })}>
+				{#snippet children({ deliveries, nextPage })}
+					{#if deliveries.length === 0}
+						<EmptyState titleText={m.webhook_deliveries_none()} size="sm">
+							<svelte:fragment slot="illustration"><History size={32} /></svelte:fragment>
+						</EmptyState>
+					{:else}
+						<DataTable
+							size="short"
+							headers={[
+								{ key: 'eventType', value: m.webhook_delivery_event() },
+								{ key: 'status', value: m.webhook_delivery_status() },
+								{ key: 'attempts', value: m.webhook_delivery_attempts() },
+								{ key: 'responseStatus', value: m.webhook_delivery_response() },
+								{ key: 'lastAttemptAt', value: m.webhook_delivery_last_attempt() },
+								{ key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' }
+							]}
+							rows={deliveries.map((delivery) => ({ ...delivery, id: delivery.eventId }))}
+						>
+							<svelte:fragment slot="cell" let:row let:cell>
+								{#if cell.key === 'eventType'}
+									<div class="lines">
+										<code>{row.eventType}</code>
+										<span class="secondary small">{row.createdAt ? formatDate(row.createdAt) : ''}</span>
+									</div>
+								{:else if cell.key === 'status'}
+									<div class="lines">
+										<div>{@render status(row)}</div>
+										{#if row.nextAttemptAt}
+											<span class="secondary small">
+												{m.webhook_delivery_next({ date: formatDate(row.nextAttemptAt) })}
 											</span>
-										</div>
-									</Table.Cell>
-									<Table.Cell>
-										<div class="flex flex-col gap-1">
-											<div>{@render status(delivery)}</div>
-											{#if delivery.nextAttemptAt}
-												<span class="text-xs text-muted-foreground">
-													{m.webhook_delivery_next({ date: formatDate(delivery.nextAttemptAt) })}
-												</span>
-											{/if}
-										</div>
-									</Table.Cell>
-									<Table.Cell>{delivery.attempts}</Table.Cell>
-									<Table.Cell class="max-w-xs">
-										<div class="flex flex-col gap-1">
-											<span>{responseText(delivery)}</span>
-											{#if delivery.error}
-												<span class="truncate text-xs text-muted-foreground" title={delivery.error}>
-													{delivery.error}
-												</span>
-											{/if}
-										</div>
-									</Table.Cell>
-									<Table.Cell class="text-muted-foreground">
-										{delivery.lastAttemptAt ? formatDate(delivery.lastAttemptAt) : '—'}
-									</Table.Cell>
-									<Table.Cell>
-										<div class="flex justify-end">
-											<Dialog.Root>
-												<Dialog.Trigger>
-													{#snippet child({ props })}
-														<Button {...props} variant="outline" size="sm">{m.webhook_delivery_view()}</Button>
-													{/snippet}
-												</Dialog.Trigger>
-												<Dialog.Content class="sm:max-w-2xl">
-													<Dialog.Header>
-														<Dialog.Title><code>{delivery.eventType}</code></Dialog.Title>
-														<Dialog.Description>{m.webhook_delivery_view_description()}</Dialog.Description>
-													</Dialog.Header>
-													<dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-														<dt class="text-muted-foreground">{m.webhook_delivery_event_id()}</dt>
-														<dd><code class="text-xs break-all">{delivery.eventId}</code></dd>
-														<dt class="text-muted-foreground">{m.webhook_delivery_status()}</dt>
-														<dd>{@render status(delivery)}</dd>
-														<dt class="text-muted-foreground">{m.webhook_delivery_response()}</dt>
-														<dd>{responseText(delivery)}</dd>
-														{#if delivery.error}
-															<dt class="text-muted-foreground">{m.webhook_delivery_error()}</dt>
-															<dd class="break-all">{delivery.error}</dd>
-														{/if}
-													</dl>
-													<pre
-														class="max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs break-all whitespace-pre-wrap">{delivery.payload}</pre>
-													<div><CopyButton value={delivery.payload} /></div>
-												</Dialog.Content>
-											</Dialog.Root>
-										</div>
-									</Table.Cell>
-								</Table.Row>
-							{/each}
-						</Table.Body>
-					</Table.Root>
-				{/if}
-				<Pager next={nextPage} />
-			{/snippet}
-		</Deferred>
+										{/if}
+									</div>
+								{:else if cell.key === 'attempts'}
+									{row.attempts}
+								{:else if cell.key === 'responseStatus'}
+									<div class="lines response">
+										<span>{responseText(row)}</span>
+										{#if row.error}
+											<span class="secondary small truncate" title={row.error}>{row.error}</span>
+										{/if}
+									</div>
+								{:else if cell.key === 'lastAttemptAt'}
+									<span class="secondary">{row.lastAttemptAt ? formatDate(row.lastAttemptAt) : '—'}</span>
+								{:else if cell.key === 'actions'}
+									<Button kind="tertiary" size="small" onclick={() => (viewing = row)}>
+										{m.webhook_delivery_view()}
+									</Button>
+								{/if}
+							</svelte:fragment>
+						</DataTable>
+					{/if}
+					<Pager next={nextPage} />
+				{/snippet}
+			</Deferred>
+		</Stack>
 	</section>
-</div>
+</Stack>
+
+<ComposedModal size="lg" bind:open={() => viewing !== null, (open) => (viewing = open ? viewing : null)}>
+	{#if viewing !== null}
+		<ModalHeader title={viewing.eventType} iconDescription={m.dialog_close()} />
+		<ModalBody>
+			<Stack gap={5}>
+				<p>{m.webhook_delivery_view_description()}</p>
+				<StructuredList condensed flush>
+					<StructuredListBody>
+						<StructuredListRow>
+							<StructuredListCell noWrap>{m.webhook_delivery_event_id()}</StructuredListCell>
+							<StructuredListCell><code class="break">{viewing.eventId}</code></StructuredListCell>
+						</StructuredListRow>
+						<StructuredListRow>
+							<StructuredListCell noWrap>{m.webhook_delivery_status()}</StructuredListCell>
+							<StructuredListCell>{@render status(viewing)}</StructuredListCell>
+						</StructuredListRow>
+						<StructuredListRow>
+							<StructuredListCell noWrap>{m.webhook_delivery_response()}</StructuredListCell>
+							<StructuredListCell>{responseText(viewing)}</StructuredListCell>
+						</StructuredListRow>
+						{#if viewing.error}
+							<StructuredListRow>
+								<StructuredListCell noWrap>{m.webhook_delivery_error()}</StructuredListCell>
+								<StructuredListCell><span class="break">{viewing.error}</span></StructuredListCell>
+							</StructuredListRow>
+						{/if}
+					</StructuredListBody>
+				</StructuredList>
+				<pre class="payload">{viewing.payload}</pre>
+				<div><CopyButton value={viewing.payload} /></div>
+			</Stack>
+		</ModalBody>
+	{/if}
+</ComposedModal>
+
+<style>
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.heading {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-04);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--cds-spacing-03);
+	}
+
+	.crumb {
+		display: inline-block;
+		max-width: 28rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		vertical-align: bottom;
+	}
+
+	.section {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.secondary {
+		color: var(--cds-text-secondary);
+	}
+
+	.small {
+		font-size: var(--cds-helper-text-01-font-size);
+		line-height: var(--cds-helper-text-01-line-height);
+	}
+
+	.copy-row {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		width: 100%;
+		margin-block: var(--cds-spacing-03);
+	}
+
+	.grow {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.lines {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+	}
+
+	.response {
+		max-width: 20rem;
+	}
+
+	.truncate {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	code {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+	}
+
+	.error {
+		display: block;
+		width: 100%;
+		overflow-wrap: anywhere;
+	}
+
+	.break {
+		overflow-wrap: anywhere;
+	}
+
+	.payload {
+		max-height: 20rem;
+		overflow: auto;
+		padding: var(--cds-spacing-05);
+		background: var(--cds-layer-02);
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+		line-height: var(--cds-code-01-line-height);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+</style>

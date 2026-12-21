@@ -8,7 +8,7 @@
 	const until = $derived(window?.validUntil);
 </script>
 
-<span class="text-sm text-muted-foreground">
+<span>
 	{#if from && until}
 		{m.window_between({ from: formatDate(from), until: formatDate(until) })}
 	{:else if from}
@@ -19,3 +19,10 @@
 		{m.window_open()}
 	{/if}
 </span>
+
+<style>
+	span {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-body-compact-01-font-size);
+	}
+</style>

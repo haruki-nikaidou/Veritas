@@ -12,12 +12,11 @@
 </script>
 
 <script lang="ts">
+	import { TextInput } from 'carbon-components-svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import DeleteDialog from '#lib/components/delete-dialog.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { manageTorrents } from '#lib/torrents.remote.js';
 	import type { QbCategoryView, TorrentView } from '#lib/torrents.js';
@@ -89,10 +88,13 @@
 	submit={m.action_rename()}
 >
 	{@render hidden(rename, 'rename')}
-	<Field.Field>
-		<Field.FieldLabel for="rename-name">{m.rename_name()}</Field.FieldLabel>
-		<Input id="rename-name" {...rename.fields.value.as('text', first?.name ?? '')} required autocomplete="off" />
-	</Field.Field>
+	<TextInput
+		id="rename-name"
+		labelText={m.rename_name()}
+		{...rename.fields.value.as('text', first?.name ?? '')}
+		required
+		autocomplete="off"
+	/>
 </FormDialog>
 
 <FormDialog
@@ -103,11 +105,14 @@
 	submit={m.action_move()}
 >
 	{@render hidden(move, 'set_location')}
-	<Field.Field>
-		<Field.FieldLabel for="move-path">{m.move_path()}</Field.FieldLabel>
-		<Input id="move-path" {...move.fields.value.as('text', common.savePath)} required autocomplete="off" />
-		<Field.FieldDescription>{m.move_path_hint()}</Field.FieldDescription>
-	</Field.Field>
+	<TextInput
+		id="move-path"
+		labelText={m.move_path()}
+		helperText={m.move_path_hint()}
+		{...move.fields.value.as('text', common.savePath)}
+		required
+		autocomplete="off"
+	/>
 </FormDialog>
 
 <FormDialog
@@ -118,27 +123,23 @@
 	submit={m.save()}
 >
 	{@render hidden(limits, 'set_limits')}
-	<Field.Field>
-		<Field.FieldLabel for="limits-download">{m.limits_download()}</Field.FieldLabel>
-		<Input
-			id="limits-download"
-			{...limits.fields.download_limit.as('text', torrents.length === 1 ? kib(first?.downloadLimit) : '')}
-			type="number"
-			min="0"
-			step="1"
-		/>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="limits-upload">{m.limits_upload()}</Field.FieldLabel>
-		<Input
-			id="limits-upload"
-			{...limits.fields.upload_limit.as('text', torrents.length === 1 ? kib(first?.uploadLimit) : '')}
-			type="number"
-			min="0"
-			step="1"
-		/>
-		<Field.FieldDescription>{m.limits_hint()}</Field.FieldDescription>
-	</Field.Field>
+	<TextInput
+		id="limits-download"
+		labelText={m.limits_download()}
+		{...limits.fields.download_limit.as('text', torrents.length === 1 ? kib(first?.downloadLimit) : '')}
+		type="number"
+		min="0"
+		step="1"
+	/>
+	<TextInput
+		id="limits-upload"
+		labelText={m.limits_upload()}
+		helperText={m.limits_hint()}
+		{...limits.fields.upload_limit.as('text', torrents.length === 1 ? kib(first?.uploadLimit) : '')}
+		type="number"
+		min="0"
+		step="1"
+	/>
 </FormDialog>
 
 <FormDialog
@@ -149,26 +150,24 @@
 	submit={m.save()}
 >
 	{@render hidden(tags)}
-	<Field.Field>
-		<Field.FieldLabel for="tags-mode">{m.tags_mode()}</Field.FieldLabel>
-		<FormSelect
-			id="tags-mode"
-			name={tags.fields.action.as('text').name}
-			value="add_tags"
-			class="w-full"
-			items={[
-				{ value: 'add_tags', label: m.tags_add() },
-				{ value: 'remove_tags', label: m.tags_remove() }
-			]}
-		/>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="tags-value">{m.tags()}</Field.FieldLabel>
-		<Input id="tags-value" {...tags.fields.value.as('text', '')} required autocomplete="off" />
-		<Field.FieldDescription>
-			{qbTags.length > 0 ? m.tags_hint_existing({ tags: qbTags.join(', ') }) : m.tags_hint()}
-		</Field.FieldDescription>
-	</Field.Field>
+	<FormSelect
+		id="tags-mode"
+		name={tags.fields.action.as('text').name}
+		labelText={m.tags_mode()}
+		value="add_tags"
+		items={[
+			{ value: 'add_tags', label: m.tags_add() },
+			{ value: 'remove_tags', label: m.tags_remove() }
+		]}
+	/>
+	<TextInput
+		id="tags-value"
+		labelText={m.tags()}
+		helperText={qbTags.length > 0 ? m.tags_hint_existing({ tags: qbTags.join(', ') }) : m.tags_hint()}
+		{...tags.fields.value.as('text', '')}
+		required
+		autocomplete="off"
+	/>
 </FormDialog>
 
 <FormDialog
@@ -179,19 +178,16 @@
 	submit={m.save()}
 >
 	{@render hidden(qbCategory, 'set_category')}
-	<Field.Field>
-		<Field.FieldLabel for="qb-category">{m.qb_category()}</Field.FieldLabel>
-		<FormSelect
-			id="qb-category"
-			name={qbCategory.fields.value.as('text').name}
-			value={common.category}
-			class="w-full"
-			items={[
-				{ value: '', label: m.qb_category_none() },
-				...qbCategories.map(({ name }) => ({ value: name, label: name }))
-			]}
-		/>
-	</Field.Field>
+	<FormSelect
+		id="qb-category"
+		name={qbCategory.fields.value.as('text').name}
+		labelText={m.qb_category()}
+		value={common.category}
+		items={[
+			{ value: '', label: m.qb_category_none() },
+			...qbCategories.map(({ name }) => ({ value: name, label: name }))
+		]}
+	/>
 </FormDialog>
 
 <FormDialog
@@ -202,15 +198,20 @@
 	submit={m.create()}
 >
 	<input {...createQbCategory.fields.action.as('hidden', 'create_category')} />
-	<Field.Field>
-		<Field.FieldLabel for="qb-category-name">{m.qb_category_name()}</Field.FieldLabel>
-		<Input id="qb-category-name" {...createQbCategory.fields.name.as('text', '')} required autocomplete="off" />
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="qb-category-path">{m.add_save_path()}</Field.FieldLabel>
-		<Input id="qb-category-path" {...createQbCategory.fields.save_path.as('text', '')} autocomplete="off" />
-		<Field.FieldDescription>{m.add_save_path_hint()}</Field.FieldDescription>
-	</Field.Field>
+	<TextInput
+		id="qb-category-name"
+		labelText={m.qb_category_name()}
+		{...createQbCategory.fields.name.as('text', '')}
+		required
+		autocomplete="off"
+	/>
+	<TextInput
+		id="qb-category-path"
+		labelText={m.add_save_path()}
+		helperText={m.add_save_path_hint()}
+		{...createQbCategory.fields.save_path.as('text', '')}
+		autocomplete="off"
+	/>
 </FormDialog>
 
 <ConfirmForm

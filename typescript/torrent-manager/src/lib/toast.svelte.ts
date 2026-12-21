@@ -1,5 +1,5 @@
 import { untrack } from 'svelte';
-import { toast } from 'svelte-sonner';
+import { toast } from 'ui-carbon/toast';
 import type { RemoteFormIssue } from '$app/server';
 
 /** What {@link toastForm} reads of a remote form (`form` from `$app/server`). */

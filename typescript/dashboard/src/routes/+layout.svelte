@@ -1,9 +1,9 @@
 <script lang="ts">
-	import './layout.css';
+	import 'ui-carbon/styles';
 	import { asset } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { ModeWatcher } from 'mode-watcher';
-	import { Toaster } from '#lib/components/ui/sonner/index.js';
+	import Toaster from 'ui-carbon/toaster.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -23,6 +23,4 @@
 
 {@render children()}
 
-<!-- app.html sets the mode before the first paint: its script carries the CSP nonce. -->
-<ModeWatcher disableHeadScriptInjection />
-<Toaster />
+<Toaster labelText={m.toast_label()} closeButtonDescription={m.toast_close()} />

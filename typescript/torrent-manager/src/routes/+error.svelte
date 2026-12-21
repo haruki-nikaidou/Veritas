@@ -1,15 +1,23 @@
 <script lang="ts">
+	import { InlineNotification } from 'carbon-components-svelte';
 	import { page } from '$app/state';
-	import { IconAlertCircle } from '@tabler/icons-svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
 </script>
 
-<div class="mx-auto w-full max-w-3xl px-6 py-8">
-	<Alert.Root variant="destructive">
-		<IconAlertCircle />
-		<Alert.Title>{page.status}</Alert.Title>
-		{#if page.error?.message}
-			<Alert.Description>{page.error.message}</Alert.Description>
-		{/if}
-	</Alert.Root>
+<div class="error">
+	<InlineNotification
+		kind="error"
+		lowContrast
+		hideCloseButton
+		title={String(page.status)}
+		subtitle={page.error?.message ?? ''}
+	/>
 </div>
+
+<style>
+	.error {
+		width: 100%;
+		max-width: 48rem;
+		margin-inline: auto;
+		padding: var(--cds-spacing-07) var(--cds-spacing-06);
+	}
+</style>

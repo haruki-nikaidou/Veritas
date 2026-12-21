@@ -1,7 +1,10 @@
 /** qBittorrent's torrent states as the pages show and filter them. */
-import type { BadgeVariant } from '#lib/components/ui/badge/index.js';
+import type { TagProps } from 'carbon-components-svelte/src/Tag/Tag.svelte';
 import { m } from '#lib/paraglide/messages.js';
 import type { TorrentStateName, TorrentView } from '#lib/torrents.js';
+
+/** The Carbon tag colours a state shows in. */
+export type StateTag = NonNullable<TagProps['type']>;
 
 interface StateInfo {
 	/** The status filter the state belongs to, if one. */
@@ -9,37 +12,38 @@ interface StateInfo {
 	/** Whether the "Stalled" filter shows it too. */
 	stalled?: true;
 	label: () => string;
-	variant: BadgeVariant;
+	/** The colour of its tag. */
+	tag: StateTag;
 }
 
 const STATES: Record<TorrentStateName, StateInfo> = {
-	UNSPECIFIED: { group: null, label: m.state_unknown, variant: 'outline' },
-	ERROR: { group: 'errored', label: m.state_error, variant: 'destructive' },
-	MISSING_FILES: { group: 'errored', label: m.state_missing_files, variant: 'destructive' },
-	UPLOADING: { group: 'seeding', label: m.state_seeding, variant: 'secondary' },
-	STOPPED_UP: { group: 'stopped', label: m.state_completed, variant: 'outline' },
-	QUEUED_UP: { group: 'seeding', label: m.state_queued, variant: 'outline' },
-	STALLED_UP: { group: 'seeding', stalled: true, label: m.state_seeding, variant: 'secondary' },
-	CHECKING_UP: { group: 'seeding', label: m.state_checking, variant: 'outline' },
-	FORCED_UP: { group: 'seeding', label: m.state_forced_seeding, variant: 'secondary' },
-	ALLOCATING: { group: 'downloading', label: m.state_allocating, variant: 'outline' },
-	DOWNLOADING: { group: 'downloading', label: m.state_downloading, variant: 'default' },
-	META_DL: { group: 'downloading', label: m.state_metadata, variant: 'default' },
-	STOPPED_DL: { group: 'stopped', label: m.state_stopped, variant: 'outline' },
-	QUEUED_DL: { group: 'downloading', label: m.state_queued, variant: 'outline' },
-	STALLED_DL: { group: 'downloading', stalled: true, label: m.state_stalled, variant: 'outline' },
-	CHECKING_DL: { group: 'downloading', label: m.state_checking, variant: 'outline' },
-	FORCED_DL: { group: 'downloading', label: m.state_forced_downloading, variant: 'default' },
-	CHECKING_RESUME_DATA: { group: null, label: m.state_checking_resume, variant: 'outline' },
-	MOVING: { group: null, label: m.state_moving, variant: 'outline' }
+	UNSPECIFIED: { group: null, label: m.state_unknown, tag: 'gray' },
+	ERROR: { group: 'errored', label: m.state_error, tag: 'red' },
+	MISSING_FILES: { group: 'errored', label: m.state_missing_files, tag: 'red' },
+	UPLOADING: { group: 'seeding', label: m.state_seeding, tag: 'green' },
+	STOPPED_UP: { group: 'stopped', label: m.state_completed, tag: 'gray' },
+	QUEUED_UP: { group: 'seeding', label: m.state_queued, tag: 'gray' },
+	STALLED_UP: { group: 'seeding', stalled: true, label: m.state_seeding, tag: 'green' },
+	CHECKING_UP: { group: 'seeding', label: m.state_checking, tag: 'gray' },
+	FORCED_UP: { group: 'seeding', label: m.state_forced_seeding, tag: 'green' },
+	ALLOCATING: { group: 'downloading', label: m.state_allocating, tag: 'gray' },
+	DOWNLOADING: { group: 'downloading', label: m.state_downloading, tag: 'blue' },
+	META_DL: { group: 'downloading', label: m.state_metadata, tag: 'blue' },
+	STOPPED_DL: { group: 'stopped', label: m.state_stopped, tag: 'gray' },
+	QUEUED_DL: { group: 'downloading', label: m.state_queued, tag: 'gray' },
+	STALLED_DL: { group: 'downloading', stalled: true, label: m.state_stalled, tag: 'gray' },
+	CHECKING_DL: { group: 'downloading', label: m.state_checking, tag: 'gray' },
+	FORCED_DL: { group: 'downloading', label: m.state_forced_downloading, tag: 'blue' },
+	CHECKING_RESUME_DATA: { group: null, label: m.state_checking_resume, tag: 'gray' },
+	MOVING: { group: null, label: m.state_moving, tag: 'gray' }
 };
 
 export function stateLabel(state: TorrentStateName): string {
 	return STATES[state].label();
 }
 
-export function stateVariant(state: TorrentStateName): BadgeVariant {
-	return STATES[state].variant;
+export function stateTag(state: TorrentStateName): StateTag {
+	return STATES[state].tag;
 }
 
 /** The choices of the status filter, in the order shown. */

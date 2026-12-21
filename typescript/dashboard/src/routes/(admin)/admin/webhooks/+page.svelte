@@ -1,17 +1,23 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconWebhook } from '@tabler/icons-svelte';
+	import {
+		Button,
+		DataTable,
+		EmptyState,
+		Heading,
+		InlineNotification,
+		Link,
+		Stack,
+		Tag,
+		TextInput
+	} from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Webhook from 'carbon-icons-svelte/lib/Webhook.svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import WebhookFormFields from '#lib/components/webhook-form-fields.svelte';
 	import WebhookStateBadge from '#lib/components/webhook-state-badge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -27,95 +33,141 @@
 	const created = $derived(create.result?.created ?? null);
 </script>
 
-<div class="flex flex-col gap-6">
-	<div class="flex flex-wrap items-center gap-3">
-		<div class="flex flex-col gap-1">
-			<h1 class="text-2xl font-semibold">{m.admin_webhooks()}</h1>
-			<p class="text-muted-foreground">{m.webhooks_description()}</p>
-		</div>
+<Stack gap={6}>
+	<div class="title">
+		<Stack gap={2}>
+			<Heading type="heading-04">{m.admin_webhooks()}</Heading>
+			<p class="secondary">{m.webhooks_description()}</p>
+		</Stack>
 		{#if can(data.abilities, 'connection.webhooks.write')}
-			<div class="ms-auto">
-				<FormDialog
-					form={create}
-					label={m.webhooks_create()}
-					title={m.webhooks_create()}
-					description={m.webhooks_create_description()}
-					submit={m.webhooks_create_submit()}
-					variant="default"
-					size="default"
-				>
-					<WebhookFormFields id="create" fields={create.fields} {eventTypes} />
-				</FormDialog>
-			</div>
+			<FormDialog
+				form={create}
+				label={m.webhooks_create()}
+				title={m.webhooks_create()}
+				description={m.webhooks_create_description()}
+				submit={m.webhooks_create_submit()}
+				kind="primary"
+				size="field"
+				icon={Add}
+			>
+				<WebhookFormFields id="create" fields={create.fields} {eventTypes} />
+			</FormDialog>
 		{/if}
 	</div>
 
 	{#if created !== null}
-		<Alert.Root>
-			<Alert.Title>{m.webhooks_created({ url: created.url })}</Alert.Title>
-			<Alert.Description class="flex flex-col gap-3">
-				<p>{m.webhook_secret_once()}</p>
-				<div class="flex w-full gap-2">
-					<Input value={created.secret} readonly aria-label={m.webhook_secret()} />
+		<InlineNotification
+			kind="success"
+			lowContrast
+			hideCloseButton
+			title={m.webhooks_created({ url: created.url })}
+			subtitle={m.webhook_secret_once()}
+		>
+			<div class="once">
+				<div class="copy-row">
+					<div class="grow">
+						<TextInput value={created.secret} readonly labelText={m.webhook_secret()} hideLabel />
+					</div>
 					<CopyButton value={created.secret} />
 				</div>
 				<div>
-					<Button href={resolve('/(admin)/admin/webhooks/[id]', { id: created.id })} variant="outline" size="sm">
+					<Button
+						href={resolve('/(admin)/admin/webhooks/[id]', { id: created.id })}
+						kind="tertiary"
+						size="small"
+					>
 						{m.webhooks_open()}
 					</Button>
 				</div>
-			</Alert.Description>
-		</Alert.Root>
+			</div>
+		</InlineNotification>
 	{/if}
 
 	<Deferred value={webhookEndpoints()}>
 		{#snippet children(endpoints)}
 			{#if endpoints.length === 0}
-				<Empty.Root class="border border-dashed">
-					<Empty.Header>
-						<Empty.Media variant="icon"><IconWebhook /></Empty.Media>
-						<Empty.Title>{m.webhooks_none()}</Empty.Title>
-					</Empty.Header>
-				</Empty.Root>
+				<EmptyState titleText={m.webhooks_none()} size="sm">
+					<svelte:fragment slot="illustration"><Webhook size={32} /></svelte:fragment>
+				</EmptyState>
 			{:else}
-				<Table.Root>
-					<Table.Header>
-						<Table.Row>
-							<Table.Head>{m.webhook_url()}</Table.Head>
-							<Table.Head>{m.webhook_event_types()}</Table.Head>
-							<Table.Head>{m.webhook_state()}</Table.Head>
-							<Table.Head>{m.created_at()}</Table.Head>
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each endpoints as endpoint (endpoint.id)}
-							<Table.Row>
-								<Table.Cell class="max-w-sm">
-									<a
-										href={resolve('/(admin)/admin/webhooks/[id]', { id: endpoint.id })}
-										class="block truncate font-medium underline-offset-4 hover:underline"
-									>
-										{endpoint.url}
-									</a>
-								</Table.Cell>
-								<Table.Cell>
-									<div class="flex flex-wrap gap-1">
-										{#each endpoint.eventTypes as type (type)}
-											<Badge variant="outline"><code>{type}</code></Badge>
-										{/each}
-									</div>
-								</Table.Cell>
-								<Table.Cell>
-									<WebhookStateBadge enabled={endpoint.enabled} disabledAt={endpoint.disabledAt} />
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{endpoint.createdAt ? formatDate(endpoint.createdAt) : ''}
-								</Table.Cell>
-							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
+				<DataTable
+					size="short"
+					headers={[
+						{ key: 'url', value: m.webhook_url() },
+						{ key: 'eventTypes', value: m.webhook_event_types() },
+						{ key: 'enabled', value: m.webhook_state() },
+						{ key: 'createdAt', value: m.created_at() }
+					]}
+					rows={endpoints}
+				>
+					<svelte:fragment slot="cell" let:row let:cell>
+						{#if cell.key === 'url'}
+							<span class="url">
+								<Link href={resolve('/(admin)/admin/webhooks/[id]', { id: row.id })}>{row.url}</Link>
+							</span>
+						{:else if cell.key === 'eventTypes'}
+							<div class="tags">
+								{#each row.eventTypes as type (type)}
+									<Tag type="outline" size="sm"><code>{type}</code></Tag>
+								{/each}
+							</div>
+						{:else if cell.key === 'enabled'}
+							<WebhookStateBadge enabled={row.enabled} disabledAt={row.disabledAt} />
+						{:else if cell.key === 'createdAt'}
+							<span class="secondary">{row.createdAt ? formatDate(row.createdAt) : ''}</span>
+						{/if}
+					</svelte:fragment>
+				</DataTable>
 			{/if}
 		{/snippet}
 	</Deferred>
-</div>
+</Stack>
+
+<style>
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.secondary {
+		color: var(--cds-text-secondary);
+	}
+
+	/* The notification's text wraps by row: the secret takes a row of its own. */
+	.once {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-05);
+		width: 100%;
+		margin-block: var(--cds-spacing-03);
+	}
+
+	.copy-row {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.grow {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+	}
+
+	/* Long URLs break instead of widening the table past a phone's width. */
+	.url {
+		overflow-wrap: anywhere;
+	}
+
+	code {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+	}
+</style>

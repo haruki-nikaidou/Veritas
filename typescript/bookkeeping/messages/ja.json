@@ -15,6 +15,8 @@
 	"nav_theme_light": "ライト",
 	"nav_theme_dark": "ダーク",
 	"nav_theme_system": "システム",
+	"toast_label": "通知",
+	"toast_close": "閉じる",
 	"nav_sign_out": "サインアウト",
 	"save": "保存",
 	"edit": "編集",
@@ -23,6 +25,7 @@
 	"actions": "操作",
 	"loading": "読み込み中…",
 	"dialog_cancel": "キャンセル",
+	"dialog_close": "閉じる",
 	"pager_first": "最初のページ",
 	"pager_next": "次のページ",
 	"error_denied": "この操作を行う権限がありません。",
@@ -299,6 +302,7 @@
 	"date_picker_placeholder": "日付を選択",
 	"date_picker_clear": "日付を消去",
 	"combobox_placeholder": "選択",
-	"combobox_search": "検索",
+	"combobox_clear": "選択を解除",
+	"combobox_required": "項目を選択してください。",
 	"combobox_empty": "該当なし"
 }

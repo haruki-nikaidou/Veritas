@@ -2,7 +2,24 @@
 	import type { RemoteFormField } from '$app/server';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconKey } from '@tabler/icons-svelte';
+	import {
+		Breadcrumb,
+		BreadcrumbItem,
+		DataTable,
+		EmptyState,
+		FormHelperText,
+		Heading,
+		InlineNotification,
+		Stack,
+		StructuredList,
+		StructuredListBody,
+		StructuredListCell,
+		StructuredListRow,
+		TextInput,
+		Tile
+	} from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Password from 'carbon-icons-svelte/lib/Password.svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
@@ -12,13 +29,6 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import MemberStateBadge from '#lib/components/member-state-badge.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		changeServiceAccountUsername,
@@ -53,31 +63,27 @@
 </script>
 
 {#snippet expiry(id: string, field: RemoteFormField<string>)}
-	<Field.Field class="w-full">
-		<Field.FieldLabel for={id}>{m.service_account_secret_expires()}</Field.FieldLabel>
-		<DateTimePicker {id} name={field.as('text').name} />
-		<Field.FieldDescription>{m.service_account_secret_expiry_hint()}</Field.FieldDescription>
-	</Field.Field>
+	<Stack gap={3}>
+		<DateTimePicker {id} name={field.as('text').name} labelText={m.service_account_secret_expires()} />
+		<FormHelperText>{m.service_account_secret_expiry_hint()}</FormHelperText>
+	</Stack>
 {/snippet}
 
-<div class="flex flex-col gap-8">
-	<Breadcrumb.Root>
-		<Breadcrumb.List>
-			<Breadcrumb.Item>
-				<Breadcrumb.Link href={resolve('/(admin)/admin/service-accounts')}>{m.admin_service_accounts()}</Breadcrumb.Link>
-			</Breadcrumb.Item>
-			<Breadcrumb.Separator />
-			<Breadcrumb.Item>
-				<Breadcrumb.Page>{account.name}</Breadcrumb.Page>
-			</Breadcrumb.Item>
-		</Breadcrumb.List>
-	</Breadcrumb.Root>
+<Stack gap={7}>
+	<Breadcrumb noTrailingSlash>
+		<BreadcrumbItem href={resolve('/(admin)/admin/service-accounts')}>{m.admin_service_accounts()}</BreadcrumbItem>
+		<BreadcrumbItem isCurrentPage let:props>
+			<span {...props}>{account.name}</span>
+		</BreadcrumbItem>
+	</Breadcrumb>
 
-	<div class="flex flex-wrap items-center gap-3">
-		<h1 class="text-2xl font-semibold">{account.name}</h1>
-		<MemberStateBadge state={account.state} />
+	<div class="title">
+		<div class="heading">
+			<Heading type="heading-04">{account.name}</Heading>
+			<MemberStateBadge state={account.state} />
+		</div>
 		{#if mayWrite}
-			<div class="ms-auto flex flex-wrap gap-2">
+			<div class="actions">
 				{#if account.state !== 'deleted'}
 					{@const rename = renameServiceAccount.for(account.id)}
 					{@const changeUsername = changeServiceAccountUsername.for(account.id)}
@@ -88,15 +94,13 @@
 						submit={m.save()}
 						success={() => m.service_account_renamed()}
 					>
-						<Field.Field>
-							<Field.FieldLabel for="rename-display-name">{m.member_display_name()}</Field.FieldLabel>
-							<Input
-								id="rename-display-name"
-								{...rename.fields.display_name.as('text', account.displayName)}
-								autocomplete="off"
-								required
-							/>
-						</Field.Field>
+						<TextInput
+							id="rename-display-name"
+							{...rename.fields.display_name.as('text', account.displayName)}
+							labelText={m.member_display_name()}
+							autocomplete="off"
+							required
+						/>
 					</FormDialog>
 					<FormDialog
 						form={changeUsername}
@@ -105,17 +109,15 @@
 						submit={m.save()}
 						success={() => m.service_account_username_changed()}
 					>
-						<Field.Field>
-							<Field.FieldLabel for="change-username">{m.members_username()}</Field.FieldLabel>
-							<Input
-								id="change-username"
-								{...changeUsername.fields.username.as('text', account.username)}
-								autocomplete="off"
-								autocapitalize="none"
-								spellcheck="false"
-								required
-							/>
-						</Field.Field>
+						<TextInput
+							id="change-username"
+							{...changeUsername.fields.username.as('text', account.username)}
+							labelText={m.members_username()}
+							autocomplete="off"
+							autocapitalize="none"
+							spellcheck="false"
+							required
+						/>
 					</FormDialog>
 				{/if}
 				{#if account.state === 'active'}
@@ -133,7 +135,7 @@
 						label={m.service_account_reinstate()}
 						title={m.service_account_reinstate_title({ name: account.name })}
 						description={m.service_account_reinstate_description()}
-						variant="outline"
+						kind="tertiary"
 					/>
 				{/if}
 				{#if account.state === 'deleted'}
@@ -143,7 +145,7 @@
 						label={m.service_account_restore()}
 						title={m.service_account_restore_title({ name: account.name })}
 						description={m.service_account_restore_description()}
-						variant="outline"
+						kind="tertiary"
 					/>
 				{:else}
 					<ConfirmForm
@@ -159,47 +161,59 @@
 	</div>
 
 	{#if issued !== null}
-		<Alert.Root>
-			<Alert.Title>{m.service_account_secret_issued({ name: issued.name })}</Alert.Title>
-			<Alert.Description class="flex flex-col gap-3">
-				<p>{m.service_account_secret_issued_once()}</p>
-				<div class="flex w-full gap-2">
-					<Input value={issued.value} readonly aria-label={m.service_account_secret_value()} />
-					<CopyButton value={issued.value} />
+		<InlineNotification
+			kind="success"
+			lowContrast
+			hideCloseButton
+			title={m.service_account_secret_issued({ name: issued.name })}
+			subtitle={m.service_account_secret_issued_once()}
+		>
+			<div class="copy-row">
+				<div class="grow">
+					<TextInput value={issued.value} readonly labelText={m.service_account_secret_value()} hideLabel />
 				</div>
-			</Alert.Description>
-		</Alert.Root>
+				<CopyButton value={issued.value} />
+			</div>
+		</InlineNotification>
 	{/if}
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{m.member_profile()}</h2></Card.Title>
-		</Card.Header>
-		<Card.Content>
-			<dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-				<dt class="text-muted-foreground">{m.members_username()}</dt>
-				<dd>{account.username}</dd>
-				<dt class="text-muted-foreground">{m.member_display_name()}</dt>
-				<dd>{account.displayName || '—'}</dd>
-				<dt class="text-muted-foreground">{m.created_at()}</dt>
-				<dd>{account.createdAt ? formatDate(account.createdAt) : '—'}</dd>
-				{#if account.deletedAt}
-					<dt class="text-muted-foreground">{m.member_deleted_at()}</dt>
-					<dd>{formatDate(account.deletedAt)}</dd>
-				{/if}
-			</dl>
-		</Card.Content>
-	</Card.Root>
+	<Tile>
+		<Stack gap={5}>
+			<h2 class="section">{m.member_profile()}</h2>
+			<StructuredList condensed flush>
+				<StructuredListBody>
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.members_username()}</StructuredListCell>
+						<StructuredListCell>{account.username}</StructuredListCell>
+					</StructuredListRow>
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.member_display_name()}</StructuredListCell>
+						<StructuredListCell>{account.displayName || '—'}</StructuredListCell>
+					</StructuredListRow>
+					<StructuredListRow>
+						<StructuredListCell noWrap>{m.created_at()}</StructuredListCell>
+						<StructuredListCell>{account.createdAt ? formatDate(account.createdAt) : '—'}</StructuredListCell>
+					</StructuredListRow>
+					{#if account.deletedAt}
+						<StructuredListRow>
+							<StructuredListCell noWrap>{m.member_deleted_at()}</StructuredListCell>
+							<StructuredListCell>{formatDate(account.deletedAt)}</StructuredListCell>
+						</StructuredListRow>
+					{/if}
+				</StructuredListBody>
+			</StructuredList>
+		</Stack>
+	</Tile>
 
 	<Deferred value={serviceAccountSecrets(account.id)} rows={3}>
 		{#snippet children(secrets)}
 			{#if secrets !== null}
-				<section class="flex flex-col gap-3">
-					<div class="flex items-center gap-3">
-						<h2 class="text-xl font-semibold">{m.service_account_secrets()}</h2>
-						{#if mayWriteSecrets}
-							{@const create = createServiceAccountSecret.for(account.id)}
-							<div class="ms-auto">
+				<section>
+					<Stack gap={5}>
+						<div class="title">
+							<h2 class="section">{m.service_account_secrets()}</h2>
+							{#if mayWriteSecrets}
+								{@const create = createServiceAccountSecret.for(account.id)}
 								<FormDialog
 									form={create}
 									success={show}
@@ -207,98 +221,150 @@
 									title={m.service_account_secret_create()}
 									description={m.service_account_secret_create_description()}
 									submit={m.service_account_secret_create()}
-									variant="default"
+									kind="primary"
+									icon={Add}
 								>
-									<Field.Field>
-										<Field.FieldLabel for="secret-name">{m.service_account_secret_name()}</Field.FieldLabel>
-										<Input id="secret-name" {...create.fields.name.as('text')} autocomplete="off" required />
-									</Field.Field>
+									<TextInput
+										id="secret-name"
+										{...create.fields.name.as('text')}
+										labelText={m.service_account_secret_name()}
+										autocomplete="off"
+										required
+									/>
 									{@render expiry('secret-expires', create.fields.expires_at)}
 								</FormDialog>
-							</div>
+							{/if}
+						</div>
+						{#if secrets.length === 0}
+							<EmptyState titleText={m.service_account_secrets_none()} size="sm">
+								<svelte:fragment slot="illustration"><Password size={32} /></svelte:fragment>
+							</EmptyState>
+						{:else}
+							<DataTable
+								size="short"
+								headers={[
+									{ key: 'name', value: m.service_account_secret_name() },
+									{ key: 'createdAt', value: m.created_at() },
+									{ key: 'expiresAt', value: m.service_account_secret_expires() },
+									{ key: 'lastUsedAt', value: m.service_account_secret_last_used() },
+									...(mayWriteSecrets
+										? [{ key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' } as const]
+										: [])
+								]}
+								rows={secrets}
+							>
+								<svelte:fragment slot="cell" let:row let:cell>
+									{#if cell.key === 'name'}
+										<strong class="name">{row.name}</strong>
+									{:else if cell.key === 'createdAt'}
+										<span class="secondary">{row.createdAt ? formatDate(row.createdAt) : ''}</span>
+									{:else if cell.key === 'expiresAt'}
+										<span class="secondary">
+											{row.expiresAt ? formatDate(row.expiresAt) : m.service_account_secret_never()}
+										</span>
+									{:else if cell.key === 'lastUsedAt'}
+										<span class="secondary">
+											{row.lastUsedAt ? formatDate(row.lastUsedAt) : m.service_account_secret_unused()}
+										</span>
+									{:else if cell.key === 'actions'}
+										{@const rotate = rotateServiceAccountSecret.for(row.id)}
+										{@const revoke = revokeServiceAccountSecret.for(row.id)}
+										<div class="actions end">
+											<FormDialog
+												form={rotate}
+												success={show}
+												label={m.service_account_secret_rotate()}
+												title={m.service_account_secret_rotate_title({ name: row.name })}
+												description={m.service_account_secret_rotate_description()}
+												submit={m.service_account_secret_rotate()}
+											>
+												<input {...rotate.fields.service_account_id.as('hidden', account.id)} />
+												<FormSelect
+													id="overlap-{row.id}"
+													name={rotate.fields.overlap.as('text').name}
+													value="86400"
+													labelText={m.service_account_secret_overlap()}
+													items={[
+														{ value: '0', label: m.service_account_overlap_none() },
+														{ value: '3600', label: m.service_account_overlap_hour() },
+														{ value: '86400', label: m.service_account_overlap_day() }
+													]}
+												/>
+												{@render expiry(`rotate-expires-${row.id}`, rotate.fields.expires_at)}
+											</FormDialog>
+											<ConfirmForm
+												form={revoke}
+												label={m.service_account_secret_revoke()}
+												title={m.service_account_secret_revoke_title({ name: row.name })}
+												description={m.service_account_secret_revoke_description()}
+												success={() => m.service_account_secret_revoked()}
+											>
+												<input {...revoke.fields.service_account_id.as('hidden', account.id)} />
+											</ConfirmForm>
+										</div>
+									{/if}
+								</svelte:fragment>
+							</DataTable>
 						{/if}
-					</div>
-					{#if secrets.length === 0}
-						<Empty.Root class="border border-dashed">
-							<Empty.Header>
-								<Empty.Media variant="icon"><IconKey /></Empty.Media>
-								<Empty.Title>{m.service_account_secrets_none()}</Empty.Title>
-							</Empty.Header>
-						</Empty.Root>
-					{:else}
-						<Table.Root>
-							<Table.Header>
-								<Table.Row>
-									<Table.Head>{m.service_account_secret_name()}</Table.Head>
-									<Table.Head>{m.created_at()}</Table.Head>
-									<Table.Head>{m.service_account_secret_expires()}</Table.Head>
-									<Table.Head>{m.service_account_secret_last_used()}</Table.Head>
-									{#if mayWriteSecrets}<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>{/if}
-								</Table.Row>
-							</Table.Header>
-							<Table.Body>
-								{#each secrets as secret (secret.id)}
-									{@const rotate = rotateServiceAccountSecret.for(secret.id)}
-									{@const revoke = revokeServiceAccountSecret.for(secret.id)}
-									<Table.Row>
-										<Table.Cell class="font-medium">{secret.name}</Table.Cell>
-										<Table.Cell class="text-muted-foreground">
-											{secret.createdAt ? formatDate(secret.createdAt) : ''}
-										</Table.Cell>
-										<Table.Cell class="text-muted-foreground">
-											{secret.expiresAt ? formatDate(secret.expiresAt) : m.service_account_secret_never()}
-										</Table.Cell>
-										<Table.Cell class="text-muted-foreground">
-											{secret.lastUsedAt ? formatDate(secret.lastUsedAt) : m.service_account_secret_unused()}
-										</Table.Cell>
-										{#if mayWriteSecrets}
-											<Table.Cell>
-												<div class="flex justify-end gap-2">
-													<FormDialog
-														form={rotate}
-														success={show}
-														label={m.service_account_secret_rotate()}
-														title={m.service_account_secret_rotate_title({ name: secret.name })}
-														description={m.service_account_secret_rotate_description()}
-														submit={m.service_account_secret_rotate()}
-													>
-														<input {...rotate.fields.service_account_id.as('hidden', account.id)} />
-														<Field.Field>
-															<Field.FieldLabel for="overlap-{secret.id}">
-																{m.service_account_secret_overlap()}
-															</Field.FieldLabel>
-															<FormSelect
-																id="overlap-{secret.id}"
-																name={rotate.fields.overlap.as('text').name}
-																value="86400"
-																items={[
-																	{ value: '0', label: m.service_account_overlap_none() },
-																	{ value: '3600', label: m.service_account_overlap_hour() },
-																	{ value: '86400', label: m.service_account_overlap_day() }
-																]}
-															/>
-														</Field.Field>
-														{@render expiry(`rotate-expires-${secret.id}`, rotate.fields.expires_at)}
-													</FormDialog>
-													<ConfirmForm
-														form={revoke}
-														label={m.service_account_secret_revoke()}
-														title={m.service_account_secret_revoke_title({ name: secret.name })}
-														description={m.service_account_secret_revoke_description()}
-														success={() => m.service_account_secret_revoked()}
-													>
-														<input {...revoke.fields.service_account_id.as('hidden', account.id)} />
-													</ConfirmForm>
-												</div>
-											</Table.Cell>
-										{/if}
-									</Table.Row>
-								{/each}
-							</Table.Body>
-						</Table.Root>
-					{/if}
+					</Stack>
 				</section>
 			{/if}
 		{/snippet}
 	</Deferred>
-</div>
+</Stack>
+
+<style>
+	.title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.heading {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-04);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--cds-spacing-03);
+	}
+
+	.end {
+		justify-content: flex-end;
+	}
+
+	.section {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.name {
+		font-weight: var(--cds-heading-compact-01-font-weight);
+	}
+
+	.secondary {
+		color: var(--cds-text-secondary);
+	}
+
+	.copy-row {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		width: 100%;
+		margin-block: var(--cds-spacing-03);
+	}
+
+	.grow {
+		flex: 1;
+		min-width: 0;
+	}
+</style>

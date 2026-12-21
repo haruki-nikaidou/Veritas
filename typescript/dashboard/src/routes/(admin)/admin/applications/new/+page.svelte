@@ -1,5 +1,18 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import {
+		Breadcrumb,
+		BreadcrumbItem,
+		Button,
+		CodeSnippet,
+		Heading,
+		InlineNotification,
+		Stack,
+		TextArea,
+		TextInput,
+		Tile
+	} from 'carbon-components-svelte';
+	import Checkmark from 'carbon-icons-svelte/lib/Checkmark.svelte';
 	import type { SamlFormValues } from '#lib/applications.js';
 	import { createApplication, importSamlMetadata } from '#lib/applications.remote.js';
 	import ApplicationFormFields from '#lib/components/application-form-fields.svelte';
@@ -7,13 +20,6 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import ForwardAuthEndpoints from '#lib/components/forward-auth-endpoints.svelte';
 	import SamlIdpEndpoints from '#lib/components/saml-idp-endpoints.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -38,108 +44,24 @@
 	);
 </script>
 
-<div class="flex flex-col gap-6">
-	<Breadcrumb.Root>
-		<Breadcrumb.List>
-			<Breadcrumb.Item>
-				<Breadcrumb.Link href={resolve('/(admin)/admin/applications')}>{m.admin_applications()}</Breadcrumb.Link>
-			</Breadcrumb.Item>
-			<Breadcrumb.Separator />
-			<Breadcrumb.Item>
-				<Breadcrumb.Page>{m.applications_new()}</Breadcrumb.Page>
-			</Breadcrumb.Item>
-		</Breadcrumb.List>
-	</Breadcrumb.Root>
+{#snippet copyField(id: string, label: string, value: string, hint?: string)}
+	<div class="copy-field">
+		<TextInput {id} labelText={label} helperText={hint ?? ''} {value} readonly />
+		<CopyButton {value} />
+	</div>
+{/snippet}
 
-	<h1 class="text-2xl font-semibold">{m.applications_new()}</h1>
+<Stack gap={7}>
+	<Breadcrumb noTrailingSlash>
+		<BreadcrumbItem href={resolve('/(admin)/admin/applications')}>{m.admin_applications()}</BreadcrumbItem>
+		<BreadcrumbItem isCurrentPage let:props>
+			<span {...props}>{m.applications_new()}</span>
+		</BreadcrumbItem>
+	</Breadcrumb>
 
-	{#if created !== null}
-		<Card.Root>
-			<Card.Header>
-				<Card.Title><h2>{m.application_created()}</h2></Card.Title>
-				<Card.Description>
-					{created.protocol === 'proxy'
-						? m.application_created_proxy_description()
-						: created.protocol === 'saml'
-							? m.application_created_saml_description()
-							: m.application_created_description()}
-				</Card.Description>
-			</Card.Header>
-			<Card.Content>
-				<Field.FieldGroup>
-					{#if created.protocol === 'proxy'}
-						<Field.Field>
-							<Field.FieldLabel>{m.application_hosts()}</Field.FieldLabel>
-							<ul class="flex flex-col gap-1 font-mono text-sm">
-								{#each created.hosts as host (host)}
-									<li>{host}</li>
-								{/each}
-							</ul>
-						</Field.Field>
-						<ForwardAuthEndpoints
-							id="created"
-							endpoint={created.forwardAuthEndpoint}
-							nginxEndpoint={created.forwardAuthNginxEndpoint}
-						/>
-					{:else if created.protocol === 'saml'}
-						<Field.Field>
-							<Field.FieldLabel for="created-entity-id">{m.application_saml_entity_id()}</Field.FieldLabel>
-							<Input id="created-entity-id" value={created.entityId} readonly />
-						</Field.Field>
-						<SamlIdpEndpoints
-							id="created"
-							entityId={created.idpEntityId}
-							metadataUrl={created.idpMetadataUrl}
-							ssoUrl={created.idpSsoUrl}
-							sloUrl={created.idpSloUrl}
-						/>
-					{:else}
-						<Field.Field>
-							<Field.FieldLabel for="created-client-id">{m.application_client_id()}</Field.FieldLabel>
-							<div class="flex w-full gap-2">
-								<Input id="created-client-id" value={created.clientId} readonly />
-								<CopyButton value={created.clientId} />
-							</div>
-						</Field.Field>
-						{#if created.clientSecret !== null}
-							<Field.Field>
-								<Field.FieldLabel for="created-client-secret">{m.application_client_secret()}</Field.FieldLabel>
-								<div class="flex w-full gap-2">
-									<Input id="created-client-secret" value={created.clientSecret} readonly />
-									<CopyButton value={created.clientSecret} />
-								</div>
-								<Field.FieldDescription>{m.application_secret_once()}</Field.FieldDescription>
-							</Field.Field>
-						{/if}
-						<Field.Field>
-							<Field.FieldLabel for="created-discovery-url">{m.application_discovery_url()}</Field.FieldLabel>
-							<div class="flex w-full gap-2">
-								<Input id="created-discovery-url" value={created.discoveryUrl} readonly />
-								<CopyButton value={created.discoveryUrl} />
-							</div>
-						</Field.Field>
-						<Field.Field>
-							<Field.FieldLabel>{m.application_sample()}</Field.FieldLabel>
-							<pre class="overflow-x-auto rounded-md bg-muted p-3 text-xs">{created.sample}</pre>
-							<div><CopyButton value={created.sample} /></div>
-						</Field.Field>
-					{/if}
-					<Alert.Root>
-						<Alert.Description>{m.application_created_access()}</Alert.Description>
-					</Alert.Root>
-					<div class="flex flex-wrap gap-2">
-						<Button href={resolve('/(admin)/admin/applications/[id]', { id: created.id })}>
-							{m.application_open()}
-						</Button>
-						<Button href={resolve('/(admin)/admin/access/[id]', { id: created.id })} variant="outline">
-							{m.application_access()}
-						</Button>
-					</div>
-				</Field.FieldGroup>
-			</Card.Content>
-		</Card.Root>
-	{:else}
-		<div>
+	<div class="title-row">
+		<Heading type="heading-04">{m.applications_new()}</Heading>
+		{#if created === null}
 			<FormDialog
 				form={importer}
 				label={m.application_saml_import()}
@@ -147,23 +69,175 @@
 				description={m.application_saml_import_description()}
 				submit={m.application_saml_import_submit()}
 			>
-				<Field.Field>
-					<Field.FieldLabel for="saml-metadata">{m.application_saml_metadata_xml()}</Field.FieldLabel>
-					<Textarea
+				<div class="metadata">
+					<TextArea
 						id="saml-metadata"
+						labelText={m.application_saml_metadata_xml()}
 						{...importer.fields.metadata.as('text')}
 						rows={12}
-						class="max-h-72 font-mono text-xs"
 						required
 					/>
-				</Field.Field>
+				</div>
 			</FormDialog>
-		</div>
+		{/if}
+	</div>
+
+	{#if created !== null}
+		<Tile>
+			<Stack gap={6}>
+				<Stack gap={3}>
+					<h2 class="section">{m.application_created()}</h2>
+					<p class="secondary">
+						{created.protocol === 'proxy'
+							? m.application_created_proxy_description()
+							: created.protocol === 'saml'
+								? m.application_created_saml_description()
+								: m.application_created_description()}
+					</p>
+				</Stack>
+				{#if created.protocol === 'proxy'}
+					<Stack gap={3}>
+						<span class="label">{m.application_hosts()}</span>
+						<ul class="hosts">
+							{#each created.hosts as host (host)}
+								<li><code>{host}</code></li>
+							{/each}
+						</ul>
+					</Stack>
+					<ForwardAuthEndpoints
+						id="created"
+						endpoint={created.forwardAuthEndpoint}
+						nginxEndpoint={created.forwardAuthNginxEndpoint}
+					/>
+				{:else if created.protocol === 'saml'}
+					<TextInput
+						id="created-entity-id"
+						labelText={m.application_saml_entity_id()}
+						value={created.entityId}
+						readonly
+					/>
+					<SamlIdpEndpoints
+						id="created"
+						entityId={created.idpEntityId}
+						metadataUrl={created.idpMetadataUrl}
+						ssoUrl={created.idpSsoUrl}
+						sloUrl={created.idpSloUrl}
+					/>
+				{:else}
+					{@render copyField('created-client-id', m.application_client_id(), created.clientId)}
+					{#if created.clientSecret !== null}
+						{@render copyField(
+							'created-client-secret',
+							m.application_client_secret(),
+							created.clientSecret,
+							m.application_secret_once()
+						)}
+					{/if}
+					{@render copyField('created-discovery-url', m.application_discovery_url(), created.discoveryUrl)}
+					<Stack gap={3}>
+						<span class="label">{m.application_sample()}</span>
+						<CodeSnippet
+							type="multi"
+							code={created.sample}
+							codeLabel={m.application_sample()}
+							copyLabel={m.copy()}
+							feedback={m.copy_done()}
+							feedbackIcon={Checkmark}
+							showMoreLess={false}
+							maxCollapsedNumberOfRows={0}
+						/>
+					</Stack>
+				{/if}
+				<InlineNotification
+					kind="info"
+					lowContrast
+					hideCloseButton
+					subtitle={m.application_created_access()}
+				/>
+				<div class="actions">
+					<Button href={resolve('/(admin)/admin/applications/[id]', { id: created.id })}>
+						{m.application_open()}
+					</Button>
+					<Button href={resolve('/(admin)/admin/access/[id]', { id: created.id })} kind="tertiary">
+						{m.application_access()}
+					</Button>
+				</div>
+			</Stack>
+		</Tile>
+	{:else}
 		<form {...create.enhance(keepValues)}>
-			<Field.FieldGroup>
+			<Stack gap={6}>
 				<ApplicationFormFields fields={create.fields} {imported} />
-				<Button type="submit" class="self-start">{m.applications_create()}</Button>
-			</Field.FieldGroup>
+				<div><Button type="submit">{m.applications_create()}</Button></div>
+			</Stack>
 		</form>
 	{/if}
-</div>
+</Stack>
+
+<style>
+	.title-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--cds-spacing-03);
+	}
+
+	.section {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.secondary {
+		color: var(--cds-text-secondary);
+	}
+
+	.label {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+		letter-spacing: var(--cds-label-01-letter-spacing);
+		line-height: var(--cds-label-01-line-height);
+	}
+
+	.hosts {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+	}
+
+	code {
+		font-family: var(--cds-code-02-font-family);
+		font-size: var(--cds-code-02-font-size);
+		overflow-wrap: anywhere;
+	}
+
+	/* The copy button sits beside the field, level with it below the label. */
+	.copy-field {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--cds-spacing-03);
+	}
+
+	.copy-field > :global(.bx--form-item) {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.copy-field > :global(.bx--copy-btn) {
+		flex: none;
+		margin-block-start: var(--cds-spacing-06);
+	}
+
+	.metadata :global(textarea) {
+		max-height: 18rem;
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+	}
+</style>

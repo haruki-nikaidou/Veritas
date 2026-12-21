@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { Button } from 'carbon-components-svelte';
 	import type { RemoteFormField } from '$app/server';
 	import type { Snippet } from 'svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues, type FormInstance } from '#lib/remote-form.js';
 
@@ -25,12 +25,20 @@
 </script>
 
 {#if providers.length > 0}
-	<form {...form.enhance(keepValues)} class="flex flex-col gap-3">
+	<form {...form.enhance(keepValues)}>
 		{@render children?.()}
 		{#each providers as { id, displayName } (id)}
-			<Button {...provider.as('submit', id)} variant="outline">
+			<Button {...provider.as('submit', id)} kind="tertiary" fullWidth>
 				{m.upstream_continue_with({ provider: displayName })}
 			</Button>
 		{/each}
 	</form>
 {/if}
+
+<style>
+	form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-04);
+	}
+</style>

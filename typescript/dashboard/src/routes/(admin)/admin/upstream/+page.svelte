@@ -1,6 +1,19 @@
 <script lang="ts">
 	import type { RemoteFormField } from '$app/server';
-	import { IconCloudLock } from '@tabler/icons-svelte';
+	import {
+		Checkbox,
+		DataTable,
+		EmptyState,
+		Heading,
+		InlineNotification,
+		PasswordInput,
+		Stack,
+		Tag,
+		TextInput,
+		Toggle
+	} from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Login from 'carbon-icons-svelte/lib/Login.svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
@@ -8,14 +21,6 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		createUpstreamProvider,
@@ -61,179 +66,228 @@
 	fields: ProviderFields,
 	provider?: { displayName: string; clientId: string; linkByVerifiedEmail: boolean; enabled: boolean }
 )}
-	<Field.Field>
-		<Field.FieldLabel for="{id}-display-name">{m.upstream_display_name()}</Field.FieldLabel>
-		<Input id="{id}-display-name" {...fields.display_name.as('text', provider?.displayName ?? '')} required />
-		<Field.FieldDescription>{m.upstream_display_name_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="{id}-client-id">{m.upstream_client_id()}</Field.FieldLabel>
-		<Input id="{id}-client-id" {...fields.client_id.as('text', provider?.clientId ?? '')} autocomplete="off" required />
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="{id}-client-secret">{m.upstream_client_secret()}</Field.FieldLabel>
-		<Input
-			id="{id}-client-secret"
-			{...fields._client_secret.as('password')}
-			autocomplete="off"
-			required={provider === undefined}
-		/>
-		{#if provider !== undefined}
-			<Field.FieldDescription>{m.upstream_client_secret_keep()}</Field.FieldDescription>
-		{/if}
-	</Field.Field>
-	<Field.Field orientation="horizontal">
-		<Checkbox
-			id="{id}-link-by-email"
-			name={fields.link_by_verified_email.as('checkbox').name}
-			checked={provider?.linkByVerifiedEmail ?? false}
-		/>
-		<Field.FieldContent>
-			<Field.FieldLabel for="{id}-link-by-email">{m.upstream_link_by_email()}</Field.FieldLabel>
-			<Field.FieldDescription>{m.upstream_link_by_email_hint()}</Field.FieldDescription>
-		</Field.FieldContent>
-	</Field.Field>
-	<Field.Field orientation="horizontal">
-		<Switch id="{id}-enabled" name={fields.enabled.as('checkbox').name} checked={provider?.enabled ?? true} />
-		<Field.FieldContent>
-			<Field.FieldLabel for="{id}-enabled">{m.upstream_enabled()}</Field.FieldLabel>
-			<Field.FieldDescription>{m.upstream_enabled_hint()}</Field.FieldDescription>
-		</Field.FieldContent>
-	</Field.Field>
+	<TextInput
+		id="{id}-display-name"
+		labelText={m.upstream_display_name()}
+		helperText={m.upstream_display_name_hint()}
+		{...fields.display_name.as('text', provider?.displayName ?? '')}
+		required
+	/>
+	<TextInput
+		id="{id}-client-id"
+		labelText={m.upstream_client_id()}
+		{...fields.client_id.as('text', provider?.clientId ?? '')}
+		autocomplete="off"
+		required
+	/>
+	<PasswordInput
+		id="{id}-client-secret"
+		labelText={m.upstream_client_secret()}
+		helperText={provider !== undefined ? m.upstream_client_secret_keep() : ''}
+		hidePasswordLabel={m.password_hide()}
+		showPasswordLabel={m.password_show()}
+		{...fields._client_secret.as('password')}
+		autocomplete="off"
+		required={provider === undefined}
+	/>
+	<Checkbox
+		id="{id}-link-by-email"
+		name={fields.link_by_verified_email.as('checkbox').name}
+		labelText={m.upstream_link_by_email()}
+		helperText={m.upstream_link_by_email_hint()}
+		checked={provider?.linkByVerifiedEmail ?? false}
+	/>
+	<!-- No on/off text beside the switch: the label and hint say what it does. -->
+	<Toggle
+		id="{id}-enabled"
+		name={fields.enabled.as('checkbox').name}
+		labelText={m.upstream_enabled()}
+		helperText={m.upstream_enabled_hint()}
+		labelA=""
+		labelB=""
+		toggled={provider?.enabled ?? true}
+	/>
 {/snippet}
 
-<div class="flex flex-col gap-6">
-	<div class="flex flex-wrap items-center gap-3">
-		<div class="flex flex-col gap-1">
-			<h1 class="text-2xl font-semibold">{m.admin_upstream()}</h1>
-			<p class="text-muted-foreground">{m.upstream_description()}</p>
-		</div>
+<Stack gap={7}>
+	<div class="title-row">
+		<Stack gap={3}>
+			<Heading type="heading-04">{m.admin_upstream()}</Heading>
+			<p class="secondary">{m.upstream_description()}</p>
+		</Stack>
 		{#if mayWrite}
-			<div class="ms-auto">
-				<FormDialog
-					form={createUpstreamProvider}
-					success={() => m.upstream_created()}
-					label={m.upstream_create()}
-					title={m.upstream_create()}
-					submit={m.upstream_create_submit()}
-					variant="default"
-					size="default"
-				>
-					<Field.Field>
-						<Field.FieldLabel for="create-kind">{m.upstream_kind()}</Field.FieldLabel>
-						<FormSelect
-							id="create-kind"
-							name={createUpstreamProvider.fields.kind.as('text').name}
-							value="oidc"
-							items={[
-								{ value: 'oidc', label: m.upstream_kind_oidc() },
-								{ value: 'google', label: 'Google' },
-								{ value: 'github', label: 'GitHub' },
-								{ value: 'discord', label: 'Discord' }
-							]}
-						/>
-					</Field.Field>
-					<Field.Field>
-						<Field.FieldLabel for="create-issuer">{m.upstream_issuer()}</Field.FieldLabel>
-						<Input id="create-issuer" {...createUpstreamProvider.fields.issuer.as('url')} placeholder="https://" />
-						<Field.FieldDescription>{m.upstream_issuer_hint()}</Field.FieldDescription>
-					</Field.Field>
-					{@render commonFields('create', createUpstreamProvider.fields)}
-				</FormDialog>
-			</div>
+			<FormDialog
+				form={createUpstreamProvider}
+				success={() => m.upstream_created()}
+				label={m.upstream_create()}
+				title={m.upstream_create()}
+				submit={m.upstream_create_submit()}
+				kind="primary"
+				size="default"
+				icon={Add}
+			>
+				<FormSelect
+					id="create-kind"
+					name={createUpstreamProvider.fields.kind.as('text').name}
+					labelText={m.upstream_kind()}
+					value="oidc"
+					items={[
+						{ value: 'oidc', label: m.upstream_kind_oidc() },
+						{ value: 'google', label: 'Google' },
+						{ value: 'github', label: 'GitHub' },
+						{ value: 'discord', label: 'Discord' }
+					]}
+				/>
+				<TextInput
+					id="create-issuer"
+					labelText={m.upstream_issuer()}
+					helperText={m.upstream_issuer_hint()}
+					{...createUpstreamProvider.fields.issuer.as('url')}
+					placeholder="https://"
+				/>
+				{@render commonFields('create', createUpstreamProvider.fields)}
+			</FormDialog>
 		{/if}
 	</div>
 
 	{#if redirectUri !== null}
-		<Alert.Root>
-			<Alert.Title>{m.upstream_redirect_uri()}</Alert.Title>
-			<Alert.Description class="flex flex-col gap-3">
-				<p>{m.upstream_redirect_uri_hint()}</p>
-				<div class="flex w-full gap-2">
-					<Input value={redirectUri} readonly aria-label={m.upstream_redirect_uri()} />
-					<CopyButton value={redirectUri} />
+		<InlineNotification
+			kind="info"
+			lowContrast
+			hideCloseButton
+			title={m.upstream_redirect_uri()}
+			subtitle={m.upstream_redirect_uri_hint()}
+		>
+			<div class="copy-row">
+				<div class="grow">
+					<TextInput value={redirectUri} readonly labelText={m.upstream_redirect_uri()} hideLabel />
 				</div>
-			</Alert.Description>
-		</Alert.Root>
+				<CopyButton value={redirectUri} />
+			</div>
+		</InlineNotification>
 	{/if}
 
 	<Deferred value={upstreamProviders()}>
 		{#snippet children(providers)}
 			{#if providers.length === 0}
-				<Empty.Root class="border border-dashed">
-					<Empty.Header>
-						<Empty.Media variant="icon"><IconCloudLock /></Empty.Media>
-						<Empty.Title>{m.upstream_none()}</Empty.Title>
-					</Empty.Header>
-				</Empty.Root>
+				<EmptyState size="sm" titleText={m.upstream_none()}>
+					<svelte:fragment slot="illustration"><Login size={32} /></svelte:fragment>
+				</EmptyState>
 			{:else}
-				<Table.Root>
-					<Table.Header>
-						<Table.Row>
-							<Table.Head>{m.upstream_display_name()}</Table.Head>
-							<Table.Head>{m.upstream_kind()}</Table.Head>
-							<Table.Head>{m.upstream_client_id()}</Table.Head>
-							<Table.Head>{m.upstream_state()}</Table.Head>
-							<Table.Head>{m.created_at()}</Table.Head>
-							{#if mayWrite}<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>{/if}
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each providers as provider (provider.id)}
-							{@const update = updateUpstreamProvider.for(provider.id)}
-							<Table.Row>
-								<Table.Cell class="font-medium">{provider.displayName}</Table.Cell>
-								<Table.Cell>
-									<div class="flex flex-col gap-1">
-										<span>{kindLabel(provider.kind)}</span>
-										{#if provider.issuer !== null}
-											<span class="text-xs text-muted-foreground">{provider.issuer}</span>
-										{/if}
-									</div>
-								</Table.Cell>
-								<Table.Cell><code class="text-xs">{provider.clientId}</code></Table.Cell>
-								<Table.Cell>
-									<div class="flex flex-wrap gap-1">
-										{#if provider.enabled}
-											<Badge variant="secondary">{m.upstream_state_enabled()}</Badge>
-										{:else}
-											<Badge variant="outline">{m.upstream_state_disabled()}</Badge>
-										{/if}
-										{#if provider.linkByVerifiedEmail}
-											<Badge variant="outline">{m.upstream_links_by_email()}</Badge>
-										{/if}
-									</div>
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{provider.createdAt ? formatDate(provider.createdAt) : ''}
-								</Table.Cell>
-								{#if mayWrite}
-									<Table.Cell>
-										<div class="flex justify-end gap-2">
-											<FormDialog
-												form={update}
-												label={m.upstream_edit()}
-												title={m.upstream_edit_title({ provider: provider.displayName })}
-												submit={m.save()}
-												success={() => m.upstream_updated()}
-											>
-												{@render commonFields(`edit-${provider.id}`, update.fields, provider)}
-											</FormDialog>
-											<ConfirmForm
-												form={deleteUpstreamProvider.for(provider.id)}
-												label={m.upstream_delete()}
-												title={m.upstream_delete_title({ provider: provider.displayName })}
-												description={m.upstream_delete_description()}
-												success={() => m.upstream_deleted()}
-											/>
-										</div>
-									</Table.Cell>
+				<DataTable
+					headers={[
+						{ key: 'displayName', value: m.upstream_display_name() },
+						{ key: 'kind', value: m.upstream_kind() },
+						{ key: 'clientId', value: m.upstream_client_id() },
+						{ key: 'state', value: m.upstream_state(), sort: false },
+						{ key: 'createdAt', value: m.created_at() },
+						...(mayWrite ? [{ key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' } as const] : [])
+					]}
+					rows={providers}
+				>
+					<svelte:fragment slot="cell" let:row let:cell>
+						{#if cell.key === 'displayName'}
+							<strong class="name">{row.displayName}</strong>
+						{:else if cell.key === 'kind'}
+							<span class="kind">
+								<span>{kindLabel(row.kind)}</span>
+								{#if row.issuer !== null}
+									<span class="secondary small">{row.issuer}</span>
 								{/if}
-							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
+							</span>
+						{:else if cell.key === 'clientId'}
+							<code>{row.clientId}</code>
+						{:else if cell.key === 'state'}
+							{#if row.enabled}
+								<Tag size="sm" type="green">{m.upstream_state_enabled()}</Tag>
+							{:else}
+								<Tag size="sm" type="outline">{m.upstream_state_disabled()}</Tag>
+							{/if}
+							{#if row.linkByVerifiedEmail}
+								<Tag size="sm" type="outline">{m.upstream_links_by_email()}</Tag>
+							{/if}
+						{:else if cell.key === 'createdAt'}
+							<span class="secondary">{row.createdAt ? formatDate(row.createdAt) : ''}</span>
+						{:else if cell.key === 'actions'}
+							{@const update = updateUpstreamProvider.for(row.id)}
+							<div class="actions">
+								<FormDialog
+									form={update}
+									label={m.upstream_edit()}
+									title={m.upstream_edit_title({ provider: row.displayName })}
+									submit={m.save()}
+									success={() => m.upstream_updated()}
+								>
+									{@render commonFields(`edit-${row.id}`, update.fields, row)}
+								</FormDialog>
+								<ConfirmForm
+									form={deleteUpstreamProvider.for(row.id)}
+									label={m.upstream_delete()}
+									title={m.upstream_delete_title({ provider: row.displayName })}
+									description={m.upstream_delete_description()}
+									success={() => m.upstream_deleted()}
+								/>
+							</div>
+						{/if}
+					</svelte:fragment>
+				</DataTable>
 			{/if}
 		{/snippet}
 	</Deferred>
-</div>
+</Stack>
+
+<style>
+	.title-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.secondary {
+		color: var(--cds-text-secondary);
+	}
+
+	.small {
+		font-size: var(--cds-helper-text-01-font-size);
+		line-height: var(--cds-helper-text-01-line-height);
+		overflow-wrap: anywhere;
+	}
+
+	.name {
+		font-weight: var(--cds-heading-compact-01-font-weight);
+	}
+
+	.kind {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+	}
+
+	code {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+		overflow-wrap: anywhere;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--cds-spacing-03);
+	}
+
+	.copy-row {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		width: 100%;
+		margin-block: var(--cds-spacing-03);
+	}
+
+	.grow {
+		flex: 1;
+		min-width: 0;
+	}
+</style>

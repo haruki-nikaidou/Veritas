@@ -1,14 +1,15 @@
 <script lang="ts">
+	import { EmptyState, Link, Stack } from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import TreeView from 'carbon-icons-svelte/lib/TreeView.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconHierarchy2 } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import GroupFormFields from '#lib/components/group-form-fields.svelte';
 	import GroupTreeNode from '#lib/components/group-tree-node.svelte';
 	import Pager from '#lib/components/pager.svelte';
-	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { createGroup, groupChildren } from '#lib/groups.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -16,53 +17,61 @@
 	let { data }: PageProps = $props();
 </script>
 
-<div class="flex flex-col gap-6">
-	<div class="flex items-center gap-3">
-		<h1 class="text-2xl font-semibold">{m.admin_groups()}</h1>
+<Stack gap={7}>
+	<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">
+		<h1>{m.admin_groups()}</h1>
 		{#if can(data.abilities, 'membership.groups.write')}
-			<div class="ms-auto">
-				<FormDialog
-					form={createGroup}
-					label={m.group_create()}
-					title={m.group_create()}
-					description={m.group_create_top_description()}
-					submit={m.group_create()}
-					variant="default"
-				>
-					<GroupFormFields id="create" fields={createGroup.fields} />
-				</FormDialog>
-			</div>
+			<FormDialog
+				form={createGroup}
+				label={m.group_create()}
+				title={m.group_create()}
+				description={m.group_create_top_description()}
+				submit={m.group_create()}
+				kind="primary"
+				size="field"
+				icon={Add}
+			>
+				<GroupFormFields id="create" fields={createGroup.fields} />
+			</FormDialog>
 		{/if}
-	</div>
+	</Stack>
 
 	<!-- The top of the tree of groups the member may read; the tree opens from there. -->
 	<Deferred value={groupChildren({ parentId: null, pageToken: page.url.searchParams.get('page') ?? '' })}>
 		{#snippet children(roots)}
-			{#if roots.groups.length === 0}
-				<Empty.Root class="border border-dashed">
-					<Empty.Header>
-						<Empty.Media variant="icon"><IconHierarchy2 /></Empty.Media>
-						<Empty.Title>{m.groups_admin_none()}</Empty.Title>
-					</Empty.Header>
-				</Empty.Root>
-			{:else}
-				<ul>
-					{#each roots.groups as group (group.id)}
-						<GroupTreeNode {group}>
-							{#snippet item(group)}
-								<a
-									href={resolve('/(admin)/admin/groups/[id]', { id: group.id })}
-									class="font-medium underline-offset-4 hover:underline"
-								>
-									{group.name}
-								</a>
-								<span class="text-sm text-muted-foreground">{group.slug}</span>
-							{/snippet}
-						</GroupTreeNode>
-					{/each}
-				</ul>
-			{/if}
-			<Pager next={roots.next} />
+			<Stack gap={5}>
+				{#if roots.groups.length === 0}
+					<EmptyState titleText={m.groups_admin_none()} headingLevel={2}>
+						<svelte:fragment slot="illustration"><TreeView size={32} /></svelte:fragment>
+					</EmptyState>
+				{:else}
+					<ul>
+						{#each roots.groups as group (group.id)}
+							<GroupTreeNode {group}>
+								{#snippet item(group)}
+									<Link href={resolve('/(admin)/admin/groups/[id]', { id: group.id })}>{group.name}</Link>
+									<span class="slug">{group.slug}</span>
+								{/snippet}
+							</GroupTreeNode>
+						{/each}
+					</ul>
+				{/if}
+				<Pager next={roots.next} />
+			</Stack>
 		{/snippet}
 	</Deferred>
-</div>
+</Stack>
+
+<style>
+	h1 {
+		font-size: var(--cds-heading-04-font-size);
+		font-weight: var(--cds-heading-04-font-weight);
+		line-height: var(--cds-heading-04-line-height);
+	}
+
+	.slug {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-body-compact-01-font-size);
+		line-height: var(--cds-body-compact-01-line-height);
+	}
+</style>

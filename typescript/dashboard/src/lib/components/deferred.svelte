@@ -1,17 +1,14 @@
 <script lang="ts" generics="T">
+	import { InlineNotification, NotificationActionButton, SkeletonText } from 'carbon-components-svelte';
 	import type { Snippet } from 'svelte';
 	import { refreshAll } from '$app/navigation';
-	import { IconAlertCircle } from '@tabler/icons-svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
 	 * Part of a page that loads after the rest (a remote `query` it does not
-	 * wait for): `skeleton` (by default `rows` bars) until `value` resolves,
-	 * then `children` with it. Once shown, a refresh keeps it until the new
-	 * value is in. A rejected `value` shows why, with a retry.
+	 * wait for): `skeleton` (by default `rows` skeleton lines) until `value`
+	 * resolves, then `children` with it. Once shown, a refresh keeps it until
+	 * the new value is in. A rejected `value` shows why, with a retry.
 	 */
 	let {
 		value,
@@ -35,25 +32,16 @@
 		{#if skeleton}
 			{@render skeleton()}
 		{:else}
-			<div class="flex flex-col gap-3">
-				{#each { length: rows }, row (row)}
-					<Skeleton class="h-10 w-full" />
-				{/each}
-			</div>
+			<SkeletonText paragraph lines={rows} width="100%" />
 		{/if}
 	{/snippet}
 
 	{#snippet failed(error, reset)}
 		{@const message = messageOf(error)}
-		<Alert.Root variant="destructive">
-			<IconAlertCircle />
-			<Alert.Title>{m.load_failed()}</Alert.Title>
-			{#if message}
-				<Alert.Description>{message}</Alert.Description>
-			{/if}
-			<Alert.Action>
-				<Button variant="outline" size="sm" onclick={() => refreshAll().then(reset)}>{m.load_retry()}</Button>
-			</Alert.Action>
-		</Alert.Root>
+		<InlineNotification kind="error" lowContrast hideCloseButton title={m.load_failed()} subtitle={message ?? ''}>
+			<svelte:fragment slot="actions">
+				<NotificationActionButton onclick={() => refreshAll().then(reset)}>{m.load_retry()}</NotificationActionButton>
+			</svelte:fragment>
+		</InlineNotification>
 	{/snippet}
 </svelte:boundary>

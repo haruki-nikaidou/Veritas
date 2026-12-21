@@ -1,11 +1,10 @@
 <script lang="ts">
+	import { TextArea, TextInput } from 'carbon-components-svelte';
+	import FieldGrid from '#lib/components/field-grid.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { createAccount, updateAccount } from '#lib/accounts.remote.js';
 	import {
 		ACCOUNT_KINDS,
@@ -65,65 +64,69 @@
 <FormDialog
 	form={save}
 	{label}
-	variant="default"
+	kind="primary"
 	title={account === null ? m.account_add() : m.account_edit()}
 	submit={m.save()}
 	success={() => (account === null ? m.done_account_created() : m.done_account_updated())}
 	bind:open
 >
-	<Field.Field>
-		<Field.FieldLabel for="account-name">{m.account_name()}</Field.FieldLabel>
-		<Input id="account-name" {...fields.name.as('text', account?.name ?? '')} required maxlength={64} autocomplete="off" />
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="account-institution">{m.institution_label()}</Field.FieldLabel>
+	<TextInput
+		id="account-name"
+		{...fields.name.as('text', account?.name ?? '')}
+		labelText={m.account_name()}
+		required
+		maxlength={64}
+		autocomplete="off"
+	/>
+	<FormSelect
+		id="account-institution"
+		name={fields.institution.as('text').name}
+		label={m.institution_label()}
+		items={institutionItems}
+		bind:value={institutionId}
+	/>
+	<FieldGrid>
 		<FormSelect
-			id="account-institution"
-			name={fields.institution.as('text').name}
-			items={institutionItems}
-			bind:value={institutionId}
-			class="w-full"
+			id="account-kind"
+			name={fields.kind.as('text').name}
+			label={m.account_kind()}
+			items={ACCOUNT_KINDS.map((k) => ({ value: k, label: accountKindLabel(k) }))}
+			bind:value={kind}
 		/>
-	</Field.Field>
-	<div class="grid grid-cols-2 gap-4">
-		<Field.Field>
-			<Field.FieldLabel for="account-kind">{m.account_kind()}</Field.FieldLabel>
-			<FormSelect
-				id="account-kind"
-				name={fields.kind.as('text').name}
-				items={ACCOUNT_KINDS.map((k) => ({ value: k, label: accountKindLabel(k) }))}
-				bind:value={kind}
-				class="w-full"
-			/>
-		</Field.Field>
-		<Field.Field>
-			<Field.FieldLabel for="account-currency">{m.account_currency()}</Field.FieldLabel>
-			<FormCombobox
-				id="account-currency"
-				name={update === null ? createAccount.fields.currency.as('text').name : undefined}
-				items={currencies.map((c) => ({ value: c.code, label: c.code }))}
-				bind:value={currency}
-				disabled={account !== null}
-				required
-			/>
-		</Field.Field>
-	</div>
-	<Field.Field>
-		<Field.FieldLabel for="account-opening">{m.account_opening()}</Field.FieldLabel>
-		<Input id="account-opening" {...fields.opening_balance.as('text', opening)} inputmode="decimal" autocomplete="off" />
-		<Field.FieldDescription>{m.account_opening_hint()}</Field.FieldDescription>
-	</Field.Field>
+		<FormCombobox
+			id="account-currency"
+			name={update === null ? createAccount.fields.currency.as('text').name : undefined}
+			label={m.account_currency()}
+			items={currencies.map((c) => ({ value: c.code, label: c.code }))}
+			bind:value={currency}
+			disabled={account !== null}
+			required
+		/>
+	</FieldGrid>
+	<TextInput
+		id="account-opening"
+		{...fields.opening_balance.as('text', opening)}
+		labelText={m.account_opening()}
+		helperText={m.account_opening_hint()}
+		inputmode="decimal"
+		autocomplete="off"
+	/>
 	{#if owner && account === null}
-		<Field.Field>
-			<Field.FieldLabel for="account-owner">{m.account_owner_username()}</Field.FieldLabel>
-			<Input id="account-owner" {...createAccount.fields.owner.as('text')} autocomplete="off" />
-			<Field.FieldDescription>{m.account_owner_hint()}</Field.FieldDescription>
-		</Field.Field>
+		<TextInput
+			id="account-owner"
+			{...createAccount.fields.owner.as('text')}
+			labelText={m.account_owner_username()}
+			helperText={m.account_owner_hint()}
+			autocomplete="off"
+		/>
 	{/if}
-	<Field.Field>
-		<Field.FieldLabel for="account-note">{m.tx_note()}</Field.FieldLabel>
-		<Textarea id="account-note" {...fields.note.as('text', account?.note ?? '')} maxlength={2000} rows={2} />
-	</Field.Field>
+	<TextArea
+		id="account-note"
+		{...fields.note.as('text', account?.note ?? '')}
+		labelText={m.tx_note()}
+		maxlength={2000}
+		rows={2}
+	/>
 	{#if update !== null && account !== null}
 		<SwitchField
 			id="account-archived"

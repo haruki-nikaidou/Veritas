@@ -1,14 +1,22 @@
 <script lang="ts">
-	import { IconPlus } from '@tabler/icons-svelte';
+	import {
+		Button,
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow,
+		Tag,
+		Text,
+		TextInput,
+		Tile
+	} from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
+	import Page from '#lib/components/page.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createCurrency, currencySettings, deleteCurrency, setBase, setRate } from '#lib/settings.remote.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -25,37 +33,39 @@
 	let code = $state('');
 </script>
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<h1 class="text-2xl font-semibold">{m.nav_settings()}</h1>
-		<Card.Root>
-			<Card.Header>
-				<Card.Title><h2>{m.settings_currencies()}</h2></Card.Title>
-				<Card.Description>{m.settings_currencies_description()}</Card.Description>
-			</Card.Header>
-			<Card.Content class="flex flex-col gap-6">
-				{#if data.currencies.length > 0}
-					<Table.Root>
-						<Table.Header>
-							<Table.Row>
-								<Table.Head>{m.settings_code()}</Table.Head>
-								<Table.Head>{m.settings_rate()}</Table.Head>
-								<Table.Head class="text-end"><span class="sr-only">{m.actions()}</span></Table.Head>
-							</Table.Row>
-						</Table.Header>
-						<Table.Body>
+<Page size="md">
+	<Text tag="h1" type="heading-05">{m.nav_settings()}</Text>
+	<Tile>
+		<div class="card">
+			<div class="heading">
+				<Text tag="h2" type="heading-03">{m.settings_currencies()}</Text>
+				<Text type="body-compact-01" color="secondary">{m.settings_currencies_description()}</Text>
+			</div>
+			{#if data.currencies.length > 0}
+				<div class="currencies">
+					<Table size="medium">
+						<TableHead>
+							<TableRow>
+								<TableHeader>{m.settings_code()}</TableHeader>
+								<TableHeader>{m.settings_rate()}</TableHeader>
+								<TableHeader><span class="bx--visually-hidden">{m.actions()}</span></TableHeader>
+							</TableRow>
+						</TableHead>
+						<TableBody>
 							{#each data.currencies as currency (currency.code)}
 								{@const rate = setRate.for(currency.code)}
-								<Table.Row>
-									<Table.Cell class="font-mono">
-										{currency.code}
-										{#if currency.isBase}<Badge variant="secondary" class="ms-2">{m.settings_base()}</Badge>{/if}
-									</Table.Cell>
-									<Table.Cell class="tabular-nums">
+								<TableRow>
+									<TableCell>
+										<span class="code">
+											<Text tag="span" type="code-02">{currency.code}</Text>
+											{#if currency.isBase}<Tag type="gray" size="sm">{m.settings_base()}</Tag>{/if}
+										</span>
+									</TableCell>
+									<TableCell class="rate">
 										{#if currency.isBase}—{:else}1 {currency.code} = {currency.rate} {base?.code}{/if}
-									</Table.Cell>
-									<Table.Cell>
-										<div class="flex justify-end gap-2">
+									</TableCell>
+									<TableCell>
+										<div class="actions">
 											{#if !currency.isBase}
 												<FormDialog
 													form={rate}
@@ -64,17 +74,13 @@
 													submit={m.save()}
 													success={() => m.done_rate_set()}
 												>
-													<Field.Field>
-														<Field.FieldLabel for="rate-{currency.code}">
-															{m.settings_rate_in({ base: base?.code ?? '' })}
-														</Field.FieldLabel>
-														<Input
-															id="rate-{currency.code}"
-															{...rate.fields.rate.as('text', currency.rate)}
-															inputmode="decimal"
-															required
-														/>
-													</Field.Field>
+													<TextInput
+														id="rate-{currency.code}"
+														{...rate.fields.rate.as('text', currency.rate)}
+														labelText={m.settings_rate_in({ base: base?.code ?? '' })}
+														inputmode="decimal"
+														required
+													/>
 												</FormDialog>
 												<ConfirmForm
 													form={setBase.for(currency.code)}
@@ -82,7 +88,7 @@
 													title={m.settings_make_base_title({ code: currency.code })}
 													description={m.settings_make_base_description()}
 													confirm={m.settings_make_base()}
-													variant="outline"
+													kind="tertiary"
 													success={() => m.done_base_set()}
 												/>
 											{/if}
@@ -95,38 +101,96 @@
 												success={() => m.done_currency_deleted()}
 											/>
 										</div>
-									</Table.Cell>
-								</Table.Row>
+									</TableCell>
+								</TableRow>
 							{/each}
-						</Table.Body>
-					</Table.Root>
-				{/if}
-				<form {...createCurrency} class="flex flex-col gap-4">
-					<input {...createCurrency.fields.first.as('hidden', String(first))} />
-					<div class="flex flex-wrap items-end gap-3">
-						<Field.Field class="w-36">
-							<Field.FieldLabel for="new-code">{m.settings_code()}</Field.FieldLabel>
-							<FormCombobox
-								id="new-code"
-								name={createCurrency.fields.code.as('text').name}
-								items={codes}
-								bind:value={code}
-								required
-							/>
-						</Field.Field>
-						{#if !first}
-							<Field.Field class="w-48">
-								<Field.FieldLabel for="new-rate">{m.settings_rate_in({ base: base?.code ?? '' })}</Field.FieldLabel>
-								<Input id="new-rate" {...createCurrency.fields.rate.as('text')} inputmode="decimal" required autocomplete="off" />
-							</Field.Field>
-						{/if}
-						<Button type="submit"><IconPlus data-icon="inline-start" />{m.settings_add_currency()}</Button>
+						</TableBody>
+					</Table>
+				</div>
+			{/if}
+			<form {...createCurrency} class="create">
+				<input {...createCurrency.fields.first.as('hidden', String(first))} />
+				<div class="fields">
+					<div class="code-field">
+						<FormCombobox
+							id="new-code"
+							name={createCurrency.fields.code.as('text').name}
+							label={m.settings_code()}
+							items={codes}
+							bind:value={code}
+							required
+						/>
 					</div>
-					{#if first}
-						<p class="text-sm text-muted-foreground">{m.settings_first_hint()}</p>
+					{#if !first}
+						<div class="rate-field">
+							<TextInput
+								id="new-rate"
+								{...createCurrency.fields.rate.as('text')}
+								labelText={m.settings_rate_in({ base: base?.code ?? '' })}
+								inputmode="decimal"
+								required
+								autocomplete="off"
+							/>
+						</div>
 					{/if}
-				</form>
-			</Card.Content>
-		</Card.Root>
-	</div>
-</div>
+					<Button type="submit" size="field" icon={Add}>{m.settings_add_currency()}</Button>
+				</div>
+				{#if first}
+					<Text type="helper-text-01" color="secondary">{m.settings_first_hint()}</Text>
+				{/if}
+			</form>
+		</div>
+	</Tile>
+</Page>
+
+<style>
+	.card,
+	.create {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-06);
+	}
+
+	.create {
+		gap: var(--cds-spacing-05);
+	}
+
+	.heading {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+	}
+
+	.currencies {
+		overflow-x: auto;
+	}
+
+	.currencies :global(.rate) {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.code,
+	.actions,
+	.fields {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.actions {
+		justify-content: flex-end;
+	}
+
+	.fields {
+		align-items: flex-end;
+	}
+
+	.code-field {
+		inline-size: 9rem;
+	}
+
+	.rate-field {
+		inline-size: 12rem;
+	}
+</style>

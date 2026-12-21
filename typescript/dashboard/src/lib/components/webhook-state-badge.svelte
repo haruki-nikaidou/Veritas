@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Tag } from 'carbon-components-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/** Whether a webhook endpoint is enabled, and whether failing deliveries disabled it. */
@@ -7,9 +7,9 @@
 </script>
 
 {#if enabled}
-	<Badge variant="secondary">{m.webhook_state_enabled()}</Badge>
+	<Tag type="green" size="sm">{m.webhook_state_enabled()}</Tag>
 {:else if disabledAt !== null}
-	<Badge variant="destructive">{m.webhook_state_failing()}</Badge>
+	<Tag type="red" size="sm">{m.webhook_state_failing()}</Tag>
 {:else}
-	<Badge variant="outline">{m.webhook_state_disabled()}</Badge>
+	<Tag type="outline" size="sm">{m.webhook_state_disabled()}</Tag>
 {/if}

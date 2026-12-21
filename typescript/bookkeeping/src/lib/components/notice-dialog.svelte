@@ -1,8 +1,7 @@
 <script lang="ts">
+	import { TextInput } from 'carbon-components-svelte';
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import type { InvestmentView } from '#lib/books.js';
 	import { localToday } from '#lib/done.js';
 	import { withdrawalDay } from '#lib/investments.js';
@@ -34,16 +33,20 @@
 	bind:open
 >
 	<input {...notice.fields.currency.as('hidden', investment.currency)} />
-	<Field.Field>
-		<Field.FieldLabel for="notice-on">{m.investment_notice_on()}</Field.FieldLabel>
-		<DatePicker id="notice-on" name={notice.fields.notice_on.as('text').name} bind:value={noticeOn} required />
-		{#if withdrawal !== null}
-			<Field.FieldDescription>{m.investment_notice_withdrawal({ day: withdrawal })}</Field.FieldDescription>
-		{/if}
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="notice-amount">{m.investment_notice_amount()} ({investment.currency})</Field.FieldLabel>
-		<Input id="notice-amount" {...notice.fields.amount.as('text')} inputmode="decimal" autocomplete="off" />
-		<Field.FieldDescription>{m.investment_notice_amount_hint()}</Field.FieldDescription>
-	</Field.Field>
+	<DatePicker
+		id="notice-on"
+		name={notice.fields.notice_on.as('text').name}
+		label={m.investment_notice_on()}
+		helperText={withdrawal === null ? '' : m.investment_notice_withdrawal({ day: withdrawal })}
+		bind:value={noticeOn}
+		required
+	/>
+	<TextInput
+		id="notice-amount"
+		{...notice.fields.amount.as('text')}
+		labelText="{m.investment_notice_amount()} ({investment.currency})"
+		helperText={m.investment_notice_amount_hint()}
+		inputmode="decimal"
+		autocomplete="off"
+	/>
 </FormDialog>

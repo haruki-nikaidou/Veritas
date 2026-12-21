@@ -1,15 +1,11 @@
 <script lang="ts">
+	import { Button, InlineNotification, Stack, TextInput, Tile } from 'carbon-components-svelte';
 	import type { RemoteFormField } from '$app/server';
 	import { page } from '$app/state';
 	import { dateInputValue, formatDate } from '#lib/admin.js';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import DateTimePicker from '#lib/components/date-time-picker.svelte';
 	import GroupField from '#lib/components/group-field.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import {
 		createIndividualInvitation,
 		createPublicInvitation,
@@ -33,88 +29,155 @@
 </script>
 
 {#snippet expiry(id: string, field: RemoteFormField<string>)}
-	<Field.Field>
-		<Field.FieldLabel for={id}>{m.invitation_expiry()}</Field.FieldLabel>
-		<DateTimePicker {id} name={field.as('text').name} value={dateInputValue(defaults.defaultExpiry)} required />
-		<Field.FieldDescription>{m.date_hint()}</Field.FieldDescription>
-	</Field.Field>
+	<div>
+		<DateTimePicker
+			{id}
+			name={field.as('text').name}
+			value={dateInputValue(defaults.defaultExpiry)}
+			labelText={m.invitation_expiry()}
+			required
+		/>
+		<p class="helper">{m.date_hint()}</p>
+	</div>
 {/snippet}
 
-<div class="flex flex-col gap-8">
-	<h1 class="text-2xl font-semibold">{m.invitation_create()}</h1>
+<Stack gap={7}>
+	<h1>{m.invitation_create()}</h1>
 
 	{#if created !== null}
-		<Alert.Root>
-			<Alert.Title>{m.invitation_created()}</Alert.Title>
-			<Alert.Description class="flex flex-col gap-3">
-				<p>{m.invitation_created_once({ date: formatDate(created.expiresAt) })}</p>
-				<div class="flex w-full gap-2">
-					<Input value={created.link} readonly aria-label={m.invitation_link()} />
-					<CopyButton value={created.link} />
-				</div>
-			</Alert.Description>
-		</Alert.Root>
+		<Stack gap={3}>
+			<InlineNotification
+				kind="success"
+				lowContrast
+				hideCloseButton
+				fullWidth
+				title={m.invitation_created()}
+				subtitle={m.invitation_created_once({ date: formatDate(created.expiresAt) })}
+			/>
+			<div class="link">
+				<TextInput value={created.link} readonly labelText={m.invitation_link()} hideLabel />
+				<CopyButton value={created.link} />
+			</div>
+		</Stack>
 	{/if}
 
-	<div class="grid gap-6 lg:grid-cols-2">
-		<Card.Root>
-			<Card.Header>
-				<Card.Title><h2>{m.invitation_kind_individual()}</h2></Card.Title>
-				<Card.Description>{m.invitation_individual_description()}</Card.Description>
-			</Card.Header>
-			<Card.Content>
+	<div class="forms">
+		<Tile>
+			<Stack gap={6}>
+				<Stack gap={2}>
+					<h2>{m.invitation_kind_individual()}</h2>
+					<p class="muted">{m.invitation_individual_description()}</p>
+				</Stack>
 				<form {...createIndividualInvitation}>
-					<Field.FieldGroup>
-						<Field.Field>
-							<Field.FieldLabel for="email">{m.invitation_email()}</Field.FieldLabel>
-							<Input id="email" {...createIndividualInvitation.fields.email.as('email')} autocomplete="off" />
-							<Field.FieldDescription>{m.invitation_email_hint()}</Field.FieldDescription>
-						</Field.Field>
-						<Field.Field>
-							<Field.FieldLabel for="username">{m.members_username()}</Field.FieldLabel>
-							<Input
-								id="username"
-								{...createIndividualInvitation.fields.username.as('text')}
-								autocomplete="off"
-								autocapitalize="none"
-								spellcheck="false"
-							/>
-							<Field.FieldDescription>{m.invitation_username_hint()}</Field.FieldDescription>
-						</Field.Field>
-						<Field.Field>
-							<Field.FieldLabel for="display_name">{m.member_display_name()}</Field.FieldLabel>
-							<Input id="display_name" {...createIndividualInvitation.fields.display_name.as('text')} autocomplete="off" />
-						</Field.Field>
+					<Stack gap={6}>
+						<TextInput
+							id="email"
+							labelText={m.invitation_email()}
+							helperText={m.invitation_email_hint()}
+							{...createIndividualInvitation.fields.email.as('email')}
+							autocomplete="off"
+						/>
+						<TextInput
+							id="username"
+							labelText={m.members_username()}
+							helperText={m.invitation_username_hint()}
+							{...createIndividualInvitation.fields.username.as('text')}
+							autocomplete="off"
+							autocapitalize="none"
+							spellcheck="false"
+						/>
+						<TextInput
+							id="display_name"
+							labelText={m.member_display_name()}
+							{...createIndividualInvitation.fields.display_name.as('text')}
+							autocomplete="off"
+						/>
 						{@render expiry('individual-expires', createIndividualInvitation.fields.expires_at)}
-						<Button type="submit" class="self-start">{m.invitation_create()}</Button>
-					</Field.FieldGroup>
+						<div>
+							<Button type="submit">{m.invitation_create()}</Button>
+						</div>
+					</Stack>
 				</form>
-			</Card.Content>
-		</Card.Root>
+			</Stack>
+		</Tile>
 
-		<Card.Root>
-			<Card.Header>
-				<Card.Title><h2>{m.invitation_kind_public()}</h2></Card.Title>
-				<Card.Description>{m.invitation_public_description()}</Card.Description>
-			</Card.Header>
-			<Card.Content>
+		<Tile>
+			<Stack gap={6}>
+				<Stack gap={2}>
+					<h2>{m.invitation_kind_public()}</h2>
+					<p class="muted">{m.invitation_public_description()}</p>
+				</Stack>
 				<form {...createPublicInvitation}>
-					<Field.FieldGroup>
+					<Stack gap={6}>
 						<GroupField
 							name={createPublicInvitation.fields.group_id.as('text').name}
 							label={m.grant_group()}
 							group={defaults.group}
 						/>
-						<Field.Field>
-							<Field.FieldLabel for="max_uses">{m.invitation_max_uses()}</Field.FieldLabel>
-							<Input id="max_uses" {...createPublicInvitation.fields.max_uses.as('text')} type="number" min="1" step="1" />
-							<Field.FieldDescription>{m.invitation_max_uses_hint()}</Field.FieldDescription>
-						</Field.Field>
+						<TextInput
+							id="max_uses"
+							labelText={m.invitation_max_uses()}
+							helperText={m.invitation_max_uses_hint()}
+							{...createPublicInvitation.fields.max_uses.as('text')}
+							type="number"
+							min="1"
+							step="1"
+						/>
 						{@render expiry('public-expires', createPublicInvitation.fields.expires_at)}
-						<Button type="submit" class="self-start">{m.invitation_create()}</Button>
-					</Field.FieldGroup>
+						<div>
+							<Button type="submit">{m.invitation_create()}</Button>
+						</div>
+					</Stack>
 				</form>
-			</Card.Content>
-		</Card.Root>
+			</Stack>
+		</Tile>
 	</div>
-</div>
+</Stack>
+
+<style>
+	h1 {
+		font-size: var(--cds-heading-04-font-size);
+		font-weight: var(--cds-heading-04-font-weight);
+		line-height: var(--cds-heading-04-line-height);
+	}
+
+	h2 {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.muted {
+		color: var(--cds-text-secondary);
+	}
+
+	.helper {
+		margin-block-start: var(--cds-spacing-02);
+		color: var(--cds-text-helper);
+		font-size: var(--cds-helper-text-01-font-size);
+		line-height: var(--cds-helper-text-01-line-height);
+	}
+
+	.link {
+		display: flex;
+		align-items: flex-end;
+		gap: var(--cds-spacing-03);
+	}
+
+	.link > :global(:first-child) {
+		flex: 1;
+	}
+
+	/* Side by side from Carbon's `lg` breakpoint; stacked below it. */
+	.forms {
+		display: grid;
+		gap: var(--cds-spacing-06);
+	}
+
+	@media (min-width: 66rem) {
+		.forms {
+			grid-template-columns: 1fr 1fr;
+			align-items: start;
+		}
+	}
+</style>

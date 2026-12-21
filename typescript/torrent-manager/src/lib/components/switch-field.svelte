@@ -1,7 +1,6 @@
 <script lang="ts">
+	import { Toggle } from 'carbon-components-svelte';
 	import type { RemoteFormField } from '$app/server';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
 
 	/**
 	 * An on/off field of a remote form, posted as `field` = `true` or `false`
@@ -25,13 +24,13 @@
 	let checked = $derived(initial);
 </script>
 
-<Field.Field orientation="horizontal">
-	<Field.FieldContent>
-		<Field.FieldLabel for={id}>{label}</Field.FieldLabel>
-		{#if description}
-			<Field.FieldDescription>{description}</Field.FieldDescription>
-		{/if}
-	</Field.FieldContent>
-	<Switch {id} bind:checked={() => checked, (next) => (checked = next)} />
-	<input {...field.as('hidden', String(checked))} />
-</Field.Field>
+<!-- The switch itself has no name: the hidden field posts its state either way. -->
+<Toggle
+	{id}
+	labelText={label}
+	helperText={description ?? ''}
+	labelA=""
+	labelB=""
+	bind:toggled={() => checked, (next) => (checked = next)}
+/>
+<input {...field.as('hidden', String(checked))} />

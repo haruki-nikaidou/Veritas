@@ -1,23 +1,18 @@
 <script lang="ts">
-	import './layout.css';
+	import 'ui-carbon/styles';
+	import { MenuButton, MenuDivider, MenuItem, MenuItemRadioGroup, Tab, Tabs, UserAvatar } from 'carbon-components-svelte';
+	import Contrast from 'carbon-icons-svelte/lib/Contrast.svelte';
+	import Download from 'carbon-icons-svelte/lib/Download.svelte';
+	import Logout from 'carbon-icons-svelte/lib/Logout.svelte';
+	import Settings from 'carbon-icons-svelte/lib/Settings.svelte';
+	import TagGroup from 'carbon-icons-svelte/lib/TagGroup.svelte';
+	import User from 'carbon-icons-svelte/lib/User.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { mode, type Mode } from 'ui-carbon/mode';
+	import Toaster from 'ui-carbon/toaster.svelte';
 	import { asset, resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import {
-		IconDownload,
-		IconLogout,
-		IconSettings,
-		IconSunMoon,
-		IconTags,
-		IconUser,
-		IconUserCircle,
-		type Icon
-	} from '@tabler/icons-svelte';
-	import { ModeWatcher, userPrefersMode } from 'mode-watcher';
-	import * as Avatar from '#lib/components/ui/avatar/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import { Toaster } from '#lib/components/ui/sonner/index.js';
-	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import type { Icon } from '#lib/actions.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
@@ -25,11 +20,21 @@
 
 	let signOut: HTMLFormElement;
 
+	/** Carbon's `md` breakpoint: narrower screens show the tabs' icons only. */
+	const narrow = new MediaQuery('max-width: 42rem');
+
 	/** The application's tabs; Settings only for a member who may change them. */
 	const tabs = $derived<{ href: '/' | '/metadata' | '/settings'; label: string; icon: Icon }[]>([
-		{ href: '/', label: m.nav_torrents(), icon: IconDownload },
-		{ href: '/metadata', label: m.nav_metadata(), icon: IconTags },
-		...(data.can.manage ? [{ href: '/settings' as const, label: m.nav_settings(), icon: IconSettings }] : [])
+		{ href: '/', label: m.nav_torrents(), icon: Download },
+		{ href: '/metadata', label: m.nav_metadata(), icon: TagGroup },
+		...(data.can.manage ? [{ href: '/settings' as const, label: m.nav_settings(), icon: Settings }] : [])
+	]);
+	const current = $derived(tabs.findIndex((tab) => page.route.id === tab.href));
+
+	const MODES = $derived<{ mode: Mode; label: string }[]>([
+		{ mode: 'light', label: m.nav_theme_light() },
+		{ mode: 'dark', label: m.nav_theme_dark() },
+		{ mode: 'system', label: m.nav_theme_system() }
 	]);
 </script>
 
@@ -38,92 +43,165 @@
 	<title>{m.app_title()} · {data.site.name}</title>
 </svelte:head>
 
-<form bind:this={signOut} method="POST" action={resolve('/sign-out')} class="hidden"></form>
+<form bind:this={signOut} method="POST" action={resolve('/sign-out')} hidden></form>
 
-<Tooltip.Provider>
-	<div class="flex h-svh flex-col">
-		<header class="flex h-12 shrink-0 items-center gap-4 border-b px-4 max-sm:gap-2 max-sm:px-2">
-			<a href={resolve('/')} class="flex min-w-0 items-center gap-2">
-				<img src={asset('logo.svg')} alt="" class="size-6" />
-				<span class="truncate font-semibold max-sm:sr-only">{data.site.name}</span>
-				<span class="text-muted-foreground max-md:hidden">{m.app_title()}</span>
-			</a>
-			<!-- Narrow screens show the tabs' icons only; the label stays for screen readers. -->
-			<nav class="flex items-center gap-1">
+<div class="frame">
+	<header>
+		<a href={resolve('/')} class="brand">
+			<img src={asset('logo.svg')} alt="" />
+			<span class="site">{data.site.name}</span>
+			<span class="app">{m.app_title()}</span>
+		</a>
+		<!-- Narrow screens show the tabs' icons only; the label stays for screen readers and as a tooltip. -->
+		<div class="tabs">
+			<Tabs navigation selected={Math.max(current, 0)} iconOnly={narrow.current}>
 				{#each tabs as tab (tab.href)}
-					{@const current = page.route.id === tab.href}
-					<Button
-						href={resolve(tab.href)}
-						variant={current ? 'secondary' : 'ghost'}
-						size="sm"
-						aria-current={current ? 'page' : undefined}
-						title={tab.label}
-					>
-						<tab.icon data-icon="inline-start" />
-						<span class="max-sm:sr-only">{tab.label}</span>
-					</Button>
+					<Tab href={resolve(tab.href)} label={tab.label} icon={tab.icon} />
 				{/each}
-			</nav>
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger>
-					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="sm" class="ms-auto max-w-56">
-							<Avatar.Root size="sm" data-icon="inline-start">
-								{#if data.memberAvatar !== null}
-									<!-- A member-given URL on another origin. -->
-									<Avatar.Image src={data.memberAvatar} alt="" referrerpolicy="no-referrer" />
-								{/if}
-								<Avatar.Fallback><IconUserCircle /></Avatar.Fallback>
-							</Avatar.Root>
-							<span class="truncate max-sm:sr-only">{data.memberName}</span>
-						</Button>
-					{/snippet}
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content class="min-w-56" align="end">
-					<DropdownMenu.Group>
-						<DropdownMenu.Label class="truncate">{data.memberName}</DropdownMenu.Label>
-					</DropdownMenu.Group>
-					<DropdownMenu.Separator />
-					<DropdownMenu.Group>
-						<DropdownMenu.Item>
-							{#snippet child({ props })}
-								<!-- The account pages are the dashboard's, on another origin. -->
-								<a href="{data.site.webOrigin}/account" rel="external" {...props}>
-									<IconUser />
-									{m.nav_account()}
-								</a>
-							{/snippet}
-						</DropdownMenu.Item>
-						<DropdownMenu.Sub>
-							<DropdownMenu.SubTrigger>
-								<IconSunMoon />
-								{m.nav_theme()}
-							</DropdownMenu.SubTrigger>
-							<DropdownMenu.SubContent>
-								<DropdownMenu.RadioGroup bind:value={userPrefersMode.current}>
-									<DropdownMenu.RadioItem value="light">{m.nav_theme_light()}</DropdownMenu.RadioItem>
-									<DropdownMenu.RadioItem value="dark">{m.nav_theme_dark()}</DropdownMenu.RadioItem>
-									<DropdownMenu.RadioItem value="system">{m.nav_theme_system()}</DropdownMenu.RadioItem>
-								</DropdownMenu.RadioGroup>
-							</DropdownMenu.SubContent>
-						</DropdownMenu.Sub>
-					</DropdownMenu.Group>
-					<DropdownMenu.Separator />
-					<DropdownMenu.Group>
-						<DropdownMenu.Item onSelect={() => signOut.requestSubmit()}>
-							<IconLogout />
-							{m.nav_sign_out()}
-						</DropdownMenu.Item>
-					</DropdownMenu.Group>
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
-		</header>
-		<main class="flex min-h-0 flex-1 flex-col">
-			{@render children()}
-		</main>
-	</div>
-</Tooltip.Provider>
+			</Tabs>
+		</div>
+		<div class="member">
+			<MenuButton labelText={data.memberName} kind="ghost" size="lg" intrinsicAlign="end">
+				<svelte:fragment slot="labelChildren">
+					<span class="avatar">
+						<UserAvatar
+							size="sm"
+							image={data.memberAvatar ?? undefined}
+							imageDescription=""
+							imageAttributes={{ referrerpolicy: 'no-referrer' }}
+						/>
+						<span class="name">{data.memberName}</span>
+					</span>
+				</svelte:fragment>
+				<!-- The account pages are the dashboard's, on another origin. -->
+				<MenuItem
+					icon={User}
+					labelText={m.nav_account()}
+					on:click={() => location.assign(`${data.site.webOrigin}/account`)}
+				/>
+				<MenuItem icon={Contrast} labelText={m.nav_theme()}>
+					<MenuItemRadioGroup labelText={m.nav_theme()} selectedId="theme-{mode.current}">
+						{#each MODES as choice (choice.mode)}
+							<MenuItem
+								id="theme-{choice.mode}"
+								labelText={choice.label}
+								on:click={() => (mode.current = choice.mode)}
+							/>
+						{/each}
+					</MenuItemRadioGroup>
+				</MenuItem>
+				<MenuDivider />
+				<MenuItem icon={Logout} labelText={m.nav_sign_out()} on:click={() => signOut.requestSubmit()} />
+			</MenuButton>
+		</div>
+	</header>
+	<main>
+		{@render children()}
+	</main>
+</div>
 
-<!-- app.html sets the mode before the first paint: its script carries the CSP nonce. -->
-<ModeWatcher disableHeadScriptInjection />
-<Toaster />
+<Toaster labelText={m.toast_label()} closeButtonDescription={m.toast_close()} />
+
+<style>
+	.frame {
+		display: flex;
+		flex-direction: column;
+		height: 100svh;
+	}
+
+	header {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: var(--cds-spacing-05);
+		height: 3rem;
+		padding-inline: var(--cds-spacing-05);
+		border-block-end: 1px solid var(--cds-border-subtle);
+		background-color: var(--cds-layer);
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		min-width: 0;
+		color: var(--cds-text-primary);
+		text-decoration: none;
+	}
+
+	.brand:focus-visible {
+		outline: 2px solid var(--cds-focus);
+		outline-offset: 2px;
+	}
+
+	.brand img {
+		width: 1.5rem;
+		height: 1.5rem;
+	}
+
+	.site {
+		overflow: hidden;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.app {
+		color: var(--cds-text-secondary);
+		white-space: nowrap;
+	}
+
+	.tabs {
+		min-width: 0;
+		align-self: flex-end;
+	}
+
+	.member {
+		margin-inline-start: auto;
+		max-width: 14rem;
+	}
+
+	.avatar {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		min-width: 0;
+	}
+
+	.name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	main {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-height: 0;
+	}
+
+	@media (max-width: 66rem) {
+		.app {
+			display: none;
+		}
+	}
+
+	/* Narrow screens keep the logo and icons; the names stay for screen readers. */
+	@media (max-width: 42rem) {
+		header {
+			gap: var(--cds-spacing-03);
+			padding-inline: var(--cds-spacing-03);
+		}
+
+		.site,
+		.name {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+</style>

@@ -1,7 +1,21 @@
 <script lang="ts">
+	import {
+		Button,
+		DataTable,
+		EmptyState,
+		Link,
+		Stack,
+		StructuredList,
+		StructuredListBody,
+		StructuredListCell,
+		StructuredListRow,
+		Tile,
+		Toggle
+	} from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import TreeView from 'carbon-icons-svelte/lib/TreeView.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconHierarchy2 } from '@tabler/icons-svelte';
 	import { can, canInGroup } from '#lib/abilities.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
@@ -9,13 +23,6 @@
 	import GroupField from '#lib/components/group-field.svelte';
 	import GroupFormFields from '#lib/components/group-form-fields.svelte';
 	import Pager from '#lib/components/pager.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { createGroup, deleteGroup, groupDetails, moveGroup, subgroups, updateGroup } from '#lib/groups.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
@@ -38,18 +45,23 @@
 	const parent = $derived(details.ancestors.at(-1));
 	const update = $derived(updateGroup.for(params.id));
 
+	const headers = [
+		{ key: 'name', value: m.group_name() },
+		{ key: 'slug', value: m.group_slug() }
+	] as const;
+
 	toastForm(() => update, () => m.group_updated());
 </script>
 
-<div class="flex flex-col gap-8">
-	<div class="flex flex-wrap gap-2">
+<Stack gap={7}>
+	<Stack orientation="horizontal" gap={3} wrap="wrap">
 		{#if mayInvite}
-			<Button href={`${resolve('/(admin)/admin/invitations/new')}?group=${group.id}`} variant="outline" size="sm">
+			<Button href={`${resolve('/(admin)/admin/invitations/new')}?group=${group.id}`} kind="tertiary" size="small">
 				{m.group_invite_link()}
 			</Button>
 		{/if}
 		{#if mayDecide}
-			<Button href={`${resolve('/(admin)/admin/join-requests')}?group=${group.id}`} variant="outline" size="sm">
+			<Button href={`${resolve('/(admin)/admin/join-requests')}?group=${group.id}`} kind="tertiary" size="small">
 				{m.admin_join_requests()}
 			</Button>
 		{/if}
@@ -79,92 +91,97 @@
 				description={m.group_delete_description()}
 			/>
 		{/if}
-	</div>
+	</Stack>
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title><h2>{m.group_details()}</h2></Card.Title>
-		</Card.Header>
-		<Card.Content>
+	<Tile>
+		<Stack gap={6}>
+			<h2>{m.group_details()}</h2>
 			{#if mayWrite}
 				<form {...update.enhance(keepValues)}>
-					<Field.FieldGroup>
+					<Stack gap={6}>
 						<GroupFormFields id="group" fields={update.fields} {group} />
-						<Field.Field orientation="horizontal">
-							<Switch
-								id="accepts"
-								name={update.fields.accepts_join_requests.as('checkbox').name}
-								checked={group.acceptsJoinRequests}
-							/>
-							<Field.FieldLabel for="accepts">{m.group_accepts_join_requests()}</Field.FieldLabel>
-						</Field.Field>
-						<Button type="submit" class="self-start">{m.save()}</Button>
-					</Field.FieldGroup>
+						<Toggle
+							id="accepts"
+							name={update.fields.accepts_join_requests.as('checkbox').name}
+							toggled={group.acceptsJoinRequests}
+							labelText={m.group_accepts_join_requests()}
+							labelA={m.no()}
+							labelB={m.yes()}
+						/>
+						<div>
+							<Button type="submit">{m.save()}</Button>
+						</div>
+					</Stack>
 				</form>
 			{:else}
-				<dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-					<dt class="text-muted-foreground">{m.group_description()}</dt>
-					<dd>{group.description || '—'}</dd>
-					<dt class="text-muted-foreground">{m.group_accepts_join_requests()}</dt>
-					<dd>{group.acceptsJoinRequests ? m.yes() : m.no()}</dd>
-				</dl>
+				<StructuredList condensed flush>
+					<StructuredListBody>
+						<StructuredListRow>
+							<StructuredListCell noWrap>{m.group_description()}</StructuredListCell>
+							<StructuredListCell>{group.description || '—'}</StructuredListCell>
+						</StructuredListRow>
+						<StructuredListRow>
+							<StructuredListCell noWrap>{m.group_accepts_join_requests()}</StructuredListCell>
+							<StructuredListCell>{group.acceptsJoinRequests ? m.yes() : m.no()}</StructuredListCell>
+						</StructuredListRow>
+					</StructuredListBody>
+				</StructuredList>
 			{/if}
-		</Card.Content>
-	</Card.Root>
+		</Stack>
+	</Tile>
 
-	<section class="flex flex-col gap-3">
-		<div class="flex items-center gap-3">
-			<h2 class="text-xl font-semibold">{m.group_subgroups()}</h2>
-			{#if mayWrite}
-				<div class="ms-auto">
+	<section>
+		<Stack gap={5}>
+			<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">
+				<h2>{m.group_subgroups()}</h2>
+				{#if mayWrite}
 					<FormDialog
 						form={createGroup}
 						label={m.group_create_child()}
 						title={m.group_create_child()}
 						description={m.group_create_child_description({ group: group.name })}
 						submit={m.group_create()}
+						icon={Add}
 					>
 						<input {...createGroup.fields.parent_id.as('hidden', group.id)} />
 						<GroupFormFields id="child" fields={createGroup.fields} />
 					</FormDialog>
-				</div>
-			{/if}
-		</div>
-		<Deferred value={subgroups({ groupId: group.id, pageToken: page.url.searchParams.get('page') ?? '' })}>
-			{#snippet skeleton()}
-				<div class="flex flex-col gap-2">
-					{#each { length: 3 }, row (row)}
-						<Skeleton class="h-16 w-full" />
-					{/each}
-				</div>
-			{/snippet}
-			{#snippet children({ groups, nextPage })}
-				{#if groups.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconHierarchy2 /></Empty.Media>
-							<Empty.Title>{m.group_subgroups_none()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					<Item.Group>
-						{#each groups as subgroup (subgroup.id)}
-							<Item.Root variant="outline" size="sm">
-								{#snippet child({ props })}
-									<a href={resolve('/(admin)/admin/groups/[id]', { id: subgroup.id })} {...props}>
-										<Item.Media variant="icon"><IconHierarchy2 /></Item.Media>
-										<Item.Content>
-											<Item.Title>{subgroup.name}</Item.Title>
-											<Item.Description>{subgroup.slug}</Item.Description>
-										</Item.Content>
-									</a>
-								{/snippet}
-							</Item.Root>
-						{/each}
-					</Item.Group>
 				{/if}
-				<Pager next={nextPage} />
-			{/snippet}
-		</Deferred>
+			</Stack>
+			<Deferred value={subgroups({ groupId: group.id, pageToken: page.url.searchParams.get('page') ?? '' })} rows={3}>
+				{#snippet children({ groups, nextPage })}
+					<Stack gap={5}>
+						{#if groups.length === 0}
+							<EmptyState size="sm" titleText={m.group_subgroups_none()}>
+								<svelte:fragment slot="illustration"><TreeView size={32} /></svelte:fragment>
+							</EmptyState>
+						{:else}
+							<DataTable {headers} rows={groups} size="short">
+								<svelte:fragment slot="cell" let:row let:cell>
+									{#if cell.key === 'name'}
+										<Link href={resolve('/(admin)/admin/groups/[id]', { id: row.id })}>{row.name}</Link>
+									{:else}
+										<span class="muted">{cell.value}</span>
+									{/if}
+								</svelte:fragment>
+							</DataTable>
+						{/if}
+						<Pager next={nextPage} />
+					</Stack>
+				{/snippet}
+			</Deferred>
+		</Stack>
 	</section>
-</div>
+</Stack>
+
+<style>
+	h2 {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.muted {
+		color: var(--cds-text-secondary);
+	}
+</style>

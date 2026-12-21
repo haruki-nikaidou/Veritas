@@ -1,17 +1,17 @@
 <script lang="ts">
+	import { Button, DataTable, EmptyState, Link, Stack, Tag } from 'carbon-components-svelte';
+	import type { DataTableHeader } from 'carbon-components-svelte/src/DataTable/DataTable.svelte';
+	import type { TagProps } from 'carbon-components-svelte/src/Tag/Tag.svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import EmailNew from 'carbon-icons-svelte/lib/EmailNew.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconMailPlus } from '@tabler/icons-svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import SubjectName from '#lib/components/subject-name.svelte';
-	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { invitationList, revokeInvitation } from '#lib/invitations.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -27,107 +27,126 @@
 		revoked: m.invitation_status_revoked,
 		used_up: m.invitation_status_used_up
 	};
-	const STATUS_VARIANTS: Record<keyof typeof STATUS_LABELS, BadgeVariant> = {
-		pending: 'secondary',
-		accepted: 'default',
-		expired: 'outline',
-		revoked: 'destructive',
-		used_up: 'outline'
+	const STATUS_TYPES: Record<keyof typeof STATUS_LABELS, TagProps['type']> = {
+		pending: 'blue',
+		accepted: 'green',
+		expired: 'gray',
+		revoked: 'red',
+		used_up: 'gray'
 	};
+
+	type Invitation = Awaited<ReturnType<typeof invitationList>>['invitations'][number];
+
+	const headers = $derived.by(() => {
+		const all: DataTableHeader<Invitation>[] = [
+			{ key: 'kind', value: m.invitation_for() },
+			{ key: 'status', value: m.invitation_status() },
+			{ key: 'expiresAt', value: m.invitation_expiry() },
+			{ key: 'createdBy', value: m.invitation_created_by() },
+			{ key: 'createdAt', value: m.created_at() }
+		];
+		return mayWrite ? [...all, { key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' } as const] : all;
+	});
 </script>
 
 <!-- A revoked invitation shows its new status in the list: its form toasts only why it was refused. -->
-<div class="flex flex-col gap-6">
-	<div class="flex items-center gap-3">
-		<h1 class="text-2xl font-semibold">{m.admin_invitations()}</h1>
+<Stack gap={7}>
+	<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">
+		<h1>{m.admin_invitations()}</h1>
 		{#if mayWrite}
-			<Button href={resolve('/(admin)/admin/invitations/new')} class="ms-auto">{m.invitation_create()}</Button>
+			<Button href={resolve('/(admin)/admin/invitations/new')} size="field" icon={Add}>{m.invitation_create()}</Button>
 		{/if}
-	</div>
+	</Stack>
 
 	<Deferred value={invitationList(page.url.searchParams.get('page') ?? '')}>
 		{#snippet children({ invitations, nextPage })}
-			{#if invitations.length === 0}
-				<Empty.Root class="border border-dashed">
-					<Empty.Header>
-						<Empty.Media variant="icon"><IconMailPlus /></Empty.Media>
-						<Empty.Title>{m.invitations_none()}</Empty.Title>
-					</Empty.Header>
-				</Empty.Root>
-			{:else}
-				<Table.Root>
-					<Table.Header>
-						<Table.Row>
-							<Table.Head>{m.invitation_for()}</Table.Head>
-							<Table.Head>{m.invitation_status()}</Table.Head>
-							<Table.Head>{m.invitation_expiry()}</Table.Head>
-							<Table.Head>{m.invitation_created_by()}</Table.Head>
-							<Table.Head>{m.created_at()}</Table.Head>
-							{#if mayWrite}<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>{/if}
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each invitations as invitation (invitation.id)}
-							<Table.Row>
-								<Table.Cell>
+			<Stack gap={5}>
+				{#if invitations.length === 0}
+					<EmptyState titleText={m.invitations_none()} headingLevel={2}>
+						<svelte:fragment slot="illustration"><EmailNew size={32} /></svelte:fragment>
+					</EmptyState>
+				{:else}
+					<DataTable {headers} rows={invitations} size="short">
+						<svelte:fragment slot="cell" let:row={invitation} let:cell>
+							{#if cell.key === 'kind'}
+								<span class="for">
 									{#if invitation.member !== null}
-										<a
-											href={resolve('/(admin)/admin/members/[id]', { id: invitation.member.id })}
-											class="font-medium underline-offset-4 hover:underline"
-										>
+										<Link href={resolve('/(admin)/admin/members/[id]', { id: invitation.member.id })}>
 											{invitation.member.name}
-										</a>
+										</Link>
 									{:else if invitation.group !== null}
-										<span class="flex flex-col">
-											<a
-												href={resolve('/(admin)/admin/groups/[id]', { id: invitation.group.id })}
-												class="font-medium underline-offset-4 hover:underline"
-											>
+										<span class="group">
+											<Link href={resolve('/(admin)/admin/groups/[id]', { id: invitation.group.id })}>
 												{invitation.group.name}
-											</a>
-											<span class="text-xs text-muted-foreground">
+											</Link>
+											<span class="uses">
 												{invitation.maxUses === null
 													? m.invitation_uses_unlimited({ count: invitation.useCount })
 													: m.invitation_uses({ count: invitation.useCount, max: invitation.maxUses })}
 											</span>
 										</span>
 									{/if}
-									<Badge variant="outline">
+									<Tag type="outline" size="sm">
 										{invitation.kind === 'public' ? m.invitation_kind_link() : m.invitation_kind_person()}
-									</Badge>
-								</Table.Cell>
-								<Table.Cell>
-									{#if invitation.status !== null}
-										<Badge variant={STATUS_VARIANTS[invitation.status]}>{STATUS_LABELS[invitation.status]()}</Badge>
-									{/if}
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{invitation.expiresAt ? formatDate(invitation.expiresAt) : ''}
-								</Table.Cell>
-								<Table.Cell><SubjectName subject={invitation.createdBy} /></Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{invitation.createdAt ? formatDate(invitation.createdAt) : ''}
-								</Table.Cell>
-								{#if mayWrite}
-									<Table.Cell>
-										{#if invitation.status === 'pending'}
-											<ConfirmForm
-												form={revokeInvitation.for(invitation.id)}
-												label={m.invitation_revoke()}
-												title={m.invitation_revoke_title()}
-												description={invitation.kind === 'public'
-													? m.invitation_revoke_public_description()
-													: m.invitation_revoke_individual_description()}
-											/>
-										{/if}
-									</Table.Cell>
+									</Tag>
+								</span>
+							{:else if cell.key === 'status'}
+								{#if invitation.status !== null}
+									<Tag type={STATUS_TYPES[invitation.status]} size="sm">{STATUS_LABELS[invitation.status]()}</Tag>
 								{/if}
-							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
-			{/if}
-			<Pager next={nextPage} />
+							{:else if cell.key === 'expiresAt'}
+								<span class="muted">{invitation.expiresAt ? formatDate(invitation.expiresAt) : ''}</span>
+							{:else if cell.key === 'createdBy'}
+								<SubjectName subject={invitation.createdBy} />
+							{:else if cell.key === 'createdAt'}
+								<span class="muted">{invitation.createdAt ? formatDate(invitation.createdAt) : ''}</span>
+							{:else if cell.key === 'actions' && invitation.status === 'pending'}
+								<ConfirmForm
+									form={revokeInvitation.for(invitation.id)}
+									label={m.invitation_revoke()}
+									title={m.invitation_revoke_title()}
+									description={invitation.kind === 'public'
+										? m.invitation_revoke_public_description()
+										: m.invitation_revoke_individual_description()}
+									kind="danger-ghost"
+								/>
+							{/if}
+						</svelte:fragment>
+					</DataTable>
+				{/if}
+				<Pager next={nextPage} />
+			</Stack>
 		{/snippet}
 	</Deferred>
-</div>
+</Stack>
+
+<style>
+	h1 {
+		font-size: var(--cds-heading-04-font-size);
+		font-weight: var(--cds-heading-04-font-weight);
+		line-height: var(--cds-heading-04-line-height);
+	}
+
+	.for {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.group {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.uses {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+		line-height: var(--cds-label-01-line-height);
+	}
+
+	.muted {
+		color: var(--cds-text-secondary);
+		white-space: nowrap;
+	}
+</style>

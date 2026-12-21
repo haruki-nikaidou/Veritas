@@ -50,6 +50,7 @@ typescript/       # Bun workspace: all TypeScript packages
   bookkeeping/    # Veritas Bookkeeping's SvelteKit web app, on its own host
   grpc-client/    # the web server's gRPC connection to app-server
   ui-shadcn/      # the shadcn-svelte components of home-agent and stream
+  ui-carbon/      # the Carbon theme of dashboard, bookkeeping and torrent-manager
   e2e/            # browser tests (Playwright) against a real stack
 ```
 
@@ -164,12 +165,17 @@ what CI runs in [`docs/ci.md`](docs/ci.md), and what goes in the book in
   how the app should feel:
   - [Carbon Design System](https://svelte.carbondesignsystem.com/) for apps
     that feel like work: `dashboard` (accounts and sign-in), `bookkeeping`
-    and `torrent-manager`;
+    and `torrent-manager`. Such an app imports components from
+    `carbon-components-svelte` and icons from `carbon-icons-svelte`. When
+    Carbon has no fitting icon, it uses `@lucide/svelte`, and failing that
+    `@iconify/svelte` with offline icon data. Its theme comes from the
+    workspace package `ui-carbon`: Indigo, with Gray 10 for light mode and
+    Gray 100 for dark mode. Pages are laid out with Carbon's layout
+    components and Carbon tokens, without Tailwind;
   - a component library based on
     [shadcn-svelte](https://shadcn-svelte.com/), the workspace package
     `ui-shadcn`, for apps that feel relaxed and playful: `home-agent` and
     `stream`. Such an app imports its components from `ui-shadcn` and
     keeps no `components.json` or `components/ui` of its own.
 
-  A new app picks one by the same measure. Until they move to Carbon, the
-  work apps keep their own copies of shadcn-svelte components.
+  A new app picks one by the same measure.

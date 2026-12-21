@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { RemoteFormField } from '$app/server';
+	import { Checkbox, FormGroup, FormHelperText, Stack, Tag, TextArea, TextInput } from 'carbon-components-svelte';
 	import type {
 		ApplicationFormInput,
 		ApplicationFormValues,
@@ -8,11 +9,6 @@
 		SamlFormValues
 	} from '#lib/applications.js';
 	import FormSelect from '#lib/components/form-select.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -75,209 +71,188 @@
 	const lifetime = (secs: number | undefined) => (secs ? String(secs) : '');
 </script>
 
-<Field.Field>
-	<Field.FieldLabel for="application-protocol">{m.application_protocol()}</Field.FieldLabel>
-	{#if application === undefined}
-		<FormSelect
-			id="application-protocol"
-			name={fields.protocol.as('text').name}
-			bind:value={chosen}
-			items={[
-				{ value: 'oidc', label: m.application_protocol_oidc() },
-				{ value: 'proxy', label: m.application_protocol_proxy() },
-				{ value: 'saml', label: m.application_protocol_saml() }
-			]}
-		/>
-		<Field.FieldDescription>{m.application_protocol_hint()}</Field.FieldDescription>
-	{:else}
-		<input {...fields.protocol.as('hidden', application.protocol)} />
-		<p id="application-protocol">
-			<Badge variant="secondary">
-				{PROTOCOL_LABELS[application.protocol]()}
-			</Badge>
-		</p>
-	{/if}
-</Field.Field>
-<Field.Field>
-	<Field.FieldLabel for="application-name">{m.application_name()}</Field.FieldLabel>
-	<Input id="application-name" {...fields.name.as('text', application?.name ?? '')} required {disabled} />
-</Field.Field>
-<Field.Field>
-	<Field.FieldLabel for="application-launch-url">{m.application_launch_url()}</Field.FieldLabel>
-	<Input id="application-launch-url" {...fields.launch_url.as('url', application?.launchUrl ?? '')} {disabled} />
-	<Field.FieldDescription>{m.application_launch_url_hint()}</Field.FieldDescription>
-</Field.Field>
-<Field.Field>
-	<Field.FieldLabel for="application-icon-url">{m.application_icon_url()}</Field.FieldLabel>
-	<Input id="application-icon-url" {...fields.icon_url.as('url', application?.iconUrl ?? '')} {disabled} />
-</Field.Field>
+{#if application === undefined}
+	<FormSelect
+		id="application-protocol"
+		name={fields.protocol.as('text').name}
+		labelText={m.application_protocol()}
+		helperText={m.application_protocol_hint()}
+		bind:value={chosen}
+		items={[
+			{ value: 'oidc', label: m.application_protocol_oidc() },
+			{ value: 'proxy', label: m.application_protocol_proxy() },
+			{ value: 'saml', label: m.application_protocol_saml() }
+		]}
+	/>
+{:else}
+	<input {...fields.protocol.as('hidden', application.protocol)} />
+	<div class="fixed-field">
+		<span class="fixed-label">{m.application_protocol()}</span>
+		<div id="application-protocol">
+			<Tag size="sm" type="cool-gray">{PROTOCOL_LABELS[application.protocol]()}</Tag>
+		</div>
+	</div>
+{/if}
+<TextInput
+	id="application-name"
+	labelText={m.application_name()}
+	{...fields.name.as('text', application?.name ?? '')}
+	required
+	{disabled}
+/>
+<TextInput
+	id="application-launch-url"
+	labelText={m.application_launch_url()}
+	helperText={m.application_launch_url_hint()}
+	{...fields.launch_url.as('url', application?.launchUrl ?? '')}
+	{disabled}
+/>
+<TextInput
+	id="application-icon-url"
+	labelText={m.application_icon_url()}
+	{...fields.icon_url.as('url', application?.iconUrl ?? '')}
+	{disabled}
+/>
 {#if protocol === 'proxy'}
-	<Field.Field>
-		<Field.FieldLabel for="application-hosts">{m.application_hosts()}</Field.FieldLabel>
-		<Textarea
-			id="application-hosts"
-			{...fields.hosts.as('text', application?.hosts.join('\n') ?? '')}
-			placeholder="app.example.com"
-			required
-			{disabled}
-		/>
-		<Field.FieldDescription>{m.application_hosts_hint()}</Field.FieldDescription>
-	</Field.Field>
+	<TextArea
+		id="application-hosts"
+		labelText={m.application_hosts()}
+		helperText={m.application_hosts_hint()}
+		{...fields.hosts.as('text', application?.hosts.join('\n') ?? '')}
+		placeholder="app.example.com"
+		required
+		{disabled}
+	/>
 {:else if protocol === 'saml'}
-	<Field.Field>
-		<Field.FieldLabel for="application-entity-id">{m.application_saml_entity_id()}</Field.FieldLabel>
-		<Input
-			id="application-entity-id"
-			{...fields.entity_id.as('text', saml?.entityId ?? '')}
-			placeholder="https://sp.example.com/metadata"
-			required
-			{disabled}
-		/>
-		<Field.FieldDescription>{m.application_saml_entity_id_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="application-acs-urls">{m.application_saml_acs_urls()}</Field.FieldLabel>
-		<Textarea
-			id="application-acs-urls"
-			{...fields.acs_urls.as('text', saml?.acsUrls.join('\n') ?? '')}
-			placeholder="https://sp.example.com/acs"
-			required
-			{disabled}
-		/>
-		<Field.FieldDescription>{m.application_saml_acs_urls_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="application-name-id-format">{m.application_saml_name_id_format()}</Field.FieldLabel>
-		<FormSelect
-			id="application-name-id-format"
-			name={fields.name_id_format.as('text').name}
-			value={saml?.nameIdFormat ?? 'persistent'}
-			{disabled}
-			items={[
-				{ value: 'persistent', label: m.application_saml_name_id_persistent() },
-				{ value: 'email_address', label: m.application_saml_name_id_email() },
-				{ value: 'transient', label: m.application_saml_name_id_transient() }
-			]}
-		/>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="application-attributes">{m.application_saml_attributes()}</Field.FieldLabel>
-		<Textarea
-			id="application-attributes"
-			{...fields.attributes.as('text', saml?.attributes.join('\n') ?? '')}
-			placeholder="urn:oid:0.9.2342.19200300.100.1.3 email uri"
-			{disabled}
-		/>
-		<Field.FieldDescription>{m.application_saml_attributes_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="application-sp-certificate">{m.application_saml_sp_certificate()}</Field.FieldLabel>
-		<Textarea
+	<TextInput
+		id="application-entity-id"
+		labelText={m.application_saml_entity_id()}
+		helperText={m.application_saml_entity_id_hint()}
+		{...fields.entity_id.as('text', saml?.entityId ?? '')}
+		placeholder="https://sp.example.com/metadata"
+		required
+		{disabled}
+	/>
+	<TextArea
+		id="application-acs-urls"
+		labelText={m.application_saml_acs_urls()}
+		helperText={m.application_saml_acs_urls_hint()}
+		{...fields.acs_urls.as('text', saml?.acsUrls.join('\n') ?? '')}
+		placeholder="https://sp.example.com/acs"
+		required
+		{disabled}
+	/>
+	<FormSelect
+		id="application-name-id-format"
+		name={fields.name_id_format.as('text').name}
+		labelText={m.application_saml_name_id_format()}
+		value={saml?.nameIdFormat ?? 'persistent'}
+		{disabled}
+		items={[
+			{ value: 'persistent', label: m.application_saml_name_id_persistent() },
+			{ value: 'email_address', label: m.application_saml_name_id_email() },
+			{ value: 'transient', label: m.application_saml_name_id_transient() }
+		]}
+	/>
+	<TextArea
+		id="application-attributes"
+		labelText={m.application_saml_attributes()}
+		helperText={m.application_saml_attributes_hint()}
+		{...fields.attributes.as('text', saml?.attributes.join('\n') ?? '')}
+		placeholder="urn:oid:0.9.2342.19200300.100.1.3 email uri"
+		{disabled}
+	/>
+	<div class="mono">
+		<TextArea
 			id="application-sp-certificate"
+			labelText={m.application_saml_sp_certificate()}
+			helperText={m.application_saml_sp_certificate_hint()}
 			{...fields.sp_certificate.as('text', saml?.spCertificate ?? '')}
-			class="font-mono text-xs"
 			placeholder="-----BEGIN CERTIFICATE-----"
 			{disabled}
 		/>
-		<Field.FieldDescription>{m.application_saml_sp_certificate_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="application-slo-url">{m.application_saml_slo_url()}</Field.FieldLabel>
-		<Input
-			id="application-slo-url"
-			{...fields.slo_url.as('url', saml?.sloUrl ?? '')}
-			placeholder="https://sp.example.com/slo"
-			{disabled}
-		/>
-		<Field.FieldDescription>{m.application_saml_slo_url_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="application-slo-binding">{m.application_saml_slo_binding()}</Field.FieldLabel>
+	</div>
+	<TextInput
+		id="application-slo-url"
+		labelText={m.application_saml_slo_url()}
+		helperText={m.application_saml_slo_url_hint()}
+		{...fields.slo_url.as('url', saml?.sloUrl ?? '')}
+		placeholder="https://sp.example.com/slo"
+		{disabled}
+	/>
+	<FormSelect
+		id="application-slo-binding"
+		name={fields.slo_binding.as('text').name}
+		labelText={m.application_saml_slo_binding()}
+		value={saml?.sloBinding ?? 'redirect'}
+		{disabled}
+		items={[
+			{ value: 'redirect', label: m.application_saml_slo_binding_redirect() },
+			{ value: 'post', label: m.application_saml_slo_binding_post() }
+		]}
+	/>
+{:else}
+	{#if application === undefined}
 		<FormSelect
-			id="application-slo-binding"
-			name={fields.slo_binding.as('text').name}
-			value={saml?.sloBinding ?? 'redirect'}
-			{disabled}
+			id="application-client-type"
+			name={fields.client_type.as('text').name}
+			labelText={m.application_client_type()}
+			helperText={m.application_client_type_hint()}
+			bind:value={clientType}
 			items={[
-				{ value: 'redirect', label: m.application_saml_slo_binding_redirect() },
-				{ value: 'post', label: m.application_saml_slo_binding_post() }
+				{ value: 'confidential', label: m.application_client_confidential() },
+				{ value: 'public', label: m.application_client_public() }
 			]}
 		/>
-	</Field.Field>
-{:else}
-	<Field.Field>
-		<Field.FieldLabel for="application-client-type">{m.application_client_type()}</Field.FieldLabel>
-		{#if application === undefined}
-			<FormSelect
-				id="application-client-type"
-				name={fields.client_type.as('text').name}
-				bind:value={clientType}
-				items={[
-					{ value: 'confidential', label: m.application_client_confidential() },
-					{ value: 'public', label: m.application_client_public() }
-				]}
-			/>
-			<Field.FieldDescription>{m.application_client_type_hint()}</Field.FieldDescription>
-		{:else}
-			<p id="application-client-type">
-				<Badge variant="secondary">
+	{:else}
+		<div class="fixed-field">
+			<span class="fixed-label">{m.application_client_type()}</span>
+			<div id="application-client-type">
+				<Tag size="sm" type="cool-gray">
 					{application.clientType === 'public' ? m.application_client_public() : m.application_client_confidential()}
-				</Badge>
-			</p>
-		{/if}
-	</Field.Field>
+				</Tag>
+			</div>
+		</div>
+	{/if}
 	{#if confidential}
-		<Field.Field orientation="horizontal">
-			<Checkbox
-				id="application-require-pkce"
-				name={fields.require_pkce.as('checkbox').name}
-				checked={application?.requirePkce ?? true}
-				{disabled}
-			/>
-			<Field.FieldContent>
-				<Field.FieldLabel for="application-require-pkce">{m.application_require_pkce()}</Field.FieldLabel>
-				<Field.FieldDescription>{m.application_require_pkce_hint()}</Field.FieldDescription>
-			</Field.FieldContent>
-		</Field.Field>
+		<Checkbox
+			id="application-require-pkce"
+			name={fields.require_pkce.as('checkbox').name}
+			labelText={m.application_require_pkce()}
+			helperText={m.application_require_pkce_hint()}
+			checked={application?.requirePkce ?? true}
+			{disabled}
+		/>
 	{:else}
 		<input {...fields.require_pkce.as('hidden', true)} />
 	{/if}
-	<Field.Field>
-		<Field.FieldLabel for="application-redirect-uris">{m.application_redirect_uris()}</Field.FieldLabel>
-		<Textarea
-			id="application-redirect-uris"
-			{...fields.redirect_uris.as('text', application?.redirectUris.join('\n') ?? '')}
-			required
-			{disabled}
-		/>
-		<Field.FieldDescription>{m.application_redirect_uris_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="application-post-logout-redirect-uris">
-			{m.application_post_logout_redirect_uris()}
-		</Field.FieldLabel>
-		<Textarea
-			id="application-post-logout-redirect-uris"
-			{...fields.post_logout_redirect_uris.as('text', application?.postLogoutRedirectUris.join('\n') ?? '')}
-			{disabled}
-		/>
-		<Field.FieldDescription>{m.application_uris_one_per_line()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="application-backchannel-logout-uri">{m.application_backchannel_logout_uri()}</Field.FieldLabel>
-		<Input
-			id="application-backchannel-logout-uri"
-			{...fields.backchannel_logout_uri.as('url', application?.backchannelLogoutUri ?? '')}
-			{disabled}
-		/>
-		<Field.FieldDescription>{m.application_backchannel_logout_uri_hint()}</Field.FieldDescription>
-	</Field.Field>
-	<Field.FieldSet>
-		<Field.FieldLegend variant="label">{m.application_scopes()}</Field.FieldLegend>
-		<Field.FieldDescription>{m.application_scopes_hint()}</Field.FieldDescription>
-		<Field.FieldGroup class="gap-3">
-			{#each SCOPES as scope (scope)}
-				<Field.Field orientation="horizontal">
+	<TextArea
+		id="application-redirect-uris"
+		labelText={m.application_redirect_uris()}
+		helperText={m.application_redirect_uris_hint()}
+		{...fields.redirect_uris.as('text', application?.redirectUris.join('\n') ?? '')}
+		required
+		{disabled}
+	/>
+	<TextArea
+		id="application-post-logout-redirect-uris"
+		labelText={m.application_post_logout_redirect_uris()}
+		helperText={m.application_uris_one_per_line()}
+		{...fields.post_logout_redirect_uris.as('text', application?.postLogoutRedirectUris.join('\n') ?? '')}
+		{disabled}
+	/>
+	<TextInput
+		id="application-backchannel-logout-uri"
+		labelText={m.application_backchannel_logout_uri()}
+		helperText={m.application_backchannel_logout_uri_hint()}
+		{...fields.backchannel_logout_uri.as('url', application?.backchannelLogoutUri ?? '')}
+		{disabled}
+	/>
+	<FormGroup legendText={m.application_scopes()} noMargin>
+		<Stack gap={3}>
+			<FormHelperText>{m.application_scopes_hint()}</FormHelperText>
+			<div>
+				{#each SCOPES as scope (scope)}
 					<Checkbox
 						id="application-scope-{scope}"
 						name={fields.scopes.as('checkbox', scope).name}
@@ -286,113 +261,130 @@
 							? scope === 'profile' || scope === 'email'
 							: application.allowedScopes.includes(scope)}
 						{disabled}
-					/>
-					<Field.FieldLabel for="application-scope-{scope}"><code class="text-xs">{scope}</code></Field.FieldLabel>
-				</Field.Field>
-			{/each}
-		</Field.FieldGroup>
-	</Field.FieldSet>
-	<Field.FieldSet>
-		<Field.FieldLegend variant="label">{m.application_claims()}</Field.FieldLegend>
-		<Field.Field>
-			<Field.FieldLabel for="application-groups-claim">{m.application_groups_claim()}</Field.FieldLabel>
-			<Input
+					>
+						<svelte:fragment slot="labelChildren"><code>{scope}</code></svelte:fragment>
+					</Checkbox>
+				{/each}
+			</div>
+		</Stack>
+	</FormGroup>
+	<FormGroup legendText={m.application_claims()} noMargin>
+		<Stack gap={6}>
+			<TextInput
 				id="application-groups-claim"
+				labelText={m.application_groups_claim()}
 				{...fields.groups_claim.as('text', application?.groupsClaim ?? '')}
 				placeholder="groups"
 				{disabled}
 			/>
-		</Field.Field>
-		<Field.Field>
-			<Field.FieldLabel for="application-roles-claim">{m.application_roles_claim()}</Field.FieldLabel>
-			<Input
+			<TextInput
 				id="application-roles-claim"
+				labelText={m.application_roles_claim()}
 				{...fields.roles_claim.as('text', application?.rolesClaim ?? '')}
 				placeholder="roles"
 				{disabled}
 			/>
-		</Field.Field>
-		<Field.Field>
-			<Field.FieldLabel for="application-group-filter">{m.application_group_filter()}</Field.FieldLabel>
-			<Textarea
+			<TextArea
 				id="application-group-filter"
+				labelText={m.application_group_filter()}
+				helperText={m.application_group_filter_hint()}
 				{...fields.group_filter.as('text', application?.groupFilter.join('\n') ?? '')}
 				{disabled}
 			/>
-			<Field.FieldDescription>{m.application_group_filter_hint()}</Field.FieldDescription>
-		</Field.Field>
-		<Field.Field orientation="horizontal">
 			<Checkbox
 				id="application-profile-in-id-token"
 				name={fields.profile_in_id_token.as('checkbox').name}
+				labelText={m.application_profile_in_id_token()}
 				checked={application?.profileInIdToken ?? false}
 				{disabled}
 			/>
-			<Field.FieldLabel for="application-profile-in-id-token">{m.application_profile_in_id_token()}</Field.FieldLabel>
-		</Field.Field>
-	</Field.FieldSet>
-	<Field.Field>
-		<Field.FieldLabel for="application-consent-policy">{m.application_consent_policy()}</Field.FieldLabel>
-		<FormSelect
-			id="application-consent-policy"
-			name={fields.consent_policy.as('text').name}
-			value={application?.consentPolicy ?? 'explicit'}
-			{disabled}
-			items={[
-				{ value: 'explicit', label: m.application_consent_explicit() },
-				{ value: 'first_party', label: m.application_consent_first_party() }
-			]}
-		/>
-	</Field.Field>
-	<Field.FieldSet>
-		<Field.FieldLegend variant="label">{m.application_lifetimes()}</Field.FieldLegend>
-		<Field.FieldDescription>{m.application_lifetimes_hint()}</Field.FieldDescription>
-		<div class="grid gap-4 sm:grid-cols-3">
-			<Field.Field>
-				<Field.FieldLabel for="application-access-token">{m.application_access_token_lifetime()}</Field.FieldLabel>
-				<Input
+		</Stack>
+	</FormGroup>
+	<FormSelect
+		id="application-consent-policy"
+		name={fields.consent_policy.as('text').name}
+		labelText={m.application_consent_policy()}
+		value={application?.consentPolicy ?? 'explicit'}
+		{disabled}
+		items={[
+			{ value: 'explicit', label: m.application_consent_explicit() },
+			{ value: 'first_party', label: m.application_consent_first_party() }
+		]}
+	/>
+	<FormGroup legendText={m.application_lifetimes()} noMargin>
+		<Stack gap={3}>
+			<FormHelperText>{m.application_lifetimes_hint()}</FormHelperText>
+			<div class="lifetimes">
+				<TextInput
 					id="application-access-token"
+					labelText={m.application_access_token_lifetime()}
 					{...fields.access_token_lifetime_secs.as('text', lifetime(application?.accessTokenLifetimeSecs))}
 					type="number"
 					min="60"
 					step="1"
 					{disabled}
 				/>
-			</Field.Field>
-			<Field.Field>
-				<Field.FieldLabel for="application-id-token">{m.application_id_token_lifetime()}</Field.FieldLabel>
-				<Input
+				<TextInput
 					id="application-id-token"
+					labelText={m.application_id_token_lifetime()}
 					{...fields.id_token_lifetime_secs.as('text', lifetime(application?.idTokenLifetimeSecs))}
 					type="number"
 					min="60"
 					step="1"
 					{disabled}
 				/>
-			</Field.Field>
-			<Field.Field>
-				<Field.FieldLabel for="application-refresh-token">{m.application_refresh_token_lifetime()}</Field.FieldLabel>
-				<Input
+				<TextInput
 					id="application-refresh-token"
+					labelText={m.application_refresh_token_lifetime()}
 					{...fields.refresh_token_lifetime_secs.as('text', lifetime(application?.refreshTokenLifetimeSecs))}
 					type="number"
 					min="60"
 					step="1"
 					{disabled}
 				/>
-			</Field.Field>
-		</div>
-	</Field.FieldSet>
-	<Field.Field orientation="horizontal">
-		<Checkbox
-			id="application-jwt-access-tokens"
-			name={fields.jwt_access_tokens.as('checkbox').name}
-			checked={application?.jwtAccessTokens ?? false}
-			{disabled}
-		/>
-		<Field.FieldContent>
-			<Field.FieldLabel for="application-jwt-access-tokens">{m.application_jwt_access_tokens()}</Field.FieldLabel>
-			<Field.FieldDescription>{m.application_jwt_access_tokens_hint()}</Field.FieldDescription>
-		</Field.FieldContent>
-	</Field.Field>
+			</div>
+		</Stack>
+	</FormGroup>
+	<Checkbox
+		id="application-jwt-access-tokens"
+		name={fields.jwt_access_tokens.as('checkbox').name}
+		labelText={m.application_jwt_access_tokens()}
+		helperText={m.application_jwt_access_tokens_hint()}
+		checked={application?.jwtAccessTokens ?? false}
+		{disabled}
+	/>
 {/if}
+
+<style>
+	/* A fixed setting shown like a field: a label over its value. */
+	.fixed-field {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-03);
+	}
+
+	.fixed-label {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+		letter-spacing: var(--cds-label-01-letter-spacing);
+		line-height: var(--cds-label-01-line-height);
+	}
+
+	code,
+	.mono :global(textarea) {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+	}
+
+	.lifetimes {
+		display: grid;
+		gap: var(--cds-spacing-05);
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	@media (min-width: 42rem) {
+		.lifetimes {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+</style>

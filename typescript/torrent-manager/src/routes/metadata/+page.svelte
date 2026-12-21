@@ -1,13 +1,10 @@
 <script lang="ts">
-	import { IconCategory } from '@tabler/icons-svelte';
+	import { ContainedList, ContainedListItem, EmptyState, TextInput } from 'carbon-components-svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Category from 'carbon-icons-svelte/lib/Category.svelte';
 	import { categories as categoriesQuery, createCategory, deleteCategory, renameCategory } from '#lib/categories.remote.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -16,74 +13,66 @@
 	const categories = $derived(await categoriesQuery());
 </script>
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<h1 class="text-2xl font-semibold">{m.nav_metadata()}</h1>
+<div class="scroller">
+	<div class="page">
+		<h1>{m.nav_metadata()}</h1>
 
-		<Card.Root>
-			<Card.Header>
-				<Card.Title><h2>{m.categories_title()}</h2></Card.Title>
-				<Card.Description>{m.categories_description()}</Card.Description>
+		<section>
+			<div class="header">
+				<div>
+					<h2>{m.categories_title()}</h2>
+					<p>{m.categories_description()}</p>
+				</div>
 				{#if data.can.manage}
-					<Card.Action>
-						<FormDialog
-							form={createCategory}
-							label={m.category_create()}
-							title={m.category_create()}
-							submit={m.create()}
-							success={() => m.category_created()}
-							variant="default"
-						>
-							<Field.Field>
-								<Field.FieldLabel for="create-name">{m.category_name()}</Field.FieldLabel>
-								<Input
-									id="create-name"
-									{...createCategory.fields.name.as('text', '')}
-									maxlength={64}
-									required
-									autocomplete="off"
-								/>
-							</Field.Field>
-						</FormDialog>
-					</Card.Action>
+					<FormDialog
+						form={createCategory}
+						label={m.category_create()}
+						title={m.category_create()}
+						submit={m.create()}
+						success={() => m.category_created()}
+						kind="primary"
+						icon={Add}
+					>
+						<TextInput
+							id="create-name"
+							labelText={m.category_name()}
+							{...createCategory.fields.name.as('text', '')}
+							maxlength={64}
+							required
+							autocomplete="off"
+						/>
+					</FormDialog>
 				{/if}
-			</Card.Header>
-			<Card.Content>
-				{#if categories.length === 0}
-					<Empty.Root class="border border-dashed">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconCategory /></Empty.Media>
-							<Empty.Title>{m.categories_none()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					<Item.Group class="gap-2">
-						{#each categories as category (category.id)}
-							{@const rename = renameCategory.for(category.id)}
-							<Item.Root variant="outline" size="sm">
-								<Item.Media variant="icon"><IconCategory /></Item.Media>
-								<Item.Content>
-									<Item.Title>{category.name}</Item.Title>
-								</Item.Content>
+			</div>
+			{#if categories.length === 0}
+				<EmptyState size="sm" titleText={m.categories_none()}>
+					<svelte:fragment slot="illustration"><Category size={32} /></svelte:fragment>
+				</EmptyState>
+			{:else}
+				<ContainedList labelText={m.categories_title()} hideLabel>
+					{#each categories as category (category.id)}
+						{@const rename = renameCategory.for(category.id)}
+						<ContainedListItem icon={Category}>
+							{category.name}
+							<svelte:fragment slot="action">
 								{#if data.can.manage}
-									<Item.Actions>
+									<div class="actions">
 										<FormDialog
 											form={rename}
 											label={m.action_rename()}
 											title={m.category_rename()}
 											submit={m.action_rename()}
 											success={() => m.category_renamed()}
+											kind="ghost"
 										>
-											<Field.Field>
-												<Field.FieldLabel for="rename-{category.id}">{m.category_name()}</Field.FieldLabel>
-												<Input
-													id="rename-{category.id}"
-													{...rename.fields.name.as('text', category.name)}
-													maxlength={64}
-													required
-													autocomplete="off"
-												/>
-											</Field.Field>
+											<TextInput
+												id="rename-{category.id}"
+												labelText={m.category_name()}
+												{...rename.fields.name.as('text', category.name)}
+												maxlength={64}
+												required
+												autocomplete="off"
+											/>
 										</FormDialog>
 										<ConfirmForm
 											form={deleteCategory.for(category.id)}
@@ -92,14 +81,75 @@
 											description={m.category_delete_description()}
 											confirm={m.action_delete()}
 											success={() => m.category_deleted()}
+											kind="danger-ghost"
 										/>
-									</Item.Actions>
+									</div>
 								{/if}
-							</Item.Root>
-						{/each}
-					</Item.Group>
-				{/if}
-			</Card.Content>
-		</Card.Root>
+							</svelte:fragment>
+						</ContainedListItem>
+					{/each}
+				</ContainedList>
+			{/if}
+		</section>
 	</div>
 </div>
+
+<style>
+	.scroller {
+		overflow-y: auto;
+	}
+
+	.page {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-07);
+		width: 100%;
+		max-width: 48rem;
+		margin-inline: auto;
+		padding: var(--cds-spacing-07) var(--cds-spacing-06);
+	}
+
+	h1 {
+		font-size: var(--cds-heading-04-font-size);
+		font-weight: var(--cds-heading-04-font-weight);
+		line-height: var(--cds-heading-04-line-height);
+	}
+
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-05);
+		padding: var(--cds-spacing-05);
+		background-color: var(--cds-layer);
+	}
+
+	.header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	h2 {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.header p {
+		margin-block-start: var(--cds-spacing-02);
+		color: var(--cds-text-secondary);
+	}
+
+	.actions {
+		display: flex;
+		gap: var(--cds-spacing-02);
+	}
+
+	@media (max-width: 42rem) {
+		.page {
+			padding: var(--cds-spacing-05) var(--cds-spacing-04);
+		}
+	}
+</style>

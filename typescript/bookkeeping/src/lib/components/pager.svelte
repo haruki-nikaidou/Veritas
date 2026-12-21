@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Button } from '#lib/components/ui/button/index.js';
+	import { Button, Stack } from 'carbon-components-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -19,12 +19,12 @@
 </script>
 
 {#if page.url.searchParams.has(param) || next !== null}
-	<nav class="flex gap-2">
+	<Stack tag="nav" orientation="horizontal" gap={3}>
 		{#if page.url.searchParams.has(param)}
-			<Button href={href(null)} variant="outline" size="sm">{m.pager_first()}</Button>
+			<Button href={href(null)} kind="tertiary" size="small">{m.pager_first()}</Button>
 		{/if}
 		{#if next !== null}
-			<Button href={href(next)} variant="outline" size="sm">{m.pager_next()}</Button>
+			<Button href={href(next)} kind="tertiary" size="small">{m.pager_next()}</Button>
 		{/if}
-	</nav>
+	</Stack>
 {/if}

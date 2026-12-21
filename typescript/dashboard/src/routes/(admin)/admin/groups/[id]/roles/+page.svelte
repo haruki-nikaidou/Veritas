@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { DataTable, EmptyState, Link, Stack } from 'carbon-components-svelte';
+	import type { DataTableHeader } from 'carbon-components-svelte/src/DataTable/DataTable.svelte';
+	import Add from 'carbon-icons-svelte/lib/Add.svelte';
+	import Security from 'carbon-icons-svelte/lib/Security.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconShield } from '@tabler/icons-svelte';
 	import { can, canInGroup } from '#lib/abilities.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
@@ -12,8 +15,6 @@
 	import UsernameField from '#lib/components/username-field.svelte';
 	import WindowFields from '#lib/components/window-fields.svelte';
 	import WindowText from '#lib/components/window-text.svelte';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import {
 		grantGroupOrganizationRole,
 		grantGroupRole,
@@ -41,69 +42,80 @@
 	const mayGrantOrganization = $derived(can(data.abilities, 'membership.grants.write'));
 	const grantGroup = $derived(grantGroupRole.for(params.id));
 	const grantOrganization = $derived(grantGroupOrganizationRole.for(params.id));
+
+	type GroupGrant = Awaited<ReturnType<typeof groupGrants>>['grants'][number];
+	type OrganizationGrant = NonNullable<Awaited<ReturnType<typeof groupOrganizationGrants>>>['grants'][number];
+
+	const actions = { key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' } as const;
+
+	const groupHeaders = $derived.by(() => {
+		const all: DataTableHeader<GroupGrant>[] = [
+			{ key: 'roleName', value: m.grant_role() },
+			{ key: 'subject', value: m.grant_holder() },
+			{ key: 'window', value: m.window_legend() }
+		];
+		return mayGrantGroup ? [...all, actions] : all;
+	});
+	const organizationHeaders = $derived.by(() => {
+		const all: DataTableHeader<OrganizationGrant>[] = [
+			{ key: 'roleName', value: m.grant_role() },
+			{ key: 'window', value: m.window_legend() }
+		];
+		return mayGrantOrganization ? [...all, actions] : all;
+	});
 </script>
 
 <!-- The lists show what changed: the forms toast only why one was refused. -->
 
 {#snippet role(grant: { roleId: string; roleName: string })}
-	<a href={resolve('/(admin)/admin/roles/[id]', { id: grant.roleId })} class="font-medium underline-offset-4 hover:underline">
-		{grant.roleName}
-	</a>
+	<Link href={resolve('/(admin)/admin/roles/[id]', { id: grant.roleId })}>{grant.roleName}</Link>
 {/snippet}
 
 {#snippet none()}
-	<Empty.Root class="border border-dashed">
-		<Empty.Header>
-			<Empty.Media variant="icon"><IconShield /></Empty.Media>
-			<Empty.Title>{m.grants_none()}</Empty.Title>
-		</Empty.Header>
-	</Empty.Root>
+	<EmptyState size="sm" titleText={m.grants_none()}>
+		<svelte:fragment slot="illustration"><Security size={32} /></svelte:fragment>
+	</EmptyState>
 {/snippet}
 
-<div class="flex flex-col gap-8">
-	<section class="flex flex-col gap-4">
-		<div class="flex items-center gap-3">
-			<div class="flex flex-col gap-1">
-				<h2 class="text-xl font-semibold">{m.group_roles_members()}</h2>
-				<p class="text-sm text-muted-foreground">{m.group_roles_members_description()}</p>
-			</div>
-			{#if mayGrantGroup && groupRoles.length > 0}
-				<div class="ms-auto">
+<Stack gap={9}>
+	<section>
+		<Stack gap={5}>
+			<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">
+				<Stack gap={2}>
+					<h2>{m.group_roles_members()}</h2>
+					<p class="description">{m.group_roles_members_description()}</p>
+				</Stack>
+				{#if mayGrantGroup && groupRoles.length > 0}
 					<FormDialog
 						form={grantGroup}
 						label={m.grant_create()}
 						title={m.group_roles_grant_title({ group: group.name })}
 						submit={m.grant_create()}
-						variant="default"
+						kind="primary"
+						size="field"
+						icon={Add}
 					>
 						<UsernameField id="grant-username" field={grantGroup.fields.username} />
 						<RoleField id="grant-role" field={grantGroup.fields.role_id} roles={groupRoles} />
 						<WindowFields id="grant" fields={grantGroup.fields} />
 					</FormDialog>
-				</div>
-			{/if}
-		</div>
-		<Deferred value={groupGrants({ groupId: params.id, pageToken: page.url.searchParams.get('page') ?? '' })}>
-			{#snippet children({ grants, nextPage })}
-				{#if grants.length === 0}
-					{@render none()}
-				{:else}
-					<Table.Root>
-						<Table.Header>
-							<Table.Row>
-								<Table.Head>{m.grant_role()}</Table.Head>
-								<Table.Head>{m.grant_holder()}</Table.Head>
-								<Table.Head>{m.window_legend()}</Table.Head>
-								{#if mayGrantGroup}<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>{/if}
-							</Table.Row>
-						</Table.Header>
-						<Table.Body>
-							{#each grants as grant, i (grant.id)}
-								<Table.Row>
-									<Table.Cell>{@render role(grant)}</Table.Cell>
-									<Table.Cell><SubjectName subject={grant.subject} /></Table.Cell>
-									<Table.Cell><WindowText window={grant.window} /></Table.Cell>
-									{#if mayGrantGroup && grant.subject !== null}
+				{/if}
+			</Stack>
+			<Deferred value={groupGrants({ groupId: params.id, pageToken: page.url.searchParams.get('page') ?? '' })}>
+				{#snippet children({ grants, nextPage })}
+					<Stack gap={5}>
+						{#if grants.length === 0}
+							{@render none()}
+						{:else}
+							<DataTable headers={groupHeaders} rows={grants} size="short">
+								<svelte:fragment slot="cell" let:row={grant} let:cell let:rowIndex={i}>
+									{#if cell.key === 'roleName'}
+										{@render role(grant)}
+									{:else if cell.key === 'subject'}
+										<SubjectName subject={grant.subject} />
+									{:else if cell.key === 'window'}
+										<WindowText window={grant.window} />
+									{:else if cell.key === 'actions' && grant.subject !== null}
 										{@const subject = grant.subject}
 										{@const setWindow = setGroupGrantWindow.for(grant.id)}
 										{@const revoke = revokeGroupRole.for(grant.id)}
@@ -113,36 +125,36 @@
 											<input {...f.fields.subject_kind.as('hidden', subject.kind)} />
 											<input {...f.fields.subject_id.as('hidden', subject.id)} />
 										{/snippet}
-										<Table.Cell>
-											<div class="flex justify-end gap-2">
-												<FormDialog
-													form={setWindow}
-													label={m.window_edit()}
-													title={m.window_edit_title({ name: `${grant.roleName} · ${subject.name}` })}
-													submit={m.save()}
-												>
-													{@render hidden(setWindow)}
-													<WindowFields id="group-window-{i}" fields={setWindow.fields} window={grant.window} />
-												</FormDialog>
-												<ConfirmForm
-													form={revoke}
-													label={m.grant_revoke()}
-													title={m.grant_revoke_title({ role: grant.roleName, holder: subject.name })}
-													description={m.grant_revoke_description()}
-												>
-													{@render hidden(revoke)}
-												</ConfirmForm>
-											</div>
-										</Table.Cell>
+										<div class="actions">
+											<FormDialog
+												form={setWindow}
+												label={m.window_edit()}
+												title={m.window_edit_title({ name: `${grant.roleName} · ${subject.name}` })}
+												submit={m.save()}
+												kind="ghost"
+											>
+												{@render hidden(setWindow)}
+												<WindowFields id="group-window-{i}" fields={setWindow.fields} window={grant.window} />
+											</FormDialog>
+											<ConfirmForm
+												form={revoke}
+												label={m.grant_revoke()}
+												title={m.grant_revoke_title({ role: grant.roleName, holder: subject.name })}
+												description={m.grant_revoke_description()}
+												kind="danger-ghost"
+											>
+												{@render hidden(revoke)}
+											</ConfirmForm>
+										</div>
 									{/if}
-								</Table.Row>
-							{/each}
-						</Table.Body>
-					</Table.Root>
-				{/if}
-				<Pager next={nextPage} />
-			{/snippet}
-		</Deferred>
+								</svelte:fragment>
+							</DataTable>
+						{/if}
+						<Pager next={nextPage} />
+					</Stack>
+				{/snippet}
+			</Deferred>
+		</Stack>
 	</section>
 
 	<Deferred
@@ -151,78 +163,92 @@
 	>
 		{#snippet children(organization)}
 			{#if organization !== null}
-				<section class="flex flex-col gap-4">
-					<div class="flex items-center gap-3">
-						<div class="flex flex-col gap-1">
-							<h2 class="text-xl font-semibold">{m.group_roles_organization()}</h2>
-							<p class="text-sm text-muted-foreground">{m.group_roles_organization_description()}</p>
-						</div>
-						{#if mayGrantOrganization && organizationRoles.length > 0}
-							<div class="ms-auto">
+				<section>
+					<Stack gap={5}>
+						<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">
+							<Stack gap={2}>
+								<h2>{m.group_roles_organization()}</h2>
+								<p class="description">{m.group_roles_organization_description()}</p>
+							</Stack>
+							{#if mayGrantOrganization && organizationRoles.length > 0}
 								<FormDialog
 									form={grantOrganization}
 									label={m.grant_create()}
 									title={m.group_roles_grant_organization_title({ group: group.name })}
 									submit={m.grant_create()}
-									variant="default"
+									kind="primary"
+									size="field"
+									icon={Add}
 								>
 									<RoleField id="organization-role" field={grantOrganization.fields.role_id} roles={organizationRoles} />
 									<WindowFields id="organization" fields={grantOrganization.fields} />
 								</FormDialog>
-							</div>
+							{/if}
+						</Stack>
+						{#if organization.grants.length === 0}
+							{@render none()}
+						{:else}
+							<DataTable headers={organizationHeaders} rows={organization.grants} size="short">
+								<svelte:fragment slot="cell" let:row={grant} let:cell let:rowIndex={i}>
+									{#if cell.key === 'roleName'}
+										{@render role(grant)}
+									{:else if cell.key === 'window'}
+										<WindowText window={grant.window} />
+									{:else if cell.key === 'actions'}
+										{@const setWindow = setGroupOrganizationGrantWindow.for(grant.id)}
+										{@const revoke = revokeGroupOrganizationRole.for(grant.id)}
+										<div class="actions">
+											<FormDialog
+												form={setWindow}
+												label={m.window_edit()}
+												title={m.window_edit_title({ name: grant.roleName })}
+												submit={m.save()}
+												kind="ghost"
+											>
+												<input {...setWindow.fields.group_id.as('hidden', group.id)} />
+												<input {...setWindow.fields.role_id.as('hidden', grant.roleId)} />
+												<WindowFields id="organization-window-{i}" fields={setWindow.fields} window={grant.window} />
+											</FormDialog>
+											<ConfirmForm
+												form={revoke}
+												label={m.grant_revoke()}
+												title={m.grant_revoke_title({ role: grant.roleName, holder: group.name })}
+												description={m.grant_revoke_description()}
+												kind="danger-ghost"
+											>
+												<input {...revoke.fields.group_id.as('hidden', group.id)} />
+												<input {...revoke.fields.role_id.as('hidden', grant.roleId)} />
+											</ConfirmForm>
+										</div>
+									{/if}
+								</svelte:fragment>
+							</DataTable>
 						{/if}
-					</div>
-					{#if organization.grants.length === 0}
-						{@render none()}
-					{:else}
-						<Table.Root>
-							<Table.Header>
-								<Table.Row>
-									<Table.Head>{m.grant_role()}</Table.Head>
-									<Table.Head>{m.window_legend()}</Table.Head>
-									{#if mayGrantOrganization}<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>{/if}
-								</Table.Row>
-							</Table.Header>
-							<Table.Body>
-								{#each organization.grants as grant, i (grant.id)}
-									<Table.Row>
-										<Table.Cell>{@render role(grant)}</Table.Cell>
-										<Table.Cell><WindowText window={grant.window} /></Table.Cell>
-										{#if mayGrantOrganization}
-											{@const setWindow = setGroupOrganizationGrantWindow.for(grant.id)}
-											{@const revoke = revokeGroupOrganizationRole.for(grant.id)}
-											<Table.Cell>
-												<div class="flex justify-end gap-2">
-													<FormDialog
-														form={setWindow}
-														label={m.window_edit()}
-														title={m.window_edit_title({ name: grant.roleName })}
-														submit={m.save()}
-													>
-														<input {...setWindow.fields.group_id.as('hidden', group.id)} />
-														<input {...setWindow.fields.role_id.as('hidden', grant.roleId)} />
-														<WindowFields id="organization-window-{i}" fields={setWindow.fields} window={grant.window} />
-													</FormDialog>
-													<ConfirmForm
-														form={revoke}
-														label={m.grant_revoke()}
-														title={m.grant_revoke_title({ role: grant.roleName, holder: group.name })}
-														description={m.grant_revoke_description()}
-													>
-														<input {...revoke.fields.group_id.as('hidden', group.id)} />
-														<input {...revoke.fields.role_id.as('hidden', grant.roleId)} />
-													</ConfirmForm>
-												</div>
-											</Table.Cell>
-										{/if}
-									</Table.Row>
-								{/each}
-							</Table.Body>
-						</Table.Root>
-					{/if}
-					<Pager next={organization.nextPage} param="org_page" />
+						<Pager next={organization.nextPage} param="org_page" />
+					</Stack>
 				</section>
 			{/if}
 		{/snippet}
 	</Deferred>
-</div>
+</Stack>
+
+<style>
+	h2 {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.description {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-body-01-font-size);
+		line-height: var(--cds-body-01-line-height);
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--cds-spacing-03);
+	}
+</style>

@@ -1,13 +1,12 @@
 <script lang="ts">
-	import { IconKey } from '@tabler/icons-svelte';
+	import { DataTable, EmptyState, Heading, Stack, Tag } from 'carbon-components-svelte';
+	import type { TagProps } from 'carbon-components-svelte/src/Tag/Tag.svelte';
+	import Password from 'carbon-icons-svelte/lib/Password.svelte';
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
-	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		activateSamlCertificate,
@@ -29,156 +28,145 @@
 		retiring: m.signing_keys_state_retiring,
 		retired: m.signing_keys_state_retired
 	};
-	const VARIANTS: Record<keyof typeof LABELS, BadgeVariant> = {
-		pending: 'secondary',
-		active: 'default',
-		retiring: 'outline',
+	const TAG_TYPES: Record<keyof typeof LABELS, TagProps['type']> = {
+		pending: 'blue',
+		active: 'green',
+		retiring: 'warm-gray',
 		retired: 'outline'
 	};
 </script>
 
-<div class="flex flex-col gap-6">
-	<div class="flex flex-wrap items-center gap-3">
-		<div class="flex flex-col gap-1">
-			<h1 class="text-2xl font-semibold">{m.admin_signing_keys()}</h1>
-			<p class="text-sm text-muted-foreground">{m.signing_keys_hint()}</p>
-		</div>
+<Stack gap={7}>
+	<div class="title-row">
+		<Stack gap={3}>
+			<Heading type="heading-04">{m.admin_signing_keys()}</Heading>
+			<p class="secondary">{m.signing_keys_hint()}</p>
+		</Stack>
 		{#if mayWrite}
-			<div class="ms-auto">
-				<ConfirmForm
-					form={rotateSigningKey}
-					success={() => m.signing_keys_rotated()}
-					label={m.signing_keys_rotate()}
-					title={m.signing_keys_rotate_title()}
-					description={m.signing_keys_rotate_description()}
-					variant="default"
-				/>
-			</div>
+			<ConfirmForm
+				form={rotateSigningKey}
+				success={() => m.signing_keys_rotated()}
+				label={m.signing_keys_rotate()}
+				title={m.signing_keys_rotate_title()}
+				description={m.signing_keys_rotate_description()}
+				kind="primary"
+				size="default"
+			/>
 		{/if}
 	</div>
 
 	<Deferred value={signingKeys()}>
 		{#snippet children(keys)}
 			{#if keys.length === 0}
-				<Empty.Root class="border border-dashed">
-					<Empty.Header>
-						<Empty.Media variant="icon"><IconKey /></Empty.Media>
-						<Empty.Title>{m.signing_keys_none()}</Empty.Title>
-					</Empty.Header>
-				</Empty.Root>
+				<EmptyState size="sm" titleText={m.signing_keys_none()}>
+					<svelte:fragment slot="illustration"><Password size={32} /></svelte:fragment>
+				</EmptyState>
 			{:else}
-				<Table.Root>
-					<Table.Header>
-						<Table.Row>
-							<Table.Head>{m.signing_keys_kid()}</Table.Head>
-							<Table.Head>{m.signing_keys_state()}</Table.Head>
-							<Table.Head>{m.created_at()}</Table.Head>
-							<Table.Head>{m.signing_keys_activated()}</Table.Head>
-							<Table.Head>{m.signing_keys_retired()}</Table.Head>
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each keys as key (key.id)}
-							<Table.Row>
-								<Table.Cell><code class="text-xs">{key.id}</code></Table.Cell>
-								<Table.Cell>
-									{#if key.state !== null}
-										<Badge variant={VARIANTS[key.state]}>{LABELS[key.state]()}</Badge>
-									{/if}
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{key.createdAt ? formatDate(key.createdAt) : ''}
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{#if key.activatedAt}
-										{formatDate(key.activatedAt)}
-									{:else if key.activatesAt}
-										{m.signing_keys_scheduled({ date: formatDate(key.activatesAt) })}
-									{/if}
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{#if key.retiredAt}
-										{formatDate(key.retiredAt)}
-									{:else if key.retireAt}
-										{m.signing_keys_scheduled({ date: formatDate(key.retireAt) })}
-									{/if}
-								</Table.Cell>
-							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
+				<DataTable
+					size="short"
+					headers={[
+						{ key: 'id', value: m.signing_keys_kid() },
+						{ key: 'state', value: m.signing_keys_state() },
+						{ key: 'createdAt', value: m.created_at() },
+						{ key: 'activatedAt', value: m.signing_keys_activated() },
+						{ key: 'retiredAt', value: m.signing_keys_retired() }
+					]}
+					rows={keys}
+				>
+					<svelte:fragment slot="cell" let:row let:cell>
+						{#if cell.key === 'id'}
+							<code>{row.id}</code>
+						{:else if cell.key === 'state'}
+							{#if row.state !== null}
+								<Tag size="sm" type={TAG_TYPES[row.state]}>{LABELS[row.state]()}</Tag>
+							{/if}
+						{:else if cell.key === 'createdAt'}
+							<span class="secondary">{row.createdAt ? formatDate(row.createdAt) : ''}</span>
+						{:else if cell.key === 'activatedAt'}
+							<span class="secondary">
+								{#if row.activatedAt}
+									{formatDate(row.activatedAt)}
+								{:else if row.activatesAt}
+									{m.signing_keys_scheduled({ date: formatDate(row.activatesAt) })}
+								{/if}
+							</span>
+						{:else if cell.key === 'retiredAt'}
+							<span class="secondary">
+								{#if row.retiredAt}
+									{formatDate(row.retiredAt)}
+								{:else if row.retireAt}
+									{m.signing_keys_scheduled({ date: formatDate(row.retireAt) })}
+								{/if}
+							</span>
+						{/if}
+					</svelte:fragment>
+				</DataTable>
 			{/if}
 		{/snippet}
 	</Deferred>
 
-	<section class="flex flex-col gap-4">
-		<div class="flex flex-wrap items-center gap-3">
-			<div class="flex flex-col gap-1">
-				<h2 class="text-xl font-semibold">{m.saml_certificates_title()}</h2>
-				<p class="text-sm text-muted-foreground">{m.saml_certificates_hint()}</p>
-			</div>
-		</div>
-		<Deferred value={samlCertificates()}>
-			{#snippet children(certificates)}
-				{#if mayWrite && !certificates.some((certificate) => certificate.state === 'pending')}
-					<div>
-						<ConfirmForm
-							form={startSamlCertificateRotation}
-							success={() => m.saml_certificates_started()}
-							label={m.saml_certificates_start()}
-							title={m.saml_certificates_start_title()}
-							description={m.saml_certificates_start_description()}
-							variant="default"
-						/>
-					</div>
-				{/if}
-				<Table.Root>
-					<Table.Header>
-						<Table.Row>
-							<Table.Head>{m.saml_certificates_fingerprint()}</Table.Head>
-							<Table.Head>{m.signing_keys_state()}</Table.Head>
-							<Table.Head>{m.created_at()}</Table.Head>
-							<Table.Head>{m.signing_keys_activated()}</Table.Head>
-							<Table.Head>{m.saml_certificates_expires()}</Table.Head>
-							<Table.Head></Table.Head>
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each certificates as certificate (certificate.id)}
-							<Table.Row>
-								<Table.Cell class="max-w-64 whitespace-normal">
-									<code class="text-xs break-all">{certificate.fingerprint}</code>
-								</Table.Cell>
-								<Table.Cell>
-									{#if certificate.state !== null}
-										<Badge variant={VARIANTS[certificate.state]}>{LABELS[certificate.state]()}</Badge>
+	<section>
+		<Stack gap={5}>
+			<Stack gap={3}>
+				<h2 class="section">{m.saml_certificates_title()}</h2>
+				<p class="secondary">{m.saml_certificates_hint()}</p>
+			</Stack>
+			<Deferred value={samlCertificates()}>
+				{#snippet children(certificates)}
+					<Stack gap={5}>
+						{#if mayWrite && !certificates.some((certificate) => certificate.state === 'pending')}
+							<div>
+								<ConfirmForm
+									form={startSamlCertificateRotation}
+									success={() => m.saml_certificates_started()}
+									label={m.saml_certificates_start()}
+									title={m.saml_certificates_start_title()}
+									description={m.saml_certificates_start_description()}
+									kind="primary"
+								/>
+							</div>
+						{/if}
+						<DataTable
+							size="short"
+							headers={[
+								{ key: 'fingerprint', value: m.saml_certificates_fingerprint() },
+								{ key: 'state', value: m.signing_keys_state() },
+								{ key: 'createdAt', value: m.created_at() },
+								{ key: 'activatedAt', value: m.signing_keys_activated() },
+								{ key: 'notAfter', value: m.saml_certificates_expires() },
+								{ key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' }
+							]}
+							rows={certificates}
+						>
+							<svelte:fragment slot="cell" let:row let:cell>
+								{#if cell.key === 'fingerprint'}
+									<code class="fingerprint">{row.fingerprint}</code>
+								{:else if cell.key === 'state'}
+									{#if row.state !== null}
+										<Tag size="sm" type={TAG_TYPES[row.state]}>{LABELS[row.state]()}</Tag>
 									{/if}
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{certificate.createdAt ? formatDate(certificate.createdAt) : ''}
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{certificate.activatedAt ? formatDate(certificate.activatedAt) : ''}
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground">
-									{certificate.notAfter ? formatDate(certificate.notAfter) : ''}
-								</Table.Cell>
-								<Table.Cell>
-									<div class="flex flex-wrap justify-end gap-2">
-										{#if certificate.state !== 'retired'}
-											<CopyButton value={certificate.pem} />
+								{:else if cell.key === 'createdAt'}
+									<span class="secondary">{row.createdAt ? formatDate(row.createdAt) : ''}</span>
+								{:else if cell.key === 'activatedAt'}
+									<span class="secondary">{row.activatedAt ? formatDate(row.activatedAt) : ''}</span>
+								{:else if cell.key === 'notAfter'}
+									<span class="secondary">{row.notAfter ? formatDate(row.notAfter) : ''}</span>
+								{:else if cell.key === 'actions'}
+									<div class="actions">
+										{#if row.state !== 'retired'}
+											<CopyButton value={row.pem} />
 										{/if}
-										{#if certificate.state === 'pending' && mayWrite}
+										{#if row.state === 'pending' && mayWrite}
 											<ConfirmForm
-												form={activateSamlCertificate.for(certificate.id)}
+												form={activateSamlCertificate.for(row.id)}
 												success={() => m.saml_certificates_activated()}
 												label={m.saml_certificates_activate()}
 												title={m.saml_certificates_activate_title()}
 												description={m.saml_certificates_activate_description()}
-												variant="default"
+												kind="primary"
 											/>
 											<ConfirmForm
-												form={cancelSamlCertificateRotation.for(certificate.id)}
+												form={cancelSamlCertificateRotation.for(row.id)}
 												success={() => m.saml_certificates_cancelled()}
 												label={m.saml_certificates_cancel()}
 												title={m.saml_certificates_cancel_title()}
@@ -186,12 +174,51 @@
 											/>
 										{/if}
 									</div>
-								</Table.Cell>
-							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
-			{/snippet}
-		</Deferred>
+								{/if}
+							</svelte:fragment>
+						</DataTable>
+					</Stack>
+				{/snippet}
+			</Deferred>
+		</Stack>
 	</section>
-</div>
+</Stack>
+
+<style>
+	.title-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.section {
+		font-size: var(--cds-heading-03-font-size);
+		font-weight: var(--cds-heading-03-font-weight);
+		line-height: var(--cds-heading-03-line-height);
+	}
+
+	.secondary {
+		color: var(--cds-text-secondary);
+	}
+
+	code {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+		overflow-wrap: anywhere;
+	}
+
+	.fingerprint {
+		display: block;
+		max-width: 16rem;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--cds-spacing-03);
+	}
+</style>

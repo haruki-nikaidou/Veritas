@@ -1,16 +1,15 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { IconShare } from '@tabler/icons-svelte';
+	import { Button, Tag, Text, Tile } from 'carbon-components-svelte';
+	import Share from 'carbon-icons-svelte/lib/Share.svelte';
 	import AccountDialog from '#lib/components/account-dialog.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import InvestmentCard from '#lib/components/investment-card.svelte';
+	import Page from '#lib/components/page.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import ShareDialog from '#lib/components/share-dialog.svelte';
 	import TransactionDialog from '#lib/components/transaction-dialog.svelte';
 	import TransactionTable from '#lib/components/transaction-table.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import { accountDetail, archiveAccount, deleteAccount } from '#lib/accounts.remote.js';
 	import { accountLabel, exponentOf, type TransactionView } from '#lib/books.js';
 	import { accountKindLabel } from '#lib/labels.js';
@@ -44,21 +43,23 @@
 	};
 </script>
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<Card.Root>
-			<Card.Header>
-				<Card.Description class="flex flex-wrap items-center gap-2">
-					{#if data.account.institutionName}{data.account.institutionName} ·{/if}
-					{accountKindLabel(data.account.kind)} · {data.account.currency}
-					{#if data.account.ownerName}· {data.account.ownerName}{/if}
-					{#if data.account.archived}<Badge variant="outline">{m.account_archived()}</Badge>{/if}
-				</Card.Description>
-				<Card.Title><h1 class="text-2xl font-semibold">{data.account.name}</h1></Card.Title>
-				<Card.Action class="flex flex-wrap gap-2">
-					<Button variant="outline" size="sm" onclick={() => (shareAccountOpen = true)}>
-						<IconShare data-icon="inline-start" />{m.share()}
-					</Button>
+<Page>
+	<Tile>
+		<div class="card">
+			<div class="header">
+				<div class="heading">
+					<div class="about">
+						<Text tag="span" type="body-compact-01" color="secondary">
+							{#if data.account.institutionName}{data.account.institutionName} ·{/if}
+							{accountKindLabel(data.account.kind)} · {data.account.currency}
+							{#if data.account.ownerName}· {data.account.ownerName}{/if}
+						</Text>
+						{#if data.account.archived}<Tag type="outline" size="sm">{m.account_archived()}</Tag>{/if}
+					</div>
+					<Text tag="h1" type="heading-05">{data.account.name}</Text>
+				</div>
+				<div class="actions">
+					<Button kind="tertiary" size="small" icon={Share} onclick={() => (shareAccountOpen = true)}>{m.share()}</Button>
 					<AccountDialog
 						label={m.edit()}
 						account={data.account}
@@ -71,7 +72,7 @@
 						title={data.account.archived ? m.account_unarchive() : m.account_archive()}
 						description={data.account.archived ? m.account_unarchive_description() : m.account_archive_description()}
 						confirm={data.account.archived ? m.account_unarchive() : m.account_archive()}
-						variant="outline"
+						kind="tertiary"
 						success={() => m.done_account_updated()}
 					>
 						<input {...archive.fields.archived.as('hidden', String(!data.account.archived))} />
@@ -83,60 +84,60 @@
 						description={m.account_delete_description()}
 						confirm={m.delete()}
 					/>
-				</Card.Action>
-			</Card.Header>
-			<Card.Content class="flex flex-col gap-1">
-				<span class="text-3xl font-semibold tabular-nums">
+				</div>
+			</div>
+			<div class="balance">
+				<Text type="heading-06" class="amount">
 					{formatAmount(data.account.balance, data.account.currency, exponent)}
-				</span>
-				<span class="text-sm text-muted-foreground">
+				</Text>
+				<Text type="body-compact-01" color="secondary">
 					{m.account_opening_is({ amount: formatAmount(data.account.openingBalance, data.account.currency, exponent) })}
-				</span>
-				{#if data.account.note}<p class="pt-2 text-sm whitespace-pre-line">{data.account.note}</p>{/if}
-			</Card.Content>
-		</Card.Root>
+				</Text>
+				{#if data.account.note}<Text type="body-compact-01" class="note">{data.account.note}</Text>{/if}
+			</div>
+		</div>
+	</Tile>
 
-		{#if data.investment !== null}
-			<InvestmentCard
-				investment={data.investment}
+	{#if data.investment !== null}
+		<InvestmentCard
+			investment={data.investment}
+			accounts={data.accounts}
+			categories={data.categories}
+			currencies={data.currencies}
+		/>
+	{/if}
+
+	<div class="transactions">
+		<Text tag="h2" type="heading-03">{m.nav_transactions()}</Text>
+		{#if !data.account.archived}
+			<TransactionDialog
+				label={m.tx_add()}
 				accounts={data.accounts}
 				categories={data.categories}
 				currencies={data.currencies}
 			/>
 		{/if}
-
-		<div class="flex items-center justify-between gap-4">
-			<h2 class="text-lg font-semibold">{m.nav_transactions()}</h2>
-			{#if !data.account.archived}
-				<TransactionDialog
-					label={m.tx_add()}
-					accounts={data.accounts}
-					categories={data.categories}
-					currencies={data.currencies}
-				/>
-			{/if}
-		</div>
-		<TransactionTable
-			transactions={data.transactions}
-			{accountName}
-			categories={data.categories}
-			currencies={data.currencies}
-			onedit={(tx) => {
-				selected = tx;
-				editOpen = true;
-			}}
-			ondelete={(tx) => {
-				selected = tx;
-				deleteOpen = true;
-			}}
-			onshare={(tx) => {
-				selected = tx;
-				shareOpen = true;
-			}}
-		/>
-		<Pager next={data.next} />
 	</div>
-</div>
+	<TransactionTable
+		transactions={data.transactions}
+		{accountName}
+		categories={data.categories}
+		currencies={data.currencies}
+		onedit={(tx) => {
+			selected = tx;
+			editOpen = true;
+		}}
+		ondelete={(tx) => {
+			selected = tx;
+			deleteOpen = true;
+		}}
+		onshare={(tx) => {
+			selected = tx;
+			shareOpen = true;
+		}}
+	/>
+	<Pager next={data.next} />
+</Page>
 
 <ShareDialog target={{ accountId: data.account.id }} bind:open={shareAccountOpen} />
 
@@ -160,3 +161,45 @@
 		bind:open={deleteOpen}
 	/>
 {/if}
+
+<style>
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-06);
+	}
+
+	.header,
+	.transactions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--cds-spacing-05);
+	}
+
+	.heading,
+	.balance {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cds-spacing-02);
+		min-inline-size: 0;
+	}
+
+	.about,
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.balance :global(.amount) {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.balance :global(.note) {
+		padding-block-start: var(--cds-spacing-03);
+		white-space: pre-line;
+	}
+</style>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import * as NavigationMenu from '#lib/components/ui/navigation-menu/index.js';
-	import { navigationMenuTriggerStyle } from '#lib/components/ui/navigation-menu/navigation-menu-trigger.svelte';
+	import { Tab, Tabs, Text } from 'carbon-components-svelte';
+	import Page from '#lib/components/page.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
@@ -16,24 +16,12 @@
 	] as const);
 </script>
 
-<div class="overflow-y-auto">
-	<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
-		<h1 class="text-2xl font-semibold">{m.nav_scheduled()}</h1>
-		<NavigationMenu.Root viewport={false} class="max-w-full flex-none justify-start">
-			<NavigationMenu.List class="flex-wrap justify-start gap-1">
-				{#each tabs as tab (tab.href)}
-					<NavigationMenu.Item>
-						<NavigationMenu.Link
-							href={resolve(tab.href)}
-							active={page.route.id === tab.href}
-							class={navigationMenuTriggerStyle({ class: 'max-sm:px-3' })}
-						>
-							{tab.label}
-						</NavigationMenu.Link>
-					</NavigationMenu.Item>
-				{/each}
-			</NavigationMenu.List>
-		</NavigationMenu.Root>
-		{@render children()}
-	</div>
-</div>
+<Page>
+	<Text tag="h1" type="heading-05">{m.nav_scheduled()}</Text>
+	<Tabs navigation selected={tabs.findIndex((tab) => page.route.id === tab.href)}>
+		{#each tabs as tab (tab.href)}
+			<Tab href={resolve(tab.href)} label={tab.label} />
+		{/each}
+	</Tabs>
+	{@render children()}
+</Page>

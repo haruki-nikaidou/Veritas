@@ -1,8 +1,6 @@
 <script lang="ts">
+	import { TextArea, TextInput } from 'carbon-components-svelte';
 	import type { RemoteFormField } from '$app/server';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/** The `name`, `slug` and `description` fields of a group's form, holding `group`'s values. */
@@ -17,22 +15,18 @@
 	} = $props();
 </script>
 
-<Field.Field>
-	<Field.FieldLabel for="{id}-name">{m.group_name()}</Field.FieldLabel>
-	<Input id="{id}-name" {...fields.name.as('text', group?.name ?? '')} required />
-</Field.Field>
-<Field.Field>
-	<Field.FieldLabel for="{id}-slug">{m.group_slug()}</Field.FieldLabel>
-	<Input
-		id="{id}-slug"
-		{...fields.slug.as('text', group?.slug ?? '')}
-		autocapitalize="none"
-		spellcheck="false"
-		required
-	/>
-	<Field.FieldDescription>{m.group_slug_hint()}</Field.FieldDescription>
-</Field.Field>
-<Field.Field>
-	<Field.FieldLabel for="{id}-description">{m.group_description()}</Field.FieldLabel>
-	<Textarea id="{id}-description" {...fields.description.as('text', group?.description ?? '')} />
-</Field.Field>
+<TextInput id="{id}-name" labelText={m.group_name()} {...fields.name.as('text', group?.name ?? '')} required />
+<TextInput
+	id="{id}-slug"
+	labelText={m.group_slug()}
+	helperText={m.group_slug_hint()}
+	{...fields.slug.as('text', group?.slug ?? '')}
+	autocapitalize="none"
+	spellcheck="false"
+	required
+/>
+<TextArea
+	id="{id}-description"
+	labelText={m.group_description()}
+	{...fields.description.as('text', group?.description ?? '')}
+/>

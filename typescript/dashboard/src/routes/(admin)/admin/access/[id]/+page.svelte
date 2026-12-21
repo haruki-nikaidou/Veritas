@@ -1,19 +1,26 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconHierarchy2, IconShield, IconX } from '@tabler/icons-svelte';
+	import {
+		Breadcrumb,
+		BreadcrumbItem,
+		Button,
+		Checkbox,
+		EmptyState,
+		FormGroup,
+		FormHelperText,
+		Heading,
+		Stack,
+		Tag,
+		Toggle
+	} from 'carbon-components-svelte';
+	import Close from 'carbon-icons-svelte/lib/Close.svelte';
+	import Security from 'carbon-icons-svelte/lib/Security.svelte';
+	import TreeView from 'carbon-icons-svelte/lib/TreeView.svelte';
 	import { can } from '#lib/abilities.js';
 	import { applicationAccess, setApplicationAccess } from '#lib/access.remote.js';
 	import { formatDate } from '#lib/admin.js';
 	import GroupPicker from '#lib/components/group-picker.svelte';
 	import SubjectName from '#lib/components/subject-name.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -33,143 +40,166 @@
 	);
 </script>
 
-<div class="flex flex-col gap-6">
-	<Breadcrumb.Root>
-		<Breadcrumb.List>
-			<Breadcrumb.Item>
-				<Breadcrumb.Link href={resolve('/(admin)/admin/access')}>{m.admin_access()}</Breadcrumb.Link>
-			</Breadcrumb.Item>
-			<Breadcrumb.Separator />
-			<Breadcrumb.Item>
-				<Breadcrumb.Page>{access.application.name}</Breadcrumb.Page>
-			</Breadcrumb.Item>
-		</Breadcrumb.List>
-	</Breadcrumb.Root>
+<Stack gap={7}>
+	<Breadcrumb noTrailingSlash>
+		<BreadcrumbItem href={resolve('/(admin)/admin/access')}>{m.admin_access()}</BreadcrumbItem>
+		<BreadcrumbItem isCurrentPage let:props>
+			<span {...props}>{access.application.name}</span>
+		</BreadcrumbItem>
+	</Breadcrumb>
 
-	<div class="flex flex-col gap-1">
-		<h1 class="text-2xl font-semibold">{access.application.name}</h1>
-		<p class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+	<Stack gap={3}>
+		<Heading type="heading-04">{access.application.name}</Heading>
+		<p class="owner">
 			{m.access_owner()}
 			<SubjectName subject={access.rule.owner} />
 			{#if access.rule.updatedAt}
 				· {m.access_updated({ date: formatDate(access.rule.updatedAt) })}
 			{/if}
 		</p>
-	</div>
+	</Stack>
 
 	<form {...save.enhance(keepValues)}>
-		<Field.FieldGroup>
-			<Field.Field orientation="horizontal">
-				<Switch
-					id="everyone"
-					name={save.fields.everyone.as('checkbox').name}
-					checked={access.rule.everyone}
-					disabled={!mayWrite}
-				/>
-				<Field.FieldContent>
-					<Field.FieldLabel for="everyone">{m.access_everyone()}</Field.FieldLabel>
-					<Field.FieldDescription>{m.access_everyone_hint()}</Field.FieldDescription>
-				</Field.FieldContent>
-			</Field.Field>
+		<Stack gap={7}>
+			<!-- No on/off text beside the switch: the label and hint say what it does. -->
+			<Toggle
+				id="everyone"
+				name={save.fields.everyone.as('checkbox').name}
+				toggled={access.rule.everyone}
+				labelText={m.access_everyone()}
+				helperText={m.access_everyone_hint()}
+				labelA=""
+				labelB=""
+				disabled={!mayWrite}
+			/>
 
-			<Field.FieldSet>
-				<Field.FieldLegend>{m.access_groups()}</Field.FieldLegend>
-				<Field.FieldDescription>{m.access_groups_hint()}</Field.FieldDescription>
-				{#if groups.length === 0}
-					<Empty.Root class="border border-dashed p-6">
-						<Empty.Header>
-							<Empty.Media variant="icon"><IconHierarchy2 /></Empty.Media>
-							<Empty.Title>{m.access_groups_none()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				{:else}
-					<Item.Group>
-						{#each groups as group (group.id)}
-							<Item.Root variant="outline" size="sm">
-								<input type="hidden" name={save.fields.group_ids.as('checkbox', group.id).name} value={group.id} />
-								<Item.Media variant="icon"><IconHierarchy2 /></Item.Media>
-								<Item.Content>
-									<Item.Title>{group.name}</Item.Title>
-								</Item.Content>
-								{#if mayWrite}
-									<Item.Actions>
+			<FormGroup legendText={m.access_groups()} noMargin>
+				<Stack gap={4}>
+					<FormHelperText>{m.access_groups_hint()}</FormHelperText>
+					{#if groups.length === 0}
+						<EmptyState size="sm" titleText={m.access_groups_none()}>
+							<svelte:fragment slot="illustration"><TreeView size={32} /></svelte:fragment>
+						</EmptyState>
+					{:else}
+						<ul class="items">
+							{#each groups as group (group.id)}
+								<li>
+									<input type="hidden" name={save.fields.group_ids.as('checkbox', group.id).name} value={group.id} />
+									<TreeView />
+									<span class="name">{group.name}</span>
+									{#if mayWrite}
 										<Button
 											type="button"
-											variant="ghost"
-											size="icon-sm"
-											aria-label={m.access_group_remove({ group: group.name })}
+											kind="ghost"
+											size="small"
+											icon={Close}
+											iconDescription={m.access_group_remove({ group: group.name })}
 											onclick={() => (groups = groups.filter(({ id }) => id !== group.id))}
-										>
-											<IconX />
-										</Button>
-									</Item.Actions>
-								{/if}
-							</Item.Root>
-						{/each}
-					</Item.Group>
-				{/if}
-				{#if mayWrite}
-					<div>
-						<GroupPicker
-							label={m.access_group_add()}
-							onselect={(picked) => {
-								if (picked !== null && !groups.some(({ id }) => id === picked.id)) {
-									groups = [...groups, { id: picked.id, name: picked.name }];
-								}
-							}}
-						/>
-					</div>
-				{/if}
-			</Field.FieldSet>
-
-			<Field.FieldSet>
-				<Field.FieldLegend>{m.access_roles()}</Field.FieldLegend>
-				<Field.FieldDescription>{m.access_roles_hint()}</Field.FieldDescription>
-				{#if access.roles === null}
-					{#if access.rule.roleIds.length === 0}
-						<Empty.Root class="border border-dashed p-6">
-							<Empty.Header>
-								<Empty.Media variant="icon"><IconShield /></Empty.Media>
-								<Empty.Title>{m.access_roles_none()}</Empty.Title>
-							</Empty.Header>
-						</Empty.Root>
-					{:else}
-						<Item.Group>
-							{#each access.rule.roleIds as roleId (roleId)}
-								<Item.Root variant="outline" size="sm">
-									<input type="hidden" name={save.fields.role_ids.as('checkbox', roleId).name} value={roleId} />
-									<Item.Media variant="icon"><IconShield /></Item.Media>
-									<Item.Content>
-										<Item.Title><code>{roleId}</code></Item.Title>
-									</Item.Content>
-								</Item.Root>
+										/>
+									{/if}
+								</li>
 							{/each}
-						</Item.Group>
+						</ul>
 					{/if}
-				{:else}
-					<Field.FieldGroup class="gap-3">
-						{#each access.roles as role (role.id)}
-							<Field.Field orientation="horizontal">
+					{#if mayWrite}
+						<div>
+							<GroupPicker
+								label={m.access_group_add()}
+								onselect={(picked) => {
+									if (picked !== null && !groups.some(({ id }) => id === picked.id)) {
+										groups = [...groups, { id: picked.id, name: picked.name }];
+									}
+								}}
+							/>
+						</div>
+					{/if}
+				</Stack>
+			</FormGroup>
+
+			<FormGroup legendText={m.access_roles()} noMargin>
+				<Stack gap={4}>
+					<FormHelperText>{m.access_roles_hint()}</FormHelperText>
+					{#if access.roles === null}
+						{#if access.rule.roleIds.length === 0}
+							<EmptyState size="sm" titleText={m.access_roles_none()}>
+								<svelte:fragment slot="illustration"><Security size={32} /></svelte:fragment>
+							</EmptyState>
+						{:else}
+							<ul class="items">
+								{#each access.rule.roleIds as roleId (roleId)}
+									<li>
+										<input type="hidden" name={save.fields.role_ids.as('checkbox', roleId).name} value={roleId} />
+										<Security />
+										<code class="name">{roleId}</code>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					{:else}
+						<div>
+							{#each access.roles as role (role.id)}
 								<Checkbox
 									id="role-{role.id}"
 									name={save.fields.role_ids.as('checkbox', role.id).name}
 									value={role.id}
 									checked={access.rule.roleIds.includes(role.id)}
 									disabled={!mayWrite}
-								/>
-								<Field.FieldLabel for="role-{role.id}">
-									{role.name}
-									<Badge variant="outline">{role.scope === 'group' ? m.scope_group() : m.scope_organization()}</Badge>
-								</Field.FieldLabel>
-							</Field.Field>
-						{/each}
-					</Field.FieldGroup>
-				{/if}
-			</Field.FieldSet>
+								>
+									<svelte:fragment slot="labelChildren">
+										{role.name}
+										<Tag size="sm" type="outline">
+											{role.scope === 'group' ? m.scope_group() : m.scope_organization()}
+										</Tag>
+									</svelte:fragment>
+								</Checkbox>
+							{/each}
+						</div>
+					{/if}
+				</Stack>
+			</FormGroup>
 
 			{#if mayWrite}
-				<Button type="submit" class="self-start">{m.save()}</Button>
+				<div><Button type="submit">{m.save()}</Button></div>
 			{/if}
-		</Field.FieldGroup>
+		</Stack>
 	</form>
-</div>
+</Stack>
+
+<style>
+	.owner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-body-compact-01-font-size);
+		line-height: var(--cds-body-compact-01-line-height);
+	}
+
+	.items {
+		display: flex;
+		flex-direction: column;
+		border-block-start: 1px solid var(--cds-border-subtle);
+	}
+
+	.items li {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-04);
+		min-block-size: var(--cds-spacing-08);
+		padding-inline-start: var(--cds-spacing-04);
+		border-block-end: 1px solid var(--cds-border-subtle);
+		background: var(--cds-layer);
+	}
+
+	.name {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	code {
+		font-family: var(--cds-code-01-font-family);
+		font-size: var(--cds-code-01-font-size);
+	}
+</style>

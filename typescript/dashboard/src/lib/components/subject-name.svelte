@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { Link, Tag } from 'carbon-components-svelte';
 	import { resolve } from '$app/paths';
 	import type { SubjectView } from '#lib/admin.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/** A member, linked to its admin page, or a service account. */
@@ -9,14 +9,24 @@
 </script>
 
 {#if subject === null}
-	<span class="text-muted-foreground">{m.subject_gone()}</span>
+	<span class="gone">{m.subject_gone()}</span>
 {:else if subject.kind === 'member'}
-	<a href={resolve('/(admin)/admin/members/[id]', { id: subject.id })} class="font-medium underline-offset-4 hover:underline">
-		{subject.name}
-	</a>
+	<Link href={resolve('/(admin)/admin/members/[id]', { id: subject.id })}>{subject.name}</Link>
 {:else}
-	<span class="inline-flex items-center gap-2">
-		<span class="font-medium">{subject.name}</span>
-		<Badge variant="outline">{m.subject_service_account()}</Badge>
+	<span class="account">
+		<span>{subject.name}</span>
+		<Tag type="outline" size="sm">{m.subject_service_account()}</Tag>
 	</span>
 {/if}
+
+<style>
+	.gone {
+		color: var(--cds-text-secondary);
+	}
+
+	.account {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+</style>

@@ -3,28 +3,29 @@
  * and menu, and the rows' context menu, offer the same actions.
  */
 import { isHttpError } from '@sveltejs/kit';
-import {
-	IconArrowBarToDown,
-	IconArrowBarToUp,
-	IconArrowDown,
-	IconArrowUp,
-	IconBolt,
-	IconCategory,
-	IconCursorText,
-	IconFolderSymlink,
-	IconGauge,
-	IconInfoCircle,
-	IconPencil,
-	IconPlayerPlay,
-	IconPlayerStop,
-	IconRefresh,
-	IconSpeakerphone,
-	IconTags,
-	IconTrash,
-	type Icon
-} from '@tabler/icons-svelte';
-import { toast } from 'svelte-sonner';
+import type AnyIcon from 'carbon-icons-svelte/lib/Add.svelte';
+import ArrowDown from 'carbon-icons-svelte/lib/ArrowDown.svelte';
+import ArrowUp from 'carbon-icons-svelte/lib/ArrowUp.svelte';
+import Bullhorn from 'carbon-icons-svelte/lib/Bullhorn.svelte';
+import Category from 'carbon-icons-svelte/lib/Category.svelte';
+import DownToBottom from 'carbon-icons-svelte/lib/DownToBottom.svelte';
+import Edit from 'carbon-icons-svelte/lib/Edit.svelte';
+import Flash from 'carbon-icons-svelte/lib/Flash.svelte';
+import FolderMoveTo from 'carbon-icons-svelte/lib/FolderMoveTo.svelte';
+import Information from 'carbon-icons-svelte/lib/Information.svelte';
+import Meter from 'carbon-icons-svelte/lib/Meter.svelte';
+import Play from 'carbon-icons-svelte/lib/Play.svelte';
+import Renew from 'carbon-icons-svelte/lib/Renew.svelte';
+import Stop from 'carbon-icons-svelte/lib/Stop.svelte';
+import TagGroup from 'carbon-icons-svelte/lib/TagGroup.svelte';
+import TextCreation from 'carbon-icons-svelte/lib/TextCreation.svelte';
+import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
+import UpToTop from 'carbon-icons-svelte/lib/UpToTop.svelte';
+import { toast } from 'ui-carbon/toast';
 import { m } from '#lib/paraglide/messages.js';
+
+/** A Carbon icon: what an `icon` prop takes. */
+export type Icon = typeof AnyIcon;
 
 export type TorrentAction =
 	| 'details'
@@ -57,33 +58,33 @@ export interface ActionEntry {
 
 /** Open to everyone who reached the page. */
 export const VIEW_ACTIONS: ActionEntry[] = [
-	{ action: 'details', label: m.action_details, icon: IconInfoCircle, single: true },
-	{ action: 'metadata', label: m.action_metadata, icon: IconPencil, single: true }
+	{ action: 'details', label: m.action_details, icon: Information, single: true },
+	{ action: 'metadata', label: m.action_metadata, icon: Edit, single: true }
 ];
 
-export const START: ActionEntry = { action: 'start', label: m.action_start, icon: IconPlayerPlay, manage: true };
-export const STOP: ActionEntry = { action: 'stop', label: m.action_stop, icon: IconPlayerStop, manage: true };
-export const DELETE: ActionEntry = { action: 'delete', label: m.action_delete, icon: IconTrash, manage: true };
+export const START: ActionEntry = { action: 'start', label: m.action_start, icon: Play, manage: true };
+export const STOP: ActionEntry = { action: 'stop', label: m.action_stop, icon: Stop, manage: true };
+export const DELETE: ActionEntry = { action: 'delete', label: m.action_delete, icon: TrashCan, manage: true };
 
 /** The rest of the manage actions, in the groups a menu separates. */
 export const MORE_ACTIONS: ActionEntry[][] = [
 	[
-		{ action: 'force_start', label: m.action_force_start, icon: IconBolt, manage: true },
-		{ action: 'recheck', label: m.action_recheck, icon: IconRefresh, manage: true },
-		{ action: 'reannounce', label: m.action_reannounce, icon: IconSpeakerphone, manage: true }
+		{ action: 'force_start', label: m.action_force_start, icon: Flash, manage: true },
+		{ action: 'recheck', label: m.action_recheck, icon: Renew, manage: true },
+		{ action: 'reannounce', label: m.action_reannounce, icon: Bullhorn, manage: true }
 	],
 	[
-		{ action: 'rename', label: m.action_rename, icon: IconCursorText, single: true, manage: true },
-		{ action: 'move', label: m.action_move, icon: IconFolderSymlink, manage: true },
-		{ action: 'qb_category', label: m.action_qb_category, icon: IconCategory, manage: true },
-		{ action: 'tags', label: m.action_tags, icon: IconTags, manage: true },
-		{ action: 'limits', label: m.action_limits, icon: IconGauge, manage: true }
+		{ action: 'rename', label: m.action_rename, icon: TextCreation, single: true, manage: true },
+		{ action: 'move', label: m.action_move, icon: FolderMoveTo, manage: true },
+		{ action: 'qb_category', label: m.action_qb_category, icon: Category, manage: true },
+		{ action: 'tags', label: m.action_tags, icon: TagGroup, manage: true },
+		{ action: 'limits', label: m.action_limits, icon: Meter, manage: true }
 	],
 	[
-		{ action: 'queue_top', label: m.action_queue_top, icon: IconArrowBarToUp, manage: true },
-		{ action: 'queue_up', label: m.action_queue_up, icon: IconArrowUp, manage: true },
-		{ action: 'queue_down', label: m.action_queue_down, icon: IconArrowDown, manage: true },
-		{ action: 'queue_bottom', label: m.action_queue_bottom, icon: IconArrowBarToDown, manage: true }
+		{ action: 'queue_top', label: m.action_queue_top, icon: UpToTop, manage: true },
+		{ action: 'queue_up', label: m.action_queue_up, icon: ArrowUp, manage: true },
+		{ action: 'queue_down', label: m.action_queue_down, icon: ArrowDown, manage: true },
+		{ action: 'queue_bottom', label: m.action_queue_bottom, icon: DownToBottom, manage: true }
 	]
 ];
 

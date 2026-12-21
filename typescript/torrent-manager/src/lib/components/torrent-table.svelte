@@ -1,13 +1,11 @@
 <script lang="ts">
-	import { IconArrowDown, IconArrowUp } from '@tabler/icons-svelte';
+	import { ContextMenu, ProgressBar, Tag } from 'carbon-components-svelte';
+	import InlineCheckbox from 'carbon-components-svelte/src/Checkbox/InlineCheckbox.svelte';
+	import ArrowsVertical from 'carbon-icons-svelte/lib/ArrowsVertical.svelte';
+	import ArrowUp from 'carbon-icons-svelte/lib/ArrowUp.svelte';
 	import type { SvelteSet } from 'svelte/reactivity';
 	import { DELETE, MORE_ACTIONS, START, STOP, VIEW_ACTIONS, type TorrentAction } from '#lib/actions.js';
 	import ActionMenu from '#lib/components/action-menu.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
-	import { Progress } from '#lib/components/ui/progress/index.js';
 	import {
 		clampWidth,
 		MAX_WIDTH,
@@ -28,9 +26,8 @@
 	} from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { TEXT_KEYS, type Sort, type SortKey } from '#lib/sort.js';
-	import { stateLabel, stateVariant } from '#lib/states.js';
+	import { stateLabel, stateTag } from '#lib/states.js';
 	import type { Can, TorrentView } from '#lib/torrents.js';
-	import { cn } from '#lib/utils.js';
 
 	/**
 	 * A page of the torrent list, in the columns `layout` shows. A click
@@ -70,8 +67,8 @@
 		onopen: (hash: string) => void;
 	} = $props();
 
-	/** The width of the selection column. */
-	const CHECK_WIDTH = 40;
+	/** The width of the selection column: Carbon's checkbox cell. */
+	const CHECK_WIDTH = 48;
 	/** How far an arrow key moves an edge; with Shift, four times as far. */
 	const KEY_STEP = 16;
 
@@ -86,6 +83,9 @@
 	let dragging = $state<{ key: ColumnKey; pointer: number; x: number; width: number; rtl: boolean } | null>(null);
 
 	const count = $derived(rows.filter((row) => selected.has(row.infoHash)).length);
+
+	/** The rows' body: the context menu opens on it. */
+	let body = $state<HTMLTableSectionElement>();
 
 	/** Text sorts A to Z first, everything else largest first. */
 	function sortBy(key: SortKey) {
@@ -139,7 +139,7 @@
 
 	function pick(event: MouseEvent, index: number) {
 		// The row's checkbox selects by itself.
-		if (event.target instanceof Element && event.target.closest('[role=checkbox]')) return;
+		if (event.target instanceof Element && event.target.closest('.bx--checkbox--inline')) return;
 		const hash = rows[index].infoHash;
 		const extend = event.ctrlKey || event.metaKey;
 		const from = event.shiftKey ? rows.findIndex((row) => row.infoHash === anchor) : -1;
@@ -231,8 +231,12 @@
 </script>
 
 <!-- Its own scroller, both ways: the header stays in sight, and the page keeps the pager below. -->
-<div class="min-h-0 flex-1 overflow-auto">
-	<table class="table-fixed border-collapse text-sm" style:width="max(100%, {tableWidth}px)">
+<div class="scroller">
+	<table
+		class="table bx--data-table bx--data-table--short"
+		class:bx--data-table--sort={sortable}
+		style:width="max(100%, {tableWidth}px)"
+	>
 		<colgroup>
 			<col style:width="{CHECK_WIDTH}px" />
 			{#each columns as column (column.key)}
@@ -240,37 +244,39 @@
 			{/each}
 			<col />
 		</colgroup>
-		<thead class="sticky top-0 z-10 bg-background">
-			<tr class="border-b">
-				<th class="h-10 px-2 text-start align-middle">
-					<Checkbox
+		<thead>
+			<tr>
+				<th class="bx--table-column-checkbox">
+					<InlineCheckbox
 						aria-label={m.select_all()}
 						indeterminate={count > 0 && count < rows.length}
-						bind:checked={() => rows.length > 0 && count === rows.length, checkAll}
+						checked={rows.length > 0 && count === rows.length}
+						on:change={(event) => checkAll((event.currentTarget as HTMLInputElement).checked)}
 					/>
 				</th>
 				{#each columns as column (column.key)}
 					{@const width = widthOf(layout, column.key)}
+					{@const active = sortable && sort.key === column.key}
 					<th
-						class={cn('relative h-10 px-2 align-middle font-medium whitespace-nowrap', column.numeric ? 'text-end' : 'text-start')}
-						aria-sort={!sortable || sort.key !== column.key ? undefined : sort.descending ? 'descending' : 'ascending'}
+						class:numeric={column.numeric}
+						aria-sort={!active ? undefined : sort.descending ? 'descending' : 'ascending'}
 					>
-						<Button
-							variant="ghost"
-							size="sm"
-							class="-mx-2.5 max-w-[calc(100%+1.25rem)]"
-							disabled={!sortable}
-							onclick={() => sortBy(column.key)}
-						>
-							<span class="truncate">{column.label()}</span>
-							{#if sortable && sort.key === column.key}
-								{#if sort.descending}
-									<IconArrowDown data-icon="inline-end" />
-								{:else}
-									<IconArrowUp data-icon="inline-end" />
-								{/if}
-							{/if}
-						</Button>
+						{#if sortable}
+							<!-- Carbon's sort header: its arrow turns with the direction, as in DataTable. -->
+							<button
+								type="button"
+								class="bx--table-sort"
+								class:bx--table-sort--active={active}
+								class:bx--table-sort--ascending={active && sort.descending}
+								onclick={() => sortBy(column.key)}
+							>
+								<span class="bx--table-header-label">{column.label()}</span>
+								<ArrowUp size={20} class="bx--table-sort__icon" />
+								<ArrowsVertical size={20} class="bx--table-sort__icon-unsorted" />
+							</button>
+						{:else}
+							<div class="bx--table-header-label">{column.label()}</div>
+						{/if}
 						<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex: a focusable separator is a widget (WAI-ARIA window splitter) -->
 						<div
 							role="separator"
@@ -280,8 +286,8 @@
 							aria-valuemin={MIN_WIDTH}
 							aria-valuemax={MAX_WIDTH}
 							tabindex="0"
-							data-dragging={dragging?.key === column.key ? '' : undefined}
-							class="absolute inset-y-0 -end-1 z-10 w-2 cursor-col-resize touch-none select-none after:absolute after:inset-y-2 after:start-1/2 after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary focus-visible:outline-none focus-visible:after:w-0.5 focus-visible:after:bg-ring data-dragging:after:w-0.5 data-dragging:after:bg-primary"
+							class="resize"
+							class:dragging={dragging?.key === column.key}
 							onpointerdown={(event) => startDrag(event, column.key)}
 							onpointermove={drag}
 							onpointerup={endDrag}
@@ -294,87 +300,216 @@
 						></div>
 					</th>
 				{/each}
-				<th class="p-0"></th>
+				<th class="rest"></th>
 			</tr>
 		</thead>
-		<ContextMenu.Root>
-			<ContextMenu.Trigger>
-				{#snippet child({ props })}
-					<tbody {...props}>
-						{#each rows as torrent, index (torrent.infoHash)}
-							<tr
-								class="cursor-default border-b transition-colors select-none hover:bg-muted/50 data-[state=selected]:bg-muted"
-								data-state={selected.has(torrent.infoHash) ? 'selected' : undefined}
-								onclick={(event) => pick(event, index)}
-								ondblclick={() => onopen(torrent.infoHash)}
-								oncontextmenu={() => selectForMenu(torrent.infoHash)}
-							>
-								<td class="p-2 align-middle">
-									<Checkbox
-										aria-label={m.select_row({ name: torrent.title || torrent.name })}
-										bind:checked={
-											() => selected.has(torrent.infoHash), (checked) => check(torrent.infoHash, checked)
-										}
-									/>
-								</td>
-								{#each columns as column (column.key)}
-									{#if column.key === 'name'}
-										<td class="p-2 align-middle">
-											<div class="flex min-w-0 flex-col">
-												<span class="truncate font-medium" title={torrent.title || torrent.name}>
-													{torrent.title || torrent.name}
-												</span>
-												{#if torrent.title}
-													<span class="truncate text-xs text-muted-foreground">{torrent.name}</span>
-												{/if}
-											</div>
-										</td>
-									{:else if column.key === 'progress'}
-										<td class="p-2 align-middle">
-											<div class="flex items-center gap-2">
-												<Progress value={torrent.progress * 100} class="min-w-0 flex-1" />
-												<span class="shrink-0 text-xs tabular-nums">{formatPercent(torrent.progress)}</span>
-											</div>
-										</td>
-									{:else if column.key === 'state'}
-										<td class="truncate p-2 align-middle">
-											<Badge variant={stateVariant(torrent.state)}>{stateLabel(torrent.state)}</Badge>
-										</td>
-									{:else if column.key === 'tags'}
-										<td class="p-2 align-middle">
-											<div class="flex gap-1 overflow-hidden">
-												{#each torrent.tags as tag (tag)}
-													<Badge variant="outline">{tag}</Badge>
-												{:else}
-													—
-												{/each}
-											</div>
-										</td>
-									{:else}
-										{@const value = text(column.key, torrent)}
-										<td
-											class={cn('truncate p-2 align-middle', column.numeric && 'text-end tabular-nums')}
-											title={column.key === 'save_path' || column.key === 'tracker' ? value : undefined}
-										>
-											{value}
-										</td>
+		<tbody bind:this={body}>
+			{#each rows as torrent, index (torrent.infoHash)}
+				{@const isSelected = selected.has(torrent.infoHash)}
+				<tr
+					class:bx--data-table--selected={isSelected}
+					aria-selected={isSelected}
+					onclick={(event) => pick(event, index)}
+					ondblclick={() => onopen(torrent.infoHash)}
+					oncontextmenu={() => selectForMenu(torrent.infoHash)}
+				>
+					<td class="bx--table-column-checkbox">
+						<InlineCheckbox
+							aria-label={m.select_row({ name: torrent.title || torrent.name })}
+							checked={isSelected}
+							on:change={(event) =>
+								check(torrent.infoHash, (event.currentTarget as HTMLInputElement).checked)}
+						/>
+					</td>
+					{#each columns as column (column.key)}
+						{#if column.key === 'name'}
+							<td>
+								<div class="name">
+									<span class="title" title={torrent.title || torrent.name}>
+										{torrent.title || torrent.name}
+									</span>
+									{#if torrent.title}
+										<span class="subtitle">{torrent.name}</span>
 									{/if}
-								{/each}
-								<td class="p-0"></td>
-							</tr>
-						{/each}
-					</tbody>
-				{/snippet}
-			</ContextMenu.Trigger>
-			<ContextMenu.Content class="min-w-56">
-				<ActionMenu
-					menu={ContextMenu}
-					groups={can.manage ? [VIEW_ACTIONS, [START, STOP], ...MORE_ACTIONS, [DELETE]] : [VIEW_ACTIONS]}
-					{count}
-					{offline}
-					{onaction}
-				/>
-			</ContextMenu.Content>
-		</ContextMenu.Root>
+								</div>
+							</td>
+						{:else if column.key === 'progress'}
+							<td>
+								<div class="progress">
+									<ProgressBar
+										value={torrent.progress * 100}
+										size="sm"
+										labelText={m.column_progress()}
+										hideLabel
+									/>
+									<span class="figure">{formatPercent(torrent.progress)}</span>
+								</div>
+							</td>
+						{:else if column.key === 'state'}
+							<td class="truncate">
+								<Tag type={stateTag(torrent.state)} size="sm">{stateLabel(torrent.state)}</Tag>
+							</td>
+						{:else if column.key === 'tags'}
+							<td>
+								<div class="tags">
+									{#each torrent.tags as tag (tag)}
+										<Tag type="outline" size="sm">{tag}</Tag>
+									{:else}
+										—
+									{/each}
+								</div>
+							</td>
+						{:else}
+							{@const value = text(column.key, torrent)}
+							<td
+								class="truncate"
+								class:numeric={column.numeric}
+								title={column.key === 'save_path' || column.key === 'tracker' ? value : undefined}
+							>
+								{value}
+							</td>
+						{/if}
+					{/each}
+					<td class="rest"></td>
+				</tr>
+			{/each}
+		</tbody>
 	</table>
+	<ContextMenu target={body}>
+		<ActionMenu
+			context
+			groups={can.manage ? [VIEW_ACTIONS, [START, STOP], ...MORE_ACTIONS, [DELETE]] : [VIEW_ACTIONS]}
+			{count}
+			{offline}
+			{onaction}
+		/>
+	</ContextMenu>
 </div>
+
+<style>
+	.scroller {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+	}
+
+	.table {
+		table-layout: fixed;
+	}
+
+	/* Each header cell sticks on its own: the header stays in sight while the rows scroll. */
+	.table th {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		white-space: nowrap;
+	}
+
+	.table th.numeric .bx--table-header-label,
+	.table td.numeric {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.table th .bx--table-header-label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.table tbody tr {
+		cursor: default;
+		user-select: none;
+	}
+
+	.table td.rest,
+	.table th.rest {
+		padding: 0;
+	}
+
+	.truncate {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.name {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.title,
+	.subtitle {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.title {
+		font-weight: 600;
+	}
+
+	.subtitle {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-helper-text-01-font-size);
+	}
+
+	.progress {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.progress > :global(.bx--progress-bar) {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.figure {
+		flex-shrink: 0;
+		font-size: var(--cds-helper-text-01-font-size);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.tags {
+		display: flex;
+		gap: var(--cds-spacing-02);
+		overflow: hidden;
+	}
+
+	/* The edge a column's width is dragged by: a thin rule, thicker while it is used. */
+	.resize {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: -0.25rem;
+		z-index: 2;
+		width: 0.5rem;
+		cursor: col-resize;
+		touch-action: none;
+		user-select: none;
+	}
+
+	.resize::after {
+		content: '';
+		position: absolute;
+		inset-block: var(--cds-spacing-03);
+		inset-inline-start: 50%;
+		width: 1px;
+		background-color: var(--cds-border-subtle);
+	}
+
+	.resize:hover::after,
+	.resize.dragging::after {
+		width: 2px;
+		background-color: var(--cds-border-interactive);
+	}
+
+	.resize:focus-visible {
+		outline: none;
+	}
+
+	.resize:focus-visible::after {
+		width: 2px;
+		background-color: var(--cds-focus);
+	}
+</style>

@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { page } from '$app/state';
-	import { IconAlertCircle, IconAlertTriangle, IconDownload, IconPlugConnectedX } from '@tabler/icons-svelte';
-	import { toast } from 'svelte-sonner';
+	import { DataTableSkeleton, EmptyState, InlineNotification } from 'carbon-components-svelte';
+	import Download from 'carbon-icons-svelte/lib/Download.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { toast } from 'ui-carbon/toast';
+	import { page } from '$app/state';
 	import { runCommand, type TorrentAction } from '#lib/actions.js';
 	import { categories as categoriesQuery } from '#lib/categories.remote.js';
 	import { layoutOf, type Layout } from '#lib/columns.js';
@@ -15,9 +16,6 @@
 	import StatusBar from '#lib/components/status-bar.svelte';
 	import TorrentTable from '#lib/components/torrent-table.svelte';
 	import TorrentToolbar from '#lib/components/torrent-toolbar.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { matchesFilters, NO_FILTERS, type Filters } from '#lib/filters.js';
 	import { saveLayout, tableLayout } from '#lib/layout.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -190,8 +188,8 @@
 	}
 </script>
 
-<div class="flex min-h-0 flex-1">
-	<aside class="w-56 shrink-0 overflow-y-auto border-e p-2">
+<div class="body">
+	<aside>
 		<FilterList
 			{torrents}
 			{categories}
@@ -209,7 +207,7 @@
 				: undefined}
 		/>
 	</aside>
-	<section class="flex min-w-0 flex-1 flex-col">
+	<section>
 		<TorrentToolbar
 			can={data.can}
 			count={selection.length}
@@ -220,50 +218,51 @@
 			onadd={() => (adding = true)}
 			onaction={act}
 		/>
-		<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+		<div class="list">
 			{#if live.error}
-				<Alert.Root variant="destructive">
-					<IconAlertCircle />
-					<Alert.Title>{m.load_failed()}</Alert.Title>
-					<Alert.Description>{live.error.message}</Alert.Description>
-				</Alert.Root>
+				<InlineNotification
+					kind="error"
+					lowContrast
+					hideCloseButton
+					title={m.load_failed()}
+					subtitle={live.error.message}
+				/>
 			{/if}
 			{#if view && !view.agent.connected}
-				<Alert.Root variant="destructive">
-					<IconPlugConnectedX />
-					<Alert.Title>{m.agent_offline_title()}</Alert.Title>
-					<Alert.Description>{m.agent_offline_description()}</Alert.Description>
-				</Alert.Root>
+				<InlineNotification
+					kind="error"
+					lowContrast
+					hideCloseButton
+					title={m.agent_offline_title()}
+					subtitle={m.agent_offline_description()}
+				/>
 			{:else if view && !view.agent.qbittorrentReachable}
-				<Alert.Root variant="destructive">
-					<IconAlertTriangle />
-					<Alert.Title>{m.qbittorrent_unreachable_title()}</Alert.Title>
-					<Alert.Description>{m.qbittorrent_unreachable_description()}</Alert.Description>
-				</Alert.Root>
+				<InlineNotification
+					kind="warning"
+					lowContrast
+					hideCloseButton
+					title={m.qbittorrent_unreachable_title()}
+					subtitle={m.qbittorrent_unreachable_description()}
+				/>
 			{/if}
 			{#if searching?.error}
-				<Alert.Root variant="destructive">
-					<IconAlertCircle />
-					<Alert.Title>{m.search_failed()}</Alert.Title>
-					<Alert.Description>{searching.error.message}</Alert.Description>
-				</Alert.Root>
+				<InlineNotification
+					kind="error"
+					lowContrast
+					hideCloseButton
+					title={m.search_failed()}
+					subtitle={searching.error.message}
+				/>
 			{/if}
 
 			{#if view === undefined}
 				{#if !live.error}
-					<div class="flex flex-col gap-3">
-						{#each { length: 8 }, row (row)}
-							<Skeleton class="h-10 w-full" />
-						{/each}
-					</div>
+					<DataTableSkeleton showHeader={false} showToolbar={false} size="short" rows={8} columns={6} />
 				{/if}
 			{:else if rows.length === 0}
-				<Empty.Root class="border border-dashed">
-					<Empty.Header>
-						<Empty.Media variant="icon"><IconDownload /></Empty.Media>
-						<Empty.Title>{torrents.length === 0 ? m.torrents_none() : m.torrents_no_match()}</Empty.Title>
-					</Empty.Header>
-				</Empty.Root>
+				<EmptyState titleText={torrents.length === 0 ? m.torrents_none() : m.torrents_no_match()}>
+					<svelte:fragment slot="illustration"><Download size={32} /></svelte:fragment>
+				</EmptyState>
 			{:else}
 				<TorrentTable
 					{rows}
@@ -317,3 +316,51 @@
 	qbCategories={view?.qbCategories ?? []}
 	qbTags={view?.qbTags ?? []}
 />
+
+<style>
+	.body {
+		display: flex;
+		flex: 1;
+		min-height: 0;
+	}
+
+	aside {
+		flex-shrink: 0;
+		width: 14rem;
+		padding: var(--cds-spacing-03);
+		overflow-y: auto;
+		border-inline-end: 1px solid var(--cds-border-subtle);
+		background-color: var(--cds-layer);
+	}
+
+	section {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.list {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: var(--cds-spacing-04);
+		min-height: 0;
+		padding: var(--cds-spacing-04);
+		overflow-y: auto;
+	}
+
+	/* Narrow screens put the filters above the list, in a short scroller of their own. */
+	@media (max-width: 42rem) {
+		.body {
+			flex-direction: column;
+		}
+
+		aside {
+			width: auto;
+			max-height: 10rem;
+			border-inline-end: none;
+			border-block-end: 1px solid var(--cds-border-subtle);
+		}
+	}
+</style>

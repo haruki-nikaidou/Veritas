@@ -1,7 +1,7 @@
 <script lang="ts" generics="Output extends object">
-	import type { Snippet } from 'svelte';
-	import { Button, type ButtonSize, type ButtonVariant } from '#lib/components/ui/button/index.js';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import type { Component, Snippet } from 'svelte';
+	import { Button, ComposedModal, ModalBody, ModalFooter, ModalHeader } from 'carbon-components-svelte';
+	import type { ButtonProps } from 'carbon-components-svelte/src/Button/Button.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { FormInstance } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -18,8 +18,9 @@
 		description,
 		confirm = label,
 		success,
-		variant = 'destructive',
-		size = 'sm',
+		kind = 'danger-tertiary',
+		size = 'small',
+		icon,
 		children
 	}: {
 		form: FormInstance<Output>;
@@ -28,39 +29,41 @@
 		description: string;
 		confirm?: string;
 		success?: (result: Output) => string | null;
-		variant?: ButtonVariant;
-		size?: ButtonSize;
+		kind?: ButtonProps['kind'];
+		size?: ButtonProps['size'];
+		icon?: Component | undefined;
 		children?: Snippet;
 	} = $props();
 
 	let open = $state(false);
+	const danger = $derived(kind?.startsWith('danger') ?? false);
 
 	toastForm(() => form, (result) => success?.(result) ?? null);
 </script>
 
-<AlertDialog.Root bind:open>
-	<AlertDialog.Trigger>
-		{#snippet child({ props })}
-			<Button {...props} {variant} {size} disabled={form.pending > 0}>{label}</Button>
-		{/snippet}
-	</AlertDialog.Trigger>
-	<AlertDialog.Content>
-		<form
-			{...form.enhance(async ({ submit }) => {
-				open = false;
-				await submit();
-			})}
-			class="contents"
-		>
-			{@render children?.()}
-			<AlertDialog.Header>
-				<AlertDialog.Title>{title}</AlertDialog.Title>
-				<AlertDialog.Description>{description}</AlertDialog.Description>
-			</AlertDialog.Header>
-			<AlertDialog.Footer>
-				<AlertDialog.Cancel>{m.dialog_cancel()}</AlertDialog.Cancel>
-				<Button type="submit" variant={variant === 'destructive' ? 'destructive' : 'default'}>{confirm}</Button>
-			</AlertDialog.Footer>
-		</form>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+<Button {kind} {size} {icon} disabled={form.pending > 0} onclick={() => (open = true)}>{label}</Button>
+<ComposedModal bind:open lazy size="xs" {danger} alert>
+	<form
+		{...form.enhance(async ({ submit }) => {
+			open = false;
+			await submit();
+		})}
+	>
+		{@render children?.()}
+		<ModalHeader {title} iconDescription={m.dialog_close()} />
+		<ModalBody>
+			<p>{description}</p>
+		</ModalBody>
+		<ModalFooter>
+			<Button kind="secondary" onclick={() => (open = false)}>{m.dialog_cancel()}</Button>
+			<Button type="submit" kind={danger ? 'danger' : 'primary'}>{confirm}</Button>
+		</ModalFooter>
+	</form>
+</ComposedModal>
+
+<style>
+	/* The modal lays out its header, body and footer as its own grid rows. */
+	form {
+		display: contents;
+	}
+</style>

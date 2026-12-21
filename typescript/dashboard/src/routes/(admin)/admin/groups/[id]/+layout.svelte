@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
+	import { Breadcrumb, BreadcrumbItem, Heading, Stack, Tab, Tabs } from 'carbon-components-svelte';
 	import { groupDetails } from '#lib/groups.remote.js';
 	import { linkPath } from '#lib/link-path.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -17,47 +16,43 @@
 		{ href: resolve('/(admin)/admin/groups/[id]/members', { id: details.group.id }), label: m.group_tab_members() },
 		{ href: resolve('/(admin)/admin/groups/[id]/roles', { id: details.group.id }), label: m.group_tab_roles() }
 	]);
+
+	/** The tab whose page this is (-1 for none). */
+	const current = $derived(tabs.findIndex((tab) => page.url.pathname === linkPath(tab.href)));
 </script>
 
-<div class="flex flex-col gap-6">
-	<Breadcrumb.Root>
-		<Breadcrumb.List>
-			<Breadcrumb.Item>
-				<Breadcrumb.Link href={resolve('/(admin)/admin/groups')}>{m.admin_groups()}</Breadcrumb.Link>
-			</Breadcrumb.Item>
-			{#each details.ancestors as ancestor (ancestor.id)}
-				<Breadcrumb.Separator />
-				<Breadcrumb.Item>
-					<Breadcrumb.Link href={resolve('/(admin)/admin/groups/[id]', { id: ancestor.id })}>
-						{ancestor.name}
-					</Breadcrumb.Link>
-				</Breadcrumb.Item>
-			{/each}
-			<Breadcrumb.Separator />
-			<Breadcrumb.Item>
-				<Breadcrumb.Page>{details.group.name}</Breadcrumb.Page>
-			</Breadcrumb.Item>
-		</Breadcrumb.List>
-	</Breadcrumb.Root>
-
-	<div class="flex flex-col gap-1">
-		<h1 class="text-2xl font-semibold">{details.group.name}</h1>
-		<p class="text-sm text-muted-foreground">{details.group.slug}</p>
-	</div>
-
-	<nav class="flex gap-1 border-b pb-2">
-		{#each tabs as tab (tab.href)}
-			{@const active = page.url.pathname === linkPath(tab.href)}
-			<Button
-				href={tab.href}
-				variant={active ? 'secondary' : 'ghost'}
-				size="sm"
-				aria-current={active ? 'page' : undefined}
-			>
-				{tab.label}
-			</Button>
+<Stack gap={6}>
+	<Breadcrumb noTrailingSlash>
+		<BreadcrumbItem href={resolve('/(admin)/admin/groups')}>{m.admin_groups()}</BreadcrumbItem>
+		{#each details.ancestors as ancestor (ancestor.id)}
+			<BreadcrumbItem href={resolve('/(admin)/admin/groups/[id]', { id: ancestor.id })}>
+				{ancestor.name}
+			</BreadcrumbItem>
 		{/each}
-	</nav>
+		<BreadcrumbItem isCurrentPage let:props>
+			<span {...props}>{details.group.name}</span>
+		</BreadcrumbItem>
+	</Breadcrumb>
+
+	<Stack gap={2}>
+		<Heading type="heading-04">{details.group.name}</Heading>
+		<p class="slug">{details.group.slug}</p>
+	</Stack>
+
+	<!-- Each tab is a page of its own: a link, marked current on its page. -->
+	<Tabs navigation selected={current} aria-label={details.group.name}>
+		{#each tabs as tab (tab.href)}
+			<Tab href={tab.href} label={tab.label} />
+		{/each}
+	</Tabs>
 
 	{@render children()}
-</div>
+</Stack>
+
+<style>
+	.slug {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-body-compact-01-font-size);
+		line-height: var(--cds-body-compact-01-line-height);
+	}
+</style>

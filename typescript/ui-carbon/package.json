@@ -1,0 +1,32 @@
+{
+	"name": "ui-carbon",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./vite": "./src/vite.ts",
+		"./styles": "./src/styles.ts",
+		"./mode": "./src/mode.svelte.ts",
+		"./mode-script": "./src/mode-script.ts",
+		"./toast": "./src/toast.svelte.ts",
+		"./toaster.svelte": "./src/toaster.svelte"
+	},
+	"scripts": {
+		"check": "svelte-check --tsconfig ./tsconfig.json"
+	},
+	"peerDependencies": {
+		"svelte": "^5.57.3",
+		"vite": "^8.3.8"
+	},
+	"dependencies": {
+		"@fontsource/ibm-plex-mono": "^5.3.2",
+		"@fontsource/ibm-plex-sans": "^5.3.1",
+		"carbon-components-svelte": "^0.114.12"
+	},
+	"devDependencies": {
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.8"
+	}
+}

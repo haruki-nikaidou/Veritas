@@ -1,8 +1,8 @@
 <script lang="ts">
+	import { Button } from 'carbon-components-svelte';
+	import FingerprintRecognition from 'carbon-icons-svelte/lib/FingerprintRecognition.svelte';
 	import { refreshAll } from '$app/navigation';
-	import { IconFingerprint } from '@tabler/icons-svelte';
 	import { onMount } from 'svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
 	import { formErrorMessage } from '#lib/form-error.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createCredential, follow, getCredential, type PasskeyDetour } from '#lib/passkey.js';
@@ -38,6 +38,12 @@
 	let busy = $state(false);
 	/** The autofill request waiting in the background, if any. */
 	let conditional: AbortController | null = null;
+	/**
+	 * Whether a ceremony holds a credential and is finishing. The autofill
+	 * and the button can both get one; the second to finish would spend the
+	 * same sign-in again, whose request the first already used up.
+	 */
+	let finishing = false;
 
 	/** Go where a step answered: elsewhere, why it was refused, or done. */
 	async function settle(reply: { done: string } | PasskeyDetour) {
@@ -57,8 +63,21 @@
 			mode === 'enrol'
 				? await createCredential(started.options)
 				: await getCredential(started.options, mediation, signal);
-		if (credential === null) return;
-		await settle(await finish(credential));
+		if (credential === null || finishing) return;
+		finishing = true;
+		busy = true;
+		try {
+			const reply = await finish(credential);
+			// Only a step that keeps the visitor here lets a new ceremony finish;
+			// one that sends them on stays the only one while the page leaves.
+			if (!('location' in reply)) finishing = false;
+			await settle(reply);
+		} catch (error) {
+			finishing = false;
+			throw error;
+		} finally {
+			busy = false;
+		}
 	}
 
 	async function start() {
@@ -77,7 +96,8 @@
 
 	onMount(() => {
 		hydrated = true;
-		if (!autofill || mode !== 'sign-in') return;
+		// Without WebAuthn (an insecure context, a browser without it) there is nothing to offer.
+		if (!autofill || mode !== 'sign-in' || typeof PublicKeyCredential === 'undefined') return;
 		const controller = new AbortController();
 		conditional = controller;
 		PublicKeyCredential.isConditionalMediationAvailable?.()
@@ -89,8 +109,14 @@
 	});
 </script>
 
-<Button variant="outline" class="w-full" disabled={!hydrated || busy} onclick={start}>
-	<IconFingerprint data-icon="inline-start" />
+<Button kind="tertiary" fullWidth icon={FingerprintRecognition} disabled={!hydrated || busy} onclick={start}>
 	{label}
 </Button>
-<noscript><p class="text-sm text-muted-foreground">{m.passkey_needs_javascript()}</p></noscript>
+<noscript><p class="needs-javascript">{m.passkey_needs_javascript()}</p></noscript>
+
+<style>
+	.needs-javascript {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-body-compact-01-font-size);
+	}
+</style>

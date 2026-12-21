@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { IconColumns3, IconRestore } from '@tabler/icons-svelte';
+	import { MenuButton, MenuDivider, MenuItem } from 'carbon-components-svelte';
+	import Column from 'carbon-icons-svelte/lib/Column.svelte';
+	import Reset from 'carbon-icons-svelte/lib/Reset.svelte';
 	import { COLUMNS, defaultLayout, toggleColumn, type Layout } from '#lib/columns.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -17,35 +17,51 @@
 	}
 </script>
 
-<DropdownMenu.Root>
-	<DropdownMenu.Trigger>
-		{#snippet child({ props })}
-			<Button {...props} variant="outline" size="sm" aria-label={m.columns()}>
-				<IconColumns3 data-icon="inline-start" />
-				<span class="max-sm:sr-only">{m.columns()}</span>
-			</Button>
-		{/snippet}
-	</DropdownMenu.Trigger>
-	<DropdownMenu.Content align="end" class="min-w-56">
-		<DropdownMenu.Group>
-			<DropdownMenu.Label>{m.columns_shown()}</DropdownMenu.Label>
-			{#each COLUMNS as column (column.key)}
-				{@const shown = layout.columns.includes(column.key)}
-				<DropdownMenu.CheckboxItem
-					checked={shown}
-					disabled={shown && layout.columns.length === 1}
-					onCheckedChange={(checked) => change(toggleColumn(layout, column.key, checked))}
-				>
-					{column.label()}
-				</DropdownMenu.CheckboxItem>
-			{/each}
-		</DropdownMenu.Group>
-		<DropdownMenu.Separator />
-		<DropdownMenu.Group>
-			<DropdownMenu.Item onSelect={() => change(defaultLayout())}>
-				<IconRestore />
-				{m.columns_reset()}
-			</DropdownMenu.Item>
-		</DropdownMenu.Group>
-	</DropdownMenu.Content>
-</DropdownMenu.Root>
+<MenuButton labelText={m.columns()} kind="tertiary" size="sm" intrinsicAlign="end" maxHeight="70vh">
+	<svelte:fragment slot="labelChildren">
+		<span class="label">
+			<Column />
+			<span class="text">{m.columns()}</span>
+		</span>
+	</svelte:fragment>
+	<li role="none" class="heading">{m.columns_shown()}</li>
+	{#each COLUMNS as column (column.key)}
+		{@const shown = layout.columns.includes(column.key)}
+		<!-- A column's item keeps the menu open: several are often chosen at once. -->
+		<MenuItem
+			selectable
+			selected={shown}
+			labelText={column.label()}
+			disabled={shown && layout.columns.length === 1}
+			on:click={(event) => {
+				event.preventDefault();
+				change(toggleColumn(layout, column.key, !shown));
+			}}
+		/>
+	{/each}
+	<MenuDivider />
+	<MenuItem icon={Reset} labelText={m.columns_reset()} on:click={() => change(defaultLayout())} />
+</MenuButton>
+
+<style>
+	.label {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+	}
+
+	.heading {
+		padding: var(--cds-spacing-03) var(--cds-spacing-05);
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-label-01-font-size);
+		line-height: var(--cds-label-01-line-height);
+		letter-spacing: var(--cds-label-01-letter-spacing);
+	}
+
+	/* Narrow screens show the icon only; the menu button keeps its name for screen readers. */
+	@media (max-width: 42rem) {
+		.text {
+			display: none;
+		}
+	}
+</style>

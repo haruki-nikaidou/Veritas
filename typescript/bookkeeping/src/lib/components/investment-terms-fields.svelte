@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type { RemoteFormField } from '$app/server';
+	import { TextInput } from 'carbon-components-svelte';
 	import DatePicker from '#lib/components/date-picker.svelte';
+	import FieldGrid from '#lib/components/field-grid.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
+	import SwitchField from '#lib/components/switch-field.svelte';
 	import { accountLabel, categoryItems, type AccountView, type CategoryView, type InvestmentKind } from '#lib/books.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -55,65 +55,81 @@
 	let autoRecord = $derived(storedAuto);
 </script>
 
-<div class="grid grid-cols-2 gap-4">
-	<Field.Field>
-		<Field.FieldLabel for="inv-rate">{m.investment_rate()}</Field.FieldLabel>
-		<Input id="inv-rate" name={fields.rate.as('text').name} bind:value={rate} inputmode="decimal" required autocomplete="off" />
-	</Field.Field>
-	<Field.Field>
-		<Field.FieldLabel for="inv-opened">{m.investment_opened_on()}</Field.FieldLabel>
-		<DatePicker id="inv-opened" name={fields.opened_on.as('text').name} bind:value={openedOn} required />
-	</Field.Field>
+<FieldGrid>
+	<TextInput
+		id="inv-rate"
+		name={fields.rate.as('text').name}
+		bind:value={() => rate, (next) => (rate = String(next ?? ''))}
+		labelText={m.investment_rate()}
+		inputmode="decimal"
+		required
+		autocomplete="off"
+	/>
+	<DatePicker
+		id="inv-opened"
+		name={fields.opened_on.as('text').name}
+		label={m.investment_opened_on()}
+		bind:value={openedOn}
+		required
+	/>
 	{#if kind === 'notice_deposit'}
-		<Field.Field>
-			<Field.FieldLabel for="inv-hold">{m.investment_min_hold_days()}</Field.FieldLabel>
-			<Input id="inv-hold" name={fields.min_hold_days.as('text').name} type="number" min={0} max={3660} value={String(minHoldDays)} required />
-		</Field.Field>
-		<Field.Field>
-			<Field.FieldLabel for="inv-notice">{m.investment_notice_days()}</Field.FieldLabel>
-			<Input id="inv-notice" name={fields.notice_days.as('text').name} type="number" min={0} max={3660} value={String(noticeDays)} required />
-		</Field.Field>
-	{:else}
-		<Field.Field>
-			<Field.FieldLabel for="inv-matures">{m.investment_matures_on()}</Field.FieldLabel>
-			<DatePicker id="inv-matures" name={fields.matures_on.as('text').name} bind:value={maturesOn} min={openedOn} required />
-		</Field.Field>
-	{/if}
-</div>
-<Field.Field>
-	<Field.FieldLabel for="inv-payout">{m.investment_payout_account()}</Field.FieldLabel>
-	<FormCombobox
-		id="inv-payout"
-		name={fields.payout_account.as('text').name}
-		items={[
-			{ value: '', label: m.institution_none() },
-			...payoutAccounts.map((a) => ({ value: a.id, label: accountLabel(a) }))
-		]}
-		bind:value={payoutAccountId}
-	/>
-	<Field.FieldDescription>{m.investment_payout_account_hint()}</Field.FieldDescription>
-</Field.Field>
-<Field.Field>
-	<Field.FieldLabel for="inv-category">{m.investment_category()}</Field.FieldLabel>
-	<FormSelect
-		id="inv-category"
-		name={fields.category.as('text').name}
-		items={[{ value: '', label: m.tx_uncategorized() }, ...categoryItems(categories, 'income')]}
-		bind:value={categoryId}
-		class="w-full"
-	/>
-</Field.Field>
-{#if kind !== 'notice_deposit'}
-	<Field.Field orientation="horizontal">
-		<Field.FieldContent>
-			<Field.FieldLabel for="inv-auto">{m.investment_auto()}</Field.FieldLabel>
-			<Field.FieldDescription>{m.investment_auto_hint()}</Field.FieldDescription>
-		</Field.FieldContent>
-		<Switch
-			id="inv-auto"
-			name={fields.auto_record.as('checkbox').name}
-			bind:checked={() => autoRecord && payoutAccountId !== '', (next) => (autoRecord = next)}
-			disabled={payoutAccountId === ''}
+		<TextInput
+			id="inv-hold"
+			name={fields.min_hold_days.as('text').name}
+			labelText={m.investment_min_hold_days()}
+			type="number"
+			min={0}
+			max={3660}
+			value={String(minHoldDays)}
+			required
 		/>
-	</Field.Field>
+		<TextInput
+			id="inv-notice"
+			name={fields.notice_days.as('text').name}
+			labelText={m.investment_notice_days()}
+			type="number"
+			min={0}
+			max={3660}
+			value={String(noticeDays)}
+			required
+		/>
+	{:else}
+		<DatePicker
+			id="inv-matures"
+			name={fields.matures_on.as('text').name}
+			label={m.investment_matures_on()}
+			bind:value={maturesOn}
+			min={openedOn}
+			required
+		/>
+	{/if}
+</FieldGrid>
+<FormCombobox
+	id="inv-payout"
+	name={fields.payout_account.as('text').name}
+	label={m.investment_payout_account()}
+	helperText={m.investment_payout_account_hint()}
+	items={[
+		{ value: '', label: m.institution_none() },
+		...payoutAccounts.map((a) => ({ value: a.id, label: accountLabel(a) }))
+	]}
+	bind:value={payoutAccountId}
+/>
+<FormSelect
+	id="inv-category"
+	name={fields.category.as('text').name}
+	label={m.investment_category()}
+	items={[{ value: '', label: m.tx_uncategorized() }, ...categoryItems(categories, 'income')]}
+	bind:value={categoryId}
+/>
+{#if kind !== 'notice_deposit'}
+	<SwitchField
+		id="inv-auto"
+		name={fields.auto_record.as('checkbox').name}
+		label={m.investment_auto()}
+		description={m.investment_auto_hint()}
+		checked={autoRecord && payoutAccountId !== ''}
+		onchange={(next) => (autoRecord = next)}
+		disabled={payoutAccountId === ''}
+	/>
 {/if}

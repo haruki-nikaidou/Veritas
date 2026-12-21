@@ -4,6 +4,7 @@ import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
 import { SiteServiceDefinition, type SiteServiceClient } from 'app-protobuf/base/edge/site';
 import { connect, type Backend } from 'grpc-client';
+import { MODE_SCRIPT } from 'ui-carbon/mode-script';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { resolveSession, SIGN_IN_PAGE } from '#lib/server/session.js';
@@ -80,7 +81,11 @@ const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 
 const handleParaglide: Handle = ({ event, resolve }) => paraglideMiddleware(event.request, ({ request, locale }) => {
 	return resolve({ ...event, request }, {
-		transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale).replace('%paraglide.dir%', getTextDirection(locale))
+		transformPageChunk: ({ html }) =>
+			html
+				.replace('%paraglide.lang%', locale)
+				.replace('%paraglide.dir%', getTextDirection(locale))
+				.replace('%ui-carbon.mode%', MODE_SCRIPT)
 	});
 });
 
