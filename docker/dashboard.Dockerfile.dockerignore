@@ -13,3 +13,7 @@ typescript/torrent-manager/build
 typescript/torrent-manager/.svelte-kit
 typescript/torrent-manager/src/lib/paraglide
 typescript/torrent-manager/project.inlang/cache
+typescript/stream/build
+typescript/stream/.svelte-kit
+typescript/stream/src/lib/paraglide
+typescript/stream/project.inlang/cache
