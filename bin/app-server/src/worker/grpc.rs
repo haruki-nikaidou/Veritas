@@ -86,6 +86,11 @@ use app_protobuf::notification::api::mail_service_server::MailServiceServer;
 use app_protobuf::notification::api::preference_service_server::PreferenceServiceServer;
 use app_protobuf::service_storage::api::backend_service_server::BackendServiceServer;
 use app_protobuf::service_storage::api::quota_service_server::QuotaServiceServer;
+use app_protobuf::stream::api::bucket_service_server::BucketServiceServer;
+use app_protobuf::stream::api::intake_service_server::IntakeServiceServer;
+use app_protobuf::stream::api::library_service_server::LibraryServiceServer;
+use app_protobuf::stream::api::packaging_service_server::PackagingServiceServer;
+use app_protobuf::stream::api::playback_service_server::PlaybackServiceServer;
 use app_protobuf::torrent::api::agent_service_server::AgentServiceServer;
 use app_protobuf::torrent::api::category_service_server::CategoryServiceServer;
 use app_protobuf::torrent::api::layout_service_server::LayoutServiceServer;
@@ -174,6 +179,11 @@ use service_storage::rpc::api::{BackendRpc, QuotaRpc};
 use service_storage::services::backend::BackendService;
 use service_storage::services::quota::QuotaService;
 use std::net::SocketAddr;
+use stream::rpc::api::{BucketRpc, IntakeRpc, LibraryRpc, PackagingRpc, PlaybackRpc};
+use stream::services::bucket_settings::BucketService as StreamBucketService;
+use stream::services::library::LibraryService as StreamLibraryService;
+use stream::services::playback::PlaybackService as StreamPlaybackService;
+use stream::services::submission::SubmissionService;
 use tokio_util::sync::CancellationToken;
 use tonic::service::{InterceptorLayer, Routes};
 use tonic::transport::Server;
@@ -524,6 +534,37 @@ fn api_router(
         .compose_grpc_service(|s| {
             QuotaServiceServer::new(QuotaRpc::new(
                 s.provide::<QuotaService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        // stream
+        .compose_grpc_service(|s| {
+            BucketServiceServer::new(BucketRpc::new(
+                s.provide::<StreamBucketService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            LibraryServiceServer::new(LibraryRpc::new(
+                s.provide::<StreamLibraryService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            IntakeServiceServer::new(IntakeRpc::new(
+                s.provide::<SubmissionService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            PlaybackServiceServer::new(PlaybackRpc::new(
+                s.provide::<StreamPlaybackService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            PackagingServiceServer::new(PackagingRpc::new(
+                s.provide::<SubmissionService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })

@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package app.stream.api;
+
+import "stream/api/common.proto";
+
+// What a player needs to play an episode. Every call needs `stream.base`.
+// `FAILED_PRECONDITION` (`no_video`): the episode has no ready video.
+// `NOT_FOUND`: no such episode, track or subtitle.
+service PlaybackService {
+  rpc GetPlayback(GetPlaybackRequest) returns (Playback);
+  // The HLS master playlist with `audio` as the default audio track, listing
+  // only the audio tracks of its codec. Its URIs are relative:
+  // `tracks/<track>.m3u8`.
+  rpc GetMasterPlaylist(GetMasterPlaylistRequest) returns (Playlist);
+  // A track's HLS media playlist, whose media URIs are signed URLs of the
+  // platform bucket valid for 12 hours.
+  rpc GetMediaPlaylist(GetMediaPlaylistRequest) returns (Playlist);
+  rpc GetSubtitle(GetSubtitleRequest) returns (SubtitleText);
+}
+
+message GetPlaybackRequest {
+  string episode_id = 1;
+}
+
+message Playback {
+  Title title = 1;
+  Episode episode = 2;
+  repeated Track audio = 3; // by position
+  repeated Subtitle subtitles = 4;
+  repeated Chapter chapters = 5;
+}
+
+message GetMasterPlaylistRequest {
+  string episode_id = 1;
+  uint32 audio = 2; // an audio track's position
+}
+
+message GetMediaPlaylistRequest {
+  string episode_id = 1;
+  string track = 2; // `video` or `audio-<position>`
+}
+
+message Playlist {
+  string text = 1;
+}
+
+message GetSubtitleRequest {
+  string subtitle_id = 1;
+}
+
+message SubtitleText {
+  string vtt = 1;
+}

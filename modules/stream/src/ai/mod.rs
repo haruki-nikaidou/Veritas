@@ -1,0 +1,6 @@
+//! What AI may do with the streaming platform: the `stream` toolset.
+
+mod dto;
+mod toolset;
+
+pub use toolset::Stream;

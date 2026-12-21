@@ -116,6 +116,11 @@ use service_storage::services::quota::QuotaService;
 use service_storage::services::storage::Storage;
 use service_storage::services::transfer::TransferService;
 use std::sync::Arc;
+use stream::services::bucket::PlatformBucket;
+use stream::services::bucket_settings::BucketService;
+use stream::services::library::LibraryService;
+use stream::services::playback::PlaybackService;
+use stream::services::submission::SubmissionService;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use torrent::services::catalog::CatalogService;
@@ -213,6 +218,12 @@ pub type Services = registry![
     ProviderService,
     // ai: every module's toolsets
     Toolsets,
+    // stream
+    PlaybackService,
+    SubmissionService,
+    LibraryService,
+    BucketService,
+    PlatformBucket,
     // bookkeeping
     InvestmentService,
     InstitutionService,
@@ -312,8 +323,8 @@ pub type Services = registry![
 /// Build every module's services from the shared dependencies.
 pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     // The key of every secret stored encrypted: SMTP credentials, upstream
-    // client secrets, webhook secrets, AI provider keys and the storage
-    // bucket's secret key.
+    // client secrets, webhook secrets, AI provider keys, the storage
+    // bucket's secret key and the platform bucket's.
     let secret_key = secret_key_from_env()
         .context("reading MAILER_SECRET_KEY")?
         .map(Arc::new);
@@ -878,6 +889,40 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<MembershipQueryService, _>().clone(),
         )
     })
+    // stream
+    .compose_subservice(|s| {
+        PlatformBucket::configured(
+            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        BucketService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        LibraryService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<PlatformBucket, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        SubmissionService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            s.provide::<PlatformBucket, _>().clone(),
+            s.provide::<GrantService, _>().clone(),
+            s.provide::<TransferService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        PlaybackService::new(
+            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            s.provide::<PlatformBucket, _>().clone(),
+        )
+    })
     // ai: what the MCP endpoint and agents' scripts offer a model. A module's
     // toolsets join here.
     .compose_subservice(|s| {
@@ -913,6 +958,12 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
                 s.provide::<CurrencyService, _>().clone(),
                 s.provide::<TransactionService, _>().clone(),
                 s.provide::<RecurringService, _>().clone(),
+                resolver.clone(),
+            )),
+            // stream
+            Arc::new(stream::ai::Stream::new(
+                s.provide::<LibraryService, _>().clone(),
+                s.provide::<SubmissionService, _>().clone(),
                 resolver,
             )),
         ])

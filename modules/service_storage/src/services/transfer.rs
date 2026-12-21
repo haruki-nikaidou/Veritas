@@ -430,6 +430,51 @@ impl Processor<CopyObject> for TransferService {
     }
 }
 
+/// Copy the stored file at `location` to `path` of another bucket, a part
+/// at a time; the bytes copied. `NotFound` for a directory location or a
+/// file that is not stored.
+pub struct SendObject {
+    pub location: Location,
+    pub to: std::sync::Arc<dyn object_store::ObjectStore>,
+    pub path: object_store::path::Path,
+    /// Gets the bytes copied since its last call.
+    pub moved: std::sync::Arc<dyn Fn(u64) + Send + Sync>,
+}
+
+impl Processor<SendObject> for TransferService {
+    type Output = u64;
+    type Error = Error;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn process(&self, input: SendObject) -> Result<u64, Error> {
+        let SendObject {
+            location,
+            to,
+            path,
+            moved,
+        } = input;
+        if location.directory {
+            return Err(base::Error::NotFound.into());
+        }
+        let key = location.key("")?;
+        self.find(location.member, &location.scope, &key)
+            .await?
+            .filter(|row| row.stored_at.is_some())
+            .ok_or(base::Error::NotFound)?;
+        let stream = self
+            .bucket
+            .store()
+            .await?
+            .get(&object_path(location.member, &location.scope, &key))
+            .await
+            .map_err(error::backend)?
+            .into_stream();
+        bucket_client::upload_stream(to.as_ref(), &path, stream, moved.as_ref())
+            .await
+            .map_err(error::backend)
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {

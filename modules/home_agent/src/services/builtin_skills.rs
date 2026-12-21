@@ -15,7 +15,7 @@ pub struct BuiltinSkill {
 /// is connected.
 pub const ENCODE_BLURAY: BuiltinSkill = BuiltinSkill {
     name: "encode-bluray",
-    description: "Encode a Blu-ray disc (a BDMV folder in a torrent) to AV1 with FLAC audio, as background tasks.",
+    description: "Encode a Blu-ray disc (a BDMV folder in a torrent) to AV1 with FLAC audio, as background tasks, and add it to the streaming library.",
     body: include_str!("../../skills/encode-bluray.md"),
 };
 

@@ -32,6 +32,9 @@ use notification::hooks::inbox_retention::DeleteOldInboxItems;
 use notification::hooks::retention::DeleteOldDeliveryMessages;
 use service_storage::hooks::stale_uploads::ReleaseStaleUploads;
 use service_storage::services::bucket::Bucket;
+use stream::hooks::expired::RequeueExpiredSubmissions;
+use stream::hooks::lost_receives::FailLostReceives;
+use stream::services::submission::SubmissionService;
 use torrent::hooks::lost_copies::FailLostCopies;
 use torrent::services::copy::CopyService;
 use wakuwaku::entity::sqlx::backend::PgSource;
@@ -143,6 +146,11 @@ pub fn start(services: &Services) -> CronRuntime {
                 s.provide::<Bucket, _>().clone(),
             )
         })
+        // stream
+        .compose_cron_job(|s| {
+            RequeueExpiredSubmissions::new(s.provide::<SubmissionService, _>().clone())
+        })
+        .compose_cron_job(|s| FailLostReceives::new(s.provide::<SubmissionService, _>().clone()))
         // torrent
         .compose_cron_job(|s| FailLostCopies::new(s.provide::<CopyService, _>().clone()))
         .start();

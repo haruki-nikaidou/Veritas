@@ -42,6 +42,7 @@ const PERMISSIONS: &[&[PermissionSpec]] = &[
     membership::permissions::PERMISSIONS,
     notification::permissions::PERMISSIONS,
     service_storage::permissions::PERMISSIONS,
+    stream::permissions::PERMISSIONS,
     torrent::permissions::PERMISSIONS,
 ];
 

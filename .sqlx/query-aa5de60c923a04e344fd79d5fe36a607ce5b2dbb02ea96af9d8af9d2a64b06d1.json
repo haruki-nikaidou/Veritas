@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"stream\".\"submission\" WHERE \"id\" = $1 AND \"state\" = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aa5de60c923a04e344fd79d5fe36a607ce5b2dbb02ea96af9d8af9d2a64b06d1"
+}

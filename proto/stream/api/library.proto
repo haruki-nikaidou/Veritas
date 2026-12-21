@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package app.stream.api;
+
+import "google/protobuf/empty.proto";
+import "stream/api/common.proto";
+
+// The library: titles, their episodes and the episodes' subtitles. Reading
+// needs `stream.base`; every change needs `stream.manage` too. `NOT_FOUND`: no
+// such title, episode, video or subtitle.
+service LibraryService {
+  // By name.
+  rpc ListTitles(ListTitlesRequest) returns (ListTitlesResponse);
+  rpc GetTitle(GetTitleRequest) returns (GetTitleResponse);
+  // `ALREADY_EXISTS` (`title_name_taken`): a title has that name, in any case.
+  // `INVALID_ARGUMENT`: an empty name or one over 200 characters.
+  rpc CreateTitle(CreateTitleRequest) returns (Title);
+  rpc RenameTitle(RenameTitleRequest) returns (Title);
+  // Deletes every episode, its video and its subtitles. `FAILED_PRECONDITION`
+  // (`being_processed`): a video of it is being processed; nothing is deleted.
+  rpc DeleteTitle(DeleteTitleRequest) returns (google.protobuf.Empty);
+  rpc GetEpisode(GetEpisodeRequest) returns (GetEpisodeResponse);
+  // `ALREADY_EXISTS` (`episode_number_taken`): the title has an episode of
+  // that number. `INVALID_ARGUMENT`: a number over 9999 or a name over 200
+  // characters.
+  rpc CreateEpisode(CreateEpisodeRequest) returns (Episode);
+  rpc UpdateEpisode(UpdateEpisodeRequest) returns (Episode);
+  // Deletes its video and subtitles too. `FAILED_PRECONDITION`
+  // (`being_processed`): its video is being processed.
+  rpc DeleteEpisode(DeleteEpisodeRequest) returns (google.protobuf.Empty);
+  // Deletes the episode's ready video, so another can be submitted.
+  // `FAILED_PRECONDITION` (`being_processed`): a video is being processed.
+  rpc RemoveVideo(RemoveVideoRequest) returns (google.protobuf.Empty);
+  // A `.vtt` file, or a `.ass` file converted to WebVTT. `INVALID_ARGUMENT`:
+  // `too_large` (over 2 MiB), `subtitle_extension`, `subtitle_not_utf8`,
+  // `subtitle_not_webvtt`, `subtitle_no_dialogue`, or a malformed language or
+  // label.
+  rpc AddSubtitle(AddSubtitleRequest) returns (Subtitle);
+  rpc DeleteSubtitle(DeleteSubtitleRequest) returns (google.protobuf.Empty);
+}
+
+message ListTitlesRequest {}
+
+message ListTitlesResponse {
+  repeated Title titles = 1;
+}
+
+message GetTitleRequest {
+  string id = 1;
+}
+
+message GetTitleResponse {
+  Title title = 1;
+  repeated Episode episodes = 2; // by number
+}
+
+message CreateTitleRequest {
+  string name = 1;
+}
+
+message RenameTitleRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message DeleteTitleRequest {
+  string id = 1;
+}
+
+message GetEpisodeRequest {
+  string id = 1;
+}
+
+message GetEpisodeResponse {
+  Title title = 1;
+  Episode episode = 2;
+  repeated Subtitle subtitles = 3;
+}
+
+message CreateEpisodeRequest {
+  string title_id = 1;
+  uint32 number = 2;
+  string name = 3;
+}
+
+message UpdateEpisodeRequest {
+  string id = 1;
+  uint32 number = 2;
+  string name = 3;
+}
+
+message DeleteEpisodeRequest {
+  string id = 1;
+}
+
+message RemoveVideoRequest {
+  string episode_id = 1;
+}
+
+message AddSubtitleRequest {
+  string episode_id = 1;
+  string language = 2; // a BCP 47 tag
+  string label = 3;    // 1 to 100 characters
+  string filename = 4; // its extension says the format
+  bytes data = 5;
+}
+
+message DeleteSubtitleRequest {
+  string id = 1;
+}

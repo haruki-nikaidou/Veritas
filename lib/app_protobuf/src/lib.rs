@@ -142,6 +142,15 @@ pub mod home_agent {
     }
 }
 
+/// The `stream` module: `proto/stream/`.
+pub mod stream {
+    /// The `api` services: callable by any authenticated caller, each call
+    /// guarded by the permission proof.
+    pub mod api {
+        tonic::include_proto!("app.stream.api");
+    }
+}
+
 /// The `bookkeeping` module: `proto/bookkeeping/`.
 pub mod bookkeeping {
     /// The `api` services: callable by any authenticated caller, each call

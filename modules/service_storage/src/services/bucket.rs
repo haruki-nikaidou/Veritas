@@ -6,13 +6,12 @@ use crate::utils::key::ObjectKey;
 use anyhow::anyhow;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
+use object_store::ObjectStore;
 use object_store::path::Path;
-use object_store::{ObjectStore, ObjectStoreExt};
 use std::sync::Arc;
 use time::PrimitiveDateTime;
 use tokio::sync::RwLock;
 use type_safe_data::encryption::Key256;
-use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly};
 
@@ -26,25 +25,7 @@ pub(crate) fn connect(
 /// Write, read back and delete a probe object: whether the bucket can be
 /// used with these settings.
 pub(crate) async fn probe(store: &dyn ObjectStore) -> Result<(), Error> {
-    const PROBE: &[u8] = b"veritas";
-    let path = Path::from_iter(["veritas-probe".to_owned(), Uuid::now_v7().to_string()]);
-    store
-        .put(&path, PROBE.into())
-        .await
-        .map_err(error::backend)?;
-    let read = store
-        .get(&path)
-        .await
-        .map_err(error::backend)?
-        .bytes()
-        .await
-        .map_err(error::backend)?;
-    if read.as_ref() != PROBE {
-        return Err(Error::Backend(
-            "the bucket returned other bytes than were written".to_owned(),
-        ));
-    }
-    store.delete(&path).await.map_err(error::backend)
+    bucket_client::probe(store).await.map_err(error::backend)
 }
 
 /// Where the object `key` of `member` in `scope` is in the bucket:
@@ -155,6 +136,7 @@ pub(crate) fn decrypt_secret(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uuid::Uuid;
 
     #[test]
     fn an_object_is_under_its_member_and_scope() {

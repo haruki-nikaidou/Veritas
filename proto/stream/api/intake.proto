@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package app.stream.api;
+
+import "google/protobuf/empty.proto";
+import "stream/api/common.proto";
+
+// Videos submitted to the platform, from their arrival to their end. Every
+// call needs `stream.manage`.
+service IntakeService {
+  // A `start` message, then the file's bytes in `data` messages; answers once
+  // the platform holds the whole file and has queued it. `INVALID_ARGUMENT`:
+  // no `start` first, a size of 0, or more or fewer bytes than declared.
+  // `INVALID_ARGUMENT` (`too_large`): over 512 MiB. `FAILED_PRECONDITION`:
+  // `episode_has_video` (the episode has a video or one is being processed),
+  // `bucket_not_configured`. `NOT_FOUND`: no such episode.
+  rpc UploadVideo(stream UploadVideoRequest) returns (Submission);
+  // The last 100 submissions, newest first.
+  rpc ListSubmissions(ListSubmissionsRequest) returns (ListSubmissionsResponse);
+  // Forgets a refused or failed submission. `NOT_FOUND`: none such.
+  rpc DismissSubmission(DismissSubmissionRequest) returns (google.protobuf.Empty);
+}
+
+message UploadVideoRequest {
+  oneof part {
+    UploadStart start = 1;
+    bytes data = 2;
+  }
+}
+
+message UploadStart {
+  string episode_id = 1;
+  int64 size_bytes = 2;
+}
+
+message ListSubmissionsRequest {}
+
+message ListSubmissionsResponse {
+  repeated Submission submissions = 1;
+  bool agent_online = 2; // the stream agent asked for work in the last 30 s
+}
+
+message DismissSubmissionRequest {
+  string id = 1;
+}

@@ -15,7 +15,6 @@ tokio = { workspace = true }
 tokio-stream = { workspace = true }
 bytes = { workspace = true }
 thiserror = { workspace = true }
-clap = { workspace = true, optional = true }
-
-[dev-dependencies]
 uuid = { workspace = true }
+http = { workspace = true }
+clap = { workspace = true, optional = true }

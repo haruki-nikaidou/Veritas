@@ -1,24 +1,28 @@
 //! # `bucket_client`: the S3 bucket, as servers and agent programs reach it
 //!
-//! [`connect`] builds a client of an S3-compatible bucket; [`upload_file`]
-//! and [`download_file`] move a file of any size between the local disk and
-//! one object, a part at a time. `service_storage` holds the bucket's
-//! settings for the server; a program on another machine (the torrent
-//! agent, the task runner) is given its own key and reads them from its
-//! command line ([`BucketArgs`], feature `cli`).
+//! [`connect`] builds a client of an S3-compatible bucket; [`upload_file`],
+//! [`upload_stream`] and [`download_file`] move a file of any size between
+//! the local disk (or a stream of bytes) and one object, a part at a time;
+//! [`probe`] checks a bucket can be used and [`signed_get_url`] lets a
+//! browser read one object. `service_storage` holds the bucket's settings
+//! for the server; a program on another machine (the torrent agent, the
+//! task runner) is given its own key and reads them from its command line
+//! ([`BucketArgs`], feature `cli`).
 
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
 
-use object_store::aws::AmazonS3Builder;
+use object_store::aws::{AmazonS3, AmazonS3Builder};
 use object_store::path::Path;
+use object_store::signer::Signer;
 use object_store::{ClientOptions, ObjectStore, ObjectStoreExt, RetryConfig, WriteMultipart};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_stream::StreamExt;
+use uuid::Uuid;
 
 /// The size of one part of a multipart upload; a smaller file is sent in
 /// one request.
@@ -45,6 +49,13 @@ pub struct BucketSettings {
 
 /// A client of the bucket `settings` names. Nothing is sent yet.
 pub fn connect(settings: &BucketSettings) -> object_store::Result<Arc<dyn ObjectStore>> {
+    Ok(connect_s3(settings)?)
+}
+
+/// [`connect`] keeping the concrete client, which also signs URLs: an
+/// `Arc<AmazonS3>` coerces to `Arc<dyn ObjectStore>` and to
+/// `Arc<dyn Signer>`.
+pub fn connect_s3(settings: &BucketSettings) -> object_store::Result<Arc<AmazonS3>> {
     let store = AmazonS3Builder::new()
         .with_endpoint(&settings.endpoint)
         .with_region(&settings.region)
@@ -67,6 +78,41 @@ pub fn connect(settings: &BucketSettings) -> object_store::Result<Arc<dyn Object
         })
         .build()?;
     Ok(Arc::new(store))
+}
+
+/// Why a bucket cannot be used.
+#[derive(Debug, thiserror::Error)]
+pub enum ProbeError {
+    #[error(transparent)]
+    Bucket(#[from] object_store::Error),
+    #[error("the bucket returned other bytes than were written")]
+    Mismatch,
+}
+
+/// Write, read back and delete a probe object: whether the bucket can be
+/// used with these settings.
+pub async fn probe(store: &dyn ObjectStore) -> Result<(), ProbeError> {
+    const PROBE: &[u8] = b"veritas";
+    let path = Path::from_iter(["veritas-probe".to_owned(), Uuid::now_v7().to_string()]);
+    store.put(&path, PROBE.into()).await?;
+    let read = store.get(&path).await?.bytes().await?;
+    if read.as_ref() != PROBE {
+        return Err(ProbeError::Mismatch);
+    }
+    Ok(store.delete(&path).await?)
+}
+
+/// A URL that lets anyone `GET` the object `path` until `expires_in` has
+/// passed.
+pub async fn signed_get_url(
+    signer: &dyn Signer,
+    path: &Path,
+    expires_in: Duration,
+) -> object_store::Result<String> {
+    Ok(signer
+        .signed_url(http::Method::GET, path, expires_in)
+        .await?
+        .to_string())
 }
 
 /// Why a file could not be moved.
@@ -130,6 +176,54 @@ async fn write_parts(
         sent = sent.saturating_add(read as u64);
         moved(read as u64);
     }
+}
+
+/// Upload the chunks of `stream` as the object `to`, a part at a time; the
+/// bytes sent. `moved` gets the bytes moved since its last call. The first
+/// error of the stream aborts the upload, leaving no object.
+pub async fn upload_stream<S, E>(
+    store: &dyn ObjectStore,
+    to: &Path,
+    stream: S,
+    moved: &(dyn Fn(u64) + Send + Sync),
+) -> Result<u64, TransferError>
+where
+    S: tokio_stream::Stream<Item = Result<bytes::Bytes, E>> + Unpin + Send,
+    TransferError: From<E>,
+{
+    let upload = store.put_multipart(to).await?;
+    let mut writer = WriteMultipart::new_with_chunk_size(upload, PART_BYTES);
+    match write_chunks(stream, &mut writer, moved).await {
+        Ok(sent) => {
+            writer.finish().await?;
+            Ok(sent)
+        }
+        Err(error) => {
+            let _ = writer.abort().await;
+            Err(error)
+        }
+    }
+}
+
+/// Write every chunk of `stream` into `writer`; the bytes written.
+async fn write_chunks<S, E>(
+    mut stream: S,
+    writer: &mut WriteMultipart,
+    moved: &(dyn Fn(u64) + Send + Sync),
+) -> Result<u64, TransferError>
+where
+    S: tokio_stream::Stream<Item = Result<bytes::Bytes, E>> + Unpin + Send,
+    TransferError: From<E>,
+{
+    let mut sent = 0_u64;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk?;
+        writer.wait_for_capacity(PARTS_IN_FLIGHT).await?;
+        writer.write(&chunk);
+        sent = sent.saturating_add(chunk.len() as u64);
+        moved(chunk.len() as u64);
+    }
+    Ok(sent)
 }
 
 /// Download the object `from` into the new file `file`, creating its parent
@@ -233,7 +327,6 @@ mod tests {
     use super::*;
     use object_store::memory::InMemory;
     use std::sync::atomic::{AtomicU64, Ordering};
-    use uuid::Uuid;
 
     async fn round_trip(size: usize) {
         let dir = std::env::temp_dir().join(Uuid::now_v7().to_string());
@@ -275,5 +368,43 @@ mod tests {
     #[tokio::test]
     async fn an_empty_file_round_trips() {
         round_trip(0).await;
+    }
+
+    #[tokio::test]
+    async fn a_stream_is_stored_as_its_concatenation() {
+        let store = InMemory::new();
+        let path = Path::from("streamed");
+        let chunks: Vec<Result<bytes::Bytes, std::io::Error>> = vec![
+            Ok(bytes::Bytes::from_static(b"ab")),
+            Ok(bytes::Bytes::from_static(b"cde")),
+            Ok(bytes::Bytes::from_static(b"f")),
+        ];
+        let up = AtomicU64::new(0);
+        let sent = upload_stream(&store, &path, tokio_stream::iter(chunks), &|bytes| {
+            up.fetch_add(bytes, Ordering::Relaxed);
+        })
+        .await
+        .unwrap();
+        assert_eq!(sent, 6);
+        assert_eq!(up.load(Ordering::Relaxed), 6);
+        let stored = store.get(&path).await.unwrap().bytes().await.unwrap();
+        assert_eq!(stored.as_ref(), b"abcdef");
+    }
+
+    #[tokio::test]
+    async fn a_failing_stream_leaves_no_object() {
+        let store = InMemory::new();
+        let path = Path::from("streamed");
+        let chunks: Vec<Result<bytes::Bytes, std::io::Error>> = vec![
+            Ok(bytes::Bytes::from_static(b"ab")),
+            Err(std::io::Error::other("cut")),
+            Ok(bytes::Bytes::from_static(b"f")),
+        ];
+        let sent = upload_stream(&store, &path, tokio_stream::iter(chunks), &|_| {}).await;
+        assert!(matches!(sent, Err(TransferError::File(_))), "{sent:?}");
+        assert!(matches!(
+            store.head(&path).await,
+            Err(object_store::Error::NotFound { .. })
+        ));
     }
 }

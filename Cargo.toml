@@ -24,8 +24,10 @@ members = [
     "modules/service_storage",
     "modules/mcp",
     "modules/torrent",
+    "modules/stream",
     "bin/torrent-agent",
-    "bin/ai-background-task-runner"
+    "bin/ai-background-task-runner",
+    "bin/stream-agent"
 ]
 
 [workspace.package]
@@ -128,6 +130,9 @@ lettre = { version = "0.11.24", default-features = false, features = [
 # S3-compatible object storage. Its HTTP client is reqwest 0.12 on rustls
 # (ring), the copy Meilisearch's client already builds; no OpenSSL.
 object_store = { version = "0.13.2", default-features = false, features = ["aws"] }
+# The `Method` of object_store's `Signer`; the copy tonic and reqwest
+# already build.
+http = "1"
 
 # Auth & Security
 rand = "0.10"

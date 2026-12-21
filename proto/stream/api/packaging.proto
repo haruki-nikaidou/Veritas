@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package app.stream.api;
+
+import "google/protobuf/empty.proto";
+import "stream/api/common.proto";
+
+// The stream agent's calls. Needs `stream.agent`. `ABORTED`: the lease is no
+// longer this agent's; drop the submission.
+service PackagingService {
+  // The oldest queued submission, now leased to the caller; none: ask again.
+  rpc ClaimSubmission(ClaimSubmissionRequest) returns (ClaimSubmissionResponse);
+  // Every few seconds while a submission is held: extends the lease.
+  rpc ReportProgress(ReportProgressRequest) returns (google.protobuf.Empty);
+  // `INVALID_ARGUMENT`: packaged tracks the platform does not accept.
+  rpc FinishSubmission(FinishSubmissionRequest) returns (google.protobuf.Empty);
+}
+
+message ClaimSubmissionRequest {
+  string agent_version = 1;
+}
+
+message ClaimSubmissionResponse {
+  optional Work work = 1;
+}
+
+message Work {
+  string submission_id = 1;
+  string lease_id = 2;
+  string source_path = 3;   // the submitted file in the platform bucket
+  int64 size_bytes = 4;
+  string output_prefix = 5; // where the HLS files go: `<prefix><file name>`
+}
+
+message ReportProgressRequest {
+  string submission_id = 1;
+  string lease_id = 2;
+  string progress = 3; // at most 200 characters are kept
+}
+
+message Packaged {
+  int64 duration_ms = 1;
+  repeated Track tracks = 2; // the video, then the audio tracks by position
+  repeated Chapter chapters = 3;
+}
+
+message Refused {
+  Refusal refusal = 1;
+  string detail = 2;
+}
+
+message FinishSubmissionRequest {
+  string submission_id = 1;
+  string lease_id = 2;
+  oneof outcome {
+    Packaged packaged = 3;
+    Refused refused = 4;
+    Failure failed = 5;
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- The episodes of title $1 by number, each with the state of its live\n-- submission (at most one, by the `submission_live` index); NULL without one.\nSELECT \"episode\".\"id\" AS \"id: EpisodeId\", \"episode\".\"title_id\" AS \"title_id: TitleId\",\n    \"episode\".\"number\", \"episode\".\"name\", \"episode\".\"created_at\",\n    \"submission\".\"state\" AS \"state?: SubmissionState\",\n    \"submission\".\"duration_ms\" AS \"duration_ms?\"\nFROM \"stream\".\"episode\"\nLEFT JOIN \"stream\".\"submission\"\n    ON \"submission\".\"episode_id\" = \"episode\".\"id\"\n    AND \"submission\".\"state\" IN ('receiving', 'queued', 'packaging', 'ready')\nWHERE \"episode\".\"title_id\" = $1\nORDER BY \"episode\".\"number\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: EpisodeId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title_id: TitleId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "title_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "state?: SubmissionState",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "duration_ms?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "duration_ms"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "c3358adac9f8a124fc4f56350ecb00af4153a241c2de89a0adedd403b9aa98f5"
+}

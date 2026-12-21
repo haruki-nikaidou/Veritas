@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"stream\".\"episode\" (\"id\", \"title_id\", \"number\", \"name\")\n               VALUES ($1, $2, $3, $4)\n               RETURNING \"id\" AS \"id: EpisodeId\", \"title_id\" AS \"title_id: TitleId\", \"number\",\n                   \"name\", \"created_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: EpisodeId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title_id: TitleId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "title_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fbaecc0d9c39315aca64fb9d45616709d39ce53fa83fb186d71cd1e765b00fbb"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"stream\".\"submission\" SET \"progress\" = $3, \"lease_expires_at\" = $4\n               WHERE \"id\" = $1 AND \"lease_id\" = $2 AND \"state\" = 'packaging'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dbfa092352b1234f32b22650a009aca341e6b1c874b007ba05360ae2e68ba74a"
+}

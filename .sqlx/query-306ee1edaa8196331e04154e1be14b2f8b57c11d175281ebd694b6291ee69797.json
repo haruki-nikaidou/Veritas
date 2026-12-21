@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"stream\".\"submission\" SET \"state\" = 'queued', \"lease_id\" = NULL,\n                   \"lease_expires_at\" = NULL, \"progress\" = ''\n               WHERE \"id\" = $1 AND \"lease_id\" = $2 AND \"state\" = 'packaging'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "306ee1edaa8196331e04154e1be14b2f8b57c11d175281ebd694b6291ee69797"
+}

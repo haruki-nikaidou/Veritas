@@ -18,7 +18,7 @@ use service_storage::services::bucket::Bucket;
 use service_storage::services::quota::Allowance;
 use service_storage::services::storage::{GetObject, PutObject, Storage};
 use service_storage::services::transfer::{
-    ConfirmUpload, CopyObject, LocateObjects, Location, RenewUploads, ReserveUpload,
+    ConfirmUpload, CopyObject, LocateObjects, Location, RenewUploads, ReserveUpload, SendObject,
     TransferService,
 };
 use service_storage::utils::key::ObjectKey;
@@ -338,6 +338,62 @@ async fn a_copy_replaces_its_destination_and_charges_once(pool: PgPool) {
             from: key("missing"),
             to_scope: Notes::NAME,
             to: key("other"),
+        })
+        .await;
+    assert!(
+        matches!(missing, Err(Error::Internal(base::Error::NotFound))),
+        "{missing:?}"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_stored_file_is_sent_to_another_bucket(pool: PgPool) {
+    let bucket = Bucket::fixed(Arc::new(InMemory::new()));
+    let alice = member(&pool, "alice").await;
+    limit(&pool, alice, 1000).await;
+    let media = Storage::<Media>::new(pg(&pool), bucket.clone(), quota(&pool).await);
+    media
+        .process(PutObject {
+            member: alice,
+            key: key("film.mkv"),
+            body: Bytes::from_static(b"film!"),
+        })
+        .await
+        .unwrap();
+    let transfers = transfers(&pool, &bucket).await;
+    let other = Arc::new(InMemory::new());
+    let file = |base: &str| Location {
+        member: alice,
+        scope: Media::NAME.to_owned(),
+        base: base.to_owned(),
+        directory: false,
+    };
+
+    let sent = transfers
+        .process(SendObject {
+            location: file("film.mkv"),
+            to: other.clone(),
+            path: Path::from("incoming/film"),
+            moved: Arc::new(|_| {}),
+        })
+        .await
+        .unwrap();
+    assert_eq!(sent, 5);
+    let stored = other
+        .get(&Path::from("incoming/film"))
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    assert_eq!(stored.as_ref(), b"film!");
+
+    let missing = transfers
+        .process(SendObject {
+            location: file("missing.mkv"),
+            to: other,
+            path: Path::from("incoming/missing"),
+            moved: Arc::new(|_| {}),
         })
         .await;
     assert!(

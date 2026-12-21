@@ -70,6 +70,12 @@ const PROTOS: &[&str] = &[
     "../../proto/home_agent/api/skill.proto",
     "../../proto/home_agent/api/memory.proto",
     "../../proto/home_agent/api/search.proto",
+    "../../proto/stream/api/common.proto",
+    "../../proto/stream/api/bucket.proto",
+    "../../proto/stream/api/library.proto",
+    "../../proto/stream/api/intake.proto",
+    "../../proto/stream/api/playback.proto",
+    "../../proto/stream/api/packaging.proto",
 ];
 
 fn main() -> std::io::Result<()> {

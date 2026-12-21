@@ -1,0 +1,98 @@
+[package]
+name = "stream"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# The backend: the library, the submissions, the platform bucket, the gRPC
+# handlers, the cron jobs and the AI toolset. app-server and manage-tool.
+server = [
+    "dep:ai_toolset",
+    "dep:kanau",
+    "dep:url",
+    "dep:uuid",
+    "dep:base",
+    "dep:membership",
+    "dep:rebac",
+    "dep:service_storage",
+    "dep:wakuwaku",
+    "dep:sqlx",
+    "dep:redis",
+    "dep:rkyv",
+    "dep:schemars",
+    "dep:serde_json",
+    "dep:time",
+    "dep:anyhow",
+    "dep:bytes",
+    "dep:bucket_client",
+    "dep:object_store",
+    "dep:type_safe_data",
+]
+# The stream agent: claims submissions, checks them with ffprobe and splits
+# them into HLS with ffmpeg. stream-agent.
+agent = [
+    "dep:bucket_client",
+    "dep:url",
+    "dep:object_store",
+    "dep:serde_json",
+    "tonic/tls-aws-lc",
+    "tonic/tls-native-roots",
+]
+
+[dependencies]
+# Internal
+app_protobuf = { path = "../../lib/app_protobuf" }
+
+# Framework
+kanau = { workspace = true, optional = true }
+
+# gRPC / transport
+tonic = { workspace = true }
+
+# Runtime
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+tokio-util = { workspace = true }
+
+# Data types
+url = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+serde = { workspace = true }
+
+# Errors
+thiserror = { workspace = true }
+
+# Tracing
+tracing = { workspace = true }
+
+# server
+ai_toolset = { path = "../../lib/ai_toolset", optional = true }
+base = { path = "../base", optional = true }
+membership = { path = "../membership", optional = true }
+rebac = { path = "../../lib/rebac", optional = true }
+service_storage = { path = "../service_storage", optional = true }
+type_safe_data = { path = "../../lib/type_safe_data", optional = true }
+wakuwaku = { workspace = true, optional = true }
+sqlx = { workspace = true, optional = true }
+redis = { workspace = true, optional = true }
+rkyv = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+time = { workspace = true, optional = true }
+anyhow = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
+
+# server and agent
+bucket_client = { path = "../../lib/bucket_client", optional = true }
+object_store = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+async-trait = { workspace = true }
+bytes = { workspace = true }
+http = { workspace = true }
+object_store = { workspace = true }
+redis = { workspace = true }
+uuid = { workspace = true }

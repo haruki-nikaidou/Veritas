@@ -1,6 +1,6 @@
 Use this when the member asks to encode, convert or prepare a Blu-ray torrent for watching.
 
-Every long step is a copy or a task. After you start one, tell the member its ID and end your reply; you are told when it ends.
+Every long step is a copy, a task or a submission. After you start one, tell the member its ID and end your reply; you are told when it ends.
 
 1. Find the disc: `torrents.list()`, then `torrents.files({info_hash})`. A disc is a folder holding `BDMV/index.bdmv`. If the torrent holds several discs, ask which one unless the member said.
 2. Copy the disc's small files first: every file of the disc folder except those under `BDMV/STREAM/`. Get `files.grant({path: "/session/disc", access: "write"})` and call `torrents.copy({info_hash, files: [indexes], grant})`. The answer names where each file is stored under /session/disc.
@@ -17,4 +17,10 @@ Every long step is a copy or a task. After you start one, tell the member its ID
    - `<n>` counts audio streams from 0 in the order `disc.json` lists them. If unsure, run `ffprobe` first: `["-v","error","-show_streams","-of","json","in/disc/<disc folder>/BDMV/STREAM/<clip>.m2ts"]` and read `stdout.log`.
    - Leave the key-frame interval at the encoder's default; never set one above 10 seconds.
    - Name outputs with letters, digits, `.`, `_` and `-` only.
-7. When a task ends: on success, `files.remove` that clip's copied `.m2ts`, tell the member where the file is, and start the next clip. On failure, read `tasks.get({id})`, say what the end of the log shows, and retry at most once before asking.
+   - A film whose playlist plays several clips in a row is one task and one file: in place of the single input path give `"concat:in/disc/<disc folder>/BDMV/STREAM/<clip1>.m2ts|in/disc/<disc folder>/BDMV/STREAM/<clip2>.m2ts"`, the clips in the playlist's order joined by `|`. Never join the episodes of a series disc.
+7. When a task ends: on success, `files.remove` that clip's copied `.m2ts`, add the file to the library (step 8), and start the next clip. On failure, read `tasks.get({id})`, say what the end of the log shows, and retry at most once before asking.
+8. Add an encoded file to the streaming library. Without a `stream` object, tell the member where the file is instead.
+   - Find the title in `stream.titles()`, or make it with `stream.create_title({name})`: the work's name, with the season for a series.
+   - Make the episode with `stream.create_episode({title_id, number, name})` unless `stream.episodes({title_id})` lists that number. A film is episode 1.
+   - Get `files.grant({path: "/session/encode-01/<name>.mkv", access: "read"})` and call `stream.submit({episode_id, grant})`. Keep the file: the platform copies it, then checks it.
+9. When a submission ends: ready, `files.remove` the encoded file and tell the member it can be watched. Refused, tell the member the reason and keep the file. Failed, submit it once more with a new grant before asking.

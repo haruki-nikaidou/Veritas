@@ -1,0 +1,26 @@
+[package]
+name = "stream-agent"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Internal
+stream = { path = "../../modules/stream", features = ["agent"] }
+bucket_client = { path = "../../lib/bucket_client", features = ["cli"] }
+
+# Runtime
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+
+# Configuration
+clap = { workspace = true }
+url = { workspace = true }
+
+# Errors
+anyhow = { workspace = true }
+
+# Observability
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

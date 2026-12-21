@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package app.stream.api;
+
+import "google/protobuf/timestamp.proto";
+
+// Whether an episode can be watched.
+enum VideoState {
+  VIDEO_STATE_UNSPECIFIED = 0;
+  VIDEO_STATE_NONE = 1;       // nothing submitted, or the last submission ended without a video
+  VIDEO_STATE_PROCESSING = 2; // a submission is being received, waits or is packaged
+  VIDEO_STATE_READY = 3;
+}
+
+enum SubmissionState {
+  SUBMISSION_STATE_UNSPECIFIED = 0;
+  SUBMISSION_STATE_RECEIVING = 1; // the file is being copied into the platform
+  SUBMISSION_STATE_QUEUED = 2;    // waits for the stream agent
+  SUBMISSION_STATE_PACKAGING = 3; // the stream agent checks and splits it
+  SUBMISSION_STATE_READY = 4;
+  SUBMISSION_STATE_REFUSED = 5;   // the file cannot be streamed; see `refusal`
+  SUBMISSION_STATE_FAILED = 6;    // the work stopped; see `failure`
+}
+
+enum SubmissionSource {
+  SUBMISSION_SOURCE_UNSPECIFIED = 0;
+  SUBMISSION_SOURCE_GRANT = 1;  // copied from a member's storage
+  SUBMISSION_SOURCE_UPLOAD = 2; // sent from a browser
+}
+
+// Why a file cannot be streamed. `Submission.refusal_detail` completes the
+// reason: a count for MANY_VIDEOS and TOO_MANY_AUDIO, a codec name for
+// VIDEO_CODEC and AUDIO_CODEC, seconds for KEY_FRAMES.
+enum Refusal {
+  REFUSAL_UNSPECIFIED = 0;
+  REFUSAL_CONTAINER = 1;      // neither Matroska nor MP4
+  REFUSAL_UNREADABLE = 2;
+  REFUSAL_NO_VIDEO = 3;
+  REFUSAL_MANY_VIDEOS = 4;
+  REFUSAL_VIDEO_CODEC = 5;    // not AV1
+  REFUSAL_NO_AUDIO = 6;
+  REFUSAL_TOO_MANY_AUDIO = 7; // over 8
+  REFUSAL_AUDIO_CODEC = 8;    // not FLAC, AAC or Opus
+  REFUSAL_KEY_FRAMES = 9;     // over 10 s apart
+  REFUSAL_NOT_SPLITTABLE = 10;
+}
+
+// Why the work on a file stopped.
+enum Failure {
+  FAILURE_UNSPECIFIED = 0;
+  FAILURE_RECEIVE = 1;        // the file could not be copied into the platform
+  FAILURE_SERVER_LOST = 2;    // the server stopped while receiving it
+  FAILURE_AGENT_LOST = 3;     // the stream agent stopped reporting, three times
+  FAILURE_SOURCE_MISSING = 4; // the received file is gone from the platform bucket
+  FAILURE_UPLOAD = 5;         // the HLS files could not be stored
+  FAILURE_AGENT = 6;          // the stream agent could not work on the file
+}
+
+enum TrackKind {
+  TRACK_KIND_UNSPECIFIED = 0;
+  TRACK_KIND_VIDEO = 1;
+  TRACK_KIND_AUDIO = 2;
+}
+
+message Title {
+  string id = 1;
+  string name = 2;
+}
+
+message Episode {
+  string id = 1;
+  string title_id = 2;
+  uint32 number = 3;
+  string name = 4; // empty: no name of its own
+  VideoState video = 5;
+  int64 duration_ms = 6; // 0 unless the video is ready
+}
+
+message Subtitle {
+  string id = 1;
+  string language = 2; // a BCP 47 tag
+  string label = 3;
+}
+
+message Chapter {
+  int64 start_ms = 1;
+  string title = 2;
+}
+
+// A stream of a packaged video. Audio positions count from 0 in the file's
+// order; the video's is 0.
+message Track {
+  TrackKind kind = 1;
+  uint32 position = 2;
+  string codec = 3;        // ffprobe's name: av1, flac, aac, opus
+  string codec_string = 4; // the RFC 6381 string a player is given
+  string language = 5;     // empty: not tagged
+  string name = 6;         // empty: not named
+  uint32 channels = 7;     // audio only
+  uint32 width = 8;        // video only
+  uint32 height = 9;       // video only
+  int64 bits_per_second = 10;
+  int64 size_bytes = 11;
+}
+
+message Submission {
+  string id = 1;
+  string episode_id = 2;
+  string title_name = 3;
+  uint32 episode_number = 4;
+  SubmissionSource source = 5;
+  SubmissionState state = 6;
+  int64 size_bytes = 7;
+  int64 received_bytes = 8;
+  string progress = 9;        // the stream agent's last word while packaging
+  Refusal refusal = 10;       // set when REFUSED
+  string refusal_detail = 11;
+  Failure failure = 12;       // set when FAILED
+  google.protobuf.Timestamp created_at = 13;
+}

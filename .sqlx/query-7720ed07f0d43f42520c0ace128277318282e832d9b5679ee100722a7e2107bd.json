@@ -1,0 +1,268 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"id\", \"episode_id\" AS \"episode_id: EpisodeId\",\n                   \"member_id\" AS \"member_id: MemberId\", \"source\" AS \"source: SubmissionSource\",\n                   \"label\", \"size_bytes\", \"received_bytes\", \"state\" AS \"state: SubmissionState\",\n                   \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\",\n                   \"refusal\" AS \"refusal: Refusal\", \"refusal_detail\",\n                   \"failure\" AS \"failure: Failure\", \"duration_ms\",\n                   \"tracks\" AS \"tracks: Json<Vec<Track>>\",\n                   \"chapters\" AS \"chapters: Json<Vec<Chapter>>\", \"created_at\", \"heartbeat_at\",\n                   \"ended_at\"\n               FROM \"stream\".\"submission\" WHERE \"id\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "episode_id: EpisodeId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "episode_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "source: SubmissionSource",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "label",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "size_bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "size_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "received_bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "received_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "state: SubmissionState",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "attempts",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "attempts"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "lease_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "lease_id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "lease_expires_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "lease_expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "progress",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "progress"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "refusal: Refusal",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "refusal"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "refusal_detail",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "refusal_detail"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "failure: Failure",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "failure"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "duration_ms",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "duration_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "tracks: Json<Vec<Track>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "tracks"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "chapters: Json<Vec<Chapter>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "chapters"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "heartbeat_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "heartbeat_at"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "ended_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "ended_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "7720ed07f0d43f42520c0ace128277318282e832d9b5679ee100722a7e2107bd"
+}
