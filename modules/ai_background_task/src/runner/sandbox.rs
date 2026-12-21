@@ -1,6 +1,9 @@
 //! The sandbox a tool runs in: `bwrap` with every namespace unshared (no
 //! network), the system's read-only programs and libraries, the task's
 //! inputs read-only under `/work/in` and its outputs under `/work/out`.
+//!
+//! It is the second line of defence, not the first: what a tool is told
+//! comes from [`argv`](super::argv), built from a typed job.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

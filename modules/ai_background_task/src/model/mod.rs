@@ -1,7 +1,9 @@
 //! What the server and the runner both speak: the limits of a task, its
-//! tools and why it can fail.
+//! tools, the typed job each tool takes and why a task can fail.
 
 pub mod convert;
+pub mod job;
+pub mod value;
 
 use std::time::Duration;
 
@@ -11,10 +13,6 @@ pub const LEASE: Duration = Duration::from_secs(60);
 pub const REPORT_EVERY: Duration = Duration::from_secs(5);
 /// How many times a task is claimed before a lost runner fails it.
 pub const MAX_ATTEMPTS: i32 = 3;
-/// The most arguments a tool is given.
-pub const MAX_ARGUMENTS: usize = 256;
-/// The longest argument, in bytes.
-pub const MAX_ARGUMENT_BYTES: usize = 4096;
 /// The most inputs a task reads.
 pub const MAX_INPUTS: usize = 8;
 /// The most files a task stores.
@@ -64,7 +62,7 @@ impl Tool {
 /// Why a task failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Failure {
-    /// The tool exited with a non-zero code.
+    /// The tool failed: a non-zero exit code, or the built-in scan's error.
     ToolExit,
     /// The runner has no such tool.
     ToolMissing,
@@ -80,6 +78,8 @@ pub enum Failure {
     StorageLimit,
     /// The output directory already holds a file of an output's name.
     OutputTaken,
+    /// The runner does not take the job as it was sent.
+    Job,
     /// The runner stopped reporting, as many times as a task is claimed.
     /// Server-only: no runner reports it.
     RunnerLost,
@@ -87,7 +87,7 @@ pub enum Failure {
 
 impl Failure {
     /// Every failure.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::ToolExit,
         Self::ToolMissing,
         Self::Input,
@@ -96,6 +96,7 @@ impl Failure {
         Self::Sandbox,
         Self::StorageLimit,
         Self::OutputTaken,
+        Self::Job,
         Self::RunnerLost,
     ];
 
@@ -110,6 +111,7 @@ impl Failure {
             Self::Sandbox => "sandbox",
             Self::StorageLimit => "storage_limit",
             Self::OutputTaken => "output_taken",
+            Self::Job => "job",
             Self::RunnerLost => "runner_lost",
         }
     }
@@ -132,6 +134,7 @@ impl Failure {
             Self::Sandbox => "the sandbox could not start",
             Self::StorageLimit => "the storage limit was reached",
             Self::OutputTaken => "the output directory already has a file of that name",
+            Self::Job => "the runner does not take this job",
             Self::RunnerLost => "the runner stopped answering",
         }
     }

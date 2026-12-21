@@ -8,65 +8,9 @@
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import type { CallContext, CallOptions } from "nice-grpc-common";
 import { Empty } from "../../google/protobuf/empty.js";
+import { Job } from "./job.js";
 
 export const protobufPackage = "app.ai_background_task.api";
-
-export enum Tool {
-  UNSPECIFIED = 0,
-  FFMPEG = 1,
-  FFPROBE = 2,
-  MKVMERGE = 3,
-  MKVEXTRACT = 4,
-  BDINFO = 5,
-  UNRECOGNIZED = -1,
-}
-
-export function toolFromJSON(object: any): Tool {
-  switch (object) {
-    case 0:
-    case "TOOL_UNSPECIFIED":
-      return Tool.UNSPECIFIED;
-    case 1:
-    case "TOOL_FFMPEG":
-      return Tool.FFMPEG;
-    case 2:
-    case "TOOL_FFPROBE":
-      return Tool.FFPROBE;
-    case 3:
-    case "TOOL_MKVMERGE":
-      return Tool.MKVMERGE;
-    case 4:
-    case "TOOL_MKVEXTRACT":
-      return Tool.MKVEXTRACT;
-    case 5:
-    case "TOOL_BDINFO":
-      return Tool.BDINFO;
-    case -1:
-    case "UNRECOGNIZED":
-    default:
-      return Tool.UNRECOGNIZED;
-  }
-}
-
-export function toolToJSON(object: Tool): string {
-  switch (object) {
-    case Tool.UNSPECIFIED:
-      return "TOOL_UNSPECIFIED";
-    case Tool.FFMPEG:
-      return "TOOL_FFMPEG";
-    case Tool.FFPROBE:
-      return "TOOL_FFPROBE";
-    case Tool.MKVMERGE:
-      return "TOOL_MKVMERGE";
-    case Tool.MKVEXTRACT:
-      return "TOOL_MKVEXTRACT";
-    case Tool.BDINFO:
-      return "TOOL_BDINFO";
-    case Tool.UNRECOGNIZED:
-    default:
-      return "UNRECOGNIZED";
-  }
-}
 
 export enum Failure {
   UNSPECIFIED = 0,
@@ -78,6 +22,7 @@ export enum Failure {
   SANDBOX = 6,
   STORAGE_LIMIT = 7,
   OUTPUT_TAKEN = 8,
+  JOB = 9,
   UNRECOGNIZED = -1,
 }
 
@@ -110,6 +55,9 @@ export function failureFromJSON(object: any): Failure {
     case 8:
     case "FAILURE_OUTPUT_TAKEN":
       return Failure.OUTPUT_TAKEN;
+    case 9:
+    case "FAILURE_JOB":
+      return Failure.JOB;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -137,6 +85,8 @@ export function failureToJSON(object: Failure): string {
       return "FAILURE_STORAGE_LIMIT";
     case Failure.OUTPUT_TAKEN:
       return "FAILURE_OUTPUT_TAKEN";
+    case Failure.JOB:
+      return "FAILURE_JOB";
     case Failure.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";
@@ -154,9 +104,12 @@ export interface ClaimTaskResponse {
 export interface Task {
   id: string;
   leaseId: string;
-  tool: Tool;
-  arguments: string[];
   inputs: Input[];
+  /**
+   * What to do. Unset or not valid: the runner fails the task with
+   * `FAILURE_JOB`.
+   */
+  job: Job | undefined;
 }
 
 export interface Input {
@@ -340,7 +293,7 @@ export const ClaimTaskResponse: MessageFns<ClaimTaskResponse> = {
 };
 
 function createBaseTask(): Task {
-  return { id: "", leaseId: "", tool: 0, arguments: [], inputs: [] };
+  return { id: "", leaseId: "", inputs: [], job: undefined };
 }
 
 export const Task: MessageFns<Task> = {
@@ -351,14 +304,11 @@ export const Task: MessageFns<Task> = {
     if (message.leaseId !== "") {
       writer.uint32(18).string(message.leaseId);
     }
-    if (message.tool !== 0) {
-      writer.uint32(24).int32(message.tool);
-    }
-    for (const v of message.arguments) {
-      writer.uint32(34).string(v!);
-    }
     for (const v of message.inputs) {
       Input.encode(v!, writer.uint32(42).fork()).join();
+    }
+    if (message.job !== undefined) {
+      Job.encode(message.job, writer.uint32(50).fork()).join();
     }
     return writer;
   },
@@ -386,28 +336,20 @@ export const Task: MessageFns<Task> = {
           message.leaseId = reader.string();
           continue;
         }
-        case 3: {
-          if (tag !== 24) {
-            break;
-          }
-
-          message.tool = reader.int32() as any;
-          continue;
-        }
-        case 4: {
-          if (tag !== 34) {
-            break;
-          }
-
-          message.arguments.push(reader.string());
-          continue;
-        }
         case 5: {
           if (tag !== 42) {
             break;
           }
 
           message.inputs.push(Input.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.job = Job.decode(reader, reader.uint32());
           continue;
         }
       }
@@ -427,11 +369,8 @@ export const Task: MessageFns<Task> = {
         : isSet(object.lease_id)
         ? globalThis.String(object.lease_id)
         : "",
-      tool: isSet(object.tool) ? toolFromJSON(object.tool) : 0,
-      arguments: globalThis.Array.isArray(object?.arguments)
-        ? object.arguments.map((e: any) => globalThis.String(e))
-        : [],
       inputs: globalThis.Array.isArray(object?.inputs) ? object.inputs.map((e: any) => Input.fromJSON(e)) : [],
+      job: isSet(object.job) ? Job.fromJSON(object.job) : undefined,
     };
   },
 
@@ -443,14 +382,11 @@ export const Task: MessageFns<Task> = {
     if (message.leaseId !== "") {
       obj.leaseId = message.leaseId;
     }
-    if (message.tool !== 0) {
-      obj.tool = toolToJSON(message.tool);
-    }
-    if (message.arguments?.length) {
-      obj.arguments = message.arguments;
-    }
     if (message.inputs?.length) {
       obj.inputs = message.inputs.map((e) => Input.toJSON(e));
+    }
+    if (message.job !== undefined) {
+      obj.job = Job.toJSON(message.job);
     }
     return obj;
   },
@@ -462,9 +398,8 @@ export const Task: MessageFns<Task> = {
     const message = createBaseTask();
     message.id = object.id ?? "";
     message.leaseId = object.leaseId ?? "";
-    message.tool = object.tool ?? 0;
-    message.arguments = object.arguments?.map((e) => e) || [];
     message.inputs = object.inputs?.map((e) => Input.fromPartial(e)) || [];
+    message.job = (object.job !== undefined && object.job !== null) ? Job.fromPartial(object.job) : undefined;
     return message;
   },
 };

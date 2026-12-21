@@ -1,0 +1,236 @@
+syntax = "proto3";
+
+package app.ai_background_task.api;
+
+import "google/protobuf/empty.proto";
+
+// What a task does. It says what to do, never a command line: the runner
+// builds one from it. A string is a checked name or path, never a tool's
+// argument; a job with a value out of its range is not run.
+message Job {
+  oneof job {
+    FfmpegJob ffmpeg = 1;
+    FfprobeJob ffprobe = 2;
+    MkvmergeJob mkvmerge = 3;
+    MkvextractJob mkvextract = 4;
+    BdinfoJob bdinfo = 5;
+  }
+}
+
+// The file `in/<input>/<path>`: `path` has segments of letters, digits, `.`,
+// `_` and `-` joined by `/`, without `.` or `..`.
+message InputRef {
+  string input = 1;
+  string path = 2;
+}
+
+enum Container {
+  CONTAINER_UNSPECIFIED = 0;
+  CONTAINER_MKV = 1;
+  CONTAINER_MP4 = 2;
+  CONTAINER_MOV = 3;
+  CONTAINER_WEBM = 4;
+  CONTAINER_TS = 5;
+  CONTAINER_MKA = 6;
+  CONTAINER_M4A = 7;
+  CONTAINER_FLAC = 8;
+  CONTAINER_OGG = 9;
+  CONTAINER_OPUS = 10;
+  CONTAINER_MP3 = 11;
+  CONTAINER_WAV = 12;
+  CONTAINER_SRT = 13;
+  CONTAINER_ASS = 14;
+  CONTAINER_VTT = 15;
+  CONTAINER_SUP = 16;
+}
+
+enum PixelFormat {
+  PIXEL_FORMAT_UNSPECIFIED = 0;
+  PIXEL_FORMAT_YUV420P = 1;
+  PIXEL_FORMAT_YUV420P10LE = 2;
+}
+
+// An x264 or x265 preset.
+enum SpeedPreset {
+  SPEED_PRESET_UNSPECIFIED = 0;
+  SPEED_PRESET_ULTRAFAST = 1;
+  SPEED_PRESET_SUPERFAST = 2;
+  SPEED_PRESET_VERYFAST = 3;
+  SPEED_PRESET_FASTER = 4;
+  SPEED_PRESET_FAST = 5;
+  SPEED_PRESET_MEDIUM = 6;
+  SPEED_PRESET_SLOW = 7;
+  SPEED_PRESET_SLOWER = 8;
+  SPEED_PRESET_VERYSLOW = 9;
+}
+
+enum Channels {
+  CHANNELS_UNSPECIFIED = 0;
+  CHANNELS_MONO = 1;
+  CHANNELS_STEREO = 2;
+  CHANNELS_SURROUND = 3;
+}
+
+enum SubtitleFormat {
+  SUBTITLE_FORMAT_UNSPECIFIED = 0;
+  SUBTITLE_FORMAT_SRT = 1;
+  SUBTITLE_FORMAT_ASS = 2;
+  SUBTITLE_FORMAT_WEBVTT = 3;
+  SUBTITLE_FORMAT_MOV_TEXT = 4;
+}
+
+enum ChapterFormat {
+  CHAPTER_FORMAT_UNSPECIFIED = 0;
+  CHAPTER_FORMAT_XML = 1;
+  CHAPTER_FORMAT_SIMPLE = 2;
+}
+
+// Writes `out/<name>.<container's extension>`: the video tracks, then the
+// audio tracks, then the subtitles.
+message FfmpegJob {
+  // 1 to 8.
+  repeated FfmpegSource sources = 1;
+  repeated VideoTrack video = 2;
+  repeated AudioTrack audio = 3;
+  repeated SubtitleTrack subtitles = 4;
+  // Keep the first source's chapters.
+  bool chapters = 5;
+  // Copy every source's attachments.
+  bool attachments = 6;
+  optional uint32 start_ms = 7;
+  optional uint32 duration_ms = 8;
+  Container container = 9;
+  string name = 10;
+}
+
+// `paths` are under `in/<input>/`; more than one are read one after another
+// as one file.
+message FfmpegSource {
+  string input = 1;
+  repeated string paths = 2;
+}
+
+// `source` counts the job's sources and `stream` that source's streams of
+// the track's kind, both from 0.
+message VideoTrack {
+  uint32 source = 1;
+  uint32 stream = 2;
+  // Unset: copied.
+  optional VideoEncode encode = 3;
+  optional string language = 4;
+  optional bool is_default = 5;
+}
+
+message VideoEncode {
+  oneof encoder {
+    Av1 av1 = 1;
+    X26x h264 = 2;
+    X26x hevc = 3;
+    Vp9 vp9 = 4;
+  }
+  optional PixelFormat pixel_format = 5;
+  // 16 to 4320.
+  optional uint32 height = 6;
+  bool bt709 = 7;
+}
+
+message Av1 {
+  // 1 to 63.
+  uint32 crf = 1;
+  // 0 to 13.
+  uint32 preset = 2;
+  bool variance_boost = 3;
+}
+
+message X26x {
+  // 0 to 51.
+  uint32 crf = 1;
+  SpeedPreset preset = 2;
+}
+
+message Vp9 {
+  // 0 to 63.
+  uint32 crf = 1;
+}
+
+message AudioTrack {
+  uint32 source = 1;
+  uint32 stream = 2;
+  // Unset: copied.
+  optional AudioEncode encode = 3;
+  optional string language = 4;
+  optional bool is_default = 5;
+}
+
+message AudioEncode {
+  // A number is the track's bitrate in kbit/s.
+  oneof encoder {
+    google.protobuf.Empty flac = 1;
+    uint32 opus = 2;
+    uint32 aac = 3;
+    uint32 mp3 = 4;
+    uint32 ac3 = 5;
+    uint32 eac3 = 6;
+    google.protobuf.Empty pcm_s16le = 7;
+    google.protobuf.Empty pcm_s24le = 8;
+  }
+  optional Channels channels = 9;
+}
+
+message SubtitleTrack {
+  uint32 source = 1;
+  uint32 stream = 2;
+  // Unset: copied.
+  optional SubtitleFormat convert = 3;
+  optional string language = 4;
+  optional bool is_default = 5;
+}
+
+message FfprobeJob {
+  InputRef file = 1;
+}
+
+// Writes `out/<name>.mkv`.
+message MkvmergeJob {
+  // 1 to 8.
+  repeated MkvmergeSource sources = 1;
+  string name = 2;
+}
+
+// The tracks of one kind to keep, by mkvmerge's track ID.
+message TrackIds {
+  repeated uint32 ids = 1;
+}
+
+message MkvmergeSource {
+  InputRef file = 1;
+  // Unset: every track of the kind.
+  optional TrackIds video = 2;
+  optional TrackIds audio = 3;
+  optional TrackIds subtitles = 4;
+  bool chapters = 5;
+  bool attachments = 6;
+}
+
+message MkvextractJob {
+  InputRef file = 1;
+  repeated ExtractedTrack tracks = 2;
+  // Set: written as `out/chapters.xml` or `out/chapters.txt`.
+  optional ChapterFormat chapters = 3;
+}
+
+// Track `id` is written to `out/<name>`.
+message ExtractedTrack {
+  uint32 id = 1;
+  string name = 2;
+}
+
+// Run by the runner itself, not as a program.
+message BdinfoJob {
+  string input = 1;
+  // The disc folder under `in/<input>/`; unset: the input itself.
+  optional string folder = 2;
+  bool full = 3;
+  // Playlist numbers, 0 to 99999.
+  repeated uint32 playlists = 4;
+}

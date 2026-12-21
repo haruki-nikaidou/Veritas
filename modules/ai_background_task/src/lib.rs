@@ -1,17 +1,22 @@
 //! # `ai_background_task`: tool runs that outlive the reply that queued them
 //!
-//! An AI application queues a run of one tool (`ffmpeg`, `ffprobe`,
+//! An AI application queues a typed job for one tool (`ffmpeg`, `ffprobe`,
 //! `mkvmerge`, `mkvextract`, `bdinfo`) over files a member granted, and the
-//! task runner, a program on a machine with those tools, claims it, runs the
-//! tool in a sandbox and stores what it wrote. The crate has two halves:
+//! task runner, a program on a machine with those tools, claims it, builds
+//! the tool's command line from the job, runs it in a sandbox and stores
+//! what it wrote. Whoever queues a task says what to do and never how: no
+//! string it writes is passed to a program as an argument. The crate has
+//! two halves:
 //!
 //! - feature `server`: the task table, the services, the gRPC handlers and
 //!   the cron job that requeues tasks whose runner went away, which
 //!   `app-server` runs;
 //! - feature `runner`: the program's loop (`bin/ai-background-task-runner`),
-//!   its sandbox and its built-in `bdinfo` tool.
+//!   the command lines, the sandbox and the built-in `bdinfo`, which the
+//!   runner calls as a function.
 //!
-//! [`model`] is what both halves speak, and has no feature.
+//! [`model`] is what both halves speak, the typed job above all, and has no
+//! feature.
 //!
 //! Inputs and the output directory come from `service_storage` grants,
 //! redeemed when a task is queued; the end of a task is reported through

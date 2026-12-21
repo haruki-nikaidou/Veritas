@@ -1,10 +1,10 @@
 //! The runner's built-in `bdinfo` tool: reads a Blu-ray folder with
 //! `bdinfo-rs-core` and writes `disc.json` (and, for a full scan,
-//! `BDINFO.txt`, the classic report). Runs inside the sandbox like any
-//! other tool, writing into `out/`.
+//! `BDINFO.txt`, the classic report). The runner calls it as a function, on
+//! a blocking thread; it is never a program of its own.
 
 use bdinfo_rs_core::bdrom::disc::{BdRom, ScanMode, ScanObservers, ScanOptions, ScanProgress};
-use bdinfo_rs_core::bdrom::order::{normalize_playlist_name, selection_stream_files};
+use bdinfo_rs_core::bdrom::order::selection_stream_files;
 use bdinfo_rs_core::error::BdError;
 use serde::Serialize;
 use std::path::Path;
@@ -130,15 +130,34 @@ fn disc(bdrom: &BdRom, errors: &[String]) -> Disc {
     }
 }
 
-/// Read the disc at `disc_path` and write the result into `out`: the
-/// structure only, or with `full` every stream measured (only those of
-/// `playlists` when any are named).
+/// What a scan reads and where its result goes.
+#[derive(Debug, Clone, Copy)]
+pub struct Scan<'a> {
+    /// The disc folder: the one holding `BDMV`.
+    pub disc: &'a Path,
+    /// Measure every stream, and write the classic report too.
+    pub full: bool,
+    /// With `full`, measure only these playlists, by number: 1 is
+    /// `00001.MPLS`. None measures all.
+    pub playlists: &'a [u32],
+    /// The directory `disc.json` and `BDINFO.txt` are written into.
+    pub out: &'a Path,
+}
+
+/// Read the disc of `scan` and write the result. A full scan tells
+/// `progress` where it is about once a second, and ends early with an error
+/// once `cancel` is set.
 pub fn run(
-    disc_path: &Path,
-    full: bool,
-    playlists: &[String],
-    out: &Path,
+    scan: &Scan<'_>,
+    progress: &mut dyn FnMut(String),
+    cancel: &AtomicBool,
 ) -> Result<(), BdinfoError> {
+    let Scan {
+        disc: disc_path,
+        full,
+        playlists,
+        out,
+    } = *scan;
     let report = bdinfo_rs_core::scan::open_folder(
         disc_path,
         ScanMode::Metadata,
@@ -149,27 +168,26 @@ pub fn run(
     let report = if full {
         let named: Vec<String> = playlists
             .iter()
-            .map(|name| normalize_playlist_name(name))
+            .map(|number| format!("{number:05}.MPLS"))
             .collect();
         let files =
             (!named.is_empty()).then(|| selection_stream_files(&report.bdrom.playlists, &named));
         let mut last = Instant::now();
-        let mut progress = |progress: ScanProgress<'_>| {
+        let mut observe = |at: ScanProgress<'_>| {
             if last.elapsed() >= Duration::from_secs(1) {
                 last = Instant::now();
-                eprintln!(
+                progress(format!(
                     "scanning {}: {} of {} bytes",
-                    progress.file, progress.done, progress.total
-                );
+                    at.file, at.done, at.total
+                ));
             }
         };
-        let cancel = AtomicBool::new(false);
         bdinfo_rs_core::scan::open_folder(
             disc_path,
             ScanMode::Full,
             ScanOptions::default(),
             files.as_ref(),
-            ScanObservers::new(&mut progress, &cancel),
+            ScanObservers::new(&mut observe, cancel),
         )?
     } else {
         report

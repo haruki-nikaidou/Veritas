@@ -7,7 +7,9 @@ use crate::entities::db::task::{
 };
 use crate::entities::redis::runner::{RUNNER_KEY, RUNNER_SEEN};
 use crate::error::Error;
-use crate::model::{MAX_ARGUMENT_BYTES, MAX_ARGUMENTS, MAX_INPUTS, Tool, is_input_name};
+use crate::model::job::Job;
+use crate::model::value::{InputName, Invalid};
+use crate::model::{MAX_INPUTS, is_input_name};
 use crate::services::now_utc;
 use base::entities::redis::RedisDb;
 use kanau::processor::Processor;
@@ -131,15 +133,6 @@ pub(crate) fn end_text(task: &TaskEntity) -> String {
     }
 }
 
-/// Whether `arguments` are within the limits a tool is given: at most
-/// [`MAX_ARGUMENTS`], each at most [`MAX_ARGUMENT_BYTES`] and without NUL.
-fn arguments_allowed(arguments: &[String]) -> bool {
-    arguments.len() <= MAX_ARGUMENTS
-        && arguments
-            .iter()
-            .all(|argument| argument.len() <= MAX_ARGUMENT_BYTES && !argument.contains('\0'))
-}
-
 /// Whether `inputs` are at most [`MAX_INPUTS`] of distinct input names.
 fn input_names_allowed<'a>(names: impl ExactSizeIterator<Item = &'a str>) -> bool {
     if names.len() > MAX_INPUTS {
@@ -154,16 +147,16 @@ fn input_names_allowed<'a>(names: impl ExactSizeIterator<Item = &'a str>) -> boo
     true
 }
 
-/// Queue a run of `tool` for `member`: `inputs` are `(name, read grant)`,
-/// `output` a write grant on an empty directory. `InvalidInput` for
-/// arguments or inputs over the limits, a grant that is invalid
+/// Queue `job` for `member`: `inputs` are `(name, read grant)`, `output` a
+/// write grant on an empty directory. [`Error::Job`] for a job that fails
+/// its [check](Job::check) or reads an input that is not in `inputs`,
+/// `InvalidInput` for inputs over the limits, a grant that is invalid
 /// ([`GrantInvalid`](service_storage::error::Error::GrantInvalid)) or not
 /// `member`'s (`PermissionsDenied`), an output that is a file
 /// (`InvalidInput`), [`Error::OutputNotEmpty`], [`Error::OutputBusy`].
 pub struct QueueTask {
     pub member: MemberId,
-    pub tool: Tool,
-    pub arguments: Vec<String>,
+    pub job: Job,
     pub inputs: Vec<(String, String)>,
     pub output: String,
 }
@@ -176,15 +169,17 @@ impl Processor<QueueTask> for TaskService {
     async fn process(&self, input: QueueTask) -> Result<TaskEntity, Error> {
         let QueueTask {
             member,
-            tool,
-            arguments,
+            job,
             inputs,
             output,
         } = input;
-        if !arguments_allowed(&arguments)
-            || !input_names_allowed(inputs.iter().map(|(name, _)| name.as_str()))
-        {
+        job.check()?;
+        if !input_names_allowed(inputs.iter().map(|(name, _)| name.as_str())) {
             return Err(base::Error::InvalidInput.into());
+        }
+        let has = |read: &InputName| inputs.iter().any(|(name, _)| name == read.as_str());
+        if !job.inputs().into_iter().all(has) {
+            return Err(Invalid("the job reads an input that is not in inputs").into());
         }
         let mut redeemed = Vec::with_capacity(inputs.len());
         for (name, token) in inputs {
@@ -216,8 +211,7 @@ impl Processor<QueueTask> for TaskService {
             .process(InsertTask {
                 id: Uuid::now_v7(),
                 member,
-                tool,
-                arguments,
+                job,
                 inputs: redeemed,
                 output_scope: output.location.scope,
                 output_base: output.location.base,
@@ -358,14 +352,6 @@ impl Processor<RunnerOnline> for TaskService {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn arguments_stay_within_the_limits() {
-        assert!(arguments_allowed(&["-i".into(), "in/a".into()]));
-        assert!(!arguments_allowed(&["a\0b".into()]));
-        assert!(!arguments_allowed(&["x".repeat(MAX_ARGUMENT_BYTES + 1)]));
-        assert!(!arguments_allowed(&vec![String::new(); MAX_ARGUMENTS + 1]));
-    }
 
     #[test]
     fn input_names_are_distinct_words() {

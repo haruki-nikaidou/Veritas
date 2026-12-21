@@ -3,7 +3,7 @@
 use super::{args, bare, method, no_such_method};
 use ai_background_task::entities::db::task::TaskEntity;
 use ai_background_task::error::Error as TaskError;
-use ai_background_task::model::Tool;
+use ai_background_task::model::job::Job;
 use ai_background_task::services::task::{CancelTask, GetTask, ListTasks, QueueTask, TaskService};
 use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
 use kanau::processor::Processor;
@@ -15,19 +15,19 @@ use uuid::Uuid;
 
 #[derive(Deserialize, JsonSchema)]
 struct InputArgs {
-    /// The input's directory under `in/`: 1 to 32 of a-z, 0-9, `_` and `-`.
+    /// The name the job calls this input by: 1 to 32 of a-z, 0-9, `_` and
+    /// `-`.
     name: String,
-    /// A read grant from files.grant.
+    /// A read grant from files.grant, on a file or a directory.
     grant: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
 struct QueueArgs {
-    /// `ffmpeg`, `ffprobe`, `mkvmerge`, `mkvextract` or `bdinfo`.
-    tool: String,
-    /// The tool's arguments; paths are relative to the task's directory
-    /// (`in/<name>/…`, `out/…`).
-    arguments: Vec<String>,
+    /// What to do. There is no command line: a field that is not listed
+    /// here is refused.
+    job: Job,
+    /// The files the job reads.
     #[serde(default)]
     inputs: Vec<InputArgs>,
     /// A write grant from files.grant on an empty directory.
@@ -55,22 +55,15 @@ impl TasksHost {
         match method {
             "queue" => {
                 let QueueArgs {
-                    tool,
-                    arguments,
+                    job,
                     inputs,
                     output,
                 } = args(arguments)?;
-                let tool = Tool::parse(&tool).ok_or_else(|| {
-                    HostError::new(
-                        "no such tool: use ffmpeg, ffprobe, mkvmerge, mkvextract or bdinfo",
-                    )
-                })?;
                 let task = self
                     .tasks
                     .process(QueueTask {
                         member: self.member,
-                        tool,
-                        arguments,
+                        job,
                         inputs: inputs
                             .into_iter()
                             .map(|input| (input.name, input.grant))
@@ -137,8 +130,8 @@ impl TasksHost {
 fn thrown(error: TaskError) -> HostError {
     match error {
         TaskError::Internal(base::Error::InvalidInput) => HostError::new(
-            "invalid task: at most 256 arguments of 4096 bytes, 8 inputs with distinct names \
-             of a-z 0-9 _ -, and an output grant on a directory",
+            "invalid task: at most 8 inputs with distinct names of a-z 0-9 _ -, and an output \
+             grant on a directory",
         ),
         TaskError::Internal(base::Error::NotFound) => HostError::new("no such task"),
         TaskError::Internal(base::Error::PermissionsDenied) => {
@@ -184,17 +177,19 @@ impl HostObject for TasksHost {
 
     fn description(&self) -> &'static str {
         "Long tool runs (ffmpeg, ffprobe, mkvmerge, mkvextract, bdinfo) on granted files, done by \
-         the task runner after your reply ends. Inputs appear under in/<name>/, results must be \
-         written under out/, and there is no network."
+         the task runner after your reply ends. A run is a typed job, never a command line: it \
+         names its files as `{input, path}` under the inputs you grant, and what it writes is \
+         stored in the output directory. There is no network."
     }
 
     fn methods(&self) -> Vec<MethodSpec> {
         vec![
             method::<QueueArgs>(
                 "queue",
-                "Queue a run. `inputs` are read grants; `output` is a write grant on an empty \
-                 directory, where everything the tool writes under out/ is stored, with \
-                 stdout.log and stderr.log. You are told when it ends. Answers `{id, state}`.",
+                "Queue a run of `job`. `inputs` are read grants, each under the name the job \
+                 calls it by; `output` is a write grant on an empty directory, where everything \
+                 the job writes is stored, with a tool's stdout.log and stderr.log. You are told \
+                 when it ends. Answers `{id, state}`.",
             ),
             method::<IdArgs>(
                 "get",

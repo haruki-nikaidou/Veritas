@@ -10,8 +10,6 @@ WHERE "id" = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool", "arguments",
-    "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope", "output_base", "label",
-    "state" AS "state: TaskState", "cancel_requested", "attempts", "lease_id",
-    "lease_expires_at", "progress", "log_tail", "exit_code", "failure" AS "failure: Failure",
-    "outputs" AS "outputs: Json<Vec<TaskOutput>>", "created_at", "started_at", "ended_at"
+-- A task that has not ended has a job (`task_job`).
+RETURNING "id", "member_id" AS "member_id: MemberId", "job" AS "job!: Json<Job>",
+    "inputs" AS "inputs: Json<Vec<TaskInput>>"

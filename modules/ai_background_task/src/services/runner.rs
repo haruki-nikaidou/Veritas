@@ -8,7 +8,8 @@ use crate::entities::db::task::{
 };
 use crate::entities::redis::runner::{RUNNER_KEY, RUNNER_SEEN, RunnerSeen};
 use crate::error::Error;
-use crate::model::{Failure, LEASE, MAX_LOG_TAIL_BYTES, MAX_OUTPUTS, MAX_PROGRESS_CHARS, Tool};
+use crate::model::job::Job;
+use crate::model::{Failure, LEASE, MAX_LOG_TAIL_BYTES, MAX_OUTPUTS, MAX_PROGRESS_CHARS};
 use crate::services::RunnerGuard;
 use crate::services::now_utc;
 use crate::services::task::TaskService;
@@ -24,8 +25,7 @@ use uuid::Uuid;
 pub struct TaskOrder {
     pub id: Uuid,
     pub lease: Uuid,
-    pub tool: Tool,
-    pub arguments: Vec<String>,
+    pub job: Job,
     /// Each input's name and its objects, `rel` relative to `in/<name>/`.
     pub inputs: Vec<(String, Vec<Located>)>,
 }
@@ -70,16 +70,6 @@ pub(crate) fn last_bytes(text: String, max: usize) -> String {
 }
 
 impl TaskService {
-    /// Where `input` of `task` is.
-    fn input_location(task: &TaskEntity, index: usize) -> Option<Location> {
-        task.inputs.get(index).map(|input| Location {
-            member: task.member_id,
-            scope: input.scope.clone(),
-            base: input.base.clone(),
-            directory: input.directory,
-        })
-    }
-
     /// End `task`, held by `lease`, as `state`; tell its end. An end that
     /// was already recorded (a retried call) is told again.
     #[allow(clippy::too_many_arguments)]
@@ -161,11 +151,18 @@ impl Processor<Claim> for TaskService {
             return Ok(None);
         };
         let mut inputs = Vec::with_capacity(task.inputs.len());
-        for (index, input) in task.inputs.iter().enumerate() {
-            let located = match Self::input_location(&task, index) {
-                Some(location) => self.transfers.process(LocateObjects { location }).await,
-                None => Err(base::Error::NotFound.into()),
-            };
+        for input in task.inputs.iter() {
+            let located = self
+                .transfers
+                .process(LocateObjects {
+                    location: Location {
+                        member: task.member_id,
+                        scope: input.scope.clone(),
+                        base: input.base.clone(),
+                        directory: input.directory,
+                    },
+                })
+                .await;
             match located {
                 Ok(objects) => inputs.push((input.name.clone(), objects)),
                 Err(error) => {
@@ -187,8 +184,7 @@ impl Processor<Claim> for TaskService {
         Ok(Some(TaskOrder {
             id: task.id,
             lease,
-            tool: task.tool,
-            arguments: task.arguments,
+            job: task.job.0,
             inputs,
         }))
     }

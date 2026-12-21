@@ -31,8 +31,7 @@ fn task(order: TaskOrder) -> pb::Task {
     pb::Task {
         id: order.id.to_string(),
         lease_id: order.lease.to_string(),
-        tool: pb::Tool::from(order.tool).into(),
-        arguments: order.arguments,
+        job: Some(order.job.into()),
         inputs: order
             .inputs
             .into_iter()

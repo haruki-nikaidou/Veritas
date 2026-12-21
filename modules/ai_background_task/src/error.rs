@@ -1,5 +1,6 @@
 //! Why a task operation failed.
 
+use crate::model::value::Invalid;
 use wakuwaku::iggy::error::HandleError;
 
 /// The error of every service of this module.
@@ -14,6 +15,9 @@ pub enum Error {
     /// The runner's claim is no longer the task's.
     #[error("lease lost")]
     LeaseLost,
+    /// The job cannot be run as it is.
+    #[error("invalid job: {0}")]
+    Job(#[from] Invalid),
     #[error(transparent)]
     Storage(#[from] service_storage::error::Error),
     #[error(transparent)]
@@ -39,6 +43,7 @@ impl From<Error> for tonic::Status {
                 tonic::Status::failed_precondition(error.to_string())
             }
             Error::LeaseLost => tonic::Status::aborted("lease lost"),
+            Error::Job(_) => tonic::Status::invalid_argument(error.to_string()),
             Error::Storage(error) => error.into(),
             Error::Internal(error) => error.into(),
         }

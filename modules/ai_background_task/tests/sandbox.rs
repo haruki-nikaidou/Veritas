@@ -1,4 +1,5 @@
-//! The sandbox around real tools. Needs `bwrap`, `ffmpeg` and `ffprobe` on
+//! The sandbox around real tools, and jobs run as the runner runs them.
+//! Needs `bwrap`, `ffmpeg`, `ffprobe`, `mkvmerge` and `mkvextract` on
 //! `PATH`, so every test is ignored by default:
 //!
 //! ```sh
@@ -8,9 +9,13 @@
 
 #![cfg(feature = "runner")]
 
+use ai_background_task::model::job::Job;
+use ai_background_task::runner::argv::{self, Program};
 use ai_background_task::runner::{bdinfo, sandbox};
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::atomic::AtomicBool;
 use uuid::Uuid;
 
 /// `name`'s path through `PATH`, resolved to the real file.
@@ -47,6 +52,179 @@ fn run(tool: &Path, args: &[&str], dir: &TaskDir) -> Output {
         .args(sandbox::arguments(tool, &args, &dir.0, &[]))
         .output()
         .unwrap()
+}
+
+/// Run `job` as the runner does: the command line built from it, in the
+/// sandbox.
+fn run_job(job: serde_json::Value, dir: &TaskDir) -> Output {
+    let job: Job = serde_json::from_value(job).unwrap();
+    job.check().unwrap();
+    let (tool, args) = match &job {
+        Job::Ffmpeg(job) => (Program::Ffmpeg, argv::ffmpeg(job)),
+        Job::Ffprobe(job) => (Program::Ffprobe, argv::ffprobe(job)),
+        Job::Mkvmerge(job) => (Program::Mkvmerge, argv::mkvmerge(job)),
+        Job::Mkvextract(job) => (Program::Mkvextract, argv::mkvextract(job)),
+        Job::Bdinfo(_) => panic!("bdinfo is not a program"),
+    };
+    let output = Command::new(program("bwrap"))
+        .args(sandbox::arguments(
+            &program(tool.name()),
+            &args,
+            &dir.0,
+            &[],
+        ))
+        .output()
+        .unwrap();
+    assert!(
+        tool.ended_well(output.status.code()),
+        "{args:?}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
+}
+
+#[test]
+#[ignore = "needs bwrap, ffmpeg, ffprobe, mkvmerge and mkvextract"]
+fn jobs_run_as_their_command_lines() {
+    let dir = TaskDir::new();
+    let input = dir.0.join("in/a");
+    std::fs::create_dir_all(&input).unwrap();
+    // Two MPEG-TS clips with a picture and two sounds, and a subtitle.
+    let made = run(
+        &program("ffmpeg"),
+        &[
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=1:size=128x72:rate=24",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=duration=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=880:duration=1",
+            "-map",
+            "0",
+            "-map",
+            "1",
+            "-map",
+            "2",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "ac3",
+            "-f",
+            "mpegts",
+            "out/clip.ts",
+        ],
+        &dir,
+    );
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    std::fs::copy(dir.0.join("out/clip.ts"), input.join("00001.m2ts")).unwrap();
+    std::fs::rename(dir.0.join("out/clip.ts"), input.join("00002.m2ts")).unwrap();
+    std::fs::write(
+        input.join("ja.srt"),
+        "1\n00:00:00,000 --> 00:00:01,000\nhello\n",
+    )
+    .unwrap();
+
+    run_job(
+        json!({
+            "tool": "ffmpeg",
+            "sources": [
+                { "input": "a", "paths": ["00001.m2ts", "00002.m2ts"] },
+                { "input": "a", "paths": ["ja.srt"] }
+            ],
+            "video": [{ "encode": {
+                "encoder": { "codec": "av1", "crf": 40, "preset": 10, "variance_boost": true },
+                "pixel_format": "yuv420p10le", "bt709": true
+            } }],
+            "audio": [
+                { "stream": 1, "encode": { "encoder": { "codec": "flac" } },
+                  "language": "jpn", "default": true },
+                { "encode": { "encoder": { "codec": "opus", "kbps": 96 }, "channels": "stereo" },
+                  "default": false }
+            ],
+            "subtitles": [{ "source": 1, "convert": "ass", "language": "jpn" }],
+            "duration_ms": 1500,
+            "container": "mkv",
+            "name": "film"
+        }),
+        &dir,
+    );
+    std::fs::rename(dir.0.join("out/film.mkv"), input.join("film.mkv")).unwrap();
+
+    let probed = run_job(
+        json!({ "tool": "ffprobe", "file": { "input": "a", "path": "film.mkv" } }),
+        &dir,
+    );
+    let probed: serde_json::Value = serde_json::from_slice(&probed.stdout).unwrap();
+    let streams: Vec<(&str, Option<&str>)> = probed["streams"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|stream| {
+            (
+                stream["codec_name"].as_str().unwrap(),
+                stream["tags"]["language"].as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        streams,
+        [
+            ("av1", None),
+            ("flac", Some("jpn")),
+            ("opus", None),
+            ("ass", Some("jpn"))
+        ]
+    );
+    assert_eq!(probed["streams"][0]["pix_fmt"], "yuv420p10le");
+    assert_eq!(probed["streams"][0]["color_primaries"], "bt709");
+    assert_eq!(probed["streams"][1]["disposition"]["default"], 1);
+    assert_eq!(probed["streams"][2]["disposition"]["default"], 0);
+    let seconds: f64 = probed["format"]["duration"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    // Longer than one clip, so the second was read; shorter than both, so
+    // the output was cut.
+    assert!((1.1..1.9).contains(&seconds), "{seconds}");
+
+    run_job(
+        json!({
+            "tool": "mkvmerge",
+            "sources": [
+                { "file": { "input": "a", "path": "film.mkv" }, "audio": [1], "subtitles": [] },
+                { "file": { "input": "a", "path": "ja.srt" } }
+            ],
+            "name": "joined"
+        }),
+        &dir,
+    );
+    std::fs::rename(dir.0.join("out/joined.mkv"), input.join("joined.mkv")).unwrap();
+
+    run_job(
+        json!({
+            "tool": "mkvextract",
+            "file": { "input": "a", "path": "joined.mkv" },
+            "tracks": [{ "id": 2, "name": "ja.srt" }, { "id": 1, "name": "audio.flac" }]
+        }),
+        &dir,
+    );
+    let extracted = std::fs::read_to_string(dir.0.join("out/ja.srt")).unwrap();
+    assert!(extracted.contains("hello"), "{extracted}");
+    assert!(dir.0.join("out/audio.flac").metadata().unwrap().len() > 0);
 }
 
 #[test]
@@ -118,7 +296,17 @@ fn bdinfo_reads_a_disc() {
     };
     let dir = TaskDir::new();
     let out = dir.0.join("out");
-    bdinfo::run(Path::new(&disc), false, &[], &out).unwrap();
+    bdinfo::run(
+        &bdinfo::Scan {
+            disc: Path::new(&disc),
+            full: false,
+            playlists: &[],
+            out: &out,
+        },
+        &mut |_| {},
+        &AtomicBool::new(false),
+    )
+    .unwrap();
     let json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(out.join("disc.json")).unwrap()).unwrap();
     let playlists = json["playlists"].as_array().unwrap();

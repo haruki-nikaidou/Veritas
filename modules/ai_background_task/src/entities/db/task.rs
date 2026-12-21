@@ -1,5 +1,6 @@
 //! The `ai_background_task.task` table: tool runs, from queued to ended.
 
+use crate::model::job::Job;
 use crate::model::{Failure, Tool};
 use membership::entities::db::member::MemberId;
 use serde::{Deserialize, Serialize};
@@ -142,18 +143,20 @@ pub struct TaskOutput {
     pub size_bytes: u64,
 }
 
-/// A row of `ai_background_task.task`.
+/// A row of `ai_background_task.task`, without its `job`: only the claim
+/// reads that ([`ClaimedTask`]).
 ///
 /// `lease_id` and `lease_expires_at` are set exactly while `state` is
 /// [`Running`](TaskState::Running); `ended_at` exactly once it has ended;
 /// `failure` exactly when it [`Failed`](TaskState::Failed). Two queued or
 /// running tasks of a member never share `output_scope` and `output_base`.
+/// A task that has not ended has a job; one queued before typed jobs has
+/// none and has ended.
 #[derive(Debug, Clone)]
 pub struct TaskEntity {
     pub id: Uuid,
     pub member_id: MemberId,
     pub tool: Tool,
-    pub arguments: Vec<String>,
     pub inputs: Json<Vec<TaskInput>>,
     pub output_scope: String,
     /// A directory prefix: empty or ending in `/`.
@@ -188,8 +191,8 @@ impl Entity for TaskEntity {}
 pub struct InsertTask {
     pub id: Uuid,
     pub member: MemberId,
-    pub tool: Tool,
-    pub arguments: Vec<String>,
+    /// What the task does; its tool is the task's.
+    pub job: Job,
     pub inputs: Vec<TaskInput>,
     pub output_scope: String,
     pub output_base: String,
@@ -210,11 +213,11 @@ impl Execute<PgSource> for InsertTask {
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,
-            r#"INSERT INTO "ai_background_task"."task" ("id", "member_id", "tool", "arguments",
+            r#"INSERT INTO "ai_background_task"."task" ("id", "member_id", "tool", "job",
                    "inputs", "output_scope", "output_base", "label", "created_at")
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                RETURNING "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool",
-                   "arguments", "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
+                   "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
                    "output_base", "label", "state" AS "state: TaskState", "cancel_requested",
                    "attempts", "lease_id", "lease_expires_at", "progress", "log_tail",
                    "exit_code", "failure" AS "failure: Failure",
@@ -222,8 +225,8 @@ impl Execute<PgSource> for InsertTask {
                    "ended_at""#,
             self.id,
             self.member as MemberId,
-            self.tool as Tool,
-            &self.arguments,
+            self.job.tool() as Tool,
+            Json(&self.job) as _,
             Json(&self.inputs) as _,
             self.output_scope,
             self.output_base,
@@ -255,7 +258,7 @@ impl Execute<PgSource> for FindTask {
         sqlx::query_as!(
             TaskEntity,
             r#"SELECT "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool",
-                   "arguments", "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
+                   "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
                    "output_base", "label", "state" AS "state: TaskState", "cancel_requested",
                    "attempts", "lease_id", "lease_expires_at", "progress", "log_tail",
                    "exit_code", "failure" AS "failure: Failure",
@@ -290,7 +293,7 @@ impl Execute<PgSource> for FindTaskById {
         sqlx::query_as!(
             TaskEntity,
             r#"SELECT "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool",
-                   "arguments", "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
+                   "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
                    "output_base", "label", "state" AS "state: TaskState", "cancel_requested",
                    "attempts", "lease_id", "lease_expires_at", "progress", "log_tail",
                    "exit_code", "failure" AS "failure: Failure",
@@ -325,7 +328,7 @@ impl Execute<PgSource> for ListTasks {
         sqlx::query_as!(
             TaskEntity,
             r#"SELECT "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool",
-                   "arguments", "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
+                   "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
                    "output_base", "label", "state" AS "state: TaskState", "cancel_requested",
                    "attempts", "lease_id", "lease_expires_at", "progress", "log_tail",
                    "exit_code", "failure" AS "failure: Failure",
@@ -341,6 +344,15 @@ impl Execute<PgSource> for ListTasks {
         .fetch_all(conn)
         .await
     }
+}
+
+/// What a claim learns of the task it leased.
+#[derive(Debug, Clone)]
+pub struct ClaimedTask {
+    pub id: Uuid,
+    pub member_id: MemberId,
+    pub job: Json<Job>,
+    pub inputs: Json<Vec<TaskInput>>,
 }
 
 /// Lease the oldest queued task to `lease` at `at` until `expires_at`;
@@ -360,13 +372,13 @@ impl Query for ClaimTask {
 }
 
 impl Execute<PgSource> for ClaimTask {
-    type Output = Option<TaskEntity>;
+    type Output = Option<ClaimedTask>;
     type Error = sqlx::Error;
 
     #[tracing::instrument(skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
-            TaskEntity,
+            ClaimedTask,
             "sql/claim_task.sql",
             self.lease,
             self.at,
@@ -489,7 +501,7 @@ impl Execute<PgSource> for EndTask {
             r#"UPDATE "ai_background_task"."task" SET "state" = $3, "exit_code" = $4, "failure" = $5, "log_tail" = $6, "outputs" = $7, "ended_at" = $8, "lease_id" = NULL, "lease_expires_at" = NULL
                WHERE "id" = $1 AND "lease_id" = $2 AND "state" = 'running'
                RETURNING "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool",
-                   "arguments", "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
+                   "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
                    "output_base", "label", "state" AS "state: TaskState", "cancel_requested",
                    "attempts", "lease_id", "lease_expires_at", "progress", "log_tail",
                    "exit_code", "failure" AS "failure: Failure",
@@ -534,7 +546,7 @@ impl Execute<PgSource> for CancelQueuedTask {
             r#"UPDATE "ai_background_task"."task" SET "state" = 'cancelled', "ended_at" = $3
                WHERE "id" = $1 AND "member_id" = $2 AND "state" = 'queued'
                RETURNING "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool",
-                   "arguments", "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
+                   "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
                    "output_base", "label", "state" AS "state: TaskState", "cancel_requested",
                    "attempts", "lease_id", "lease_expires_at", "progress", "log_tail",
                    "exit_code", "failure" AS "failure: Failure",
@@ -601,7 +613,7 @@ impl Execute<PgSource> for ListExpiredTasks {
         sqlx::query_as!(
             TaskEntity,
             r#"SELECT "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool",
-                   "arguments", "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
+                   "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
                    "output_base", "label", "state" AS "state: TaskState", "cancel_requested",
                    "attempts", "lease_id", "lease_expires_at", "progress", "log_tail",
                    "exit_code", "failure" AS "failure: Failure",
@@ -669,7 +681,7 @@ impl Execute<PgSource> for ListActiveByLabel {
         sqlx::query_as!(
             TaskEntity,
             r#"SELECT "id", "member_id" AS "member_id: MemberId", "tool" AS "tool: Tool",
-                   "arguments", "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
+                   "inputs" AS "inputs: Json<Vec<TaskInput>>", "output_scope",
                    "output_base", "label", "state" AS "state: TaskState", "cancel_requested",
                    "attempts", "lease_id", "lease_expires_at", "progress", "log_tail",
                    "exit_code", "failure" AS "failure: Failure",

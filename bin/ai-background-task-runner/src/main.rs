@@ -4,8 +4,9 @@
 //! `api` gRPC listener as a service account holding
 //! `ai_background_task.runner`, claims one task at a time, reads its
 //! inputs from and writes its outputs to the storage bucket with its own
-//! key, and runs the tool in `bwrap` without network. Nothing connects to
-//! it.
+//! key, builds the tool's command line from the task's typed job and runs
+//! it in `bwrap` without network. Nothing connects to it, and it never
+//! starts itself: it has no subcommand.
 //!
 //! Wiring only: the runner itself is `ai_background_task::runner`.
 
@@ -14,10 +15,10 @@
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
 
-use ai_background_task::runner::{RunnerConfig, bdinfo};
+use ai_background_task::runner::RunnerConfig;
 use bucket_client::BucketArgs;
-use clap::{Args, Parser, Subcommand, ValueEnum};
-use std::path::{Path, PathBuf};
+use clap::{Parser, ValueEnum};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -31,30 +32,8 @@ use url::Url;
 const MIN_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Parser)]
-#[command(
-    version,
-    about = "Runs the Veritas home agent's background tasks",
-    args_conflicts_with_subcommands = true,
-    subcommand_negates_reqs = true
-)]
+#[command(version, about = "Runs the Veritas home agent's background tasks")]
 struct Cli {
-    #[command(subcommand)]
-    command: Option<Command>,
-    #[command(flatten)]
-    run: RunArgs,
-}
-
-#[derive(Debug, Subcommand)]
-enum Command {
-    /// Claim and run tasks until stopped (the default).
-    Run(Box<RunArgs>),
-    /// Read a Blu-ray folder into `out/disc.json`; what the `bdinfo` tool
-    /// runs inside the sandbox.
-    Bdinfo(BdinfoArgs),
-}
-
-#[derive(Debug, Args)]
-struct RunArgs {
     /// app-server's `api` gRPC listener, e.g. `https://grpc.example.com`.
     #[arg(long, env = "VERITAS_API_URL")]
     api_url: Url,
@@ -88,18 +67,6 @@ struct RunArgs {
     log_format: LogFormat,
 }
 
-#[derive(Debug, Args)]
-struct BdinfoArgs {
-    /// Measure every stream, and write the classic report too.
-    #[arg(long)]
-    full: bool,
-    /// Measure only these playlists (with `--full`).
-    #[arg(long = "playlist")]
-    playlists: Vec<String>,
-    /// The disc folder: the one holding `BDMV`.
-    disc: PathBuf,
-}
-
 /// How a log line is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum LogFormat {
@@ -110,23 +77,7 @@ enum LogFormat {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
-    match cli.command {
-        Some(Command::Bdinfo(args)) => {
-            match bdinfo::run(&args.disc, args.full, &args.playlists, Path::new("out")) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(error) => {
-                    eprintln!("bdinfo: {error}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        Some(Command::Run(args)) => run(*args),
-        None => run(cli.run),
-    }
-}
-
-fn run(args: RunArgs) -> ExitCode {
+    let args = Cli::parse();
     if let Err(error) = init_logging(args.log_format) {
         eprintln!("ai-background-task-runner: setting up logging: {error:#}");
         return ExitCode::FAILURE;

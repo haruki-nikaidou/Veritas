@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE \"ai_background_task\".\"task\" SET \"state\" = 'cancelled', \"ended_at\" = $3\n               WHERE \"id\" = $1 AND \"member_id\" = $2 AND \"state\" = 'queued'\n               RETURNING \"id\", \"member_id\" AS \"member_id: MemberId\", \"tool\" AS \"tool: Tool\",\n                   \"arguments\", \"inputs\" AS \"inputs: Json<Vec<TaskInput>>\", \"output_scope\",\n                   \"output_base\", \"label\", \"state\" AS \"state: TaskState\", \"cancel_requested\",\n                   \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\", \"log_tail\",\n                   \"exit_code\", \"failure\" AS \"failure: Failure\",\n                   \"outputs\" AS \"outputs: Json<Vec<TaskOutput>>\", \"created_at\", \"started_at\",\n                   \"ended_at\"",
+  "query": "SELECT \"id\", \"member_id\" AS \"member_id: MemberId\", \"tool\" AS \"tool: Tool\",\n                   \"inputs\" AS \"inputs: Json<Vec<TaskInput>>\", \"output_scope\",\n                   \"output_base\", \"label\", \"state\" AS \"state: TaskState\", \"cancel_requested\",\n                   \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\", \"log_tail\",\n                   \"exit_code\", \"failure\" AS \"failure: Failure\",\n                   \"outputs\" AS \"outputs: Json<Vec<TaskOutput>>\", \"created_at\", \"started_at\",\n                   \"ended_at\"\n               FROM \"ai_background_task\".\"task\"\n               WHERE \"member_id\" = $1 AND starts_with(\"label\", $2) AND \"state\" IN ('queued', 'running')",
   "describe": {
     "columns": [
       {
@@ -38,17 +38,6 @@
       },
       {
         "ordinal": 3,
-        "name": "arguments",
-        "type_info": "TextArray",
-        "origin": {
-          "Table": {
-            "table": "ai_background_task.task",
-            "name": "arguments"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
         "name": "inputs: Json<Vec<TaskInput>>",
         "type_info": "Jsonb",
         "origin": {
@@ -59,7 +48,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 4,
         "name": "output_scope",
         "type_info": "Text",
         "origin": {
@@ -70,7 +59,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 5,
         "name": "output_base",
         "type_info": "Text",
         "origin": {
@@ -81,7 +70,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 6,
         "name": "label",
         "type_info": "Text",
         "origin": {
@@ -92,7 +81,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 7,
         "name": "state: TaskState",
         "type_info": "Text",
         "origin": {
@@ -103,7 +92,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 8,
         "name": "cancel_requested",
         "type_info": "Bool",
         "origin": {
@@ -114,7 +103,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 9,
         "name": "attempts",
         "type_info": "Int4",
         "origin": {
@@ -125,7 +114,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 10,
         "name": "lease_id",
         "type_info": "Uuid",
         "origin": {
@@ -136,7 +125,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 11,
         "name": "lease_expires_at",
         "type_info": "Timestamp",
         "origin": {
@@ -147,7 +136,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 12,
         "name": "progress",
         "type_info": "Text",
         "origin": {
@@ -158,7 +147,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 13,
         "name": "log_tail",
         "type_info": "Text",
         "origin": {
@@ -169,7 +158,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 14,
         "name": "exit_code",
         "type_info": "Int4",
         "origin": {
@@ -180,7 +169,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 15,
         "name": "failure: Failure",
         "type_info": "Text",
         "origin": {
@@ -191,7 +180,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 16,
         "name": "outputs: Json<Vec<TaskOutput>>",
         "type_info": "Jsonb",
         "origin": {
@@ -202,7 +191,7 @@
         }
       },
       {
-        "ordinal": 18,
+        "ordinal": 17,
         "name": "created_at",
         "type_info": "Timestamp",
         "origin": {
@@ -213,7 +202,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 18,
         "name": "started_at",
         "type_info": "Timestamp",
         "origin": {
@@ -224,7 +213,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 19,
         "name": "ended_at",
         "type_info": "Timestamp",
         "origin": {
@@ -238,12 +227,10 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Timestamp"
+        "Text"
       ]
     },
     "nullable": [
-      false,
       false,
       false,
       false,
@@ -266,5 +253,5 @@
       true
     ]
   },
-  "hash": "14c76642453a165e8cd7feec48836e2fc48de0e2f2b397ce92142a0e440e3848"
+  "hash": "73d856542769de9545acddead082ca66f8da3ae71343c740aa637468b1bacff6"
 }

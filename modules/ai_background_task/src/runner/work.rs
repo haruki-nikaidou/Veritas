@@ -1,16 +1,16 @@
 //! One task, from its inputs to its stored outputs.
 
-use super::sandbox;
+use super::argv::{self, Program};
 use super::uplink::{Runtime, find_program};
-use crate::model::{
-    Failure, MAX_LOG_TAIL_BYTES, MAX_PROGRESS_CHARS, REPORT_EVERY, Tool, is_input_name,
-};
+use super::{bdinfo, sandbox};
+use crate::model::job::{BdinfoJob, Job};
+use crate::model::{Failure, MAX_LOG_TAIL_BYTES, MAX_PROGRESS_CHARS, REPORT_EVERY, is_input_name};
 use app_protobuf::ai_background_task::api as pb;
 use object_store::path::Path as BucketPath;
 use pb::finish_task_request::Outcome;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
@@ -77,6 +77,11 @@ impl Shared {
             }
         }
     }
+
+    /// Keep `line` as a line of standard error is kept.
+    fn log(&self, line: &str) {
+        self.feed_stderr(format!("{line}\n").as_bytes(), &mut Vec::new());
+    }
 }
 
 /// Removes the task's directory however the task ends.
@@ -142,7 +147,7 @@ impl Stops<'_> {
 /// Run `task` to its end and tell the server, unless the lease is lost or
 /// the runner stops first (then the lease expires and the task is
 /// requeued).
-pub(crate) async fn run_task(runtime: &Runtime, task: pb::Task, shutdown: &CancellationToken) {
+pub(crate) async fn run_task(runtime: &Runtime, mut task: pb::Task, shutdown: &CancellationToken) {
     // The ID names a directory: only what a UUID is made of.
     if task.id.is_empty()
         || !task
@@ -172,7 +177,8 @@ pub(crate) async fn run_task(runtime: &Runtime, task: pb::Task, shutdown: &Cance
         lost: &lost,
         shutdown,
     };
-    let outcome = match execute(runtime, &task, &dir, &shared, &stops).await {
+    let job = task.job.take();
+    let outcome = match execute(runtime, &task, job, &dir, &shared, &stops).await {
         Ok(()) => Outcome::Succeeded(()),
         Err(Stopped::Finish(outcome)) => outcome,
         Err(Stopped::Drop) => {
@@ -220,14 +226,41 @@ async fn report(
     }
 }
 
+/// The job the server sent, if this runner takes it: one that passes every
+/// check the server made, reading only inputs the task has.
+fn accepted(job: Option<pb::Job>, task: &pb::Task) -> Option<Job> {
+    let job = match job.map(Job::try_from) {
+        Some(Ok(job)) => job,
+        Some(Err(reason)) => {
+            tracing::error!(task = %task.id, %reason, "the server sent a job that is not valid");
+            return None;
+        }
+        None => {
+            tracing::error!(task = %task.id, "the server sent a task without a job");
+            return None;
+        }
+    };
+    let has = |name: &str| task.inputs.iter().any(|input| input.name == name);
+    if job.inputs().into_iter().all(|name| has(name.as_str())) {
+        Some(job)
+    } else {
+        tracing::error!(task = %task.id, "the server sent a job reading an input it did not send");
+        None
+    }
+}
+
 /// Every step of the task; `Ok` once its outputs are stored.
 async fn execute(
     runtime: &Runtime,
     task: &pb::Task,
+    job: Option<pb::Job>,
     dir: &Path,
     shared: &Arc<Shared>,
     stops: &Stops<'_>,
 ) -> Result<(), Stopped> {
+    let Some(job) = accepted(job, task) else {
+        return Err(failed(Failure::Job, None));
+    };
     let (inputs, out) = (dir.join("in"), dir.join("out"));
     for made in [&inputs, &out] {
         if let Err(error) = tokio::fs::create_dir_all(made).await {
@@ -240,16 +273,49 @@ async fn execute(
         .guard(download_inputs(runtime, task, &inputs, shared))
         .await??;
 
-    let Some((program, arguments)) = resolve_tool(task) else {
+    run_job(runtime, &job, dir, shared, stops).await?;
+
+    stops
+        .guard(store_outputs(runtime, task, &out, shared))
+        .await?
+}
+
+/// Do what `job` says, writing into `out/`. The only place a job becomes a
+/// command line, or a call.
+async fn run_job(
+    runtime: &Runtime,
+    job: &Job,
+    dir: &Path,
+    shared: &Arc<Shared>,
+    stops: &Stops<'_>,
+) -> Result<(), Stopped> {
+    let (program, arguments) = match job {
+        Job::Ffmpeg(job) => (Program::Ffmpeg, argv::ffmpeg(job)),
+        Job::Ffprobe(job) => (Program::Ffprobe, argv::ffprobe(job)),
+        Job::Mkvmerge(job) => (Program::Mkvmerge, argv::mkvmerge(job)),
+        Job::Mkvextract(job) => (Program::Mkvextract, argv::mkvextract(job)),
+        Job::Bdinfo(job) => return scan_disc(job, dir, shared, stops).await,
+    };
+    run_program(runtime, program, &arguments, dir, shared, stops).await
+}
+
+/// Run `program` with `arguments` in the sandbox over `dir`, keeping its
+/// output in `out/stdout.log` and `out/stderr.log`; `Ok` once it ended
+/// well.
+async fn run_program(
+    runtime: &Runtime,
+    program: Program,
+    arguments: &[String],
+    dir: &Path,
+    shared: &Arc<Shared>,
+    stops: &Stops<'_>,
+) -> Result<(), Stopped> {
+    let Some(path) = find_program(program.name()) else {
         return Err(failed(Failure::ToolMissing, None));
     };
+    let out = dir.join("out");
     let mut child = match tokio::process::Command::new(&runtime.bwrap)
-        .args(sandbox::arguments(
-            &program,
-            &arguments,
-            dir,
-            &runtime.ro_binds,
-        ))
+        .args(sandbox::arguments(&path, arguments, dir, &runtime.ro_binds))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -285,34 +351,71 @@ async fn execute(
         }
     }
     match status {
-        Ok(status) if status.success() => {}
-        Ok(status) => return Err(failed(Failure::ToolExit, status.code())),
+        Ok(status) if program.ended_well(status.code()) => Ok(()),
+        Ok(status) => Err(failed(Failure::ToolExit, status.code())),
         Err(error) => {
             tracing::error!(%error, "waiting for the tool failed");
-            return Err(failed(Failure::Sandbox, None));
+            Err(failed(Failure::Sandbox, None))
         }
     }
-
-    stops
-        .guard(store_outputs(runtime, task, &out, shared))
-        .await?
 }
 
-/// The program and arguments of the task's tool; `None` when the runner
-/// does not have it.
-fn resolve_tool(task: &pb::Task) -> Option<(PathBuf, Vec<String>)> {
-    let tool = pb::Tool::try_from(task.tool)
-        .ok()
-        .and_then(|tool| Tool::try_from(tool).ok())?;
-    if tool == Tool::Bdinfo {
-        let program = std::env::current_exe()
-            .and_then(std::fs::canonicalize)
-            .ok()?;
-        let mut arguments = vec!["bdinfo".to_owned()];
-        arguments.extend(task.arguments.iter().cloned());
-        return Some((program, arguments));
+/// Read the disc of `job` in this process, on a blocking thread, into
+/// `out/`. Nothing of the job reaches a command line: its disc is a path
+/// under the task's `in/` built from checked values.
+async fn scan_disc(
+    job: &BdinfoJob,
+    dir: &Path,
+    shared: &Arc<Shared>,
+    stops: &Stops<'_>,
+) -> Result<(), Stopped> {
+    let mut disc = dir.join("in").join(job.input.as_str());
+    if let Some(folder) = &job.folder {
+        disc.push(folder.as_str());
     }
-    Some((find_program(tool.as_str())?, task.arguments.clone()))
+    let out = dir.join("out");
+    let full = job.full;
+    let playlists: Vec<u32> = job.playlists.iter().map(|number| number.get()).collect();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut scan = tokio::task::spawn_blocking({
+        let (cancel, shared) = (cancel.clone(), shared.clone());
+        move || {
+            bdinfo::run(
+                &bdinfo::Scan {
+                    disc: &disc,
+                    full,
+                    playlists: &playlists,
+                    out: &out,
+                },
+                &mut |line| shared.set_progress(line),
+                &cancel,
+            )
+        }
+    });
+    let ended = match stops.guard(&mut scan).await {
+        Ok(ended) => ended,
+        Err(stopped) => {
+            cancel.store(true, Ordering::Relaxed);
+            // The task's directory is removed next: wait until nothing
+            // reads it.
+            if let Err(error) = scan.await {
+                tracing::warn!(%error, "the disc scan did not stop cleanly");
+            }
+            return Err(stopped);
+        }
+    };
+    match ended {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(error)) => {
+            shared.log(&format!("bdinfo: {error}"));
+            Err(failed(Failure::ToolExit, None))
+        }
+        Err(error) => {
+            tracing::error!(%error, "the disc scan stopped unexpectedly");
+            shared.log("bdinfo: the scan stopped unexpectedly");
+            Err(failed(Failure::ToolExit, None))
+        }
+    }
 }
 
 /// Whether `path` stays under the directory it is relative to.
@@ -568,8 +671,67 @@ async fn finish(runtime: &Runtime, task: &pb::Task, outcome: Outcome, log_tail: 
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use crate::model::value::InputName;
+
+    fn probe(input: &str) -> Option<pb::Job> {
+        Some(pb::Job {
+            job: Some(pb::job::Job::Ffprobe(pb::FfprobeJob {
+                file: Some(pb::InputRef {
+                    input: input.into(),
+                    path: "a.mkv".into(),
+                }),
+            })),
+        })
+    }
+
+    #[test]
+    fn a_job_is_run_only_if_it_is_valid_and_reads_the_tasks_inputs() {
+        let task = pb::Task {
+            inputs: vec![pb::Input {
+                name: "disc".into(),
+                objects: Vec::new(),
+            }],
+            ..Default::default()
+        };
+        assert!(accepted(probe("disc"), &task).is_some());
+        assert!(accepted(probe("other"), &task).is_none());
+        assert!(accepted(probe("../disc"), &task).is_none());
+        assert!(accepted(None, &task).is_none());
+        assert!(accepted(Some(pb::Job { job: None }), &task).is_none());
+    }
+
+    #[tokio::test]
+    async fn a_folder_that_is_no_disc_fails_the_scan_with_its_reason() {
+        let dir = std::env::temp_dir().join(format!("veritas-scan-{}", uuid::Uuid::now_v7()));
+        let _remove = RemoveOnDrop(dir.clone());
+        std::fs::create_dir_all(dir.join("in/disc")).unwrap();
+        let job = BdinfoJob {
+            input: InputName::new("disc".into()).unwrap(),
+            folder: None,
+            full: false,
+            playlists: Vec::new(),
+        };
+        let shared = Arc::new(Shared::default());
+        let tokens = [(); 3].map(|()| CancellationToken::new());
+        let stops = Stops {
+            cancelled: &tokens[0],
+            lost: &tokens[1],
+            shutdown: &tokens[2],
+        };
+        let ended = scan_disc(&job, &dir, &shared, &stops).await;
+        let tool_exit = i32::from(pb::Failure::ToolExit);
+        assert!(matches!(
+            ended,
+            Err(Stopped::Finish(Outcome::Failed(pb::Failed { failure, exit_code: None })))
+                if failure == tool_exit
+        ));
+        let log = shared.log_tail();
+        assert!(log.starts_with("bdinfo: reading the disc failed"), "{log}");
+        assert!(!dir.join("out").exists());
+    }
 
     #[test]
     fn standard_error_gives_the_last_line_and_its_end() {

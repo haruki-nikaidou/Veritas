@@ -8,9 +8,11 @@
 
 #![cfg(feature = "server")]
 
-use ai_background_task::entities::db::task::{ClaimTask, InsertTask, TaskState};
+use ai_background_task::entities::db::task::{ClaimTask, FindTaskById, InsertTask, TaskState};
 use ai_background_task::error::Error;
 use ai_background_task::hooks::expired::RequeueExpiredTasks;
+use ai_background_task::model::job::{FfprobeJob, InputRef, Job};
+use ai_background_task::model::value::{InputName, RelPath};
 use ai_background_task::model::{Failure, LEASE, Tool};
 use ai_background_task::services::runner::{Claim, Finish, Outcome, Report, ReserveOutputs};
 use ai_background_task::services::task::{CancelTask, GetTask, QueueTask, TaskService};
@@ -162,6 +164,16 @@ fn key(text: &str) -> ObjectKey {
     ObjectKey::parse(text).unwrap()
 }
 
+/// A job reading `in/<input>/<path>`.
+fn probe(input: &str, path: &str) -> Job {
+    Job::Ffprobe(FfprobeJob {
+        file: InputRef {
+            input: InputName::new(input.into()).unwrap(),
+            path: RelPath::new(path.into()).unwrap(),
+        },
+    })
+}
+
 impl Env {
     async fn guard(&self) -> RunnerGuard {
         #[allow(clippy::disallowed_methods)]
@@ -199,20 +211,25 @@ impl Env {
             .unwrap()
     }
 
-    /// Queue an `ffmpeg` task reading `disc/` and writing into `output`.
-    async fn queue(&self, output: &str) -> Result<Uuid, Error> {
+    /// Queue `job`, reading `disc/` as its input `disc` and writing into
+    /// `output`.
+    async fn queue_job(&self, job: Job, output: &str) -> Result<Uuid, Error> {
         let input = self.grant("disc/", GrantAccess::Read).await;
         let output = self.grant(output, GrantAccess::Write).await;
         self.tasks
             .process(QueueTask {
                 member: self.member,
-                tool: Tool::Ffmpeg,
-                arguments: vec!["-i".into(), "in/disc/a.m2ts".into()],
+                job,
                 inputs: vec![("disc".into(), input)],
                 output,
             })
             .await
             .map(|task| task.id)
+    }
+
+    /// Queue a task reading `disc/a.m2ts` and writing into `output`.
+    async fn queue(&self, output: &str) -> Result<Uuid, Error> {
+        self.queue_job(probe("disc", "a.m2ts"), output).await
     }
 
     async fn state(&self, id: Uuid) -> ai_background_task::entities::db::task::TaskEntity {
@@ -240,19 +257,21 @@ impl Env {
 async fn the_oldest_queued_task_is_claimed_once(pool: PgPool) {
     let member = root(&pool).await;
     let db = pg(&pool);
-    db.process(InsertTask {
-        id: Uuid::now_v7(),
-        member,
-        tool: Tool::Ffprobe,
-        arguments: vec![],
-        inputs: vec![],
-        output_scope: "test_media".into(),
-        output_base: "out/".into(),
-        label: String::new(),
-        at: utc(SystemTime::now()),
-    })
-    .await
-    .unwrap();
+    let job = probe("disc", "a.m2ts");
+    let queued = db
+        .process(InsertTask {
+            id: Uuid::now_v7(),
+            member,
+            job: job.clone(),
+            inputs: vec![],
+            output_scope: "test_media".into(),
+            output_base: "out/".into(),
+            label: String::new(),
+            at: utc(SystemTime::now()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(queued.tool, Tool::Ffprobe);
     let claim = || ClaimTask {
         lease: Uuid::now_v7(),
         at: utc(SystemTime::now()),
@@ -264,9 +283,25 @@ async fn the_oldest_queued_task_is_claimed_once(pool: PgPool) {
         .flatten()
         .collect();
     assert_eq!(claimed.len(), 1);
-    assert_eq!(claimed[0].state, TaskState::Running);
-    assert_eq!(claimed[0].attempts, 1);
+    assert_eq!(claimed[0].job.0, job);
+    let leased = db
+        .process(FindTaskById { id: claimed[0].id })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(leased.state, TaskState::Running);
+    assert_eq!(leased.attempts, 1);
     assert!(db.process(claim()).await.unwrap().is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_job_reads_only_the_inputs_of_its_task(pool: PgPool) {
+    let env = env(pool).await;
+    env.put("disc/a.m2ts", b"m2ts").await;
+    let queued = env.queue_job(probe("other", "a.m2ts"), "out/").await;
+    assert!(matches!(queued, Err(Error::Job(_))), "{queued:?}");
+    // Nothing was queued: the directory is still free.
+    env.queue("out/").await.unwrap();
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -285,6 +320,7 @@ async fn a_task_is_queued_claimed_and_finished(pool: PgPool) {
         .unwrap()
         .unwrap();
     assert_eq!(order.id, id);
+    assert_eq!(order.job, probe("disc", "a.m2ts"));
     assert_eq!(order.inputs.len(), 1);
     let (name, objects) = &order.inputs[0];
     assert_eq!(name, "disc");
