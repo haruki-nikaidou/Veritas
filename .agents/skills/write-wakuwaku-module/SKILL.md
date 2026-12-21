@@ -136,27 +136,33 @@ src/
 - AI is a transport like gRPC: the MCP endpoint (`modules/mcp`) and agents'
   scripts (`modules/ai_agent`) both run what a module's `ai` directory
   offers. Never write a tool in those two crates.
-- One `ai_toolset::Toolset` per subject (`torrents`), re-exported from
-  `ai/mod.rs`; its arguments and results are `serde` + `schemars` types in
-  `ai/dto.rs`, with IDs as UUID strings and times as RFC 3339 strings
-  (`base::ai::id`, `base::ai::rfc3339`).
-- `namespace` is one lowercase word, unique in the workspace. An operation's
-  name is lowercase words joined by `_`; it takes one object or nothing.
-  The description is all a model knows about it: say what it does, what it
-  returns and what cannot be undone.
-- An operation is an adapter like a handler: `decode` the argument, prove
-  the rule with `base::rpc::guard` for the `Caller` it is given, call the
-  service, `encode` the result. `base::Error` converts into `ToolError`, so
-  `?` on a service call is enough; an error type of the module's own needs
-  its own conversion, which never shows an internal reason.
-- `permitted` is the permission gate: the operations the caller may use
-  now, asked with `base::ai::permits::<_, Rule>` for **the same rule the
-  operation proves**. An operation whose rule is about an object its
-  argument names is listed when the caller could satisfy it for some
-  object. Every operation is in some branch of `permitted`, or nobody is
-  ever shown it.
-- Add the toolset to the `Toolsets` `app-server` composes
-  (`bin/app-server/src/worker/mod.rs`).
+- One `ai_toolset::Toolbox` per subject (`torrents`), re-exported from
+  `ai/mod.rs`: the struct holding the services and the
+  `PermissionResolver` (`Ctx`). Its arguments and results are `serde` +
+  `schemars` types in `ai/dto.rs`, with IDs as UUID strings and times as
+  RFC 3339 strings (`base::ai::id`, `base::ai::rfc3339`).
+- `NAMESPACE` is one lowercase word, unique in the workspace. Each
+  operation is a unit struct implementing `ai_toolset::Operation`, listed
+  in `Toolbox::operations`. Its name is lowercase words joined by `_`; it
+  takes one object (`Args`) or nothing (`NoArgs`). The description is all
+  a model knows about it: say what it does, what it returns and what
+  cannot be undone.
+- An operation declares its `Rule` (the service's guard predicate) and its
+  `Scope`, what the rule is about: `OnOrganization`, or a scope of the
+  module's own that `Locate`s the object from the caller or the argument
+  (`membership::ai::scope`). `run` takes the `Proven` of the rule, never a
+  bare `Caller`: the dispatcher decodes the argument, proves the rule,
+  asks the transport's `Approver`, then runs it. Any further proof `run`
+  needs is made with `base::rpc::guard` on `proof.subject().caller`.
+  `base::Error` converts into `ToolError`, so `?` on a service call is
+  enough; an error type of the module's own needs its own conversion,
+  which never shows an internal reason.
+- The permission gate is derived: an operation is shown when its scope
+  says its rule holds (`ai_toolset::holds`). A scope whose object the
+  argument names shows it when the caller could satisfy the rule for some
+  object.
+- Add the toolbox to the `Toolsets` `app-server` composes, as
+  `ai_toolset::toolset(…)` (`bin/app-server/src/worker/mod.rs`).
 
 ### `config`
 

@@ -13,7 +13,10 @@ use ai_agent::services::run::{
 use ai_agent::services::spend::SpendService;
 use ai_agent::services::{UseGuard, UseRule};
 use ai_agent::utils::cost::Prices;
-use ai_toolset::{Effect, OpSpec, ToolFuture, Toolset, Toolsets};
+use ai_toolset::{
+    Approver, Effect, NoArgs, OnOrganization, OpCall, Operation, Operations, Proof, ToolError,
+    ToolFuture, Toolbox, Toolsets, toolset,
+};
 use automation_script::{HostFuture, HostObject, MethodSpec};
 use base::services::config::{ConfigLoader, ConfigUpdater};
 use common::{caller, make_root, member, pg, publisher, redis, sync_permissions};
@@ -21,7 +24,7 @@ use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use membership::services::query::MembershipQueryService;
 use membership::services::resolver::PermissionResolver;
-use rebac::{Action, Caller, Organization};
+use rebac::{Action, Organization};
 use rig::completion::{Message, Usage};
 use rig::test_utils::{MockCompletionModel, MockStreamEvent};
 use serde_json::{Value, json};
@@ -32,36 +35,72 @@ use std::time::Duration;
 use time::macros::datetime;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly};
-use wakuwaku::proof::{CheckOrder, prove};
+use wakuwaku::proof::{CheckOrder, Predicate, ValidateContext, ValidateError, prove};
+
+/// What the fake toolset's rule is proven in: nothing, as anyone may use it.
+struct Open;
+
+impl ValidateContext for Open {
+    type IoError = ToolError;
+}
+
+struct Anyone;
+
+impl Predicate<Action<Organization>> for Anyone {
+    type Ctx = Open;
+
+    async fn check(
+        _: &Action<Organization>,
+        _: &Open,
+        _: CheckOrder,
+    ) -> Result<Self, ValidateError<ToolError>> {
+        Ok(Self)
+    }
+}
 
 /// A toolset counting its `ping`s.
 struct Fake {
     pings: Arc<AtomicUsize>,
-    ops: Vec<OpSpec>,
+    open: Open,
 }
 
-impl Toolset for Fake {
-    fn namespace(&self) -> &'static str {
-        "fake"
+impl Toolbox for Fake {
+    const NAMESPACE: &'static str = "fake";
+    const DESCRIPTION: &'static str = "A test toolset.";
+    type Ctx = Open;
+
+    fn ctx(&self) -> &Open {
+        &self.open
     }
 
-    fn description(&self) -> &'static str {
-        "A test toolset."
+    fn operations() -> Operations<Self> {
+        Operations::new().with::<Ping>()
     }
+}
 
-    fn ops(&self) -> &[OpSpec] {
-        &self.ops
+struct Ping;
+
+impl Operation<Fake> for Ping {
+    const NAME: &'static str = "ping";
+    const DESCRIPTION: &'static str = "Count a ping.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = String;
+    type Scope = OnOrganization;
+    type Rule = Anyone;
+
+    async fn run(fake: &Fake, _: Proof<Fake, Self>, _: NoArgs) -> Result<String, ToolError> {
+        fake.pings.fetch_add(1, Ordering::SeqCst);
+        Ok("pong".to_owned())
     }
+}
 
-    fn permitted<'a>(&'a self, _: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
-        Box::pin(async { Ok(vec!["ping"]) })
-    }
+/// Admits every call.
+struct AdmitAll;
 
-    fn call<'a>(&'a self, _: &'a Caller, _: &'a str, _: Value) -> ToolFuture<'a, Value> {
-        Box::pin(async move {
-            self.pings.fetch_add(1, Ordering::SeqCst);
-            Ok(json!("pong"))
-        })
+impl Approver for AdmitAll {
+    fn approve<'a>(&'a self, _: OpCall<'a>) -> ToolFuture<'a, ()> {
+        Box::pin(async { Ok(()) })
     }
 }
 
@@ -124,9 +163,9 @@ async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>, prices: Prices) -> 
             ConfigUpdater::new(pg(&pool), redis.clone()),
             MembershipQueryService::new(read_only()),
         ),
-        Toolsets::new(vec![Arc::new(Fake {
+        Toolsets::new(vec![toolset(Fake {
             pings: pings.clone(),
-            ops: vec![OpSpec::new("ping", "Count a ping.", Effect::Read)],
+            open: Open,
         })]),
     );
     let resolver = PermissionResolver::new(read_only(), redis);
@@ -182,7 +221,7 @@ impl Env {
                 history: vec![],
                 prompt: Message::user(prompt),
                 toolsets,
-                gate: None,
+                approver: Arc::new(AdmitAll),
                 hosts,
                 files: None,
             })

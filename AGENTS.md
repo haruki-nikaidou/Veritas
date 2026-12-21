@@ -77,16 +77,19 @@ typescript/       # Bun workspace: all TypeScript packages
   for the web server only, which presents `EDGE_SECRET`
   (`base::rpc::edge`). Never mount an `edge` service on the api listener.
 - AI is a transport like gRPC. What a module offers AI lives in its `ai`
-  directory as `ai_toolset::Toolset`s: operations that are adapters like
-  `rpc` handlers (take the `Caller`, prove the rule, call the service), and
-  the permission gate (`Toolset::permitted`) naming the operations a caller
-  may use now. `app-server` collects every toolset into one `Toolsets`;
-  `mcp` serves each operation as the tool `<toolset>_<operation>` and
-  `ai_agent` gives agents' scripts each toolset as a global, both showing a
-  caller only what its gate lets through. Never write a tool in `mcp` or
-  `ai_agent`, and never make either depend on a feature module. `ai_agent`
-  calls the toolsets, so a module with a toolset never calls `ai_agent`: an
-  AI application is a module of its own.
+  directory as `ai_toolset::Toolbox`es: one `Operation` per tool, an
+  adapter like an `rpc` handler that declares its rule and runs with the
+  `Proven` of it, calling the service. `Toolset` is sealed: its one
+  implementation proves an operation's rule, then asks the transport's
+  `Approver`, then runs it, and derives the permission gate
+  (`Toolset::permitted`) from the same rules. `app-server` turns every
+  toolbox into a toolset (`ai_toolset::toolset`) and collects them into one
+  `Toolsets`; `mcp` serves each operation as the tool
+  `<toolset>_<operation>` and `ai_agent` gives agents' scripts each toolset
+  as a global, both showing a caller only what its gate lets through. Never
+  write a tool in `mcp` or `ai_agent`, and never make either depend on a
+  feature module. `ai_agent` calls the toolsets, so a module with a toolset
+  never calls `ai_agent`: an AI application is a module of its own.
 - Never hand-edit generated code. After changing `proto/`, register new files
   in `app_protobuf`'s `build.rs` and run `bun run generate:proto`.
 

@@ -20,21 +20,14 @@ use crate::services::transaction::{
 use crate::services::{Base, BaseGuard, Reach};
 use crate::utils::date::{format_date, parse_date, today_utc};
 use crate::utils::money::{format_amount, parse_amount};
-use ai_toolset::{Effect, OpSpec, ToolError, ToolFuture, Toolset, decode, encode};
-use base::ai::{id, permits};
+use ai_toolset::{Effect, NoArgs, OnOrganization, Operation, Operations, ToolError, Toolbox};
+use base::ai::id;
 use base::rpc::guard;
 use kanau::processor::Processor;
 use membership::services::resolver::PermissionResolver;
 use rebac::{Caller, Organization};
-use serde_json::Value;
 use std::collections::HashMap;
 use time::{Date, Duration};
-
-const ACCOUNTS: &str = "accounts";
-const CATEGORIES: &str = "categories";
-const TRANSACTIONS: &str = "transactions";
-const UPCOMING: &str = "upcoming";
-const ADD_TRANSACTION: &str = "add_transaction";
 
 /// The default and largest look-ahead of `upcoming`, in days.
 const DEFAULT_DAYS: u32 = 30;
@@ -47,7 +40,6 @@ pub struct Books {
     transactions: TransactionService,
     recurring: RecurringService,
     resolver: PermissionResolver,
-    ops: Vec<OpSpec>,
 }
 
 /// What a model is told about `error`: its own words, but for an internal
@@ -84,65 +76,16 @@ impl Books {
             transactions,
             recurring,
             resolver,
-            ops: vec![
-                OpSpec::new(
-                    ACCOUNTS,
-                    "The member's own accounts by institution, then name, archived ones \
-                     included, each with its balance: a decimal string in the account's \
-                     currency. Two accounts may share a name at different institutions.",
-                    Effect::Read,
-                )
-                .output::<Accounts>(),
-                OpSpec::new(
-                    CATEGORIES,
-                    "The family's expense and income categories; a subcategory names its \
-                     parent.",
-                    Effect::Read,
-                )
-                .output::<Categories>(),
-                OpSpec::new(
-                    TRANSACTIONS,
-                    "Transactions newest first: the member's own, and every member's public \
-                     ones (without their account). Amounts are positive decimal strings in \
-                     the transaction's currency; the kind gives the direction.",
-                    Effect::Read,
-                )
-                .input::<TransactionsArgs>()
-                .output::<Transactions>(),
-                OpSpec::new(
-                    UPCOMING,
-                    "Bills and subscriptions due from now until `days` ahead, overdue ones \
-                     included: the member's own and every member's public ones. Amounts are \
-                     decimal strings in the payment's currency; none when it varies.",
-                    Effect::Read,
-                )
-                .input::<UpcomingArgs>()
-                .output::<Upcoming>(),
-                OpSpec::new(
-                    ADD_TRANSACTION,
-                    "Record an expense or income in one of the member's accounts; `amount` is \
-                     a positive decimal string in the account's currency. Cannot record \
-                     transfers. Outputs the new transaction's ID.",
-                    Effect::Create,
-                )
-                .input::<AddTransactionArgs>()
-                .output::<Added>(),
-            ],
         }
     }
 
-    async fn guard(&self, caller: &Caller) -> Result<BaseGuard, ToolError> {
-        Ok(guard::<_, Base>(&self.resolver, caller.clone(), Organization).await?)
-    }
-
-    /// The member's own books.
-    async fn reach(&self, caller: &Caller) -> Result<Reach, ToolError> {
-        Ok(Reach::Own(self.guard(caller).await?))
+    /// A further proof of [`Base`] for `caller`, beyond the operation's own.
+    async fn guard(&self, caller: Caller) -> Result<BaseGuard, ToolError> {
+        Ok(guard::<_, Base>(&self.resolver, caller, Organization).await?)
     }
 
     /// The exponent of every currency.
-    async fn exponents(&self, caller: &Caller) -> Result<HashMap<CurrencyCode, u8>, ToolError> {
-        let guard = self.guard(caller).await?;
+    async fn exponents(&self, guard: BaseGuard) -> Result<HashMap<CurrencyCode, u8>, ToolError> {
         let currencies = self
             .currencies
             .process(ListCurrencies { guard })
@@ -158,14 +101,46 @@ impl Books {
             })
             .collect()
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn list_accounts(&self, caller: &Caller) -> Result<Value, ToolError> {
-        let reach = self.reach(caller).await?;
-        let views = self
+impl Toolbox for Books {
+    const NAMESPACE: &'static str = "bookkeeping";
+    const DESCRIPTION: &'static str = "The signed-in member's bookkeeping: accounts, transactions, categories and upcoming recurring payments.";
+    type Ctx = PermissionResolver;
+
+    fn ctx(&self) -> &PermissionResolver {
+        &self.resolver
+    }
+
+    fn operations() -> Operations<Self> {
+        Operations::new()
+            .with::<ListAccountsOp>()
+            .with::<ListCategoriesOp>()
+            .with::<ListTransactionsOp>()
+            .with::<UpcomingOp>()
+            .with::<AddTransactionOp>()
+    }
+}
+
+/// `accounts`: the member's own accounts with their balances.
+struct ListAccountsOp;
+
+impl Operation<Books> for ListAccountsOp {
+    const NAME: &'static str = "accounts";
+    const DESCRIPTION: &'static str = "The member's own accounts by institution, then name, archived ones \
+         included, each with its balance: a decimal string in the account's \
+         currency. Two accounts may share a name at different institutions.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = Accounts;
+    type Scope = OnOrganization;
+    type Rule = Base;
+
+    async fn run(books: &Books, guard: BaseGuard, _: NoArgs) -> Result<Accounts, ToolError> {
+        let views = books
             .accounts
             .process(ListAccounts {
-                reach,
+                reach: Reach::Own(guard),
                 include_archived: true,
             })
             .await
@@ -183,18 +158,30 @@ impl Books {
                 archived: row.archived_at.is_some(),
             });
         }
-        encode(Accounts { accounts })
+        Ok(Accounts { accounts })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn list_categories(&self, caller: &Caller) -> Result<Value, ToolError> {
-        let guard = self.guard(caller).await?;
-        let rows = self
+/// `categories`: the family's categories.
+struct ListCategoriesOp;
+
+impl Operation<Books> for ListCategoriesOp {
+    const NAME: &'static str = "categories";
+    const DESCRIPTION: &'static str = "The family's expense and income categories; a subcategory names its \
+         parent.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = Categories;
+    type Scope = OnOrganization;
+    type Rule = Base;
+
+    async fn run(books: &Books, guard: BaseGuard, _: NoArgs) -> Result<Categories, ToolError> {
+        let rows = books
             .categories
             .process(ListCategories { guard })
             .await
             .map_err(tool_error)?;
-        encode(Categories {
+        Ok(Categories {
             categories: rows
                 .into_iter()
                 .map(|row| Category {
@@ -206,13 +193,27 @@ impl Books {
                 .collect(),
         })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn list_transactions(
-        &self,
-        caller: &Caller,
+/// `transactions`: own and public transactions, newest first.
+struct ListTransactionsOp;
+
+impl Operation<Books> for ListTransactionsOp {
+    const NAME: &'static str = "transactions";
+    const DESCRIPTION: &'static str = "Transactions newest first: the member's own, and every member's public \
+         ones (without their account). Amounts are positive decimal strings in \
+         the transaction's currency; the kind gives the direction.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = TransactionsArgs;
+    type Output = Transactions;
+    type Scope = OnOrganization;
+    type Rule = Base;
+
+    async fn run(
+        books: &Books,
+        guard: BaseGuard,
         args: TransactionsArgs,
-    ) -> Result<Value, ToolError> {
+    ) -> Result<Transactions, ToolError> {
         let filter = TransactionFilter {
             account: args
                 .account_id
@@ -224,9 +225,10 @@ impl Books {
             to: args.to.as_deref().map(day).transpose()?,
             ..TransactionFilter::default()
         };
-        let exponents = self.exponents(caller).await?;
-        let reach = self.reach(caller).await?;
-        let (views, _) = self
+        let caller = guard.subject().caller.clone();
+        let exponents = books.exponents(guard).await?;
+        let reach = Reach::Own(books.guard(caller).await?);
+        let (views, _) = books
             .transactions
             .process(ListTransactions {
                 reach,
@@ -259,18 +261,37 @@ impl Books {
                 }
             })
             .collect();
-        encode(Transactions { transactions })
+        Ok(Transactions { transactions })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn upcoming(&self, caller: &Caller, args: UpcomingArgs) -> Result<Value, ToolError> {
+/// `upcoming`: recurring payments due soon.
+struct UpcomingOp;
+
+impl Operation<Books> for UpcomingOp {
+    const NAME: &'static str = "upcoming";
+    const DESCRIPTION: &'static str = "Bills and subscriptions due from now until `days` ahead, overdue ones \
+         included: the member's own and every member's public ones. Amounts are \
+         decimal strings in the payment's currency; none when it varies.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = UpcomingArgs;
+    type Output = Upcoming;
+    type Scope = OnOrganization;
+    type Rule = Base;
+
+    async fn run(
+        books: &Books,
+        guard: BaseGuard,
+        args: UpcomingArgs,
+    ) -> Result<Upcoming, ToolError> {
         let days = args.days.unwrap_or(DEFAULT_DAYS).min(MAX_DAYS);
         let until = today_utc()
             .checked_add(Duration::days(i64::from(days)))
             .ok_or_else(invalid)?;
-        let exponents = self.exponents(caller).await?;
-        let reach = self.reach(caller).await?;
-        let views = self
+        let caller = guard.subject().caller.clone();
+        let exponents = books.exponents(guard).await?;
+        let reach = Reach::Own(books.guard(caller).await?);
+        let views = books
             .recurring
             .process(ListUpcoming { reach, until })
             .await
@@ -293,15 +314,29 @@ impl Books {
                 })
             })
             .collect();
-        encode(Upcoming { payments })
+        Ok(Upcoming { payments })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn add_transaction(
-        &self,
-        caller: &Caller,
+/// `add_transaction`: record an expense or income in an own account.
+struct AddTransactionOp;
+
+impl Operation<Books> for AddTransactionOp {
+    const NAME: &'static str = "add_transaction";
+    const DESCRIPTION: &'static str = "Record an expense or income in one of the member's accounts; `amount` is \
+         a positive decimal string in the account's currency. Cannot record \
+         transfers. Outputs the new transaction's ID.";
+    const EFFECT: Effect = Effect::Create;
+    type Args = AddTransactionArgs;
+    type Output = Added;
+    type Scope = OnOrganization;
+    type Rule = Base;
+
+    async fn run(
+        books: &Books,
+        guard: BaseGuard,
         args: AddTransactionArgs,
-    ) -> Result<Value, ToolError> {
+    ) -> Result<Added, ToolError> {
         let kind = match args.kind.as_str() {
             "expense" => TransactionKind::Expense,
             "income" => TransactionKind::Income,
@@ -318,10 +353,11 @@ impl Books {
             Some(text) => day(text)?,
             None => today_utc(),
         };
-        let view = self
+        let caller = guard.subject().caller.clone();
+        let view = books
             .accounts
             .process(GetAccount {
-                reach: self.reach(caller).await?,
+                reach: Reach::Own(guard),
                 id: account,
             })
             .await
@@ -332,10 +368,10 @@ impl Books {
         )
         .filter(|amount| *amount > 0)
         .ok_or_else(|| ToolError::new("invalid amount"))?;
-        let created = self
+        let created = books
             .transactions
             .process(CreateTransaction {
-                reach: self.reach(caller).await?,
+                reach: Reach::Own(books.guard(caller).await?),
                 input: NewTransaction {
                     account,
                     kind,
@@ -351,52 +387,8 @@ impl Books {
             })
             .await
             .map_err(tool_error)?;
-        encode(Added {
+        Ok(Added {
             id: created.row.id.0.to_string(),
-        })
-    }
-}
-
-impl Toolset for Books {
-    fn namespace(&self) -> &'static str {
-        "bookkeeping"
-    }
-
-    fn description(&self) -> &'static str {
-        "The signed-in member's bookkeeping: accounts, transactions, categories and upcoming recurring payments."
-    }
-
-    fn ops(&self) -> &[OpSpec] {
-        &self.ops
-    }
-
-    /// Every operation proves [`Base`].
-    fn permitted<'a>(&'a self, caller: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
-        Box::pin(async move {
-            if permits::<_, Base>(&self.resolver, caller, Organization).await? {
-                Ok(vec![
-                    ACCOUNTS,
-                    CATEGORIES,
-                    TRANSACTIONS,
-                    UPCOMING,
-                    ADD_TRANSACTION,
-                ])
-            } else {
-                Ok(Vec::new())
-            }
-        })
-    }
-
-    fn call<'a>(&'a self, caller: &'a Caller, op: &'a str, args: Value) -> ToolFuture<'a, Value> {
-        Box::pin(async move {
-            match op {
-                ACCOUNTS => self.list_accounts(caller).await,
-                CATEGORIES => self.list_categories(caller).await,
-                TRANSACTIONS => self.list_transactions(caller, decode(args)?).await,
-                UPCOMING => self.upcoming(caller, decode(args)?).await,
-                ADD_TRANSACTION => self.add_transaction(caller, decode(args)?).await,
-                _ => Err(ToolError::no_such_operation()),
-            }
         })
     }
 }

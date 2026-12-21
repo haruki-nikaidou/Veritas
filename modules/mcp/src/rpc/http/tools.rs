@@ -6,7 +6,7 @@
 //! toolsets' permission gate), and runs a call as the caller the admission
 //! put in the request. A failure is a tool error the model reads.
 
-use ai_toolset::{Effect, OpSpec, ToolError, Toolset, Toolsets};
+use ai_toolset::{Approver, Effect, OpCall, OpSpec, ToolError, ToolFuture, Toolset, Toolsets};
 use axum::http::request::Parts;
 use rebac::Caller;
 use rmcp::handler::server::common::{reject_cursor, schema_for_empty_input};
@@ -37,6 +37,18 @@ pub(super) struct ToolsetServer {
     /// Every operation, in the toolsets' order. Built once: every request
     /// clones the server.
     entries: Arc<[Entry]>,
+}
+
+/// The approver of every MCP call. An MCP host asks its user before it
+/// calls a tool, and a tool of a [`Effect::Destroy`] operation carries
+/// `destructiveHint`, so the endpoint leaves approval to the client and
+/// admits what it is sent.
+struct ClientConfirms;
+
+impl Approver for ClientConfirms {
+    fn approve<'a>(&'a self, _: OpCall<'a>) -> ToolFuture<'a, ()> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 /// What an MCP client is hinted about an operation of `effect`.
@@ -159,8 +171,8 @@ impl ServerHandler for ToolsetServer {
         self.entry(name).map(|entry| entry.tool.clone())
     }
 
-    /// The operation proves the caller's permission itself, so a tool the
-    /// list left out answers `permission denied`.
+    /// The operation's rule is proven before it runs, so a tool the list
+    /// left out answers `permission denied`.
     #[tracing::instrument(skip_all, fields(tool = %request.name))]
     async fn call_tool(
         &self,
@@ -172,7 +184,11 @@ impl ServerHandler for ToolsetServer {
             .entry(&request.name)
             .ok_or_else(|| ErrorData::invalid_params("tool not found", None))?;
         let args = request.arguments.map_or(Value::Null, Value::Object);
-        let result = match entry.toolset.call(&caller, entry.op, args).await {
+        let result = match entry
+            .toolset
+            .call(&caller, entry.op, args, &ClientConfirms)
+            .await
+        {
             Ok(value) => CallToolResult::structured(value),
             Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]),
         };
@@ -183,53 +199,104 @@ impl ServerHandler for ToolsetServer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ai_toolset::ToolFuture;
-    use rebac::{AuthMethod, Subject};
+    use ai_toolset::{NoArgs, OnOrganization, Operation, Operations, Proof, Toolbox, toolset};
+    use rebac::{Action, AuthMethod, Organization, Subject};
     use std::time::SystemTime;
     use uuid::Uuid;
+    use wakuwaku::proof::{CheckOrder, DeniedReason, Predicate, ValidateContext, ValidateError};
 
     const ADMIN: Uuid = Uuid::from_u128(1);
 
-    /// `list` for everyone, `remove` for [`ADMIN`] only.
-    struct Things {
-        ops: Vec<OpSpec>,
+    static NOT_ADMIN: DeniedReason = DeniedReason("not the admin");
+
+    /// What the rules are proven in: nothing, as they read only the caller.
+    struct NoCtx;
+
+    impl ValidateContext for NoCtx {
+        type IoError = ToolError;
     }
 
-    impl Toolset for Things {
-        fn namespace(&self) -> &'static str {
-            "things"
+    struct Anyone;
+
+    impl Predicate<Action<Organization>> for Anyone {
+        type Ctx = NoCtx;
+
+        async fn check(
+            _: &Action<Organization>,
+            _: &NoCtx,
+            _: CheckOrder,
+        ) -> Result<Self, ValidateError<ToolError>> {
+            Ok(Self)
+        }
+    }
+
+    struct IsAdmin;
+
+    impl Predicate<Action<Organization>> for IsAdmin {
+        type Ctx = NoCtx;
+
+        async fn check(
+            action: &Action<Organization>,
+            _: &NoCtx,
+            _: CheckOrder,
+        ) -> Result<Self, ValidateError<ToolError>> {
+            (action.caller.subject() == Subject::Member(ADMIN))
+                .then_some(Self)
+                .ok_or(ValidateError::Deny(NOT_ADMIN))
+        }
+    }
+
+    /// `list` for everyone, `remove` for [`ADMIN`] only.
+    struct Things(NoCtx);
+
+    impl Toolbox for Things {
+        const NAMESPACE: &'static str = "things";
+        const DESCRIPTION: &'static str = "Things.";
+        type Ctx = NoCtx;
+
+        fn ctx(&self) -> &NoCtx {
+            &self.0
         }
 
-        fn description(&self) -> &'static str {
-            "Things."
+        fn operations() -> Operations<Self> {
+            Operations::new().with::<List>().with::<Remove>()
         }
+    }
 
-        fn ops(&self) -> &[OpSpec] {
-            &self.ops
+    struct List;
+
+    impl Operation<Things> for List {
+        const NAME: &'static str = "list";
+        const DESCRIPTION: &'static str = "List things.";
+        const EFFECT: Effect = Effect::Read;
+        type Args = NoArgs;
+        type Output = Vec<u32>;
+        type Scope = OnOrganization;
+        type Rule = Anyone;
+
+        async fn run(_: &Things, _: Proof<Things, Self>, _: NoArgs) -> Result<Vec<u32>, ToolError> {
+            Ok(Vec::new())
         }
+    }
 
-        fn permitted<'a>(&'a self, caller: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
-            Box::pin(async move {
-                Ok(if caller.subject() == Subject::Member(ADMIN) {
-                    vec!["list", "remove"]
-                } else {
-                    vec!["list"]
-                })
-            })
-        }
+    struct Remove;
 
-        fn call<'a>(&'a self, _: &'a Caller, _: &'a str, _: Value) -> ToolFuture<'a, Value> {
-            Box::pin(async { Ok(Value::Null) })
+    impl Operation<Things> for Remove {
+        const NAME: &'static str = "remove";
+        const DESCRIPTION: &'static str = "Remove a thing.";
+        const EFFECT: Effect = Effect::Destroy;
+        type Args = NoArgs;
+        type Output = bool;
+        type Scope = OnOrganization;
+        type Rule = IsAdmin;
+
+        async fn run(_: &Things, _: Proof<Things, Self>, _: NoArgs) -> Result<bool, ToolError> {
+            Ok(true)
         }
     }
 
     fn server() -> ToolsetServer {
-        ToolsetServer::new(&Toolsets::new(vec![Arc::new(Things {
-            ops: vec![
-                OpSpec::new("list", "List things.", Effect::Read),
-                OpSpec::new("remove", "Remove a thing.", Effect::Destroy),
-            ],
-        })]))
+        ToolsetServer::new(&Toolsets::new(vec![toolset(Things(NoCtx))]))
     }
 
     #[allow(clippy::disallowed_methods)]

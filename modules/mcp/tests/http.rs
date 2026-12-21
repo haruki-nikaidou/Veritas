@@ -11,7 +11,7 @@
 //! One test function only: configuration is cached in the Redis every test
 //! database shares, so only one test may write `@mcp/server`.
 
-use ai_toolset::Toolsets;
+use ai_toolset::{Toolsets, toolset};
 use auth::services::authenticate::Authenticator;
 use auth::services::secret::ServiceAccountSecretService;
 use auth::services::session::{CreateSession, SessionService};
@@ -135,12 +135,12 @@ async fn env(pool: PgPool) -> Env {
         claims,
     );
     let toolsets = Toolsets::new(vec![
-        Arc::new(membership::ai::Directory::new(
+        toolset(membership::ai::Directory::new(
             MemberService::new(db.clone(), publisher.clone(), config.clone()),
             GroupService::new(db, publisher.clone(), resolver.clone()),
             resolver.clone(),
         )),
-        Arc::new(connection::ai::Applications::new(
+        toolset(connection::ai::Applications::new(
             ApplicationService::new(pg(), publisher, config.clone(), access.clone()),
             secrets,
             resolver,

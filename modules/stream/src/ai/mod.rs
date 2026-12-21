@@ -1,4 +1,5 @@
-//! What AI may do with the streaming platform: the `stream` toolset.
+//! What AI may do with the streaming platform: the `stream`
+//! [`ai_toolset::Toolbox`].
 
 mod dto;
 mod toolset;

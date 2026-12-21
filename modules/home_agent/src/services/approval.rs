@@ -1,14 +1,13 @@
-//! `ApprovalGate`: every operation of a turn passes it; one that destroys
-//! something runs only with the member's approval of exactly that call.
+//! `ApprovalGate`: the approver of a turn. Every operation of the turn is
+//! put to it once its rule is proven; one that destroys something runs only
+//! with the member's approval of exactly that call.
 
 use crate::entities::db::approval::{ConsumeApproval, RequestApproval};
 use crate::entities::db::session::SessionId;
 use crate::entities::redis::turn::{TURN_STREAM, TurnChunk};
-use ai_agent::services::tools::{OpCall, OpGate};
-use ai_toolset::Effect;
+use ai_toolset::{Approver, Effect, OpCall, ToolError, ToolFuture};
 use base::entities::redis::RedisDb;
 use kanau::processor::Processor;
-use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
@@ -42,7 +41,7 @@ impl ApprovalGate {
         }
     }
 
-    async fn check(&self, call: OpCall<'_>) -> Result<(), String> {
+    async fn check(&self, call: OpCall<'_>) -> Result<(), ToolError> {
         if let Ok(mut ops) = self.ops.lock() {
             ops.push(format!("{}.{}", call.toolset, call.op));
         }
@@ -60,20 +59,20 @@ impl ApprovalGate {
             .await
             .map_err(|error| {
                 tracing::error!(%error, "an approval could not be checked");
-                "the approval could not be checked".to_owned()
+                ToolError::new("the approval could not be checked")
             })?;
         if used {
             return Ok(());
         }
         self.request(call).await.map_err(|error| {
             tracing::error!(%error, "an approval could not be requested");
-            "the approval could not be requested".to_owned()
+            ToolError::new("the approval could not be requested")
         })?;
-        Err(format!(
+        Err(ToolError::new(format!(
             "approval required: the member has been asked to approve {}.{} with these \
              arguments. Do not call it again in this reply: say what you are waiting for and stop.",
             call.toolset, call.op
-        ))
+        )))
     }
 
     /// Ask the member, and tell the turn's followers.
@@ -103,11 +102,8 @@ impl ApprovalGate {
     }
 }
 
-impl OpGate for ApprovalGate {
-    fn admit<'a>(
-        &'a self,
-        call: OpCall<'a>,
-    ) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>> {
+impl Approver for ApprovalGate {
+    fn approve<'a>(&'a self, call: OpCall<'a>) -> ToolFuture<'a, ()> {
         Box::pin(self.check(call))
     }
 }

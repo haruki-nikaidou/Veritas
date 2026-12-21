@@ -126,12 +126,13 @@ When the run starts, each toolset's permission gate is asked what the
 caller may use; a global has only those operations as methods, and a
 toolset with none is no global, so the `Scripting` slot never describes what
 the caller would be refused. A method takes the script's first argument and
-runs the operation as the run's caller, which proves the same rule as the
-matching MCP tool or gRPC handler. Before it runs, the application's
-`OpGate`, when it gave one, may refuse the call with a message the script
-sees thrown (the home agent asks the member before a `Destroy`). The
-permission gate is asked once per run: a permission granted meanwhile shows
-in the next run, and one revoked meanwhile is refused by the operation.
+runs the operation as the run's caller: the toolset proves the operation's
+rule, the same as the matching MCP tool or gRPC handler, then asks the
+run's `Approver` (`StartRun.approver`, which every application must give;
+the home agent's asks the member before a `Destroy`). A refusal is thrown
+with its message in the script. The permission gate is asked once per run:
+a permission granted meanwhile shows in the next run, and one revoked
+meanwhile is refused by the operation.
 
 The `Scripting` slot is an index: one line per
 global with its description and its calls (`add(args)`, `list()`). What an

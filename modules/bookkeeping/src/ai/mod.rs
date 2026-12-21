@@ -1,4 +1,4 @@
-//! What AI may do here: this module's [`Toolset`](ai_toolset::Toolset),
+//! What AI may do here: this module's [`Toolbox`](ai_toolset::Toolbox),
 //! which `app-server` hands to the MCP endpoint and to agents' scripts.
 //!
 //! An operation is an adapter like a gRPC handler, run as the caller the

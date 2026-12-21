@@ -15,13 +15,13 @@ use crate::services::gateway::{
     EnabledModel, EnabledModels, ModelGateway, ResolveModel, ResolvedModel,
 };
 use crate::services::spend::{Allowance, AllowanceView, SpendService};
-use crate::services::tools::{OpGate, RunScript, globals};
+use crate::services::tools::{RunScript, globals};
 use crate::services::{UseGuard, now};
 use crate::utils::batch::Batches;
 use crate::utils::cost::{Prices, Tokens, cost_nano_usd, within_budget};
 use crate::utils::period::hour_start_unix;
 use crate::utils::preamble::{Preamble, Slot};
-use ai_toolset::Toolsets;
+use ai_toolset::{Approver, Toolsets};
 use automation_script::{FileSystem, Globals, HostObject, api_index};
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -85,7 +85,9 @@ pub struct StartRun {
     pub prompt: Message,
     /// Namespaces of the toolsets the run's scripts may use.
     pub toolsets: Vec<String>,
-    pub gate: Option<Arc<dyn OpGate>>,
+    /// Asked before each toolset operation of the run, once its rule is
+    /// proven; it must refuse a `Destroy` the member has not approved.
+    pub approver: Arc<dyn Approver>,
     /// The application's own script globals, after the toolsets.
     pub hosts: Vec<Arc<dyn HostObject>>,
     /// The files the run's scripts reach as VFDs, and hand to tools.
@@ -473,7 +475,7 @@ impl Processor<StartRun> for AgentService {
         let caller = input.guard.subject().caller.clone();
         let metering = self.metering(member, input.model).await?;
 
-        let mut hosts = globals(&self.toolsets, &caller, &input.toolsets, input.gate)
+        let mut hosts = globals(&self.toolsets, &caller, &input.toolsets, input.approver)
             .await
             .map_err(|error| {
                 base::Error::Io(anyhow::anyhow!("the toolsets' permission gate: {error}"))

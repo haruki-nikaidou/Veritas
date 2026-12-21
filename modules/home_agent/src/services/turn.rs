@@ -497,7 +497,8 @@ impl TurnService {
         let mut skills = self.skills.index(member).await?;
         tasks::add_builtin(&mut skills, &builtin);
         let pinned = self.bank.pinned(member).await?;
-        let gate = ApprovalGate::new(self.db.clone(), self.redis.clone(), session.id, *key, ops);
+        let approver =
+            ApprovalGate::new(self.db.clone(), self.redis.clone(), session.id, *key, ops);
         Ok(self
             .agents
             .process(StartRun {
@@ -509,7 +510,7 @@ impl TurnService {
                 history,
                 prompt,
                 toolsets: session.toolsets.clone(),
-                gate: Some(Arc::new(gate)),
+                approver: Arc::new(approver),
                 hosts,
                 files: Some(Arc::new(files)),
             })

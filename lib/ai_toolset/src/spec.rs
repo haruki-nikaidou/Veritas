@@ -10,7 +10,7 @@ use std::sync::Arc;
 pub type Schema = Arc<Map<String, Value>>;
 
 /// What an operation does to what it acts on. Transports pass it on as a
-/// hint; it protects nothing.
+/// hint, and an [`Approver`](crate::Approver) decides on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Effect {
     /// Changes nothing.
@@ -24,7 +24,7 @@ pub enum Effect {
     Destroy,
 }
 
-/// One operation of a [`Toolset`](crate::Toolset).
+/// One operation of a [`Toolset`](crate::Toolset), as a transport shows it.
 #[derive(Debug, Clone)]
 pub struct OpSpec {
     /// Its name within the toolset: lowercase words joined by `_`, so it is
@@ -41,7 +41,7 @@ pub struct OpSpec {
 
 impl OpSpec {
     /// An operation without an argument, whose result is any JSON.
-    pub const fn new(name: &'static str, description: &'static str, effect: Effect) -> Self {
+    pub(crate) const fn new(name: &'static str, description: &'static str, effect: Effect) -> Self {
         Self {
             name,
             description,
@@ -53,14 +53,14 @@ impl OpSpec {
 
     /// It takes one argument: a `T`, which is a struct.
     #[must_use]
-    pub fn input<T: JsonSchema>(mut self) -> Self {
+    pub(crate) fn input<T: JsonSchema>(mut self) -> Self {
         self.input = Some(schema::<T>(SchemaSettings::draft2020_12()));
         self
     }
 
     /// Its result is a `T`.
     #[must_use]
-    pub fn output<T: JsonSchema>(mut self) -> Self {
+    pub(crate) fn output<T: JsonSchema>(mut self) -> Self {
         self.output = Some(schema::<T>(SchemaSettings::draft2020_12().for_serialize()));
         self
     }

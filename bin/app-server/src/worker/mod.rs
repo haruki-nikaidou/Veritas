@@ -31,7 +31,7 @@ use ai_agent::services::run::AgentService;
 use ai_agent::services::settings::SettingsService;
 use ai_agent::services::spend::SpendService;
 use ai_background_task::services::task::TaskService;
-use ai_toolset::Toolsets;
+use ai_toolset::{Toolsets, toolset};
 use anyhow::{Context, anyhow};
 use auth::services::audit::AuditService;
 use auth::services::authenticate::Authenticator;
@@ -931,23 +931,23 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
         let resolver = s.provide::<PermissionResolver, _>().clone();
         Toolsets::new(vec![
             // membership
-            Arc::new(membership::ai::Directory::new(
+            toolset(membership::ai::Directory::new(
                 s.provide::<MemberService, _>().clone(),
                 s.provide::<GroupService, _>().clone(),
                 resolver.clone(),
             )),
-            Arc::new(membership::ai::Permissions::new(
+            toolset(membership::ai::Permissions::new(
                 s.provide::<RoleService, _>().clone(),
                 resolver.clone(),
             )),
             // connection
-            Arc::new(connection::ai::Applications::new(
+            toolset(connection::ai::Applications::new(
                 s.provide::<ApplicationService, _>().clone(),
                 s.provide::<ClientSecretService, _>().clone(),
                 resolver.clone(),
             )),
             // torrent
-            Arc::new(torrent::ai::Torrents::new(
+            toolset(torrent::ai::Torrents::new(
                 s.provide::<TorrentService, _>().clone(),
                 s.provide::<CategoryService, _>().clone(),
                 s.provide::<SourceService, _>().clone(),
@@ -955,7 +955,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
                 resolver.clone(),
             )),
             // bookkeeping
-            Arc::new(bookkeeping::ai::Books::new(
+            toolset(bookkeeping::ai::Books::new(
                 s.provide::<AccountService, _>().clone(),
                 s.provide::<BookCategoryService, _>().clone(),
                 s.provide::<CurrencyService, _>().clone(),
@@ -964,7 +964,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
                 resolver.clone(),
             )),
             // stream
-            Arc::new(stream::ai::Stream::new(
+            toolset(stream::ai::Stream::new(
                 s.provide::<LibraryService, _>().clone(),
                 s.provide::<SubmissionService, _>().clone(),
                 resolver,

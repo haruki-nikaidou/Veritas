@@ -14,28 +14,18 @@ use crate::services::library::{
     CreateEpisode, CreateTitle, GetTitle, LibraryService, ListTitles, VideoState,
 };
 use crate::services::submission::{GetSubmission, SubmissionService, Submit};
-use crate::services::{Base, Manage};
-use ai_toolset::{Effect, OpSpec, ToolError, ToolFuture, Toolset, decode, encode};
-use base::ai::{id, permits};
-use base::rpc::guard;
+use crate::services::{Base, BaseGuard, Manage, ManageGuard};
+use ai_toolset::{Effect, NoArgs, OnOrganization, Operation, Operations, ToolError, Toolbox};
+use base::ai::id;
 use kanau::processor::Processor;
 use membership::services::resolver::PermissionResolver;
-use rebac::{Caller, Organization};
-use serde_json::Value;
 
-const TITLES: &str = "titles";
-const EPISODES: &str = "episodes";
-const CREATE_TITLE: &str = "create_title";
-const CREATE_EPISODE: &str = "create_episode";
-const SUBMIT: &str = "submit";
-const SUBMISSION: &str = "submission";
-
-/// The streaming platform as a toolset.
+/// The streaming platform as a toolset. [`Base`] reads the library;
+/// [`Manage`] also adds to it and submits.
 pub struct Stream {
     library: LibraryService,
     submissions: SubmissionService,
     resolver: PermissionResolver,
-    ops: Vec<OpSpec>,
 }
 
 /// What a model is told about `error`: its own words, but for an internal
@@ -58,7 +48,7 @@ const fn video_name(video: VideoState) -> &'static str {
 }
 
 impl Stream {
-    pub fn new(
+    pub const fn new(
         library: LibraryService,
         submissions: SubmissionService,
         resolver: PermissionResolver,
@@ -67,61 +57,50 @@ impl Stream {
             library,
             submissions,
             resolver,
-            ops: vec![
-                OpSpec::new(TITLES, "Every title of the library, by name.", Effect::Read)
-                    .output::<Titles>(),
-                OpSpec::new(
-                    EPISODES,
-                    "The episodes of one title, by number, and whether each can be watched.",
-                    Effect::Read,
-                )
-                .input::<TitleIdArgs>()
-                .output::<Episodes>(),
-                OpSpec::new(
-                    CREATE_TITLE,
-                    "Add a title to the library: a film, or a season of a series.",
-                    Effect::Create,
-                )
-                .input::<CreateTitleArgs>()
-                .output::<Created>(),
-                OpSpec::new(
-                    CREATE_EPISODE,
-                    "Add an episode to a title. A film is episode 1.",
-                    Effect::Create,
-                )
-                .input::<CreateEpisodeArgs>()
-                .output::<Created>(),
-                OpSpec::new(
-                    SUBMIT,
-                    "Submit one video file, the FileVFD `file`, as an episode's video. It must \
-                     be Matroska or MP4 with one AV1 video stream and \
-                     FLAC, AAC or Opus audio. Returns at once; you are told when it is ready or \
-                     why it was refused. Keep the file until then.",
-                    Effect::Create,
-                )
-                .input::<SubmitArgs>()
-                .output::<Submitted>(),
-                OpSpec::new(
-                    SUBMISSION,
-                    "Where a submission is: its state, the stream agent's progress, and why it \
-                     was refused or failed.",
-                    Effect::Read,
-                )
-                .input::<SubmissionArgs>()
-                .output::<SubmissionStatus>(),
-            ],
         }
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn titles(&self, caller: &Caller) -> Result<Value, ToolError> {
-        let guard = guard::<_, Base>(&self.resolver, caller.clone(), Organization).await?;
-        let titles = self
+impl Toolbox for Stream {
+    const NAMESPACE: &'static str = "stream";
+    const DESCRIPTION: &'static str =
+        "The streaming platform's library of titles and episodes, and the videos submitted to it.";
+    type Ctx = PermissionResolver;
+
+    fn ctx(&self) -> &PermissionResolver {
+        &self.resolver
+    }
+
+    fn operations() -> Operations<Self> {
+        Operations::new()
+            .with::<ListTitlesOp>()
+            .with::<EpisodesOp>()
+            .with::<CreateTitleOp>()
+            .with::<CreateEpisodeOp>()
+            .with::<SubmitOp>()
+            .with::<SubmissionOp>()
+    }
+}
+
+/// `titles`: every title.
+struct ListTitlesOp;
+
+impl Operation<Stream> for ListTitlesOp {
+    const NAME: &'static str = "titles";
+    const DESCRIPTION: &'static str = "Every title of the library, by name.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = Titles;
+    type Scope = OnOrganization;
+    type Rule = Base;
+
+    async fn run(stream: &Stream, guard: BaseGuard, _: NoArgs) -> Result<Titles, ToolError> {
+        let titles = stream
             .library
             .process(ListTitles { guard })
             .await
             .map_err(tool_error)?;
-        encode(Titles {
+        Ok(Titles {
             titles: titles
                 .into_iter()
                 .map(|title| Title {
@@ -131,17 +110,33 @@ impl Stream {
                 .collect(),
         })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn episodes(&self, caller: &Caller, args: TitleIdArgs) -> Result<Value, ToolError> {
+/// `episodes`: the episodes of one title.
+struct EpisodesOp;
+
+impl Operation<Stream> for EpisodesOp {
+    const NAME: &'static str = "episodes";
+    const DESCRIPTION: &'static str =
+        "The episodes of one title, by number, and whether each can be watched.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = TitleIdArgs;
+    type Output = Episodes;
+    type Scope = OnOrganization;
+    type Rule = Base;
+
+    async fn run(
+        stream: &Stream,
+        guard: BaseGuard,
+        args: TitleIdArgs,
+    ) -> Result<Episodes, ToolError> {
         let title = TitleId(id(&args.title_id)?);
-        let guard = guard::<_, Base>(&self.resolver, caller.clone(), Organization).await?;
-        let (_, episodes) = self
+        let (_, episodes) = stream
             .library
             .process(GetTitle { guard, id: title })
             .await
             .map_err(tool_error)?;
-        encode(Episodes {
+        Ok(Episodes {
             episodes: episodes
                 .into_iter()
                 .map(|view| Episode {
@@ -153,15 +148,27 @@ impl Stream {
                 .collect(),
         })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn create_title(
-        &self,
-        caller: &Caller,
+/// `create_title`: adds a title.
+struct CreateTitleOp;
+
+impl Operation<Stream> for CreateTitleOp {
+    const NAME: &'static str = "create_title";
+    const DESCRIPTION: &'static str =
+        "Add a title to the library: a film, or a season of a series.";
+    const EFFECT: Effect = Effect::Create;
+    type Args = CreateTitleArgs;
+    type Output = Created;
+    type Scope = OnOrganization;
+    type Rule = Manage;
+
+    async fn run(
+        stream: &Stream,
+        guard: ManageGuard,
         args: CreateTitleArgs,
-    ) -> Result<Value, ToolError> {
-        let guard = guard::<_, Manage>(&self.resolver, caller.clone(), Organization).await?;
-        let title = self
+    ) -> Result<Created, ToolError> {
+        let title = stream
             .library
             .process(CreateTitle {
                 guard,
@@ -169,20 +176,31 @@ impl Stream {
             })
             .await
             .map_err(tool_error)?;
-        encode(Created {
+        Ok(Created {
             id: title.id.0.to_string(),
         })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn create_episode(
-        &self,
-        caller: &Caller,
+/// `create_episode`: adds an episode to a title.
+struct CreateEpisodeOp;
+
+impl Operation<Stream> for CreateEpisodeOp {
+    const NAME: &'static str = "create_episode";
+    const DESCRIPTION: &'static str = "Add an episode to a title. A film is episode 1.";
+    const EFFECT: Effect = Effect::Create;
+    type Args = CreateEpisodeArgs;
+    type Output = Created;
+    type Scope = OnOrganization;
+    type Rule = Manage;
+
+    async fn run(
+        stream: &Stream,
+        guard: ManageGuard,
         args: CreateEpisodeArgs,
-    ) -> Result<Value, ToolError> {
+    ) -> Result<Created, ToolError> {
         let title = TitleId(id(&args.title_id)?);
-        let guard = guard::<_, Manage>(&self.resolver, caller.clone(), Organization).await?;
-        let episode = self
+        let episode = stream
             .library
             .process(CreateEpisode {
                 guard,
@@ -192,16 +210,34 @@ impl Stream {
             })
             .await
             .map_err(tool_error)?;
-        encode(Created {
+        Ok(Created {
             id: episode.episode.id.0.to_string(),
         })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn submit(&self, caller: &Caller, args: SubmitArgs) -> Result<Value, ToolError> {
+/// `submit`: submits a video file as an episode's video.
+struct SubmitOp;
+
+impl Operation<Stream> for SubmitOp {
+    const NAME: &'static str = "submit";
+    const DESCRIPTION: &'static str = "Submit one video file, the FileVFD `file`, as an episode's video. It must \
+         be Matroska or MP4 with one AV1 video stream and \
+         FLAC, AAC or Opus audio. Returns at once; you are told when it is ready or \
+         why it was refused. Keep the file until then.";
+    const EFFECT: Effect = Effect::Create;
+    type Args = SubmitArgs;
+    type Output = Submitted;
+    type Scope = OnOrganization;
+    type Rule = Manage;
+
+    async fn run(
+        stream: &Stream,
+        guard: ManageGuard,
+        args: SubmitArgs,
+    ) -> Result<Submitted, ToolError> {
         let episode = EpisodeId(id(&args.episode_id)?);
-        let guard = guard::<_, Manage>(&self.resolver, caller.clone(), Organization).await?;
-        let submission = self
+        let submission = stream
             .submissions
             .process(Submit {
                 guard,
@@ -210,16 +246,32 @@ impl Stream {
             })
             .await
             .map_err(tool_error)?;
-        encode(Submitted {
+        Ok(Submitted {
             submission_id: submission.id.to_string(),
         })
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn submission(&self, caller: &Caller, args: SubmissionArgs) -> Result<Value, ToolError> {
+/// `submission`: where a submission is.
+struct SubmissionOp;
+
+impl Operation<Stream> for SubmissionOp {
+    const NAME: &'static str = "submission";
+    const DESCRIPTION: &'static str = "Where a submission is: its state, the stream agent's progress, and why it \
+         was refused or failed.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = SubmissionArgs;
+    type Output = SubmissionStatus;
+    type Scope = OnOrganization;
+    type Rule = Manage;
+
+    async fn run(
+        stream: &Stream,
+        guard: ManageGuard,
+        args: SubmissionArgs,
+    ) -> Result<SubmissionStatus, ToolError> {
         let submission = id(&args.id)?;
-        let guard = guard::<_, Manage>(&self.resolver, caller.clone(), Organization).await?;
-        let row = self
+        let row = stream
             .submissions
             .process(GetSubmission {
                 guard,
@@ -232,52 +284,10 @@ impl Stream {
             (SubmissionState::Failed, _, Some(failure)) => failure.sentence().to_owned(),
             _ => String::new(),
         };
-        encode(SubmissionStatus {
+        Ok(SubmissionStatus {
             state: row.state.as_str().to_owned(),
             progress: row.progress,
             reason,
-        })
-    }
-}
-
-impl Toolset for Stream {
-    fn namespace(&self) -> &'static str {
-        "stream"
-    }
-
-    fn description(&self) -> &'static str {
-        "The streaming platform's library of titles and episodes, and the videos submitted to it."
-    }
-
-    fn ops(&self) -> &[OpSpec] {
-        &self.ops
-    }
-
-    /// [`Base`] reads the library; [`Manage`] also adds to it and submits.
-    fn permitted<'a>(&'a self, caller: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
-        Box::pin(async move {
-            if !permits::<_, Base>(&self.resolver, caller, Organization).await? {
-                return Ok(Vec::new());
-            }
-            let mut ops = vec![TITLES, EPISODES];
-            if permits::<_, Manage>(&self.resolver, caller, Organization).await? {
-                ops.extend([CREATE_TITLE, CREATE_EPISODE, SUBMIT, SUBMISSION]);
-            }
-            Ok(ops)
-        })
-    }
-
-    fn call<'a>(&'a self, caller: &'a Caller, op: &'a str, args: Value) -> ToolFuture<'a, Value> {
-        Box::pin(async move {
-            match op {
-                TITLES => self.titles(caller).await,
-                EPISODES => self.episodes(caller, decode(args)?).await,
-                CREATE_TITLE => self.create_title(caller, decode(args)?).await,
-                CREATE_EPISODE => self.create_episode(caller, decode(args)?).await,
-                SUBMIT => self.submit(caller, decode(args)?).await,
-                SUBMISSION => self.submission(caller, decode(args)?).await,
-                _ => Err(ToolError::no_such_operation()),
-            }
         })
     }
 }

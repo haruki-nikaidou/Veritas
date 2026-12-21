@@ -1,156 +1,139 @@
 //! `directory`: the caller, its groups and their members.
 
-use super::dto::{GroupMembers, ListGroupMembersArgs, MyGroups, Whoami};
-use crate::entities::db::group::GroupId;
-use crate::entities::db::member::MemberId;
+use super::dto::{
+    GroupMembers as GroupMembersDto, ListGroupMembersArgs, MyGroups as MyGroupsDto, Whoami,
+};
+use super::scope::{NamedGroup, TheCaller, TheCallerMember};
 use crate::permissions::{ReadGroups, ReadMembers};
-use crate::services::access::{GroupObject, IsGroupMember, MemberObject, SelfOr, SubjectObject};
+use crate::services::access::{
+    GroupObject, Guard, IsGroupMember, MemberObject, SelfOr, SubjectObject,
+};
 use crate::services::group::{GroupService, ListFellowMembers, ListSubjectGroups};
 use crate::services::member::{GetMember, MemberService};
 use crate::services::page::PageRequest;
 use crate::services::resolver::PermissionResolver;
-use ai_toolset::{Effect, OpSpec, ToolError, ToolFuture, Toolset, decode, encode};
+use ai_toolset::{Effect, NoArgs, Operation, Operations, ToolError, Toolbox};
 use base::ai::id;
-use base::rpc::guard;
 use kanau::processor::Processor;
-use rebac::{Caller, Subject};
-use serde_json::Value;
-use std::time::SystemTime;
-
-const ME: &str = "me";
-const MY_GROUPS: &str = "my_groups";
-const GROUP_MEMBERS: &str = "group_members";
 
 pub struct Directory {
     members: MemberService,
     groups: GroupService,
     resolver: PermissionResolver,
-    ops: Vec<OpSpec>,
 }
 
 impl Directory {
-    pub fn new(members: MemberService, groups: GroupService, resolver: PermissionResolver) -> Self {
+    pub const fn new(
+        members: MemberService,
+        groups: GroupService,
+        resolver: PermissionResolver,
+    ) -> Self {
         Self {
             members,
             groups,
             resolver,
-            ops: vec![
-                OpSpec::new(
-                    ME,
-                    "The signed-in member: its ID, username, display name, locale, avatar URL \
-                     and birthday.",
-                    Effect::Read,
-                )
-                .output::<Whoami>(),
-                OpSpec::new(
-                    MY_GROUPS,
-                    "The signed-in member's groups: its direct memberships with their validity \
-                     windows, and the IDs of every group it counts as a member of now (those \
-                     and the groups above them).",
-                    Effect::Read,
-                )
-                .output::<MyGroups>(),
-                OpSpec::new(
-                    GROUP_MEMBERS,
-                    "A page of the direct members of a group the signed-in member counts as a \
-                     member of, whatever their validity windows. Pass the `next` of a page as \
-                     `after` for the following one.",
-                    Effect::Read,
-                )
-                .input::<ListGroupMembersArgs>()
-                .output::<GroupMembers>(),
-            ],
         }
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn me(&self, caller: &Caller) -> Result<Value, ToolError> {
-        let Subject::Member(member) = caller.subject() else {
-            return Err(ToolError::new("not a member"));
-        };
-        let guard = guard::<_, SelfOr<ReadMembers, MemberObject>>(
-            &self.resolver,
-            caller.clone(),
-            MemberObject(MemberId(member)),
-        )
-        .await?;
-        let view = self.members.process(GetMember { guard }).await?;
-        encode(Whoami::from(view))
+impl Toolbox for Directory {
+    const NAMESPACE: &'static str = "directory";
+    const DESCRIPTION: &'static str = "The signed-in member, its groups and their members.";
+    type Ctx = PermissionResolver;
+
+    fn ctx(&self) -> &PermissionResolver {
+        &self.resolver
     }
 
-    #[tracing::instrument(skip_all)]
-    async fn my_groups(&self, caller: &Caller) -> Result<Value, ToolError> {
-        let guard = guard::<_, SelfOr<ReadGroups, SubjectObject>>(
-            &self.resolver,
-            caller.clone(),
-            SubjectObject(caller.subject()),
-        )
-        .await?;
-        let view = self.groups.process(ListSubjectGroups { guard }).await?;
-        encode(MyGroups::from(view))
+    fn operations() -> Operations<Self> {
+        Operations::new()
+            .with::<Me>()
+            .with::<MyGroups>()
+            .with::<GroupMembers>()
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn group_members(
-        &self,
-        caller: &Caller,
+/// `me`: the caller's own profile, for a member.
+struct Me;
+
+type MeRule = SelfOr<ReadMembers, MemberObject>;
+
+impl Operation<Directory> for Me {
+    const NAME: &'static str = "me";
+    const DESCRIPTION: &'static str = "The signed-in member: its ID, username, display name, \
+         locale, avatar URL and birthday.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = Whoami;
+    type Scope = TheCallerMember;
+    type Rule = MeRule;
+
+    async fn run(
+        directory: &Directory,
+        guard: Guard<MemberObject, MeRule>,
+        _: NoArgs,
+    ) -> Result<Whoami, ToolError> {
+        let view = directory.members.process(GetMember { guard }).await?;
+        Ok(Whoami::from(view))
+    }
+}
+
+/// `my_groups`: the caller's own groups, for every caller.
+struct MyGroups;
+
+type MyGroupsRule = SelfOr<ReadGroups, SubjectObject>;
+
+impl Operation<Directory> for MyGroups {
+    const NAME: &'static str = "my_groups";
+    const DESCRIPTION: &'static str = "The signed-in member's groups: its direct memberships \
+         with their validity windows, and the IDs of every group it counts as a member of now \
+         (those and the groups above them).";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = MyGroupsDto;
+    type Scope = TheCaller;
+    type Rule = MyGroupsRule;
+
+    async fn run(
+        directory: &Directory,
+        guard: Guard<SubjectObject, MyGroupsRule>,
+        _: NoArgs,
+    ) -> Result<MyGroupsDto, ToolError> {
+        let view = directory
+            .groups
+            .process(ListSubjectGroups { guard })
+            .await?;
+        Ok(MyGroupsDto::from(view))
+    }
+}
+
+/// `group_members`: a page of a group the caller counts as a member of.
+struct GroupMembers;
+
+impl Operation<Directory> for GroupMembers {
+    const NAME: &'static str = "group_members";
+    const DESCRIPTION: &'static str = "A page of the direct members of a group the signed-in \
+         member counts as a member of, whatever their validity windows. Pass the `next` of a \
+         page as `after` for the following one.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = ListGroupMembersArgs;
+    type Output = GroupMembersDto;
+    type Scope = NamedGroup;
+    type Rule = IsGroupMember;
+
+    async fn run(
+        directory: &Directory,
+        guard: Guard<GroupObject, IsGroupMember>,
         args: ListGroupMembersArgs,
-    ) -> Result<Value, ToolError> {
-        let group = GroupObject(GroupId(id(&args.group_id)?));
+    ) -> Result<GroupMembersDto, ToolError> {
         let page = PageRequest {
             size: args.page_size.unwrap_or(0),
             after: args.after.as_deref().map(id).transpose()?,
         };
-        let guard = guard::<_, IsGroupMember>(&self.resolver, caller.clone(), group).await?;
-        let members = self
+        let members = directory
             .groups
             .process(ListFellowMembers { guard, page })
             .await?;
-        encode(GroupMembers::from(members))
-    }
-}
-
-impl Toolset for Directory {
-    fn namespace(&self) -> &'static str {
-        "directory"
-    }
-
-    fn description(&self) -> &'static str {
-        "The signed-in member, its groups and their members."
-    }
-
-    fn ops(&self) -> &[OpSpec] {
-        &self.ops
-    }
-
-    /// A caller may always read its own groups, a member its own profile.
-    /// [`IsGroupMember`] is about the group the argument names: it can hold
-    /// for a caller who counts as a member of some group.
-    fn permitted<'a>(&'a self, caller: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
-        Box::pin(async move {
-            let mut ops = vec![MY_GROUPS];
-            if matches!(caller.subject(), Subject::Member(_)) {
-                ops.push(ME);
-            }
-            let access = self
-                .resolver
-                .access(caller.subject(), SystemTime::now())
-                .await?;
-            if access.active && !access.groups.is_empty() {
-                ops.push(GROUP_MEMBERS);
-            }
-            Ok(ops)
-        })
-    }
-
-    fn call<'a>(&'a self, caller: &'a Caller, op: &'a str, args: Value) -> ToolFuture<'a, Value> {
-        Box::pin(async move {
-            match op {
-                ME => self.me(caller).await,
-                MY_GROUPS => self.my_groups(caller).await,
-                GROUP_MEMBERS => self.group_members(caller, decode(args)?).await,
-                _ => Err(ToolError::no_such_operation()),
-            }
-        })
+        Ok(GroupMembersDto::from(members))
     }
 }

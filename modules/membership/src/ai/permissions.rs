@@ -1,102 +1,93 @@
 //! `permissions`: what the caller may do.
 
 use super::dto::{HasPermissionArgs, Held, Permissions as PermissionsDto};
+use super::scope::TheCaller;
 use crate::permissions::ReadRoles;
-use crate::services::access::{SelfOr, SubjectObject};
+use crate::services::access::{Guard, SelfOr, SubjectObject};
 use crate::services::resolver::PermissionResolver;
 use crate::services::role::{EffectivePermissionsView, GetEffectivePermissions, RoleService};
-use ai_toolset::{Effect, OpSpec, ToolError, ToolFuture, Toolset, decode, encode};
-use base::rpc::guard;
+use ai_toolset::{Effect, NoArgs, Operation, Operations, ToolError, Toolbox};
 use kanau::processor::Processor;
-use rebac::Caller;
-use serde_json::Value;
-
-const MINE: &str = "mine";
-const HAS: &str = "has";
 
 pub struct Permissions {
     roles: RoleService,
     resolver: PermissionResolver,
-    ops: Vec<OpSpec>,
 }
 
 impl Permissions {
-    pub fn new(roles: RoleService, resolver: PermissionResolver) -> Self {
-        Self {
-            roles,
-            resolver,
-            ops: vec![
-                OpSpec::new(
-                    MINE,
-                    "Whether the signed-in member is root or secret, its organization-wide \
-                     permission names, and the permissions it holds in groups.",
-                    Effect::Read,
-                )
-                .output::<PermissionsDto>(),
-                OpSpec::new(
-                    HAS,
-                    "Whether the signed-in member holds the organization-wide permission of \
-                     this name.",
-                    Effect::Read,
-                )
-                .input::<HasPermissionArgs>()
-                .output::<Held>(),
-            ],
-        }
+    pub const fn new(roles: RoleService, resolver: PermissionResolver) -> Self {
+        Self { roles, resolver }
     }
 
-    async fn effective(&self, caller: &Caller) -> Result<EffectivePermissionsView, ToolError> {
-        let guard = guard::<_, SelfOr<ReadRoles, SubjectObject>>(
-            &self.resolver,
-            caller.clone(),
-            SubjectObject(caller.subject()),
-        )
-        .await?;
+    async fn effective(&self, guard: ReadOwnRoles) -> Result<EffectivePermissionsView, ToolError> {
         Ok(self
             .roles
             .process(GetEffectivePermissions { guard })
             .await?)
     }
+}
 
-    #[tracing::instrument(skip_all)]
-    async fn mine(&self, caller: &Caller) -> Result<Value, ToolError> {
-        encode(PermissionsDto::from(self.effective(caller).await?))
+impl Toolbox for Permissions {
+    const NAMESPACE: &'static str = "permissions";
+    const DESCRIPTION: &'static str = "What the signed-in member may do.";
+    type Ctx = PermissionResolver;
+
+    fn ctx(&self) -> &PermissionResolver {
+        &self.resolver
     }
 
-    #[tracing::instrument(skip_all)]
-    async fn has(&self, caller: &Caller, args: HasPermissionArgs) -> Result<Value, ToolError> {
-        let view = self.effective(caller).await?;
-        encode(Held {
-            held: view.root || view.organization.contains(&args.name),
-        })
+    fn operations() -> Operations<Self> {
+        Operations::new().with::<Mine>().with::<Has>()
     }
 }
 
-impl Toolset for Permissions {
-    fn namespace(&self) -> &'static str {
-        "permissions"
-    }
+/// Both operations are about the caller itself, which every caller may read.
+type Rule = SelfOr<ReadRoles, SubjectObject>;
+type ReadOwnRoles = Guard<SubjectObject, Rule>;
 
-    fn description(&self) -> &'static str {
-        "What the signed-in member may do."
-    }
+/// `mine`: everything the caller holds.
+struct Mine;
 
-    fn ops(&self) -> &[OpSpec] {
-        &self.ops
-    }
+impl Operation<Permissions> for Mine {
+    const NAME: &'static str = "mine";
+    const DESCRIPTION: &'static str = "Whether the signed-in member is root or secret, its \
+         organization-wide permission names, and the permissions it holds in groups.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = PermissionsDto;
+    type Scope = TheCaller;
+    type Rule = Rule;
 
-    /// Both are about the caller itself, which every caller may read.
-    fn permitted<'a>(&'a self, _: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
-        Box::pin(async { Ok(vec![MINE, HAS]) })
+    async fn run(
+        permissions: &Permissions,
+        guard: ReadOwnRoles,
+        _: NoArgs,
+    ) -> Result<PermissionsDto, ToolError> {
+        Ok(PermissionsDto::from(permissions.effective(guard).await?))
     }
+}
 
-    fn call<'a>(&'a self, caller: &'a Caller, op: &'a str, args: Value) -> ToolFuture<'a, Value> {
-        Box::pin(async move {
-            match op {
-                MINE => self.mine(caller).await,
-                HAS => self.has(caller, decode(args)?).await,
-                _ => Err(ToolError::no_such_operation()),
-            }
+/// `has`: whether the caller holds one organization-wide permission.
+struct Has;
+
+impl Operation<Permissions> for Has {
+    const NAME: &'static str = "has";
+    const DESCRIPTION: &'static str = "Whether the signed-in member holds the organization-wide \
+         permission of this name.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = HasPermissionArgs;
+    type Output = Held;
+    type Scope = TheCaller;
+    type Rule = Rule;
+
+    async fn run(
+        permissions: &Permissions,
+        guard: ReadOwnRoles,
+        args: HasPermissionArgs,
+    ) -> Result<Held, ToolError> {
+        let view = permissions.effective(guard).await?;
+        Ok(Held {
+            held: view.root || view.organization.contains(&args.name),
         })
     }
 }

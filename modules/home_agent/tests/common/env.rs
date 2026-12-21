@@ -12,7 +12,10 @@ use ai_agent::services::run::AgentService;
 use ai_agent::services::spend::SpendService;
 use ai_agent::utils::cost::Prices;
 use ai_background_task::services::task::TaskService;
-use ai_toolset::{Effect, OpSpec, ToolFuture, Toolset, Toolsets};
+use ai_toolset::{
+    Effect, NoArgs, OnOrganization, Operation, Operations, Proof, ToolError, Toolbox, Toolsets,
+    toolset,
+};
 use auth::services::authenticate::Authenticator;
 use auth::services::secret::ServiceAccountSecretService;
 use auth::services::session::{
@@ -58,49 +61,119 @@ use tokio::sync::Notify;
 use uuid::Uuid;
 use wakuwaku::entity::ReadWrite;
 use wakuwaku::entity::redis::watch_hub::WatchHub;
-use wakuwaku::proof::{CheckOrder, prove};
+use wakuwaku::proof::{CheckOrder, Predicate, ValidateContext, ValidateError, prove};
+
+/// What the fake toolset's rule is proven in: nothing, as anyone may use it.
+pub struct Open;
+
+impl ValidateContext for Open {
+    type IoError = ToolError;
+}
+
+pub struct Anyone;
+
+impl Predicate<Action<Organization>> for Anyone {
+    type Ctx = Open;
+
+    async fn check(
+        _: &Action<Organization>,
+        _: &Open,
+        _: CheckOrder,
+    ) -> Result<Self, ValidateError<ToolError>> {
+        Ok(Self)
+    }
+}
 
 /// A toolset counting its `remove`s; `wait` signals `waiting`, then takes
 /// three seconds; `echo` answers its argument.
 pub struct Fake {
     pub removes: Arc<AtomicUsize>,
     pub waiting: Arc<Notify>,
-    ops: Vec<OpSpec>,
+    open: Open,
 }
 
-impl Toolset for Fake {
-    fn namespace(&self) -> &'static str {
-        "fake"
+impl Toolbox for Fake {
+    const NAMESPACE: &'static str = "fake";
+    const DESCRIPTION: &'static str = "A test toolset.";
+    type Ctx = Open;
+
+    fn ctx(&self) -> &Open {
+        &self.open
     }
 
-    fn description(&self) -> &'static str {
-        "A test toolset."
+    fn operations() -> Operations<Self> {
+        Operations::new()
+            .with::<Ping>()
+            .with::<Remove>()
+            .with::<Wait>()
+            .with::<Echo>()
     }
+}
 
-    fn ops(&self) -> &[OpSpec] {
-        &self.ops
+struct Ping;
+
+impl Operation<Fake> for Ping {
+    const NAME: &'static str = "ping";
+    const DESCRIPTION: &'static str = "Ping.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = String;
+    type Scope = OnOrganization;
+    type Rule = Anyone;
+
+    async fn run(_: &Fake, _: Proof<Fake, Self>, _: NoArgs) -> Result<String, ToolError> {
+        Ok("pong".to_owned())
     }
+}
 
-    fn permitted<'a>(&'a self, _: &'a Caller) -> ToolFuture<'a, Vec<&'static str>> {
-        Box::pin(async { Ok(vec!["ping", "remove", "wait", "echo"]) })
+struct Remove;
+
+impl Operation<Fake> for Remove {
+    const NAME: &'static str = "remove";
+    const DESCRIPTION: &'static str = "Remove for good.";
+    const EFFECT: Effect = Effect::Destroy;
+    type Args = Value;
+    type Output = String;
+    type Scope = OnOrganization;
+    type Rule = Anyone;
+
+    async fn run(fake: &Fake, _: Proof<Fake, Self>, _: Value) -> Result<String, ToolError> {
+        fake.removes.fetch_add(1, Ordering::SeqCst);
+        Ok("removed".to_owned())
     }
+}
 
-    fn call<'a>(&'a self, _: &'a Caller, op: &'a str, args: Value) -> ToolFuture<'a, Value> {
-        Box::pin(async move {
-            match op {
-                "remove" => {
-                    self.removes.fetch_add(1, Ordering::SeqCst);
-                    Ok(json!("removed"))
-                }
-                "wait" => {
-                    self.waiting.notify_one();
-                    tokio::time::sleep(Duration::from_secs(3)).await;
-                    Ok(json!("waited"))
-                }
-                "echo" => Ok(args),
-                _ => Ok(json!("pong")),
-            }
-        })
+struct Wait;
+
+impl Operation<Fake> for Wait {
+    const NAME: &'static str = "wait";
+    const DESCRIPTION: &'static str = "Take a while.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = NoArgs;
+    type Output = String;
+    type Scope = OnOrganization;
+    type Rule = Anyone;
+
+    async fn run(fake: &Fake, _: Proof<Fake, Self>, _: NoArgs) -> Result<String, ToolError> {
+        fake.waiting.notify_one();
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        Ok("waited".to_owned())
+    }
+}
+
+struct Echo;
+
+impl Operation<Fake> for Echo {
+    const NAME: &'static str = "echo";
+    const DESCRIPTION: &'static str = "Echo.";
+    const EFFECT: Effect = Effect::Read;
+    type Args = Value;
+    type Output = Value;
+    type Scope = OnOrganization;
+    type Rule = Anyone;
+
+    async fn run(_: &Fake, _: Proof<Fake, Self>, args: Value) -> Result<Value, ToolError> {
+        Ok(args)
     }
 }
 
@@ -189,15 +262,10 @@ pub async fn env(pool: PgPool, turns: Vec<Vec<MockStreamEvent>>) -> Env {
     let publisher = publisher().await;
     let removes = Arc::new(AtomicUsize::new(0));
     let waiting = Arc::new(Notify::new());
-    let toolsets = Toolsets::new(vec![Arc::new(Fake {
+    let toolsets = Toolsets::new(vec![toolset(Fake {
         removes: removes.clone(),
         waiting: waiting.clone(),
-        ops: vec![
-            OpSpec::new("ping", "Ping.", Effect::Read),
-            OpSpec::new("remove", "Remove for good.", Effect::Destroy),
-            OpSpec::new("wait", "Take a while.", Effect::Read),
-            OpSpec::new("echo", "Echo.", Effect::Read),
-        ],
+        open: Open,
     })]);
     let agents = AgentService::new(
         publisher.clone(),

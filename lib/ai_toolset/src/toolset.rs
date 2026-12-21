@@ -1,5 +1,6 @@
-//! A module's operations, and what the transports share to run them.
+//! What the transports see of a module's operations, and run them through.
 
+use crate::approval::Approver;
 use crate::spec::OpSpec;
 use rebac::Caller;
 use serde::Serialize;
@@ -30,6 +31,16 @@ impl ToolError {
         Self(Cow::Borrowed("no such operation"))
     }
 
+    /// The caller does not satisfy the operation's rule.
+    pub const fn permission_denied() -> Self {
+        Self(Cow::Borrowed("permission denied"))
+    }
+
+    /// The caller satisfies the rule only once it signs in again.
+    pub const fn step_up_required() -> Self {
+        Self(Cow::Borrowed("this operation needs a recent sign-in"))
+    }
+
     /// Not the caller's fault; whoever returns it logs the reason.
     pub const fn internal() -> Self {
         Self(Cow::Borrowed("internal error"))
@@ -39,11 +50,19 @@ impl ToolError {
 /// The future of a [`Toolset`] method.
 pub type ToolFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, ToolError>> + Send + 'a>>;
 
-/// One named group of a module's operations, each an adapter like a gRPC
-/// handler, run as the caller the transport authenticated: decode the
-/// argument, prove the caller's permission, call the service, encode the
-/// result.
-pub trait Toolset: Send + Sync + 'static {
+pub(crate) mod sealed {
+    /// Only [`crate::toolset()`] makes a [`Toolset`](super::Toolset).
+    pub trait Sealed {}
+}
+
+/// One named group of a module's operations, as a transport runs them.
+///
+/// A module never implements it: it writes a [`Toolbox`](crate::Toolbox)
+/// and its [`Operation`](crate::Operation)s, and [`toolset`](crate::toolset())
+/// turns them into the only implementation there is. That one decodes the
+/// argument, proves the operation's rule, asks the [`Approver`], and only
+/// then runs the operation, so no operation runs unchecked.
+pub trait Toolset: sealed::Sealed + Send + Sync + 'static {
     /// The group's name: one lowercase word, unique among the toolsets
     /// (`torrents`). A script's global, and the prefix of the MCP tools.
     fn namespace(&self) -> &'static str;
@@ -55,16 +74,22 @@ pub trait Toolset: Send + Sync + 'static {
     fn ops(&self) -> &[OpSpec];
 
     /// The permission gate: the names of the operations `caller` may use
-    /// now. An operation whose rule is about an object its argument names
-    /// is listed when the caller could satisfy it for some object.
+    /// now, each asked of its rule's [`Scope`](crate::Scope).
     ///
     /// It decides what a model is shown, not what a caller may do:
-    /// [`call`](Self::call) proves the permission whatever this answered.
+    /// [`call`](Self::call) proves the rule whatever this answered.
     fn permitted<'a>(&'a self, caller: &'a Caller) -> ToolFuture<'a, Vec<&'static str>>;
 
     /// Run operation `op` as `caller` with `args`, its argument (`null`
-    /// when the transport was given none).
-    fn call<'a>(&'a self, caller: &'a Caller, op: &'a str, args: Value) -> ToolFuture<'a, Value>;
+    /// when the transport was given none), once its rule is proven and
+    /// `approver` admitted the call.
+    fn call<'a>(
+        &'a self,
+        caller: &'a Caller,
+        op: &'a str,
+        args: Value,
+        approver: &'a dyn Approver,
+    ) -> ToolFuture<'a, Value>;
 }
 
 /// Every module's toolsets, as `app-server` hands them to the transports.
@@ -83,17 +108,17 @@ impl Toolsets {
 
 /// An operation's argument as `T`. No argument reads as `{}`, so a `T`
 /// whose fields are all optional needs none.
-pub fn decode<T: DeserializeOwned>(args: Value) -> Result<T, ToolError> {
-    let args = if args.is_null() {
-        Value::Object(Map::new())
+pub(crate) fn decode<T: DeserializeOwned>(args: &Value) -> Result<T, ToolError> {
+    let decoded = if args.is_null() {
+        T::deserialize(&Value::Object(Map::new()))
     } else {
-        args
+        T::deserialize(args)
     };
-    serde_json::from_value(args).map_err(|_| ToolError::invalid_arguments())
+    decoded.map_err(|_| ToolError::invalid_arguments())
 }
 
 /// `value` as an operation's result.
-pub fn encode(value: impl Serialize) -> Result<Value, ToolError> {
+pub(crate) fn encode(value: impl Serialize) -> Result<Value, ToolError> {
     serde_json::to_value(value).map_err(|error| {
         tracing::error!(%error, "an AI operation's result did not serialize");
         ToolError::internal()
@@ -112,9 +137,9 @@ mod tests {
 
     #[test]
     fn no_argument_reads_as_an_empty_object() {
-        assert_eq!(decode::<Page>(Value::Null), Ok(Page { size: None }));
+        assert_eq!(decode::<Page>(&Value::Null), Ok(Page { size: None }));
         assert_eq!(
-            decode::<Page>(serde_json::json!({ "size": "many" })),
+            decode::<Page>(&serde_json::json!({ "size": "many" })),
             Err(ToolError::invalid_arguments())
         );
     }
