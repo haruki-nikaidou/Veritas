@@ -4,7 +4,8 @@ Every long step is a copy, a task or a submission. After you start one, tell the
 
 1. Find the disc: `torrents.search({query})` with the work's name as the member gave it, then `torrents.files({info_hash})`. If several torrents fit, ask which one. A disc is a folder holding `BDMV/index.bdmv`. If the torrent holds several discs, ask which one unless the member said.
 2. Copy the disc's small files first: every file of the disc folder except those under `BDMV/STREAM/`. Call `torrents.copy({info_hash, files: [indexes], into: new DirectoryVFD("/session/disc")})`. The answer names where each file is stored under /session/disc.
-3. Read the disc: `tasks.queue({job: {tool: "bdinfo", input: "disc", folder: "<disc folder as stored>"}, inputs: [{name: "disc", file: new DirectoryVFD("/session/disc")}], output: new DirectoryVFD("/session/bdinfo")})`. When it ends, read `new FileVFD("/session/bdinfo/disc.json").readText()`.
+3. Read the disc: `tasks.queue({job: {tool: "bdinfo", input: "disc", folder: "<disc folder as stored>"}, inputs: [{name: "disc", file: new DirectoryVFD("/session/disc")}], output: new DirectoryVFD("/session/bdinfo")})`. When it ends, read `/session/bdinfo/disc.json`. It lists every playlist with all its streams and is far too long to print whole: parse it and print only what step 4 needs, keeping the audio streams in their order:
+   `const disc = JSON.parse(new FileVFD("/session/bdinfo/disc.json").readText()); print("playlists", disc.playlists.filter(p => p.length_seconds >= 120).map(p => ({name: p.name, length_seconds: p.length_seconds, clips: p.clips.map(c => [c.name, c.length_seconds]), audio: p.streams.filter(s => s.kind === "audio").map(s => [s.codec, s.language, s.channels, s.description])})))`
 4. Choose what to encode from `disc.json`:
    - A film: the longest playlist, usually one large clip.
    - A series disc: a playlist of several clips of about equal length; each clip is an episode and becomes its own file.

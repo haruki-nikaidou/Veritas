@@ -119,6 +119,9 @@ next call starts clean). It answers `{ result, outputs, logs }`: the last
 expression's value, what the script passed to `print(name, value)`, and its
 console lines. A script that throws answers an error result
 `{ error, outputs, logs }`, so what it printed before the throw is kept.
+An answer past 32 000 characters is cut to its first ones with a note
+saying so: the answer stays in the application's history, and one larger
+than the model's context would fail every later call of the conversation.
 
 A script's globals are the toolsets named in `StartRun.toolsets`
 (`services/tools.rs`, `globals`), then the application's own `hosts`.

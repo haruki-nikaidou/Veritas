@@ -6,12 +6,31 @@ use automation_script::{
     Globals, HostError, HostFuture, HostObject, Limits, MethodSpec, ScriptSession, SessionError,
 };
 use rebac::Caller;
-use rig::tool::{Tool, ToolContext, ToolExecutionError};
+use rig::tool::{Tool, ToolContext, ToolExecutionError, ToolOutput};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::sync::Mutex;
+
+/// The most characters of a script's answer the model reads. The answer
+/// stays in the conversation's history, so one past what the model's
+/// context holds would fail every later call of the conversation.
+const MAX_ANSWER_CHARS: usize = 32_000;
+
+/// `answer`, a script's answer as JSON text, cut to its first
+/// [`MAX_ANSWER_CHARS`] characters and a note on reading less; `None` when
+/// it fits.
+fn cut_answer(answer: &str) -> Option<String> {
+    let (end, _) = answer.char_indices().nth(MAX_ANSWER_CHARS)?;
+    let total = answer.chars().count();
+    Some(format!(
+        "{}\n[Cut: the answer is {total} characters long and only its first \
+         {MAX_ANSWER_CHARS} are shown. Print only the part you need, such as one field, a \
+         filtered list or a slice of a text.]",
+        &answer[..end]
+    ))
+}
 
 /// A toolset as a script global of one caller: the operations the caller
 /// may use, each run as that caller once `approver` admits it.
@@ -111,7 +130,7 @@ impl RunScript {
 impl Tool for RunScript {
     const NAME: &'static str = "run_script";
     type Args = RunScriptArgs;
-    type Output = Value;
+    type Output = ToolOutput;
     type Error = ToolExecutionError;
 
     fn description(&self) -> String {
@@ -119,8 +138,9 @@ impl Tool for RunScript {
          input of a REPL: what earlier calls in this run declared stays reachable, and \
          declaring a name again replaces it. `print(name, value)` adds a value to the result \
          and returns it; only the value of the last expression is echoed, so print every other \
-         value you need to read. `describe(name)` returns the reference of an object or class, \
-         or of one of its methods."
+         value you need to read. The answer is cut past 32 000 characters, so print only the \
+         parts of a large value you need. `describe(name)` returns the reference of an object \
+         or class, or of one of its methods."
             .to_owned()
     }
 
@@ -132,7 +152,7 @@ impl Tool for RunScript {
         &self,
         _: &mut ToolContext,
         args: RunScriptArgs,
-    ) -> Result<Value, ToolExecutionError> {
+    ) -> Result<ToolOutput, ToolExecutionError> {
         let mut slot = self.session.lock().await;
         let session = match slot.take() {
             Some(session) => session,
@@ -160,12 +180,22 @@ impl Tool for RunScript {
             .map(|output| json!({ "name": output.name, "value": output.value }))
             .collect();
         match output.result {
-            Ok(result) => Ok(json!({ "result": result, "outputs": outputs, "logs": output.logs })),
+            Ok(result) => {
+                let answer = json!({ "result": result, "outputs": outputs, "logs": output.logs });
+                Ok(match cut_answer(&answer.to_string()) {
+                    Some(cut) => ToolOutput::text(cut),
+                    None => ToolOutput::json(answer),
+                })
+            }
             // What the script printed and logged before it failed is kept.
-            Err(error) => Err(ToolExecutionError::other(
-                json!({ "error": error.to_string(), "outputs": outputs, "logs": output.logs })
-                    .to_string(),
-            )),
+            Err(error) => {
+                let answer =
+                    json!({ "error": error.to_string(), "outputs": outputs, "logs": output.logs })
+                        .to_string();
+                Err(ToolExecutionError::other(
+                    cut_answer(&answer).unwrap_or(answer),
+                ))
+            }
         }
     }
 }
@@ -419,5 +449,19 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 0);
         globals[0].call("list", vec![]).await.unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn an_answer_that_fits_is_left_whole() {
+        assert_eq!(cut_answer(&"é".repeat(MAX_ANSWER_CHARS)), None);
+    }
+
+    #[test]
+    fn a_long_answer_keeps_its_first_characters_and_says_it_was_cut() {
+        let answer = "é".repeat(MAX_ANSWER_CHARS + 1);
+        let cut = cut_answer(&answer).unwrap();
+        let (kept, note) = cut.split_once('\n').unwrap();
+        assert_eq!(kept, "é".repeat(MAX_ANSWER_CHARS));
+        assert!(note.contains(&format!("{} characters", MAX_ANSWER_CHARS + 1)));
     }
 }
