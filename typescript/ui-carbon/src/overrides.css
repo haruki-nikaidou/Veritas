@@ -7,3 +7,13 @@
 .bx--data-table-container .bx--visually-hidden {
 	inset-inline-start: 0;
 }
+
+/*
+ * Carbon lets a button's label break inside a word (`word-break: break-word`),
+ * so a column of row actions has the width of one letter at its narrowest,
+ * and a table short of room squeezes its labels down to a letter per line.
+ * A label in a table stays on one line; the table scrolls sideways instead.
+ */
+.bx--data-table .bx--btn {
+	white-space: nowrap;
+}

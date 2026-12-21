@@ -13,7 +13,7 @@
 		{ key: 'ip', value: m.sessions_ip() },
 		{ key: 'lastSeenAt', value: m.sessions_last_seen() },
 		{ key: 'createdAt', value: m.created_at() },
-		{ key: 'actions', empty: true, value: m.actions() }
+		{ key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' }
 	];
 </script>
 
