@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
+	import * as Field from 'ui-shadcn/field';
+	import { Switch } from 'ui-shadcn/switch';
 
 	/** An on/off field of a remote form, posted as `name` (bound `as('checkbox')`) when on. */
 	let {

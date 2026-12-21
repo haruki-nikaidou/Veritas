@@ -1,10 +1,10 @@
 <script lang="ts">
 	import FormAlert from '#lib/components/form-alert.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
+	import { Badge } from 'ui-shadcn/badge';
+	import { Button } from 'ui-shadcn/button';
+	import * as Field from 'ui-shadcn/field';
+	import { Input } from 'ui-shadcn/input';
+	import { Switch } from 'ui-shadcn/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { bucket as bucketQuery, setBucket } from '#lib/settings.remote.js';

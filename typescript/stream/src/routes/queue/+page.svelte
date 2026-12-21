@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { IconInbox, IconPlugConnectedX } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { InboxIcon, Unlink04Icon } from '@hugeicons/core-free-icons';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
+	import * as Alert from 'ui-shadcn/alert';
+	import { Badge, type BadgeVariant } from 'ui-shadcn/badge';
+	import * as Empty from 'ui-shadcn/empty';
+	import * as Table from 'ui-shadcn/table';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { poll } from '#lib/poll.js';
@@ -57,7 +58,7 @@
 
 		{#if !agentOnline}
 			<Alert.Root variant="destructive">
-				<IconPlugConnectedX />
+				<HugeiconsIcon icon={Unlink04Icon} strokeWidth={2} />
 				<Alert.Title>{m.agent_offline_title()}</Alert.Title>
 				<Alert.Description>{m.agent_offline_description()}</Alert.Description>
 			</Alert.Root>
@@ -66,7 +67,7 @@
 		{#if submissions.length === 0}
 			<Empty.Root class="border border-dashed">
 				<Empty.Header>
-					<Empty.Media variant="icon"><IconInbox /></Empty.Media>
+					<Empty.Media variant="icon"><HugeiconsIcon icon={InboxIcon} strokeWidth={2} /></Empty.Media>
 					<Empty.Title>{m.queue_none()}</Empty.Title>
 				</Empty.Header>
 			</Empty.Root>

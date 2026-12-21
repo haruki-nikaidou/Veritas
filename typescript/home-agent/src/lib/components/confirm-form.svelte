@@ -1,7 +1,7 @@
 <script lang="ts" generics="Output extends object">
 	import type { Snippet } from 'svelte';
-	import { Button, type ButtonSize, type ButtonVariant } from '#lib/components/ui/button/index.js';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import { Button, type ButtonSize, type ButtonVariant } from 'ui-shadcn/button';
+	import * as AlertDialog from 'ui-shadcn/alert-dialog';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { FormInstance } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';

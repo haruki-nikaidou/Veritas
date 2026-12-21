@@ -1,18 +1,19 @@
 <script lang="ts">
-	import { IconBrain, IconPin } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { BrainIcon, PinIcon } from '@hugeicons/core-free-icons';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
-	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { Badge } from 'ui-shadcn/badge';
+	import { Button } from 'ui-shadcn/button';
+	import * as Empty from 'ui-shadcn/empty';
+	import * as Field from 'ui-shadcn/field';
+	import { Input } from 'ui-shadcn/input';
+	import * as Table from 'ui-shadcn/table';
+	import * as Tabs from 'ui-shadcn/tabs';
+	import { Textarea } from 'ui-shadcn/textarea';
 	import { MEMORY_KINDS, memoryKindDescription, memoryKindLabel, type MemoryKindName } from '#lib/memory.js';
 	import { deleteMemory, memoryList, saveMemory } from '#lib/memory.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -70,7 +71,7 @@
 		{#if shown.length === 0}
 			<Empty.Root class="border border-dashed">
 				<Empty.Header>
-					<Empty.Media variant="icon"><IconBrain /></Empty.Media>
+					<Empty.Media variant="icon"><HugeiconsIcon icon={BrainIcon} strokeWidth={2} /></Empty.Media>
 					<Empty.Title>{m.memory_none()}</Empty.Title>
 					<Empty.Description>{m.memory_none_description()}</Empty.Description>
 				</Empty.Header>
@@ -91,7 +92,7 @@
 							<Table.Cell class="max-w-48 align-top">
 								<div class="flex items-center gap-1.5">
 									{#if record.pinned}
-										<IconPin class="size-4 shrink-0 text-muted-foreground" aria-label={m.memory_pinned()} />
+										<HugeiconsIcon icon={PinIcon} strokeWidth={2} class="size-4 shrink-0 text-muted-foreground" aria-label={m.memory_pinned()} />
 									{/if}
 									<span class="truncate font-medium">{record.key}</span>
 								</div>

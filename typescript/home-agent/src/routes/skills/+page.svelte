@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconBook } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { Book02Icon } from '@hugeicons/core-free-icons';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
+	import { Badge } from 'ui-shadcn/badge';
+	import { Button } from 'ui-shadcn/button';
+	import * as Empty from 'ui-shadcn/empty';
+	import * as Table from 'ui-shadcn/table';
 	import { m } from '#lib/paraglide/messages.js';
 	import { deleteSkill, skillList } from '#lib/skills.remote.js';
 </script>
@@ -33,7 +34,7 @@
 				{#if skills.length === 0}
 					<Empty.Root class="border border-dashed">
 						<Empty.Header>
-							<Empty.Media variant="icon"><IconBook /></Empty.Media>
+							<Empty.Media variant="icon"><HugeiconsIcon icon={Book02Icon} strokeWidth={2} /></Empty.Media>
 							<Empty.Title>{m.ai_skill_none()}</Empty.Title>
 						</Empty.Header>
 					</Empty.Root>

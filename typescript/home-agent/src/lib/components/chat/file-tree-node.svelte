@@ -32,10 +32,11 @@
 </script>
 
 <script lang="ts">
-	import { IconChevronRight, IconFile, IconFolder, IconTrash } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { ArrowRight01Icon, Delete02Icon, File01Icon, Folder01Icon } from '@hugeicons/core-free-icons';
 	import Self from './file-tree-node.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
+	import { Button } from 'ui-shadcn/button';
+	import * as Collapsible from 'ui-shadcn/collapsible';
 	import { downloadHref } from '#lib/files.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatBytes } from '#lib/views.js';
@@ -53,8 +54,8 @@
 		<Collapsible.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" size="sm" class="w-full justify-start">
-					<IconChevronRight class="transition-transform group-data-[state=open]/folder:rotate-90" />
-					<IconFolder />
+					<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} class="transition-transform group-data-[state=open]/folder:rotate-90" />
+					<HugeiconsIcon icon={Folder01Icon} strokeWidth={2} />
 					<span class="truncate">{node.name}</span>
 				</Button>
 			{/snippet}
@@ -77,7 +78,7 @@
 			download={node.name}
 			title={m.files_download({ name: node.name })}
 		>
-			<IconFile />
+			<HugeiconsIcon icon={File01Icon} strokeWidth={2} />
 			<span class="truncate">{node.name}</span>
 			<span class="ms-auto shrink-0 text-xs text-muted-foreground tabular-nums">{formatBytes(node.size)}</span>
 		</Button>
@@ -88,7 +89,7 @@
 			title={m.files_delete({ name: node.name })}
 			onclick={() => ondelete(node.path)}
 		>
-			<IconTrash />
+			<HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
 		</Button>
 	</div>
 {/if}

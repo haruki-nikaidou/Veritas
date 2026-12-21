@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { IconCode } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { SourceCodeIcon } from '@hugeicons/core-free-icons';
 	import ScriptCode from '#lib/components/chat/script-code.svelte';
-	import * as CodeBlock from '#lib/components/ui/code-block/index.js';
-	import * as Trace from '#lib/components/ui/trace/index.js';
+	import * as CodeBlock from 'ui-shadcn/code-block';
+	import * as Trace from 'ui-shadcn/trace';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PartView } from '#lib/views.js';
 
@@ -46,7 +47,7 @@
 <Trace.Collapsible>
 	<Trace.CollapsibleTrigger>
 		<Trace.Line {status}>
-			<Trace.Icon><IconCode /></Trace.Icon>
+			<Trace.Icon><HugeiconsIcon icon={SourceCodeIcon} strokeWidth={2} /></Trace.Icon>
 			<Trace.Title>{title}</Trace.Title>
 		</Trace.Line>
 	</Trace.CollapsibleTrigger>

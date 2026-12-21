@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { IconFolders } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { Folder02Icon } from '@hugeicons/core-free-icons';
 	import { toast } from 'svelte-sonner';
 	import FileTreeNode, { fileTree } from '#lib/components/chat/file-tree-node.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Sheet from '#lib/components/ui/sheet/index.js';
+	import * as AlertDialog from 'ui-shadcn/alert-dialog';
+	import { Button } from 'ui-shadcn/button';
+	import * as Sheet from 'ui-shadcn/sheet';
 	import { errorMessage } from '#lib/errors.js';
 	import { deleteFile, sessionFiles } from '#lib/files.remote.js';
 	import { fileName } from '#lib/files.js';
@@ -42,7 +43,7 @@
 	<Sheet.Trigger>
 		{#snippet child({ props })}
 			<Button {...props} variant="ghost" size="icon-sm" title={m.files_title()} aria-label={m.files_title()}>
-				<IconFolders />
+				<HugeiconsIcon icon={Folder02Icon} strokeWidth={2} />
 			</Button>
 		{/snippet}
 	</Sheet.Trigger>

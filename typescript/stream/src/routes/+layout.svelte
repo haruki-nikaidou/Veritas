@@ -2,22 +2,14 @@
 	import './layout.css';
 	import { asset, resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import {
-		IconListDetails,
-		IconLogout,
-		IconMovie,
-		IconSettings,
-		IconSunMoon,
-		IconUser,
-		IconUserCircle,
-		type Icon
-	} from '@tabler/icons-svelte';
+	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
+	import { Film01Icon, ListViewIcon, Logout01Icon, Settings01Icon, SunMoonIcon, UserCircleIcon, UserIcon } from '@hugeicons/core-free-icons';
 	import { ModeWatcher, userPrefersMode } from 'mode-watcher';
-	import * as Avatar from '#lib/components/ui/avatar/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import { Toaster } from '#lib/components/ui/sonner/index.js';
-	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import * as Avatar from 'ui-shadcn/avatar';
+	import { Button } from 'ui-shadcn/button';
+	import * as DropdownMenu from 'ui-shadcn/dropdown-menu';
+	import { Toaster } from 'ui-shadcn/sonner';
+	import * as Tooltip from 'ui-shadcn/tooltip';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
@@ -26,12 +18,12 @@
 	let signOut: HTMLFormElement;
 
 	/** The application's tabs; Queue and Settings only for a member who may manage the platform. */
-	const tabs = $derived<{ href: '/' | '/queue' | '/settings'; label: string; icon: Icon }[]>([
-		{ href: '/', label: m.nav_library(), icon: IconMovie },
+	const tabs = $derived<{ href: '/' | '/queue' | '/settings'; label: string; icon: IconSvgElement }[]>([
+		{ href: '/', label: m.nav_library(), icon: Film01Icon },
 		...(data.can.manage
 			? [
-					{ href: '/queue' as const, label: m.nav_queue(), icon: IconListDetails },
-					{ href: '/settings' as const, label: m.nav_settings(), icon: IconSettings }
+					{ href: '/queue' as const, label: m.nav_queue(), icon: ListViewIcon },
+					{ href: '/settings' as const, label: m.nav_settings(), icon: Settings01Icon }
 				]
 			: [])
 	]);
@@ -66,7 +58,7 @@
 						aria-current={current ? 'page' : undefined}
 						title={tab.label}
 					>
-						<tab.icon data-icon="inline-start" />
+						<HugeiconsIcon icon={tab.icon} strokeWidth={2} data-icon="inline-start" />
 						<span class="max-sm:sr-only">{tab.label}</span>
 					</Button>
 				{/each}
@@ -80,7 +72,7 @@
 									<!-- A member-given URL on another origin. -->
 									<Avatar.Image src={data.memberAvatar} alt="" referrerpolicy="no-referrer" />
 								{/if}
-								<Avatar.Fallback><IconUserCircle /></Avatar.Fallback>
+								<Avatar.Fallback><HugeiconsIcon icon={UserCircleIcon} strokeWidth={2} /></Avatar.Fallback>
 							</Avatar.Root>
 							<span class="truncate max-sm:sr-only">{data.memberName}</span>
 						</Button>
@@ -96,14 +88,14 @@
 							{#snippet child({ props })}
 								<!-- The account pages are the dashboard's, on another origin. -->
 								<a href="{data.site.webOrigin}/account" rel="external" {...props}>
-									<IconUser />
+									<HugeiconsIcon icon={UserIcon} strokeWidth={2} />
 									{m.nav_account()}
 								</a>
 							{/snippet}
 						</DropdownMenu.Item>
 						<DropdownMenu.Sub>
 							<DropdownMenu.SubTrigger>
-								<IconSunMoon />
+								<HugeiconsIcon icon={SunMoonIcon} strokeWidth={2} />
 								{m.nav_theme()}
 							</DropdownMenu.SubTrigger>
 							<DropdownMenu.SubContent>
@@ -118,7 +110,7 @@
 					<DropdownMenu.Separator />
 					<DropdownMenu.Group>
 						<DropdownMenu.Item onSelect={() => signOut.requestSubmit()}>
-							<IconLogout />
+							<HugeiconsIcon icon={Logout01Icon} strokeWidth={2} />
 							{m.nav_sign_out()}
 						</DropdownMenu.Item>
 					</DropdownMenu.Group>

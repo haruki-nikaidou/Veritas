@@ -2,9 +2,9 @@
 	import { resolve } from '$app/paths';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SkillFormFields from '#lib/components/skill-form-fields.svelte';
-	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
+	import * as Breadcrumb from 'ui-shadcn/breadcrumb';
+	import { Button } from 'ui-shadcn/button';
+	import * as Field from 'ui-shadcn/field';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { createSkill } from '#lib/skills.remote.js';

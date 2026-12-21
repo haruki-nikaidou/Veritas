@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Separator } from '#lib/components/ui/separator/index.js';
-	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
+	import { Separator } from 'ui-shadcn/separator';
+	import * as Sidebar from 'ui-shadcn/sidebar';
 
 	/** A page's top bar: the sidebar's toggle, then `children`. */
 	let { children }: { children: Snippet } = $props();

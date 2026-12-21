@@ -1,10 +1,11 @@
 <script lang="ts" generics="T">
 	import type { Snippet } from 'svelte';
 	import { refreshAll } from '$app/navigation';
-	import { IconAlertCircle } from '@tabler/icons-svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { AlertCircleIcon } from '@hugeicons/core-free-icons';
+	import * as Alert from 'ui-shadcn/alert';
+	import { Button } from 'ui-shadcn/button';
+	import { Skeleton } from 'ui-shadcn/skeleton';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -46,7 +47,7 @@
 	{#snippet failed(error, reset)}
 		{@const message = messageOf(error)}
 		<Alert.Root variant="destructive">
-			<IconAlertCircle />
+			<HugeiconsIcon icon={AlertCircleIcon} strokeWidth={2} />
 			<Alert.Title>{m.load_failed()}</Alert.Title>
 			{#if message}
 				<Alert.Description>{message}</Alert.Description>

@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconAlertCircle, IconUpload } from '@tabler/icons-svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Progress } from '#lib/components/ui/progress/index.js';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { AlertCircleIcon, Upload01Icon } from '@hugeicons/core-free-icons';
+	import * as Alert from 'ui-shadcn/alert';
+	import { Button } from 'ui-shadcn/button';
+	import * as Field from 'ui-shadcn/field';
+	import { Input } from 'ui-shadcn/input';
+	import { Progress } from 'ui-shadcn/progress';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatBytes, MAX_UPLOAD_BYTES } from '#lib/stream.js';
 
@@ -72,7 +73,7 @@
 <form bind:this={element} onsubmit={upload} class="flex w-full flex-col gap-4">
 	{#if failure !== null}
 		<Alert.Root variant="destructive">
-			<IconAlertCircle />
+			<HugeiconsIcon icon={AlertCircleIcon} strokeWidth={2} />
 			<Alert.Description>{failure}</Alert.Description>
 		</Alert.Root>
 	{/if}
@@ -97,7 +98,7 @@
 		</div>
 	{/if}
 	<Button type="submit" class="self-start" disabled={file === null || file.size > MAX_UPLOAD_BYTES || sent !== null}>
-		<IconUpload data-icon="inline-start" />
+		<HugeiconsIcon icon={Upload01Icon} strokeWidth={2} data-icon="inline-start" />
 		{m.upload_submit()}
 	</Button>
 </form>

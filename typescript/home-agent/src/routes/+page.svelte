@@ -1,18 +1,19 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { IconBulb, IconChevronDown, IconMessageChatbot, IconTool, IconWorld } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { ArrowDown01Icon, BulbIcon, ChatBotIcon, Globe02Icon, Wrench01Icon } from '@hugeicons/core-free-icons';
 	import { toast } from 'svelte-sonner';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import PromptInput from '#lib/components/chat/prompt-input.svelte';
 	import ReasoningSlider from '#lib/components/chat/reasoning-slider.svelte';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import * as InputGroup from '#lib/components/ui/input-group/index.js';
-	import * as Popover from '#lib/components/ui/popover/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
+	import { Checkbox } from 'ui-shadcn/checkbox';
+	import * as DropdownMenu from 'ui-shadcn/dropdown-menu';
+	import * as Empty from 'ui-shadcn/empty';
+	import * as Field from 'ui-shadcn/field';
+	import * as InputGroup from 'ui-shadcn/input-group';
+	import * as Popover from 'ui-shadcn/popover';
+	import { Switch } from 'ui-shadcn/switch';
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { options, startSession } from '#lib/sessions.remote.js';
@@ -77,7 +78,7 @@
 <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 py-8 max-sm:px-3">
 	<Empty.Root class="flex-none">
 		<Empty.Header>
-			<Empty.Media variant="icon"><IconMessageChatbot /></Empty.Media>
+			<Empty.Media variant="icon"><HugeiconsIcon icon={ChatBotIcon} strokeWidth={2} /></Empty.Media>
 			<Empty.Title>{m.composer_title()}</Empty.Title>
 			<Empty.Description>{m.composer_description()}</Empty.Description>
 		</Empty.Header>
@@ -91,7 +92,7 @@
 						{#snippet child({ props })}
 							<InputGroup.Button {...props} size="sm" variant="outline" aria-label={m.composer_model_label({ model: modelName })}>
 								<span class="max-w-40 truncate">{modelName}</span>
-								<IconChevronDown />
+								<HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
 							</InputGroup.Button>
 						{/snippet}
 					</DropdownMenu.Trigger>
@@ -118,7 +119,7 @@
 						<Popover.Trigger>
 							{#snippet child({ props })}
 								<InputGroup.Button {...props} size="sm" variant="outline">
-									<IconBulb />
+									<HugeiconsIcon icon={BulbIcon} strokeWidth={2} />
 									{reasoning !== null
 										? reasoningLabel(reasoning)
 										: chosen.defaultLevel !== null
@@ -140,7 +141,7 @@
 					<Popover.Trigger>
 						{#snippet child({ props })}
 							<InputGroup.Button {...props} size="sm" variant="outline">
-								<IconTool />
+								<HugeiconsIcon icon={Wrench01Icon} strokeWidth={2} />
 								{m.composer_toolsets({ count: toolsets.length })}
 							</InputGroup.Button>
 						{/snippet}
@@ -172,7 +173,7 @@
 					</Popover.Content>
 				</Popover.Root>
 				<label class="flex items-center gap-2 px-1 text-sm text-foreground">
-					<IconWorld class="size-4 text-muted-foreground" />
+					<HugeiconsIcon icon={Globe02Icon} strokeWidth={2} class="size-4 text-muted-foreground" />
 					<span>{m.composer_internet()}</span>
 					<Switch bind:checked={internet} size="sm" />
 				</label>

@@ -1,14 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconArrowLeft, IconMovie, IconPencil, IconPlayerPlay } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { ArrowLeft02Icon, Film01Icon, PencilEdit01Icon, PlayIcon } from '@hugeicons/core-free-icons';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
+	import { Badge } from 'ui-shadcn/badge';
+	import { Button } from 'ui-shadcn/button';
+	import * as Empty from 'ui-shadcn/empty';
+	import * as Field from 'ui-shadcn/field';
+	import { Input } from 'ui-shadcn/input';
+	import * as Item from 'ui-shadcn/item';
 	import { createEpisode, deleteTitle, renameTitle, title as titleQuery } from '#lib/library.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatDuration } from '#lib/stream.js';
@@ -29,7 +30,7 @@
 	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
 		<div class="flex flex-col gap-2">
 			<Button href={resolve('/')} variant="ghost" size="sm" class="self-start">
-				<IconArrowLeft data-icon="inline-start" />
+				<HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
 				{m.nav_library()}
 			</Button>
 			<div class="flex flex-wrap items-center justify-between gap-3">
@@ -109,7 +110,7 @@
 		{#if episodes.length === 0}
 			<Empty.Root class="border border-dashed">
 				<Empty.Header>
-					<Empty.Media variant="icon"><IconMovie /></Empty.Media>
+					<Empty.Media variant="icon"><HugeiconsIcon icon={Film01Icon} strokeWidth={2} /></Empty.Media>
 					<Empty.Title>{m.episodes_none()}</Empty.Title>
 				</Empty.Header>
 			</Empty.Root>
@@ -141,7 +142,7 @@
 						<Item.Actions>
 							{#if episode.video === 'ready'}
 								<Button href={resolve('/watch/[episode]', { episode: episode.id })} size="sm">
-									<IconPlayerPlay data-icon="inline-start" />
+									<HugeiconsIcon icon={PlayIcon} strokeWidth={2} data-icon="inline-start" />
 									{m.action_watch()}
 								</Button>
 							{/if}
@@ -151,7 +152,7 @@
 									variant="outline"
 									size="sm"
 								>
-									<IconPencil data-icon="inline-start" />
+									<HugeiconsIcon icon={PencilEdit01Icon} strokeWidth={2} data-icon="inline-start" />
 									{m.action_edit()}
 								</Button>
 							{/if}

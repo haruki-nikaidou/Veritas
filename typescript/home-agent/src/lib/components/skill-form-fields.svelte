@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { RemoteFormField } from '$app/server';
 	import MarkdownEditor from '#lib/components/markdown-editor.svelte';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
+	import { Checkbox } from 'ui-shadcn/checkbox';
+	import * as Field from 'ui-shadcn/field';
+	import { Input } from 'ui-shadcn/input';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**

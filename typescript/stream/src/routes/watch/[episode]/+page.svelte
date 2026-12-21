@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconArrowLeft, IconChevronLeft, IconChevronRight, IconMovieOff } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { ArrowLeft01Icon, ArrowLeft02Icon, ArrowRight01Icon, VideoOffIcon } from '@hugeicons/core-free-icons';
 	import Player from '#lib/components/player.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
+	import { Button } from 'ui-shadcn/button';
+	import * as Empty from 'ui-shadcn/empty';
 	import { playback as playbackQuery, title as titleQuery } from '#lib/library.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatDuration } from '#lib/stream.js';
@@ -35,7 +36,7 @@
 			<div class="max-sm:px-3 max-sm:py-4">
 				<Empty.Root class="border border-dashed">
 					<Empty.Header>
-						<Empty.Media variant="icon"><IconMovieOff /></Empty.Media>
+						<Empty.Media variant="icon"><HugeiconsIcon icon={VideoOffIcon} strokeWidth={2} /></Empty.Media>
 						<Empty.Title>{m.error_no_video()}</Empty.Title>
 					</Empty.Header>
 					<Empty.Content>
@@ -47,7 +48,7 @@
 			{@const { title, episode } = playback}
 			<div class="flex flex-col gap-1 max-sm:px-3 max-sm:pt-3">
 				<Button href={resolve('/titles/[title]', { title: title.id })} variant="ghost" size="sm" class="self-start">
-					<IconArrowLeft data-icon="inline-start" />
+					<HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
 					{title.name}
 				</Button>
 				<h1 class="text-xl font-semibold break-words">
@@ -69,7 +70,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-2 max-sm:px-3">
 				{#if neighbours.previous}
 					<Button href={resolve('/watch/[episode]', { episode: neighbours.previous.id })} variant="outline" size="sm">
-						<IconChevronLeft data-icon="inline-start" />
+						<HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2} data-icon="inline-start" />
 						{m.episode_label({ number: neighbours.previous.number })}
 					</Button>
 				{:else}
@@ -78,7 +79,7 @@
 				{#if neighbours.next}
 					<Button href={resolve('/watch/[episode]', { episode: neighbours.next.id })} variant="outline" size="sm">
 						{m.episode_label({ number: neighbours.next.number })}
-						<IconChevronRight data-icon="inline-end" />
+						<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} data-icon="inline-end" />
 					</Button>
 				{/if}
 			</div>

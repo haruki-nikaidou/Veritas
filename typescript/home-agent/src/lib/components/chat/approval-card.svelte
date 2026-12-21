@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { IconShieldQuestion } from '@tabler/icons-svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as CodeBlock from '#lib/components/ui/code-block/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { SecurityCheckIcon } from '@hugeicons/core-free-icons';
+	import { Button } from 'ui-shadcn/button';
+	import * as CodeBlock from 'ui-shadcn/code-block';
+	import * as Item from 'ui-shadcn/item';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ApprovalView } from '#lib/views.js';
 
@@ -26,7 +27,7 @@
 </script>
 
 <Item.Root variant="outline" class="flex-wrap">
-	<Item.Media variant="icon"><IconShieldQuestion /></Item.Media>
+	<Item.Media variant="icon"><HugeiconsIcon icon={SecurityCheckIcon} strokeWidth={2} /></Item.Media>
 	<Item.Content class="min-w-0">
 		<Item.Title>
 			{m.approval_title_before()}<code class="font-mono">{approval.toolset}.{approval.op}</code>{m.approval_title_after()}

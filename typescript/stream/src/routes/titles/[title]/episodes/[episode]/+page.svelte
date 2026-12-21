@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconArrowLeft, IconPlayerPlay, IconSubtitles } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { ArrowLeft02Icon, PlayIcon, SubtitleIcon } from '@hugeicons/core-free-icons';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import UploadVideo from '#lib/components/upload-video.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Item from '#lib/components/ui/item/index.js';
+	import { Badge } from 'ui-shadcn/badge';
+	import { Button } from 'ui-shadcn/button';
+	import * as Card from 'ui-shadcn/card';
+	import * as Empty from 'ui-shadcn/empty';
+	import * as Field from 'ui-shadcn/field';
+	import { Input } from 'ui-shadcn/input';
+	import * as Item from 'ui-shadcn/item';
 	import {
 		addSubtitle,
 		deleteEpisode,
@@ -52,7 +53,7 @@
 	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
 		<div class="flex flex-col gap-2">
 			<Button href={resolve('/titles/[title]', { title: title.id })} variant="ghost" size="sm" class="self-start">
-				<IconArrowLeft data-icon="inline-start" />
+				<HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
 				{title.name}
 			</Button>
 			<h1 class="text-2xl font-semibold break-words">
@@ -124,7 +125,7 @@
 			<Card.Content class="flex flex-wrap items-center gap-2">
 				{#if episode.video === 'ready'}
 					<Button href={resolve('/watch/[episode]', { episode: episode.id })} size="sm">
-						<IconPlayerPlay data-icon="inline-start" />
+						<HugeiconsIcon icon={PlayIcon} strokeWidth={2} data-icon="inline-start" />
 						{m.action_watch()}
 					</Button>
 					<ConfirmForm
@@ -155,7 +156,7 @@
 				{#if subtitles.length === 0}
 					<Empty.Root class="border border-dashed">
 						<Empty.Header>
-							<Empty.Media variant="icon"><IconSubtitles /></Empty.Media>
+							<Empty.Media variant="icon"><HugeiconsIcon icon={SubtitleIcon} strokeWidth={2} /></Empty.Media>
 							<Empty.Title>{m.subtitles_none()}</Empty.Title>
 						</Empty.Header>
 					</Empty.Root>
@@ -164,7 +165,7 @@
 						{#each subtitles as subtitle (subtitle.id)}
 							{@const remove = deleteSubtitle.for(subtitle.id)}
 							<Item.Root variant="outline" size="sm">
-								<Item.Media variant="icon"><IconSubtitles /></Item.Media>
+								<Item.Media variant="icon"><HugeiconsIcon icon={SubtitleIcon} strokeWidth={2} /></Item.Media>
 								<Item.Content>
 									<Item.Title>{subtitle.label}</Item.Title>
 									<Item.Description>{subtitle.language}</Item.Description>

@@ -2,9 +2,9 @@
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import ReasoningSlider from '#lib/components/chat/reasoning-slider.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
+	import { Button } from 'ui-shadcn/button';
+	import * as Card from 'ui-shadcn/card';
+	import * as Field from 'ui-shadcn/field';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { options, savePreferences } from '#lib/sessions.remote.js';

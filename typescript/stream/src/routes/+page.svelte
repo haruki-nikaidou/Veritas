@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { IconMovie } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { Film01Icon } from '@hugeicons/core-free-icons';
 	import FormDialog from '#lib/components/form-dialog.svelte';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
+	import * as Card from 'ui-shadcn/card';
+	import * as Empty from 'ui-shadcn/empty';
+	import * as Field from 'ui-shadcn/field';
+	import { Input } from 'ui-shadcn/input';
 	import { createTitle, titles as titlesQuery } from '#lib/library.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -45,7 +46,7 @@
 		{#if titles.length === 0}
 			<Empty.Root class="border border-dashed">
 				<Empty.Header>
-					<Empty.Media variant="icon"><IconMovie /></Empty.Media>
+					<Empty.Media variant="icon"><HugeiconsIcon icon={Film01Icon} strokeWidth={2} /></Empty.Media>
 					<Empty.Title>{m.titles_none()}</Empty.Title>
 				</Empty.Header>
 			</Empty.Root>

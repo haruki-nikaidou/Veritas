@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as CodeBlock from '#lib/components/ui/code-block/index.js';
-	import { useHighlightedCode } from '#lib/hooks/use-highlighted-code.svelte.js';
+	import * as CodeBlock from 'ui-shadcn/code-block';
+	import { useHighlightedCode } from 'ui-shadcn/hooks/use-highlighted-code';
 
 	/** The JavaScript of a `run_script` call, highlighted. */
 	let { code, title }: { code: string; title: string } = $props();

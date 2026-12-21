@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends string">
-	import * as Select from '#lib/components/ui/select/index.js';
+	import * as Select from 'ui-shadcn/select';
 
 	/**
 	 * A form field choosing one of `items`, submitted as `name` (none:

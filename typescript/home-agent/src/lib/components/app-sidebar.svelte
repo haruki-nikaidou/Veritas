@@ -1,23 +1,13 @@
 <script lang="ts">
 	import { asset, resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import {
-		IconBook,
-		IconBrain,
-		IconLogout,
-		IconMessagePlus,
-		IconSelector,
-		IconSettings,
-		IconSunMoon,
-		IconUser,
-		IconUserCircle,
-		type Icon
-	} from '@tabler/icons-svelte';
+	import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/svelte';
+	import { Book02Icon, BrainIcon, BubbleChatAddIcon, Logout01Icon, Settings01Icon, SunMoonIcon, UnfoldMoreIcon, UserCircleIcon, UserIcon } from '@hugeicons/core-free-icons';
 	import { userPrefersMode } from 'mode-watcher';
 	import Deferred from '#lib/components/deferred.svelte';
-	import * as Avatar from '#lib/components/ui/avatar/index.js';
-	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
+	import * as Avatar from 'ui-shadcn/avatar';
+	import * as DropdownMenu from 'ui-shadcn/dropdown-menu';
+	import * as Sidebar from 'ui-shadcn/sidebar';
 	import { linkPath } from '#lib/link-path.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { sessions } from '#lib/sessions.remote.js';
@@ -32,10 +22,10 @@
 
 	let signOut: HTMLFormElement;
 
-	const links = $derived<{ href: string; label: string; icon: Icon }[]>([
-		{ href: resolve('/skills'), label: m.nav_skills(), icon: IconBook },
-		{ href: resolve('/memory'), label: m.nav_memory(), icon: IconBrain },
-		{ href: resolve('/settings'), label: m.nav_settings(), icon: IconSettings }
+	const links = $derived<{ href: string; label: string; icon: IconSvgElement }[]>([
+		{ href: resolve('/skills'), label: m.nav_skills(), icon: Book02Icon },
+		{ href: resolve('/memory'), label: m.nav_memory(), icon: BrainIcon },
+		{ href: resolve('/settings'), label: m.nav_settings(), icon: Settings01Icon }
 	]);
 
 	/** Whether `href` is this page or, but for the start page, one under it. */
@@ -62,7 +52,7 @@
 				<Sidebar.MenuButton variant="outline" isActive={isCurrent(resolve('/'))}>
 					{#snippet child({ props })}
 						<a href={resolve('/')} {...props} onclick={closeSheet}>
-							<IconMessagePlus />
+							<HugeiconsIcon icon={BubbleChatAddIcon} strokeWidth={2} />
 							<span>{m.nav_new_conversation()}</span>
 						</a>
 					{/snippet}
@@ -79,7 +69,7 @@
 							<Sidebar.MenuButton isActive={isCurrent(link.href)}>
 								{#snippet child({ props })}
 									<a href={link.href} {...props} onclick={closeSheet}>
-										<link.icon />
+										<HugeiconsIcon icon={link.icon} strokeWidth={2} />
 										<span>{link.label}</span>
 									</a>
 								{/snippet}
@@ -136,10 +126,10 @@
 										<!-- A member-given URL on another origin. -->
 										<Avatar.Image src={data.memberAvatar} alt="" referrerpolicy="no-referrer" />
 									{/if}
-									<Avatar.Fallback><IconUserCircle /></Avatar.Fallback>
+									<Avatar.Fallback><HugeiconsIcon icon={UserCircleIcon} strokeWidth={2} /></Avatar.Fallback>
 								</Avatar.Root>
 								<span class="truncate">{data.memberName}</span>
-								<IconSelector class="ms-auto" />
+								<HugeiconsIcon icon={UnfoldMoreIcon} strokeWidth={2} class="ms-auto" />
 							</Sidebar.MenuButton>
 						{/snippet}
 					</DropdownMenu.Trigger>
@@ -153,14 +143,14 @@
 								{#snippet child({ props })}
 									<!-- The account pages are the dashboard's, on another origin. -->
 									<a href="{data.site.webOrigin}/account" rel="external" {...props}>
-										<IconUser />
+										<HugeiconsIcon icon={UserIcon} strokeWidth={2} />
 										{m.nav_account()}
 									</a>
 								{/snippet}
 							</DropdownMenu.Item>
 							<DropdownMenu.Sub>
 								<DropdownMenu.SubTrigger>
-									<IconSunMoon />
+									<HugeiconsIcon icon={SunMoonIcon} strokeWidth={2} />
 									{m.nav_theme()}
 								</DropdownMenu.SubTrigger>
 								<DropdownMenu.SubContent>
@@ -175,7 +165,7 @@
 						<DropdownMenu.Separator />
 						<DropdownMenu.Group>
 							<DropdownMenu.Item onSelect={() => signOut.requestSubmit()}>
-								<IconLogout />
+								<HugeiconsIcon icon={Logout01Icon} strokeWidth={2} />
 								{m.nav_sign_out()}
 							</DropdownMenu.Item>
 						</DropdownMenu.Group>

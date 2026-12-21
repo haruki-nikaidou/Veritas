@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { IconAlertCircle } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { AlertCircleIcon } from '@hugeicons/core-free-icons';
 	import type { RemoteFormIssue } from '$app/server';
-	import * as Alert from '#lib/components/ui/alert/index.js';
+	import * as Alert from 'ui-shadcn/alert';
 
 	/** Why a remote form was refused, if it was: its `fields.allIssues()`. */
 	let { issues }: { issues: RemoteFormIssue[] | undefined } = $props();
@@ -9,7 +10,7 @@
 
 {#if issues?.length}
 	<Alert.Root variant="destructive">
-		<IconAlertCircle />
+		<HugeiconsIcon icon={AlertCircleIcon} strokeWidth={2} />
 		<Alert.Description>
 			{#each issues as issue, index (index)}
 				<p>{issue.message}</p>

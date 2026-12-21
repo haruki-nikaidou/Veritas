@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as HoverCard from '#lib/components/ui/hover-card/index.js';
+	import { Button } from 'ui-shadcn/button';
+	import * as HoverCard from 'ui-shadcn/hover-card';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formatTokens } from '#lib/views.js';
 

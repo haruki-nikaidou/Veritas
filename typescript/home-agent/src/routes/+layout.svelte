@@ -3,8 +3,8 @@
 	import { asset } from '$app/paths';
 	import { ModeWatcher } from 'mode-watcher';
 	import AppSidebar from '#lib/components/app-sidebar.svelte';
-	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
-	import { Toaster } from '#lib/components/ui/sonner/index.js';
+	import * as Sidebar from 'ui-shadcn/sidebar';
+	import { Toaster } from 'ui-shadcn/sonner';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 

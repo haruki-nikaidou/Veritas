@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { IconCheck, IconSparkles, IconX } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { Cancel01Icon, SparklesIcon, Tick02Icon } from '@hugeicons/core-free-icons';
 	import { toast } from 'svelte-sonner';
 	import SessionFields from '#lib/components/chat/session-fields.svelte';
-	import * as InputGroup from '#lib/components/ui/input-group/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
+	import * as InputGroup from 'ui-shadcn/input-group';
+	import { Button } from 'ui-shadcn/button';
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { regenerateTitle, updateSession } from '#lib/sessions.remote.js';
@@ -74,7 +75,7 @@
 					disabled={writing || rename.pending > 0}
 					onclick={regenerate}
 				>
-					<IconSparkles />
+					<HugeiconsIcon icon={SparklesIcon} strokeWidth={2} />
 				</InputGroup.Button>
 				<InputGroup.Button
 					size="icon-xs"
@@ -82,10 +83,10 @@
 					aria-label={m.save()}
 					disabled={writing || rename.pending > 0}
 				>
-					<IconCheck />
+					<HugeiconsIcon icon={Tick02Icon} strokeWidth={2} />
 				</InputGroup.Button>
 				<InputGroup.Button size="icon-xs" aria-label={m.dialog_cancel()} onclick={() => (editing = false)}>
-					<IconX />
+					<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
 				</InputGroup.Button>
 			</InputGroup.Addon>
 		</InputGroup.Root>

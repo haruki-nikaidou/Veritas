@@ -49,6 +49,7 @@ typescript/       # Bun workspace: all TypeScript packages
   stream/         # the streaming platform's SvelteKit web app, on its own host
   bookkeeping/    # Veritas Bookkeeping's SvelteKit web app, on its own host
   grpc-client/    # the web server's gRPC connection to app-server
+  ui-shadcn/      # the shadcn-svelte components of home-agent and stream
   e2e/            # browser tests (Playwright) against a real stack
 ```
 
@@ -159,3 +160,16 @@ what CI runs in [`docs/ci.md`](docs/ci.md), and what goes in the book in
   they never run protoc themselves.
 - Shared TypeScript (clients, helpers) goes in its own workspace package, so
   each concern has one home.
+- Each web app builds its UI on one of two component libraries, chosen by
+  how the app should feel:
+  - [Carbon Design System](https://svelte.carbondesignsystem.com/) for apps
+    that feel like work: `dashboard` (accounts and sign-in), `bookkeeping`
+    and `torrent-manager`;
+  - a component library based on
+    [shadcn-svelte](https://shadcn-svelte.com/), the workspace package
+    `ui-shadcn`, for apps that feel relaxed and playful: `home-agent` and
+    `stream`. Such an app imports its components from `ui-shadcn` and
+    keeps no `components.json` or `components/ui` of its own.
+
+  A new app picks one by the same measure. Until they move to Carbon, the
+  work apps keep their own copies of shadcn-svelte components.

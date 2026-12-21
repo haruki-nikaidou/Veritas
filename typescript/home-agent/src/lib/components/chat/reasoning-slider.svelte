@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Slider } from '#lib/components/ui/slider/index.js';
+	import { Slider } from 'ui-shadcn/slider';
 	import { m } from '#lib/paraglide/messages.js';
 	import { reasoningLabel, type ModelChoice, type ReasoningLevel } from '#lib/views.js';
 

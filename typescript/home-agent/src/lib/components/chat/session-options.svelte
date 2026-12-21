@@ -1,15 +1,16 @@
 <script lang="ts">
-	import { IconAdjustmentsHorizontal } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { SlidersHorizontalIcon } from '@hugeicons/core-free-icons';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import ReasoningSlider from '#lib/components/chat/reasoning-slider.svelte';
 	import SessionFields from '#lib/components/chat/session-fields.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import * as Sheet from '#lib/components/ui/sheet/index.js';
+	import { Button } from 'ui-shadcn/button';
+	import { Checkbox } from 'ui-shadcn/checkbox';
+	import * as Field from 'ui-shadcn/field';
+	import * as Sheet from 'ui-shadcn/sheet';
 	import { m } from '#lib/paraglide/messages.js';
 	import { options, updateSession } from '#lib/sessions.remote.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -48,7 +49,7 @@
 	<Sheet.Trigger>
 		{#snippet child({ props })}
 			<Button {...props} variant="ghost" size="icon-sm" title={m.session_options()} aria-label={m.session_options()}>
-				<IconAdjustmentsHorizontal />
+				<HugeiconsIcon icon={SlidersHorizontalIcon} strokeWidth={2} />
 			</Button>
 		{/snippet}
 	</Sheet.Trigger>

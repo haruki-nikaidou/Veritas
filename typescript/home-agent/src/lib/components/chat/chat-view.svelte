@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { IconFileText, IconPaperclip, IconTrash, IconX } from '@tabler/icons-svelte';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { Attachment01Icon, Cancel01Icon, Delete02Icon, File02Icon } from '@hugeicons/core-free-icons';
 	import { toast } from 'svelte-sonner';
 	import ApprovalCard from '#lib/components/chat/approval-card.svelte';
 	import AssistantMessage from '#lib/components/chat/assistant-message.svelte';
@@ -12,14 +13,14 @@
 	import SessionTitle from '#lib/components/chat/session-title.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
-	import * as Alert from '#lib/components/ui/alert/index.js';
-	import * as Attachment from '#lib/components/ui/attachment/index.js';
-	import * as Bubble from '#lib/components/ui/bubble/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as InputGroup from '#lib/components/ui/input-group/index.js';
-	import * as Message from '#lib/components/ui/message/index.js';
-	import * as MessageScroller from '#lib/components/ui/message-scroller/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
+	import * as Alert from 'ui-shadcn/alert';
+	import * as Attachment from 'ui-shadcn/attachment';
+	import * as Bubble from 'ui-shadcn/bubble';
+	import { Button } from 'ui-shadcn/button';
+	import * as InputGroup from 'ui-shadcn/input-group';
+	import * as Message from 'ui-shadcn/message';
+	import * as MessageScroller from 'ui-shadcn/message-scroller';
+	import { Separator } from 'ui-shadcn/separator';
 	import { cancelTurn, decideApproval, sendMessage } from '#lib/chat.remote.js';
 	import { Chat } from '#lib/chat.svelte.js';
 	import { errorMessage } from '#lib/errors.js';
@@ -151,7 +152,7 @@
 	<Attachment.Group class="justify-end">
 		{#each paths as path (path)}
 			<Attachment.Root size="sm">
-				<Attachment.Media><IconFileText /></Attachment.Media>
+				<Attachment.Media><HugeiconsIcon icon={File02Icon} strokeWidth={2} /></Attachment.Media>
 				<Attachment.Content>
 					<Attachment.Title>{fileName(path)}</Attachment.Title>
 				</Attachment.Content>
@@ -191,7 +192,7 @@
 			aria-label={m.session_delete()}
 			onclick={() => (deleteOpen = true)}
 		>
-			<IconTrash />
+			<HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
 		</Button>
 		<ConfirmForm
 			form={deleteSession}
@@ -298,7 +299,7 @@
 {#snippet attachedFiles()}
 	{#each attached as file (file.key)}
 		<Attachment.Root size="sm" state={file.path === null ? 'uploading' : 'done'}>
-			<Attachment.Media><IconFileText /></Attachment.Media>
+			<Attachment.Media><HugeiconsIcon icon={File02Icon} strokeWidth={2} /></Attachment.Media>
 			<Attachment.Content>
 				<Attachment.Title>{file.name}</Attachment.Title>
 				<Attachment.Description>{formatBytes(file.size)}</Attachment.Description>
@@ -308,7 +309,7 @@
 					aria-label={m.chat_remove_attachment({ name: file.name })}
 					onclick={() => (attached = attached.filter((item) => item.key !== file.key))}
 				>
-					<IconX />
+					<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
 				</Attachment.Action>
 			</Attachment.Actions>
 		</Attachment.Root>
@@ -345,7 +346,7 @@
 				title={m.chat_attach()}
 				onclick={() => fileInput?.click()}
 			>
-				<IconPaperclip />
+				<HugeiconsIcon icon={Attachment01Icon} strokeWidth={2} />
 			</InputGroup.Button>
 		{/snippet}
 	</PromptInput>

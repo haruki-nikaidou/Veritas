@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { IconArrowUp, IconPlayerStopFilled } from '@tabler/icons-svelte';
-	import * as InputGroup from '#lib/components/ui/input-group/index.js';
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import { ArrowUp02Icon, StopIcon } from '@hugeicons/core-free-icons';
+	import * as InputGroup from 'ui-shadcn/input-group';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -70,7 +71,7 @@
 					title={m.chat_stop()}
 					onclick={onstop}
 				>
-					<IconPlayerStopFilled />
+					<HugeiconsIcon icon={StopIcon} strokeWidth={2} />
 				</InputGroup.Button>
 			{:else}
 				<InputGroup.Button
@@ -82,7 +83,7 @@
 					aria-label={m.chat_send()}
 					title={m.chat_send()}
 				>
-					<IconArrowUp />
+					<HugeiconsIcon icon={ArrowUp02Icon} strokeWidth={2} />
 				</InputGroup.Button>
 			{/if}
 		</InputGroup.Addon>

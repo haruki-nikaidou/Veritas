@@ -1,9 +1,9 @@
 <script lang="ts" generics="Output extends object">
 	import { untrack, type Snippet } from 'svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
-	import { Button, type ButtonSize, type ButtonVariant } from '#lib/components/ui/button/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
+	import { Button, type ButtonSize, type ButtonVariant } from 'ui-shadcn/button';
+	import * as Dialog from 'ui-shadcn/dialog';
+	import * as Field from 'ui-shadcn/field';
 	import type { FormInstance } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';
 

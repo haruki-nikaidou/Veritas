@@ -1,10 +1,10 @@
 <script lang="ts">
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
+	import { Button } from 'ui-shadcn/button';
+	import * as Card from 'ui-shadcn/card';
+	import * as Field from 'ui-shadcn/field';
+	import { Input } from 'ui-shadcn/input';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { saveSearchBackend, searchBackend } from '#lib/settings.remote.js';

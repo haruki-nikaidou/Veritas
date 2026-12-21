@@ -4,8 +4,8 @@
 	import MarkdownCodeBlock from '#lib/components/chat/markdown-code-block.svelte';
 	import ReasoningPart from '#lib/components/chat/reasoning-part.svelte';
 	import ToolCall from '#lib/components/chat/tool-call.svelte';
-	import * as Message from '#lib/components/ui/message/index.js';
-	import * as Trace from '#lib/components/ui/trace/index.js';
+	import * as Message from 'ui-shadcn/message';
+	import * as Trace from 'ui-shadcn/trace';
 	import type { PartView } from '#lib/views.js';
 
 	/**
