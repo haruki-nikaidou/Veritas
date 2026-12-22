@@ -137,8 +137,8 @@ impl Tool for RunScript {
         "Run JavaScript against the objects and classes the system prompt lists, as the next \
          input of a REPL: what earlier calls in this run declared stays reachable, and \
          declaring a name again replaces it. `print(name, value)` adds a value to the result \
-         and returns it; only the value of the last expression is echoed, so print every other \
-         value you need to read. The answer is cut past 32 000 characters, so print only the \
+         and returns nothing; only the value of the last expression is echoed, so print every \
+         other value you need to read. The answer is cut past 32 000 characters, so print only the \
          parts of a large value you need. `describe(name)` returns the reference of an object \
          or class, or of one of its methods."
             .to_owned()

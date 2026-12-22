@@ -564,8 +564,9 @@ fn console_line(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResul
     Ok(JsValue::undefined())
 }
 
-/// `print(name, value)`: keeps `value` as an output of the input, and
-/// returns it. A print that would take the outputs over
+/// `print(name, value)`: keeps `value` as an output of the input. It
+/// returns `undefined`, so an input that ends with a print does not echo
+/// the value a second time. A print that would take the outputs over
 /// [`Limits::max_result_bytes`] throws and keeps nothing.
 fn print(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
     check_memory()?;
@@ -599,7 +600,7 @@ fn print(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsVal
     if !kept {
         return Err(js_error("the output limit is reached"));
     }
-    Ok(value)
+    Ok(JsValue::undefined())
 }
 
 fn eval(repl: &mut Repl, code: &str, limits: &Limits) -> EvalOutput {
@@ -975,7 +976,7 @@ mod tests {
         let session = session();
         let output = run(
             &session,
-            "const g = print('g', echo.say(1)); print('g', 2); console.log('before');\n\
+            "print('g', echo.say(1)); print('g', 2); console.log('before');\n\
              throw new Error('boom')",
         )
         .await;
@@ -993,8 +994,21 @@ mod tests {
         // Only positions in the input are shown.
         assert_eq!(message.lines().next(), Some("Error: boom"), "{message}");
         assert!(!message.contains("__repl"), "{message}");
-        // `print` returns the value it printed.
-        assert_eq!(value(&session, "g.said").await, json!(1));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_print_at_the_end_counts_its_value_once() {
+        let session = session_with(Limits {
+            max_result_bytes: 64,
+            ..Limits::default()
+        });
+        // Over half the limit, so twice would not fit.
+        let output = run(&session, "print('a', 'x'.repeat(40))").await;
+        assert_eq!(
+            output.outputs,
+            vec![self::output("a", json!("x".repeat(40)))]
+        );
+        assert_eq!(output.result, Ok(Value::Null));
     }
 
     #[tokio::test(flavor = "multi_thread")]

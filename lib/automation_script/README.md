@@ -35,8 +35,8 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
   `host_calls_per_eval`.
 - A script calls methods synchronously; a `HostError` or a host-call timeout
   is a catchable JS `Error` with its message.
-- `print(name, value)` keeps `value` as an output and returns it, so
-  `const f = print("file", dir.write("a.txt", "…"))` binds and shows it.
+- `print(name, value)` keeps `value` as an output and returns `undefined`,
+  so an input that ends with a `print` does not echo the value again.
   Outputs are an ordered list: a loop or a repeated name keeps every value.
 - `console.log`/`info`/`warn`/`error` lines are returned in `logs`.
 - The value of the last expression is echoed as `result`, as JSON
