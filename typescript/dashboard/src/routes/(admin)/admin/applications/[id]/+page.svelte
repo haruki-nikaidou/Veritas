@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
 		Breadcrumb,
@@ -26,7 +27,7 @@
 		rotateClientSecret,
 		updateApplication
 	} from '#lib/applications.remote.js';
-	import ApplicationFormFields from '#lib/components/application-form-fields.svelte';
+	import ApplicationFormFields, { fillSaml } from '#lib/components/application-form-fields.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
@@ -52,11 +53,7 @@
 	const rotated = $derived(rotate.result?.rotated ?? null);
 
 	/** The SAML settings last read from SP metadata, until the form is saved; kept when an import is refused. */
-	let imported = $state<SamlFormValues | null>(null);
-	$effect(() => {
-		const result = importer.result;
-		if (result) imported = result.imported;
-	});
+	let imported = $state<SamlFormValues | null>(untrack(() => importer.result?.imported ?? null));
 
 	toastForm(
 		() => save,
@@ -229,6 +226,10 @@
 				{#if application.protocol === 'saml' && mayWrite}
 					<FormDialog
 						form={importer}
+						onsuccess={(result) => {
+							imported = result.imported;
+							fillSaml(save.fields, result.imported);
+						}}
 						label={m.application_saml_import()}
 						title={m.application_saml_import()}
 						description={m.application_saml_import_description()}

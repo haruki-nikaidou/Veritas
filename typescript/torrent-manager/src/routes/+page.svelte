@@ -67,22 +67,23 @@
 
 	let query = $state('');
 	let term = $state('');
-	// The search follows the input once it has rested for 300 ms; clearing it ends the search at once.
-	$effect(() => {
-		const text = query.trim();
-		if (text === '') {
-			term = '';
-			return;
-		}
-		const timer = setTimeout(() => (term = text), 300);
-		return () => clearTimeout(timer);
-	});
+	let resting: ReturnType<typeof setTimeout> | undefined;
+	/** The search follows the input once it has rested for 300 ms; clearing it ends the search at once. */
+	function setQuery(next: string) {
+		query = next;
+		clearTimeout(resting);
+		const text = next.trim();
+		if (text === '') term = '';
+		else resting = setTimeout(() => (term = text), 300);
+	}
 	const searching = $derived(term === '' ? null : search({ q: term, categoryId: filters.category || null }));
+	/** The hits last answered, for `hits` alone. */
+	let answered: string[] | null = null;
 	/** The hits of the last search answered: the list keeps them while the next one is out. */
-	let hits = $state.raw<string[] | null>(null);
-	$effect(() => {
-		if (searching === null) hits = null;
-		else if (searching.ready) hits = searching.current;
+	const hits = $derived.by(() => {
+		if (searching === null) answered = null;
+		else if (searching.ready) answered = searching.current;
+		return answered;
 	});
 
 	let sort = $state.raw<Sort>(DEFAULT_SORT);
@@ -212,7 +213,7 @@
 			can={data.can}
 			count={selection.length}
 			{offline}
-			bind:query
+			bind:query={() => query, setQuery}
 			bind:layout
 			onlayout={keepLayout}
 			onadd={() => (adding = true)}

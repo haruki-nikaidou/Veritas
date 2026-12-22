@@ -10,6 +10,8 @@
 	 * A button that asks before it submits the remote form `form`, with the
 	 * hidden fields in `children` (bound through `form.fields`), if any. It
 	 * toasts `success(result)` unless that is `null`, or why it was refused.
+	 * `onsuccess` hears the result too, and is where a page keeps it in its
+	 * state: it runs once per submission, not in an effect.
 	 */
 	let {
 		form,
@@ -18,6 +20,7 @@
 		description,
 		confirm = label,
 		success,
+		onsuccess,
 		kind = 'danger-tertiary',
 		size = 'small',
 		icon,
@@ -29,6 +32,7 @@
 		description: string;
 		confirm?: string;
 		success?: (result: Output) => string | null;
+		onsuccess?: (result: Output) => void;
 		kind?: ButtonProps['kind'];
 		size?: ButtonProps['size'];
 		icon?: Component | undefined;
@@ -46,7 +50,7 @@
 	<form
 		{...form.enhance(async ({ submit }) => {
 			open = false;
-			await submit();
+			if ((await submit()) && form.result !== undefined) onsuccess?.(form.result);
 		})}
 	>
 		{@render children?.()}

@@ -57,24 +57,13 @@
 	const regenerate = regenerateRecoveryCodes.for('page');
 	const link = linkUpstream.for('page');
 
+	// Both start from what a submission made before the page hydrated gave.
 	/** The authenticator being enrolled; it stays while a wrong code is retried. */
-	let enrolment = $state<{ uri: string; secret: string; qr: string } | null>(null);
+	let enrolment = $state<{ uri: string; secret: string; qr: string } | null>(totpStart.result?.totp ?? null);
 	/** The recovery codes just made, shown once. */
-	let recoveryCodes = $state<string[] | null>(null);
-	$effect(() => {
-		const started = totpStart.result;
-		if (started) enrolment = started.totp;
-	});
-	$effect(() => {
-		const confirmed = totpConfirm.result;
-		if (!confirmed) return;
-		enrolment = null;
-		recoveryCodes = confirmed.recoveryCodes;
-	});
-	$effect(() => {
-		const regenerated = regenerate.result;
-		if (regenerated) recoveryCodes = regenerated.recoveryCodes;
-	});
+	let recoveryCodes = $state<string[] | null>(
+		totpConfirm.result?.recoveryCodes ?? regenerate.result?.recoveryCodes ?? null
+	);
 
 	// A new authenticator or recovery codes are shown on the page; only refusals toast.
 	toastForm(() => totpStart, () => null);
@@ -279,7 +268,11 @@
 								</Stack>
 							</div>
 							<div class="actions">
-								<form {...totpStart.enhance(keepValues)}>
+								<form
+									{...totpStart.enhance(async ({ submit }) => {
+										if (await submit()) enrolment = totpStart.result?.totp ?? null;
+									})}
+								>
 									<Button type="submit" kind="tertiary" size="small">
 										{overview.totp ? m.security_totp_replace() : m.security_totp_add()}
 									</Button>
@@ -314,7 +307,13 @@
 											</div>
 											<CopyButton value={enrolment.secret} />
 										</div>
-										<form {...totpConfirm}>
+										<form
+											{...totpConfirm.enhance(async ({ submit }) => {
+												if (!(await submit())) return;
+												enrolment = null;
+												recoveryCodes = totpConfirm.result?.recoveryCodes ?? null;
+											})}
+										>
 											<Stack gap={6}>
 												<TextInput
 													id="totp-code"
@@ -345,6 +344,7 @@
 							</div>
 							<ConfirmForm
 								form={regenerate}
+								onsuccess={(result) => (recoveryCodes = result.recoveryCodes)}
 								label={m.security_recovery_regenerate()}
 								title={m.security_recovery_regenerate_title()}
 								description={m.security_recovery_regenerate_description()}

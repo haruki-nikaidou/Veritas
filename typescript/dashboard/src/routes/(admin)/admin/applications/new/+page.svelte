@@ -15,7 +15,7 @@
 	import Checkmark from 'carbon-icons-svelte/lib/Checkmark.svelte';
 	import type { SamlFormValues } from '#lib/applications.js';
 	import { createApplication, importSamlMetadata } from '#lib/applications.remote.js';
-	import ApplicationFormFields from '#lib/components/application-form-fields.svelte';
+	import ApplicationFormFields, { fillSaml } from '#lib/components/application-form-fields.svelte';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import ForwardAuthEndpoints from '#lib/components/forward-auth-endpoints.svelte';
@@ -31,11 +31,7 @@
 
 	const created = $derived(create.result?.created ?? null);
 	/** The SAML settings last read from SP metadata; kept when an import is refused. */
-	let imported = $state<SamlFormValues | null>(null);
-	$effect(() => {
-		const result = importer.result;
-		if (result) imported = result.imported;
-	});
+	let imported = $state<SamlFormValues | null>(importer.result?.imported ?? null);
 
 	// What was created stays on the page: its secret is shown only once.
 	toastForm(
@@ -64,6 +60,10 @@
 		{#if created === null}
 			<FormDialog
 				form={importer}
+				onsuccess={(result) => {
+					imported = result.imported;
+					fillSaml(create.fields, result.imported);
+				}}
 				label={m.application_saml_import()}
 				title={m.application_saml_import()}
 				description={m.application_saml_import_description()}

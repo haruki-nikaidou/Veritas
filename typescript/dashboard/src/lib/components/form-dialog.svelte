@@ -11,7 +11,8 @@
 	 * A button that opens the remote form `form` in a modal; `children` are
 	 * its fields, bound through `form.fields`. A refused form stays open with
 	 * why; one that went through closes, and toasts `success(result)` unless
-	 * that is `null`.
+	 * that is `null`. `onsuccess` hears the result too, and is where a page
+	 * keeps it in its state: it runs once per submission, not in an effect.
 	 */
 	let {
 		form,
@@ -20,6 +21,7 @@
 		description,
 		submit,
 		success,
+		onsuccess,
 		kind = 'tertiary',
 		size = 'small',
 		icon,
@@ -31,6 +33,7 @@
 		description?: string | undefined;
 		submit: string;
 		success?: (result: Output) => string | null;
+		onsuccess?: (result: Output) => void;
 		kind?: ButtonProps['kind'];
 		size?: ButtonProps['size'];
 		icon?: Component | undefined;
@@ -72,7 +75,9 @@
 	<form
 		{...form.enhance(async ({ submit }) => {
 			tried = true;
-			if (await submit()) open = false;
+			if (!(await submit())) return;
+			open = false;
+			if (form.result !== undefined) onsuccess?.(form.result);
 		})}
 	>
 		<ModalHeader {title} iconDescription={m.dialog_close()} />

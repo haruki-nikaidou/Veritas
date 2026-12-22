@@ -1,13 +1,26 @@
-<script lang="ts">
-	import { untrack } from 'svelte';
+<script lang="ts" module>
 	import type { RemoteFormField } from '$app/server';
-	import { Checkbox, FormGroup, FormHelperText, Stack, Tag, TextArea, TextInput } from 'carbon-components-svelte';
 	import type {
 		ApplicationFormInput,
 		ApplicationFormValues,
 		ProtocolName,
 		SamlFormValues
 	} from '#lib/applications.js';
+
+	type Fields = { [K in keyof ApplicationFormInput]-?: RemoteFormField<ApplicationFormInput[K]> };
+
+	/** Replace what the SAML text fields hold with `saml`, read from SP metadata. */
+	export function fillSaml(fields: Fields, saml: SamlFormValues) {
+		fields.entity_id.set(saml.entityId);
+		fields.acs_urls.set(saml.acsUrls.join('\n'));
+		fields.attributes.set(saml.attributes.join('\n'));
+		fields.sp_certificate.set(saml.spCertificate);
+		fields.slo_url.set(saml.sloUrl);
+	}
+</script>
+
+<script lang="ts">
+	import { Checkbox, FormGroup, FormHelperText, Stack, Tag, TextArea, TextInput } from 'carbon-components-svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -16,7 +29,8 @@
 	 * remote form (`applicationForm` reads them). Without `application` it is
 	 * a new one's, whose protocol and client type are picked here; an
 	 * existing one's never change. `imported` are SAML settings read from SP
-	 * metadata, shown instead of the stored ones.
+	 * metadata, shown instead of the stored ones; {@link fillSaml} puts them
+	 * in the fields already edited.
 	 */
 	let {
 		fields,
@@ -24,14 +38,14 @@
 		disabled = false,
 		imported = null
 	}: {
-		fields: { [K in keyof ApplicationFormInput]-?: RemoteFormField<ApplicationFormInput[K]> };
+		fields: Fields;
 		application?: ApplicationFormValues | undefined;
 		disabled?: boolean;
 		imported?: SamlFormValues | null;
 	} = $props();
 
-	/** The protocol a new application is created with. */
-	let chosen = $state<ProtocolName>('oidc');
+	/** The protocol a new application is created with; imported SP metadata is for a SAML one. */
+	let chosen = $derived<ProtocolName>(imported === null ? 'oidc' : 'saml');
 	const protocol = $derived(application?.protocol ?? chosen);
 
 	/** The client type a new OIDC application is created with. */
@@ -40,20 +54,6 @@
 	const confidential = $derived(
 		application === undefined ? clientType === 'confidential' : application.clientType !== 'public'
 	);
-
-	// Imported SP metadata is for a SAML application, and replaces what its fields hold.
-	$effect(() => {
-		if (imported === null) return;
-		const saml = imported;
-		untrack(() => {
-			chosen = 'saml';
-			fields.entity_id.set(saml.entityId);
-			fields.acs_urls.set(saml.acsUrls.join('\n'));
-			fields.attributes.set(saml.attributes.join('\n'));
-			fields.sp_certificate.set(saml.spCertificate);
-			fields.slo_url.set(saml.sloUrl);
-		});
-	});
 
 	/** The SAML settings shown: imported ones first. */
 	const saml = $derived(imported ?? application?.saml ?? null);
