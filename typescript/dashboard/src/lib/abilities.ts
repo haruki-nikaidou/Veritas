@@ -105,7 +105,11 @@ export function canOpen(abilities: Abilities, section: AdminSection): boolean {
 		case 'service-accounts':
 			return can(abilities, 'membership.service_accounts.read');
 		case 'ai-agent':
-			return can(abilities, 'ai_agent.manage') || can(abilities, 'ai_agent.spend_control');
+			return (
+				can(abilities, 'ai_agent.manage') ||
+				can(abilities, 'ai_agent.spend_control') ||
+				can(abilities, 'ai_agent.use')
+			);
 		case 'service-storage':
 			return can(abilities, 'service_storage.manage');
 		case 'audit':

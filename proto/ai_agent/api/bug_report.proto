@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package app.ai_agent.api;
+
+import "google/protobuf/timestamp.proto";
+import "membership/api/common.proto";
+
+// What agents reported about Veritas's tools. Only an agent files or edits a
+// report, through the AI toolset `bugs`, so there is no method for either.
+service BugReportService {
+  // Needs `ai_agent.use`. Newest first.
+  rpc ListBugReports(ListBugReportsRequest) returns (ListBugReportsResponse);
+  // Needs `ai_agent.use`.
+  rpc GetBugReport(GetBugReportRequest) returns (BugReport);
+  // Needs `ai_agent.manage`.
+  rpc DeleteBugReport(DeleteBugReportRequest) returns (DeleteBugReportResponse);
+}
+
+message BugReportSummary {
+  string id = 1;
+  string title = 2;
+  google.protobuf.Timestamp created_at = 3;
+}
+
+message BugReport {
+  string id = 1;
+  string title = 2;
+  string body = 3; // Markdown an agent wrote: untrusted
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message ListBugReportsRequest { app.membership.api.PageRequest page = 1; }
+message ListBugReportsResponse {
+  repeated BugReportSummary reports = 1;
+  string next_page_token = 2;
+}
+
+message GetBugReportRequest { string id = 1; }
+
+message DeleteBugReportRequest { string id = 1; }
+message DeleteBugReportResponse {}

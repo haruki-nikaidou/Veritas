@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Heading, Stack, Tab, Tabs } from 'carbon-components-svelte';
+	import Debug from 'carbon-icons-svelte/lib/Debug.svelte';
 	import Money from 'carbon-icons-svelte/lib/Money.svelte';
 	import ServerDns from 'carbon-icons-svelte/lib/ServerDns.svelte';
 	import SettingsAdjust from 'carbon-icons-svelte/lib/SettingsAdjust.svelte';
@@ -12,7 +13,7 @@
 
 	let { data, children }: LayoutProps = $props();
 
-	/** Spend takes `ai_agent.spend_control`; the other pages take `ai_agent.manage`. */
+	/** Spend takes `ai_agent.spend_control`, Bug Report `ai_agent.use`; the other pages take `ai_agent.manage`. */
 	const tabs: { href: string; label: string; icon: typeof Money }[] = $derived([
 		...(can(data.abilities, 'ai_agent.spend_control')
 			? [{ href: resolve('/(admin)/admin/ai-agent/spend'), label: m.ai_nav_spend(), icon: Money }]
@@ -22,6 +23,9 @@
 					{ href: resolve('/(admin)/admin/ai-agent/providers'), label: m.ai_nav_providers(), icon: ServerDns },
 					{ href: resolve('/(admin)/admin/ai-agent/system'), label: m.ai_nav_system(), icon: SettingsAdjust }
 				]
+			: []),
+		...(can(data.abilities, 'ai_agent.use')
+			? [{ href: resolve('/(admin)/admin/ai-agent/bug-reports'), label: m.ai_nav_bug_reports(), icon: Debug }]
 			: [])
 	]);
 

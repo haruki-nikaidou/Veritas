@@ -20,13 +20,15 @@
 use super::Services;
 use crate::health_check::HealthCheck;
 use crate::settings::Settings;
-use ai_agent::rpc::api::{ProviderRpc, SettingsRpc, SpendRpc};
+use ai_agent::rpc::api::{BugReportRpc, ProviderRpc, SettingsRpc, SpendRpc};
+use ai_agent::services::bug_report::BugReportService;
 use ai_agent::services::provider::ProviderService;
 use ai_agent::services::settings::SettingsService;
 use ai_agent::services::spend::SpendService;
 use ai_background_task::rpc::api::RunnerRpc;
 use ai_background_task::services::task::TaskService;
 use anyhow::Context;
+use app_protobuf::ai_agent::api::bug_report_service_server::BugReportServiceServer;
 use app_protobuf::ai_agent::api::provider_service_server::ProviderServiceServer;
 use app_protobuf::ai_agent::api::settings_service_server::SettingsServiceServer;
 use app_protobuf::ai_agent::api::spend_service_server::SpendServiceServer;
@@ -576,6 +578,12 @@ fn api_router(
             ))
         })
         // ai_agent
+        .compose_grpc_service(|s| {
+            BugReportServiceServer::new(BugReportRpc::new(
+                s.provide::<BugReportService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
         .compose_grpc_service(|s| {
             ProviderServiceServer::new(ProviderRpc::new(
                 s.provide::<ProviderService, _>().clone(),

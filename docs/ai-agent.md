@@ -37,9 +37,9 @@ everything.
 
 | Permission | Lets a member |
 |---|---|
-| `ai_agent.use` | Use AI applications, within their monthly budget, and see their own usage on Home. |
+| `ai_agent.use` | Use AI applications, within their monthly budget, see their own usage on Home, and read the agents' [bug reports](#bug-reports). |
 | `ai_agent.spend_control` | Set the default budget and each member's own budget, and read every member's usage. |
-| `ai_agent.manage` | Manage providers, models and their prices, the system prompt, the embedding model and the memory backend, and the home agent's web search backend. |
+| `ai_agent.manage` | Manage providers, models and their prices, the system prompt, the embedding model and the memory backend, and the home agent's web search backend. With `ai_agent.use`, delete bug reports. |
 
 To hand budgets to someone without root, create the role "Spend control"
 (holding `ai_agent.spend_control`) once, after `permissions sync`:
@@ -84,8 +84,9 @@ API keys are never shown again once saved; leave the field empty when
 editing to keep the stored one.
 
 The AI Agent page has a tab for each of its pages: **Spend** (needs
-`ai_agent.spend_control`), and **Providers** and **System** (need
-`ai_agent.manage`); it shows those the member may open.
+`ai_agent.spend_control`), **Providers** and **System** (need
+`ai_agent.manage`), and **Bug Report** (needs `ai_agent.use`); it shows
+those the member may open.
 
 ## Budgets
 
@@ -153,6 +154,7 @@ permissions of the member who started the run, never more:
 | `applications` | the applications signing in through Veritas: where they find the provider, list, read, create, update, delete, rotate a client secret |
 | `torrents` | the [torrent manager](torrent-manager.md)'s list, adding from a link, starting, stopping, removing |
 | `stream` | the [streaming platform](stream.md)'s titles and episodes; with `stream.manage`, creating them, submitting a file and following a submission |
+| `bugs` | [bug reports](#bug-reports) about these objects: filing one, editing the one just filed, reading them |
 
 The agent is told only about the operations its member may use when the run
 starts: a member without `torrents.base` gets no `torrents` object, and one
@@ -169,6 +171,28 @@ its own (the home agent adds files, skills, memory and the web). Each
 script is bounded in loop iterations, recursion depth, calls (64, each up to
 15 s), running time (60 s) and the size of its code and result; variables a
 script sets stay for the rest of the run.
+
+## Bug reports
+
+An agent that meets a tool that fails, answers wrongly or does not do what
+its description says can report it: a title and a text in Markdown, kept
+with the time. The home agent does so through the `bugs` object, an MCP
+client through the [`bugs_…` tools](mcp.md#tools).
+
+- **Reading**: the **Bug Report** tab lists every report, newest first, for
+  each member holding `ai_agent.use`. Agents of those members read them too,
+  so that they do not report a known bug again. The agent is told to leave
+  out secrets and what is private to the member; a report does not say whose
+  agent filed it.
+- **Editing**: only the agent that filed a report can edit it, within an hour,
+  with a key it alone was given. No member can, in the dashboard or over the
+  API.
+- **Deleting**: a member who also holds `ai_agent.manage`, on the report's
+  page. Agents cannot.
+
+A home agent conversation has `bugs` when it is on among its tools, as it is
+in a new conversation. Turn it on in the conversation's settings for one
+started before Veritas had it.
 
 ## Home
 

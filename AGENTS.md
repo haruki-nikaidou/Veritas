@@ -89,8 +89,10 @@ typescript/       # Bun workspace: all TypeScript packages
   `<toolset>_<operation>` and `ai_agent` gives agents' scripts each toolset
   as a global, both showing a caller only what its gate lets through. Never
   write a tool in `mcp` or `ai_agent`, and never make either depend on a
-  feature module. `ai_agent` calls the toolsets, so a module with a toolset
-  never calls `ai_agent`: an AI application is a module of its own.
+  feature module; `ai_agent`'s own `ai` directory holds only `bugs`, over the
+  bug reports it keeps itself. `ai_agent` calls the toolsets, so a module
+  with a toolset never calls `ai_agent`: an AI application is a module of
+  its own.
 - Never hand-edit generated code. After changing `proto/`, register new files
   in `app_protobuf`'s `build.rs` and run `bun run generate:proto`.
 

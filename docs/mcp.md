@@ -87,6 +87,8 @@ your roles the next time the client asks for it.
 | `stream_titles`, `stream_episodes` | The [streaming platform](stream.md)'s titles and a title's episodes. | hold `stream.base` |
 | `stream_create_title`, `stream_create_episode` | Create a title or an episode. | also hold `stream.manage` |
 | `stream_submission` | Follow a submission. | also hold `stream.manage` |
+| `bugs_complain`, `bugs_edit` | Report a bug of these tools, and correct the report for an hour. | hold `ai_agent.use` |
+| `bugs_list`, `bugs_get` | The [bug reports](ai-agent.md#bug-reports) of every agent. | hold `ai_agent.use` |
 
 `torrents_add` takes a link from a known source with `torrents.add`, and any
 other link only with `torrents.add_arbitrary`.

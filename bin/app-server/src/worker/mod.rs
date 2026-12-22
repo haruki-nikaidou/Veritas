@@ -23,6 +23,7 @@ pub mod mcp;
 use crate::dependencies::Dependencies;
 use crate::health_check::HealthCheck;
 use crate::settings::Settings;
+use ai_agent::services::bug_report::BugReportService;
 use ai_agent::services::embedding::EmbeddingService;
 use ai_agent::services::gateway::ModelGateway;
 use ai_agent::services::memory::MemoryService;
@@ -220,6 +221,8 @@ pub type Services = registry![
     ProviderService,
     // ai: every module's toolsets
     Toolsets,
+    // ai_agent: what its toolset reads and writes
+    BugReportService,
     // stream
     PlaybackService,
     SubmissionService,
@@ -925,6 +928,10 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             s.provide::<PlatformBucket, _>().clone(),
         )
     })
+    // ai_agent: what its toolset reads and writes
+    .compose_subservice(|s| {
+        BugReportService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone())
+    })
     // ai: what the MCP endpoint and agents' scripts offer a model. A module's
     // toolsets join here.
     .compose_subservice(|s| {
@@ -967,6 +974,11 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             toolset(stream::ai::Stream::new(
                 s.provide::<LibraryService, _>().clone(),
                 s.provide::<SubmissionService, _>().clone(),
+                resolver.clone(),
+            )),
+            // ai_agent
+            toolset(ai_agent::ai::Bugs::new(
+                s.provide::<BugReportService, _>().clone(),
                 resolver,
             )),
         ])

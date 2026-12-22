@@ -1,5 +1,6 @@
 //! The services, and the rules their operations are guarded by.
 
+pub mod bug_report;
 pub mod embedding;
 pub mod gateway;
 pub mod memory;

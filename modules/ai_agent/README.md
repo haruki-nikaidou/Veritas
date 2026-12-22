@@ -12,9 +12,13 @@ runs [`automation_script`](../../lib/automation_script) over the modules'
 script objects. An application calls `StartRun` and drives the run it gets
 back; [`home_agent`](../home_agent) is the one that ships.
 
+It has one toolset of its own, `bugs` (`src/ai/`): the bug reports agents
+file about Veritas's tools. `app-server` hands it back with every other
+module's.
+
 Depends on `base`, `membership`, `rebac`, `type_safe_data`, `ai_toolset` and
-`automation_script`, and on no module that has a toolset: `app-server` hands
-it the `Toolsets`. Applications depend on it; it names none of them. Models
+`automation_script`, and on no other module that has a toolset: `app-server`
+hands it the `Toolsets`. Applications depend on it; it names none of them. Models
 are called through [Rig](https://rig.rs) 0.47, connected by catalog
 reference `vendor/model`.
 
@@ -22,9 +26,9 @@ reference `vendor/model`.
 
 | Permission | Gates |
 |---|---|
-| `ai_agent.use` | `StartRun`, `UsableModels` |
+| `ai_agent.use` | `StartRun`, `UsableModels`, filing, editing and reading bug reports |
 | `ai_agent.spend_control` | budgets, and reading other members' usage |
-| `ai_agent.manage` | providers, models, settings, memory backend |
+| `ai_agent.manage` | providers, models, settings, memory backend, deleting bug reports |
 
 No built-in role holds them (`DEFAULT_ROLES = &[]`). `manage-tool ai-agent
 seed-role` (`RoleSeedService`) creates the organization custom role "Spend
@@ -48,6 +52,7 @@ queries (`entities/db/spend_role.rs`); rerunning converges.
 | `ai_agent.usage_hourly` | requests, tokens and cost (nano-USD) per member × hour × provider × model; never a zero row |
 | `ai_agent.usage_receipt` | call IDs already counted, kept 7 days |
 | `ai_agent.memory_backend` | the Hindsight server, at most one row; none: memory off |
+| `ai_agent.bug_report` | a bug report: title, Markdown body, time, and the key its agent edits it with |
 
 The module keeps no runs: the application that starts one keeps what it
 said.
@@ -70,15 +75,28 @@ in nano-USD.
 | `AgentService` | `StartRun`, `UsableModels` | `ai_agent.use` |
 | | `Complete` | unguarded, for applications' services |
 | `EmbeddingService` | `Embed` | unguarded, for applications' services |
+| `BugReportService` | `FileBugReport`, `EditBugReport` (toolset `bugs` only), `ListBugReports`, `GetBugReport` | `ai_agent.use` |
+| | `DeleteBugReport` (gRPC only) | `ai_agent.manage` |
 | `RoleSeedService` | `SeedSpendControlRole` | unguarded, `manage-tool` only |
 
 gRPC (`proto/ai_agent/api/`, api listener only): `ProviderService`,
-`SettingsService` and `SpendService`. No RPC starts a run.
+`SettingsService`, `SpendService` and `BugReportService`. No RPC starts a
+run, and none files or edits a bug report.
 
 Errors are the module's own (`error.rs`): budget used up
 (`RESOURCE_EXHAUSTED`), no usable model (`FAILED_PRECONDITION`), provider
 connection refused (`UNAVAILABLE`), a taken name (`ALREADY_EXISTS`), and
 `base::Error` for the rest.
+
+## Bug reports
+
+The toolset `bugs`: `complain`, `edit`, `list` and `get`. A caller is a
+member, whichever agent acts for it, so the agent that filed a report is
+known by the report's edit key: 122 random bits, only in `complain`'s result.
+`edit` takes it for an hour after the report was filed (`EDIT_WINDOW`);
+afterwards, and for any other key, it answers "not found". A title is at most
+200 characters, a body 16 000. A report does not record who filed it, because
+every holder of `ai_agent.use` reads it.
 
 ## A run
 
@@ -175,5 +193,6 @@ what to recall and retain, and logs a recall that fails.
 | unit tests | nothing | costs, periods, preamble order, event folding, call de-duplication, event and usage mapping, bank IDs, script globals following the permission gate and the op gate |
 | `tests/usage.rs` | PostgreSQL | a call counted once, hour rows summed, providers kept apart, no zero rows, month sums, member spend listing |
 | `tests/run.rs` | PostgreSQL, Redis, Iggy | streaming to `Finished`, refusal and stop on budget, a script reaching a host object, a toolset left out not reached, a run out of turns keeping its messages, `Complete`, with Rig's mock model |
+| `tests/bug_report.rs` | PostgreSQL, Redis | the toolset: an edit only with the report's key and within the hour, nothing without `ai_agent.use` |
 | `tests/settings.rs` | PostgreSQL, Redis | an embedding model refused on a provider that does not embed and accepted on one that does |
 | `tests/seed.rs` | PostgreSQL | seeding twice creates one role |

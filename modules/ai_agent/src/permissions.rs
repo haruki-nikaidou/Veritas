@@ -32,7 +32,7 @@ macro_rules! permission {
 permission!(
     UseAi,
     "ai_agent.use",
-    "Use AI-based applications, within the member's monthly budget."
+    "Use AI-based applications, within the member's monthly budget, and read agents' bug reports."
 );
 permission!(
     ControlSpend,
@@ -42,5 +42,5 @@ permission!(
 permission!(
     ManageAi,
     "ai_agent.manage",
-    "Manage AI providers, models and prices, the system prompt, the embedding model and the memory backend."
+    "Manage AI providers, models and prices, the system prompt, the embedding model and the memory backend, and delete agents' bug reports."
 );

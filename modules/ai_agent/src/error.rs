@@ -1,5 +1,6 @@
 //! Why an AI agent operation failed.
 
+use ai_toolset::ToolError;
 use rig::error::{ErrorKind, ErrorReport};
 use std::fmt::Write;
 use wakuwaku::iggy::error::HandleError;
@@ -39,6 +40,17 @@ impl From<Error> for tonic::Status {
             Error::Provider(_) => tonic::Status::unavailable("AI provider unavailable"),
             Error::NameTaken => tonic::Status::already_exists("name taken"),
             Error::Internal(error) => error.into(),
+        }
+    }
+}
+
+/// What a model reads of a failure: `base`'s words for
+/// [`Internal`](Error::Internal), the refusal's own for the rest.
+impl From<Error> for ToolError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Internal(error) => error.into(),
+            other => Self::new(other.to_string()),
         }
     }
 }

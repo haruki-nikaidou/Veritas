@@ -1,10 +1,12 @@
 //! The `api` gRPC services: any authenticated caller, each call guarded by
 //! the permission proof.
 
+mod bug_report;
 mod provider;
 mod settings;
 mod spend;
 
+pub use bug_report::BugReportRpc;
 pub use provider::ProviderRpc;
 pub use settings::SettingsRpc;
 pub use spend::SpendRpc;

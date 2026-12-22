@@ -13,7 +13,9 @@
 //!   JavaScript tool over the modules' AI toolsets ([`services::tools`]),
 //!   and a Hindsight memory an application may use ([`services::memory`]);
 //! - the runs themselves ([`services::run`]), which the application that
-//!   starts one drives and keeps.
+//!   starts one drives and keeps;
+//! - the bug reports agents file about Veritas's tools
+//!   ([`services::bug_report`]), through the module's own toolset ([`ai`]).
 //!
 //! An AI application is a module of its own that calls
 //! [`services::run::StartRun`]; `home_agent` is one.
@@ -23,6 +25,7 @@
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
 
+pub mod ai;
 pub mod config;
 pub mod entities;
 pub mod error;
