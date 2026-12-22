@@ -17,3 +17,12 @@
 .bx--data-table .bx--btn {
 	white-space: nowrap;
 }
+
+/*
+ * Carbon underlines the header's current link in its info blue, which does
+ * not follow the brand colour; its header menus and side navigation mark
+ * theirs with the interactive border colour, so the link does too.
+ */
+.bx--header__menu-item[aria-current='page']::after {
+	border-color: var(--cds-border-interactive);
+}

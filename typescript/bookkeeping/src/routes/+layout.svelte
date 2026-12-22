@@ -1,15 +1,21 @@
 <script lang="ts">
 	import 'ui-carbon/styles';
+	import { afterNavigate } from '$app/navigation';
 	import { asset, resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { MediaQuery } from 'svelte/reactivity';
 	import {
+		Header,
+		HeaderNav,
+		HeaderNavItem,
+		HeaderUtilities,
 		MenuButton,
 		MenuDivider,
 		MenuItem,
 		MenuItemRadioGroup,
-		Tab,
-		Tabs,
+		SideNav,
+		SideNavItems,
+		SideNavLink,
+		SkipToContent,
 		UserAvatar
 	} from 'carbon-components-svelte';
 	import Calendar from 'carbon-icons-svelte/lib/Calendar.svelte';
@@ -34,10 +40,10 @@
 	let signOut: HTMLFormElement;
 	let viewForm = $state<HTMLFormElement>();
 
-	type Tab = '/' | '/transactions' | '/accounts' | '/scheduled' | '/categories' | '/statistics' | '/settings';
+	type Section = '/' | '/transactions' | '/accounts' | '/scheduled' | '/categories' | '/statistics' | '/settings';
 
-	/** The application's tabs; Settings only for a member who manages currencies. */
-	const tabs = $derived<{ href: Tab; label: string; icon: typeof Home }[]>([
+	/** The application's sections; Settings only for a member who manages currencies. */
+	const sections = $derived<{ href: Section; label: string; icon: typeof Home }[]>([
 		{ href: '/', label: m.nav_home(), icon: Home },
 		{ href: '/transactions', label: m.nav_transactions(), icon: ListBulleted },
 		{ href: '/accounts', label: m.nav_accounts(), icon: Wallet },
@@ -47,16 +53,18 @@
 		...(data.can.control ? [{ href: '/settings' as const, label: m.nav_settings(), icon: Settings }] : [])
 	]);
 
-	/** Whether `tab` is the page's tab: `/accounts/[id]` is under Accounts. */
-	function isCurrent(tab: Tab): boolean {
+	/** Whether the page is in `section`: `/accounts/[id]` is under Accounts. */
+	function isCurrent(section: Section): boolean {
 		const route = page.route.id ?? '';
-		return tab === '/' ? route === '/' : route === tab || route.startsWith(`${tab}/`);
+		return section === '/' ? route === '/' : route === section || route.startsWith(`${section}/`);
 	}
 
-	const current = $derived(tabs.findIndex((tab) => isCurrent(tab.href)));
+	/** The side navigation, which has the sections where the header has no room for them. */
+	let sideNavOpen = $state(false);
 
-	// Narrow screens show the tabs' icons only; each label stays its tab's name and tooltip.
-	const narrow = new MediaQuery('max-width: 42rem');
+	afterNavigate(() => {
+		sideNavOpen = false;
+	});
 
 	const THEMES: { mode: Mode; label: () => string }[] = [
 		{ mode: 'light', label: m.nav_theme_light },
@@ -82,60 +90,84 @@
 {/if}
 
 <div class="frame">
-	<header>
-		<a href={resolve('/')} class="brand">
+	<Header
+		href={resolve('/')}
+		companyName={data.site.name}
+		platformName={m.app_title()}
+		ariaLabelMenu={m.nav_toggle()}
+		expandedByDefault={false}
+		bind:isSideNavOpen={sideNavOpen}
+	>
+		<svelte:fragment slot="skipToContent"><SkipToContent>{m.nav_skip()}</SkipToContent></svelte:fragment>
+		<svelte:fragment slot="company">
 			<img src={asset('logo.svg')} alt="" />
 			<span class="site">{data.site.name}</span>
-			<span class="app">{m.app_title()}</span>
-		</a>
-		<div class="tabs">
-			<Tabs navigation selected={current} iconOnly={narrow.current}>
-				{#each tabs as tab (tab.href)}
-					<Tab href={resolve(tab.href)} label={tab.label} icon={tab.icon} />
-				{/each}
-			</Tabs>
-		</div>
-		<MenuButton kind="ghost" labelText={data.memberName} intrinsicAlign="end" class="member">
-			<svelte:fragment slot="labelChildren">
-				<UserAvatar
-					size="sm"
-					image={data.memberAvatar ?? undefined}
-					imageDescription=""
-					imageAttributes={{ referrerpolicy: 'no-referrer' }}
-					icon={UserAvatarIcon}
+		</svelte:fragment>
+		<HeaderNav aria-label={m.app_title()}>
+			{#each sections as section (section.href)}
+				<HeaderNavItem
+					href={resolve(section.href)}
+					text={section.label}
+					icon={section.icon}
+					isSelected={isCurrent(section.href)}
 				/>
-				<span class="member-name">{data.memberName}</span>
-			</svelte:fragment>
-			{#if data.can.control}
-				<MenuItem
-					icon={UserMultiple}
-					labelText={m.nav_everyone()}
-					selectable
-					bind:selected={all}
-					on:click={() => queueMicrotask(() => viewForm?.requestSubmit())}
-				/>
+			{/each}
+		</HeaderNav>
+		<HeaderUtilities>
+			<MenuButton kind="ghost" size="lg" labelText={data.memberName} intrinsicAlign="end" class="member">
+				<svelte:fragment slot="labelChildren">
+					<UserAvatar
+						size="sm"
+						image={data.memberAvatar ?? undefined}
+						imageDescription=""
+						imageAttributes={{ referrerpolicy: 'no-referrer' }}
+						icon={UserAvatarIcon}
+					/>
+					<span class="member-name">{data.memberName}</span>
+				</svelte:fragment>
+				{#if data.can.control}
+					<MenuItem
+						icon={UserMultiple}
+						labelText={m.nav_everyone()}
+						selectable
+						bind:selected={all}
+						on:click={() => queueMicrotask(() => viewForm?.requestSubmit())}
+					/>
+					<MenuDivider />
+				{/if}
+				<!-- The account pages are the dashboard's, on another origin. -->
+				<MenuItem icon={User} labelText={m.nav_account()} on:click={() => location.assign(`${data.site.webOrigin}/account`)} />
+				<MenuItem icon={Contrast} labelText={m.nav_theme()}>
+					<MenuItemRadioGroup
+						labelText={m.nav_theme()}
+						bind:selectedId={
+							() => `theme-${mode.current}`,
+							(id) => (mode.current = THEMES.find((theme) => `theme-${theme.mode}` === id)?.mode ?? 'system')
+						}
+					>
+						{#each THEMES as theme (theme.mode)}
+							<MenuItem id="theme-{theme.mode}" labelText={theme.label()} />
+						{/each}
+					</MenuItemRadioGroup>
+				</MenuItem>
 				<MenuDivider />
-			{/if}
-			<!-- The account pages are the dashboard's, on another origin. -->
-			<MenuItem icon={User} labelText={m.nav_account()} on:click={() => location.assign(`${data.site.webOrigin}/account`)} />
-			<MenuItem icon={Contrast} labelText={m.nav_theme()}>
-				<MenuItemRadioGroup
-					labelText={m.nav_theme()}
-					bind:selectedId={
-						() => `theme-${mode.current}`,
-						(id) => (mode.current = THEMES.find((theme) => `theme-${theme.mode}` === id)?.mode ?? 'system')
-					}
-				>
-					{#each THEMES as theme (theme.mode)}
-						<MenuItem id="theme-{theme.mode}" labelText={theme.label()} />
-					{/each}
-				</MenuItemRadioGroup>
-			</MenuItem>
-			<MenuDivider />
-			<MenuItem icon={Logout} labelText={m.nav_sign_out()} on:click={() => signOut.requestSubmit()} />
-		</MenuButton>
-	</header>
-	<main>
+				<MenuItem icon={Logout} labelText={m.nav_sign_out()} on:click={() => signOut.requestSubmit()} />
+			</MenuButton>
+		</HeaderUtilities>
+	</Header>
+	<SideNav bind:isOpen={sideNavOpen} ariaLabel={m.app_title()} border>
+		<SideNavItems>
+			{#each sections as section (section.href)}
+				<SideNavLink
+					href={resolve(section.href)}
+					text={section.label}
+					icon={section.icon}
+					isSelected={isCurrent(section.href)}
+				/>
+			{/each}
+		</SideNavItems>
+	</SideNav>
+	<main id="main-content">
 		{@render children()}
 	</main>
 </div>
@@ -143,68 +175,12 @@
 <Toaster labelText={m.toast_label()} closeButtonDescription={m.toast_close()} />
 
 <style>
+	/* Carbon's header is fixed over the top of the page, 3rem high. */
 	.frame {
 		display: flex;
 		flex-direction: column;
 		block-size: 100svh;
-	}
-
-	header {
-		display: flex;
-		flex-shrink: 0;
-		align-items: center;
-		gap: var(--cds-spacing-05);
-		min-block-size: var(--cds-spacing-09);
-		padding-inline: var(--cds-spacing-05);
-		border-block-end: 1px solid var(--cds-border-subtle);
-		background-color: var(--cds-layer);
-	}
-
-	.brand {
-		display: flex;
-		flex-shrink: 0;
-		align-items: center;
-		gap: var(--cds-spacing-03);
-		min-inline-size: 0;
-		color: var(--cds-text-primary);
-		text-decoration: none;
-	}
-
-	.brand img {
-		inline-size: var(--cds-spacing-06);
-		block-size: var(--cds-spacing-06);
-	}
-
-	.site {
-		overflow: hidden;
-		font-weight: 600;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.app {
-		color: var(--cds-text-secondary);
-		white-space: nowrap;
-	}
-
-	.tabs {
-		flex: 0 1 auto;
-		min-inline-size: 0;
-		align-self: flex-end;
-	}
-
-	header :global(.member) {
-		flex-shrink: 1;
-		min-inline-size: 0;
-		max-inline-size: 14rem;
-		margin-inline-start: auto;
-	}
-
-	.member-name {
-		overflow: hidden;
-		margin-inline-start: var(--cds-spacing-03);
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		padding-block-start: var(--cds-spacing-09);
 	}
 
 	main {
@@ -214,26 +190,75 @@
 		min-block-size: 0;
 	}
 
-	@media (max-width: 66rem) {
-		.app {
+	/* Short of room, the site's name is cut off before anything else in the header. */
+	.frame :global(.bx--header__name) {
+		min-inline-size: 0;
+		white-space: nowrap;
+	}
+
+	.frame :global(.bx--header__name--prefix) {
+		display: flex;
+		align-items: center;
+		gap: var(--cds-spacing-03);
+		min-inline-size: var(--cds-spacing-06);
+		margin-inline-end: var(--cds-spacing-02);
+	}
+
+	img {
+		flex-shrink: 0;
+		inline-size: var(--cds-spacing-06);
+		block-size: var(--cds-spacing-06);
+	}
+
+	.site,
+	.member-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.frame :global(.bx--header__menu-toggle),
+	.frame :global(.bx--header__nav) {
+		flex-shrink: 0;
+	}
+
+	.frame :global(.bx--header__global) {
+		flex: 1 0 auto;
+	}
+
+	.frame :global(.member) {
+		max-inline-size: 14rem;
+	}
+
+	.member-name {
+		margin-inline-start: var(--cds-spacing-03);
+	}
+
+	/* Wide enough for the header's navigation, but not for its icons too. */
+	@media (max-width: 79.98rem) {
+		.frame :global(.bx--header__nav svg) {
+			display: none;
+		}
+
+		.frame :global(.member) {
+			max-inline-size: 10rem;
+		}
+	}
+
+	/* The header has the sections. Until it hydrates, the side navigation would show here. */
+	@media (min-width: 66rem) {
+		.frame :global(.bx--side-nav) {
 			display: none;
 		}
 	}
 
+	/* Narrow screens show the member's avatar only; the name stays for screen readers. */
 	@media (max-width: 42rem) {
-		header {
-			gap: var(--cds-spacing-03);
-			padding-inline: var(--cds-spacing-03);
-		}
-
-		.site,
 		.member-name {
 			position: absolute;
-			overflow: hidden;
 			inline-size: 1px;
 			block-size: 1px;
 			clip-path: inset(50%);
-			white-space: nowrap;
 		}
 	}
 </style>
