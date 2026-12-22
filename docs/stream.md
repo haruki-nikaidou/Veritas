@@ -1,9 +1,10 @@
 # Streaming platform
 
 The family's videos, watched in the browser behind Veritas's login: a
-library of titles and their episodes, a player with a choice of audio
-tracks, subtitles and chapters, and uploads from the browser or from the
-[home agent](home-agent.md).
+library of titles and their episodes with covers and descriptions from AniDB
+and TMDB, a full-window player with a choice of audio tracks, subtitles and
+chapters that goes on where each member stopped, and uploads from the
+browser or from the [home agent](home-agent.md).
 
 Each episode has one video: one file, Matroska or MP4, with exactly one AV1
 video stream, one to eight audio streams in FLAC, AAC or Opus, and key
@@ -27,10 +28,10 @@ flowchart LR
 
 | Part | Runs | Does |
 |---|---|---|
-| `app-server` | as usual | Keeps the library and the submissions, receives each submitted file into the platform bucket, and hands the browser playlists whose media links are signed bucket URLs, valid for 12 hours. |
-| The platform bucket | an S3-compatible store of its own | Holds incoming files, the packaged tracks and the subtitles. Browsers read the tracks from it directly. |
+| `app-server` | as usual | Keeps the library, the submissions and how far each member watched, receives each submitted file into the platform bucket, asks AniDB and TMDB about titles, and hands the browser playlists whose media links are signed bucket URLs, valid for 12 hours. |
+| The platform bucket | an S3-compatible store of its own | Holds incoming files, the packaged tracks, the subtitles and the covers. Browsers read the tracks from it directly. |
 | `stream-agent` | beside ffmpeg and ffprobe | Asks `app-server` for queued submissions, one at a time, checks each with ffprobe and splits it with ffmpeg, and stores the result in the platform bucket. Nothing connects to it. |
-| The web app | beside the dashboard, on a host of its own | The library, the player, uploads, the queue and the settings. It shares the dashboard's login. |
+| The web app | beside the dashboard, on a host of its own | *Explore*, *Library*, *History* and *Search*, the player, uploads, and *Administration* with the queue, the bucket and the metadata settings. It shares the dashboard's login. |
 
 A submission goes *receiving* (the file is copied into the bucket),
 *queued*, *packaging* (the agent works on it), then *ready*, *refused* (the
@@ -46,8 +47,8 @@ console; the first administrator (root) holds everything.
 
 | Permission | Lets a member |
 |---|---|
-| `stream.base` | Open the streaming platform and watch what is in its library. |
-| `stream.manage` | Submit and upload videos, edit and delete titles, episodes and subtitles, see the queue, and set the platform's bucket. Needs `stream.base` too. |
+| `stream.base` | Open the streaming platform and watch what is in its library. Each member's history is their own. |
+| `stream.manage` | Submit and upload videos, edit and delete titles, episodes, covers and subtitles, link titles to AniDB and TMDB, and use *Administration*: the queue, the platform's bucket and the metadata settings. Needs `stream.base` too. |
 | `stream.agent` | Claim and package submitted videos. Give it to the agent's service account only. |
 
 ## Setting up
@@ -55,14 +56,31 @@ console; the first administrator (root) holds everything.
 ### The platform bucket
 
 Make a bucket of its own for the platform, then save its endpoint, region,
-name, path style and key on the web app's Settings page; saving checks that
-the key can write and read it back. Until it is set, every upload and
-submission is refused.
+name, path style and key under *Administration → Bucket* in the web app;
+saving checks that the key can write and read it back. Until it is set,
+every upload, submission and cover is refused.
 
 Browsers fetch the tracks from the bucket, so it must be reachable from
 them and allow the web app's origin with CORS for `GET` requests carrying
 the `Range` header. Give it a lifecycle rule that aborts incomplete
 multipart uploads.
+
+### Titles' metadata
+
+Optional. *Administration → Metadata API* takes one source or both:
+
+- **AniDB**, for anime: [register a client](https://anidb.net/perl-bin/animedb.pl?show=client)
+  of its HTTP API and enter the client's name and version. `app-server`
+  downloads AniDB's list of titles within five minutes of saving, then once
+  a day, and searches in it.
+- **TMDB**, for films and series: create an API read access token in your
+  [TMDB account's settings](https://www.themoviedb.org/settings/api). Saving
+  checks it. It is stored encrypted with `MAILER_SECRET_KEY` and never shown
+  again.
+
+The language is the one names and synopses are asked for in. `app-server`
+must reach `anidb.net`, `cdn.anidb.net`, `api.themoviedb.org` and
+`image.tmdb.org` over HTTPS, and `api.anidb.net` over HTTP on port 9001.
 
 ### The agent
 
@@ -95,22 +113,43 @@ are refused; the Nix package sets it.
 
 ## Using it
 
-- **Library:** a member holding `stream.manage` creates titles (names are
-  unique, ignoring case) and their episodes, numbered 0 to 9999. A title or
-  episode is deleted with its videos and subtitles, unless a video of it is
-  being processed.
+- **Explore:** the first page: the episode the member is in, or the next one
+  once they finished it, the titles added last, and titles like those they
+  watched.
+- **Library:** every title, narrowed down by category and tags. A member
+  holding `stream.manage` creates titles (names are unique, ignoring case)
+  and their episodes, numbered 0 to 9999. A title or episode is deleted with
+  its videos and subtitles, unless a video of it is being processed.
+- **History:** the titles the member watched, by day.
+- **Search:** by name, original name, other names known to AniDB or TMDB,
+  category and tag.
+- **Details and cover:** a title's edit page takes its original name, year,
+  category, up to 30 tags, a synopsis and a cover: a JPEG, PNG or WebP image
+  of up to 2 MiB, shown at 2:3. A title without a cover shows its name on a
+  colour of its own.
+- **Metadata:** a new title is looked for by itself, at AniDB first, then
+  TMDB, and linked when exactly one entry has its name (a TMDB series only
+  when it has one season). Linking fills in the original name, synopsis,
+  year, cover and the names of unnamed episodes; the category and tags are
+  suggested on the edit page. Titles without a certain match are listed
+  under *Administration → Metadata API*: search for the entry on the title's
+  edit page, or mark the title as having none.
 - **Uploading:** on an episode's page, choose a file of up to 512 MiB. A
   larger file goes through the home agent instead. To replace a ready video,
   remove it first.
-- **Queue:** every submission with its state, progress and, when it ended
-  badly, the reason. Refused and failed rows can be dismissed.
+- **Queue** (*Administration*): every submission with its state, progress
+  and, when it ended badly, the reason. Refused and failed rows can be
+  dismissed.
 - **Subtitles:** add `.vtt` (WebVTT) or `.ass` files to an episode, with a
   language tag (`ja`, `en-US`) and a label, up to 2 MiB each. An `.ass` file
   is converted to WebVTT: its dialogue only, without styling or drawings.
-- **Watching:** the player lists the subtitles and the file's chapters, and
-  with several audio tracks an audio menu. Tracks of the same codec switch
-  in place; switching to a track of another codec reloads the video and
-  resumes at the same time.
+- **Watching:** the player fills the window, and its controls go away after
+  three seconds. It starts where the member stopped, and from the start once
+  they reached the end. It offers the file's chapters, its audio tracks, the
+  subtitles, the speed and the next episode. Audio tracks of the same codec
+  switch in place; switching to a track of another codec reloads the video
+  and resumes at the same time. Keys: Space or `K` plays and pauses, ← and →
+  skip 10 seconds, ↑ and ↓ change the volume, `M` mutes, `F` is full screen.
 
 A file is refused when:
 
@@ -128,8 +167,9 @@ A file is refused when:
 ## From the home agent
 
 The home agent's `stream` object (and the MCP tools `stream_*`, except
-`stream_submit`) list titles and episodes, create them, and submit a file
-from the member's storage: `stream.submit` takes an episode and the
+`stream_submit`) list titles and episodes, create them, look works up at
+AniDB and TMDB, link titles to them and edit titles' details, and submit a
+file from the member's storage: `stream.submit` takes an episode and the
 `FileVFD` of the file, which the agent's script opens. It returns at once
 with a submission ID; `app-server` copies the file into the platform
 bucket, and the agent is told when the submission is ready, refused or
@@ -139,9 +179,11 @@ failed. Keep the file until then.
 
 | Symptom | Cause |
 |---|---|
-| "No platform bucket is configured" | Save the bucket on the Settings page. |
+| "No platform bucket is configured" | Save the bucket under *Administration → Bucket*. |
 | The player stays black or errors, the console names CORS | The bucket does not allow the web app's origin for `GET` with `Range`. |
 | Submissions stay *queued* and the queue says the agent is not connected | `stream-agent` is not running, its secret was revoked, or its service account lost `stream.agent`. Its log names the refusal. |
 | Every submission fails with "the HLS files could not be stored" | The agent's key may not write to the platform bucket, or its `STORAGE_*` names another bucket. |
 | An upload fails at once | `BODY_SIZE_LIMIT` is unset on the web app. |
-| "You do not have access" (403) | The member does not hold `stream.base`, or opens an edit page without `stream.manage`. |
+| "The metadata source refused or could not be reached" | TMDB's token was revoked, AniDB does not know the client's name and version or has banned the address for a while, or `app-server` has no way out. Its log says which. |
+| A search at AniDB finds nothing | Its title list is not loaded yet; the Metadata API page says when it was. |
+| "You don't have permission to do this" (403) | The member does not hold `stream.base`, or opens an edit or Administration page without `stream.manage`. |

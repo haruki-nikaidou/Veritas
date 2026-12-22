@@ -36,7 +36,7 @@ settings. All but `mcp`, `torrent` and `stream` are Airi's core modules.
 | [`connection`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/connection/README.md) | Application registry, OIDC, SAML, forward-auth, webhooks |
 | [`mcp`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/mcp/README.md) | The Model Context Protocol server: tools for AI assistants, behind OAuth |
 | [`torrent`](https://github.com/haruki-nikaidou/Veritas/blob/main/modules/torrent/README.md) | The torrent manager: one qBittorrent through its agent, metadata and search |
-| `stream` | The streaming platform: titles, episodes, submitted videos packaged by its agent, playback |
+| `stream` | The streaming platform: titles with metadata from AniDB and TMDB, episodes, submitted videos packaged by its agent, playback and watch history |
 
 ## Stack
 
