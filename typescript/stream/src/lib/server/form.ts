@@ -32,6 +32,13 @@ export function count<T extends object>(data: T, name: keyof T & string, max: nu
 	return number;
 }
 
+/** A form's optional whole-number field: `undefined` when empty, else as {@link count}. */
+export function optionalCount<T extends object>(data: T, name: keyof T & string, max: number): number | undefined {
+	const value: unknown = data[name];
+	if (value === undefined || value === null || value === '') return undefined;
+	return count(data, name, max);
+}
+
 /** A file of a submitted form: Kit's remote forms hand it over as a `Blob` with a name, not a `File`. */
 export type FormFile = Blob & { name: string };
 

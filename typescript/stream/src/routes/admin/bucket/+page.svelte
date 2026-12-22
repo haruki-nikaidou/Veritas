@@ -7,7 +7,7 @@
 	import { Switch } from 'ui-shadcn/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
-	import { bucket as bucketQuery, setBucket } from '#lib/settings.remote.js';
+	import { bucket as bucketQuery, setBucket } from '#lib/bucket.remote.js';
 	import { toastForm } from '#lib/toast.svelte.js';
 
 	const bucket = $derived(await bucketQuery());

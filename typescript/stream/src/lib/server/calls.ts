@@ -31,7 +31,7 @@ export function raise(e: unknown): never {
 		case Status.NOT_FOUND:
 			error(404, m.error_not_found());
 		case Status.UNAVAILABLE:
-			error(503, m.error_bucket_unavailable());
+			error(503, detailMessage(e.details) ?? m.error_bucket_unavailable());
 		case Status.FAILED_PRECONDITION:
 			error(409, detailMessage(e.details) ?? m.error_refused());
 		case Status.ALREADY_EXISTS:
@@ -53,7 +53,7 @@ export function formErrorOf(e: unknown): FormError | null {
 		case Status.NOT_FOUND:
 			return { error: 'not_found' };
 		case Status.UNAVAILABLE:
-			return { error: 'unavailable' };
+			return { error: 'unavailable', detail: e.details };
 		case Status.FAILED_PRECONDITION:
 			return { error: 'refused', detail: e.details };
 		case Status.ALREADY_EXISTS:

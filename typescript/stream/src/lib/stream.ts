@@ -9,12 +9,24 @@ export const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 /** The largest subtitle file: `MAX_SUBTITLE_BYTES` in `modules/stream/src/model/mod.rs`. */
 export const MAX_SUBTITLE_BYTES = 2 * 1024 * 1024;
 
+/** The largest cover: `MAX_COVER_BYTES` in `modules/stream/src/services/cover.rs`. */
+export const MAX_COVER_BYTES = 2 * 1024 * 1024;
+
 /** Whether an episode has a video: none, one on its way, or one to watch. */
 export type VideoView = 'none' | 'processing' | 'ready';
 
 export interface TitleView {
 	id: string;
 	name: string;
+	/** Empty when unknown, as `synopsis`. */
+	originalName: string;
+	synopsis: string;
+	year: number | null;
+	/** Empty for none. */
+	category: string;
+	tags: string[];
+	/** The cover at `/covers/<id>`: an id never changes its image. */
+	coverId: string | null;
 }
 
 export interface EpisodeView {
@@ -49,6 +61,82 @@ export interface ChapterView {
 	title: string;
 }
 
+/** How far the member is in an episode they opened. */
+export interface WatchedView {
+	episodeId: string;
+	positionMs: number;
+	durationMs: number;
+	/** Watched to the end. */
+	finished: boolean;
+}
+
+/** Where the member goes on in a title: an episode, at 0 when not started. */
+export interface ResumeView {
+	episodeId: string;
+	positionMs: number;
+}
+
+/** A title the member is watching, and where they go on. */
+export interface ContinueView {
+	title: TitleView;
+	episodeId: string;
+	episodeNumber: number;
+	episodeName: string;
+	positionMs: number;
+	durationMs: number;
+}
+
+/** A title the member watched, with the episode they watched last. */
+export interface HistoryEntryView {
+	title: TitleView;
+	episodeId: string;
+	episodeNumber: number;
+	episodeName: string;
+	/** How many of the title's episodes they opened. */
+	episodesWatched: number;
+	/** As an ISO 8601 string. */
+	watchedAt: string;
+}
+
+/** Where metadata comes from. */
+export type ProviderView = 'anidb' | 'tmdb';
+
+/** The providers' names, which no language translates. */
+export const PROVIDER_NAMES: Record<ProviderView, string> = { anidb: 'AniDB', tmdb: 'TMDB' };
+
+/** Whether a title is linked to a provider's entry (`MatchState` in `proto/stream/api/metadata.proto`). */
+export type MatchStateView = 'pending' | 'matched' | 'unmatched' | 'manual';
+
+export interface TitleMatchView {
+	state: MatchStateView;
+	/** `null` unless matched; the rest is then empty. */
+	provider: ProviderView | null;
+	reference: string;
+	suggestedCategory: string;
+	suggestedTags: string[];
+}
+
+/** An entry a search at a provider found. */
+export interface CandidateView {
+	reference: string;
+	name: string;
+	originalName: string;
+	year: number | null;
+	/** `anime`, `tv` or `movie`. */
+	kind: string;
+}
+
+/** The metadata providers' settings, without TMDB's token. */
+export interface MetadataApiView {
+	/** Empty: AniDB is off. */
+	anidbClient: string;
+	anidbClientVersion: number;
+	/** When AniDB's title list was last loaded, as an ISO 8601 string. */
+	anidbTitlesLoadedAt: string | null;
+	tmdbConfigured: boolean;
+	language: string;
+}
+
 export type SubmissionStateView = 'receiving' | 'queued' | 'packaging' | 'ready' | 'refused' | 'failed';
 
 export interface SubmissionView {
@@ -74,6 +162,26 @@ export interface SubmissionView {
 export function audioLabel(track: { position: number; codec: string; name: string; language: string }): string {
 	const base = track.name || track.language || m.audio_track({ number: track.position + 1 });
 	return `${base} (${track.codec.toUpperCase()})`;
+}
+
+/** What an episode is called where its title is not shown: `Episode 3 · The Scales`. */
+export function episodeLine(number: number, name: string): string {
+	const label = m.episode_label({ number });
+	return name ? `${label} · ${name}` : label;
+}
+
+/** A match state in a word or two, for a badge. */
+export function matchStateLabel(state: MatchStateView): string {
+	switch (state) {
+		case 'pending':
+			return m.match_state_pending();
+		case 'matched':
+			return m.match_state_matched();
+		case 'unmatched':
+			return m.match_state_unmatched();
+		case 'manual':
+			return m.match_state_manual();
+	}
 }
 
 /** Why a submission was refused, from its code and detail. */

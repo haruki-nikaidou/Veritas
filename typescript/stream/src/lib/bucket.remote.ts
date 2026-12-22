@@ -4,7 +4,7 @@ import { attempt, required } from '#lib/server/calls.js';
 import { checked, field, optional } from '#lib/server/form.js';
 
 /**
- * The platform's own bucket, where the videos and subtitles are kept and
+ * The platform's own bucket, where the videos, subtitles and covers are kept and
  * browsers fetch the videos from. BucketService takes `stream.manage` for
  * every call.
  */

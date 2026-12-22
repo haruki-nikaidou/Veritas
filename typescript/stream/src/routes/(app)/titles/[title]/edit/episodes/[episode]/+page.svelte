@@ -52,7 +52,7 @@
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">
 		<div class="flex flex-col gap-2">
-			<Button href={resolve('/titles/[title]', { title: title.id })} variant="ghost" size="sm" class="self-start">
+			<Button href={resolve('/(app)/titles/[title]/edit', { title: title.id })} variant="ghost" size="sm" class="self-start">
 				<HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
 				{title.name}
 			</Button>
@@ -140,7 +140,7 @@
 					</ConfirmForm>
 				{:else if episode.video === 'processing'}
 					<Badge variant="secondary">{m.video_processing()}</Badge>
-					<Button href={resolve('/queue')} variant="link" size="sm">{m.video_see_queue()}</Button>
+					<Button href={resolve('/admin/queue')} variant="link" size="sm">{m.video_see_queue()}</Button>
 				{:else}
 					<UploadVideo episodeId={episode.id} onuploaded={() => void query.refresh()} />
 				{/if}

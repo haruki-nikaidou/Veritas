@@ -6,7 +6,7 @@ export type FormErrorCode = 'denied' | 'not_found' | 'conflict' | 'invalid' | 'u
 /** Why a form was refused (`refuse(FormError)` in `#lib/server/form.js`). */
 export type FormError = {
 	error: FormErrorCode;
-	/** For `refused`, the code app-server gave (`modules/stream/src/error.rs`). */
+	/** For `refused` and `unavailable`, the code app-server gave (`modules/stream/src/error.rs`). */
 	detail?: string;
 };
 
@@ -38,6 +38,12 @@ export function detailMessage(code: string | undefined): string | undefined {
 			return m.error_subtitle_not_webvtt();
 		case 'subtitle_no_dialogue':
 			return m.error_subtitle_no_dialogue();
+		case 'cover_not_image':
+			return m.error_cover_not_image();
+		case 'metadata_not_configured':
+			return m.error_metadata_not_configured();
+		case 'metadata_unavailable':
+			return m.error_metadata_unavailable();
 		default:
 			return undefined;
 	}
@@ -55,7 +61,7 @@ export function formErrorMessage(e: FormError): string {
 		case 'invalid':
 			return m.error_invalid();
 		case 'unavailable':
-			return m.error_bucket_unavailable();
+			return detailMessage(e.detail) ?? m.error_bucket_unavailable();
 		case 'refused':
 			return detailMessage(e.detail) ?? m.error_refused();
 	}
