@@ -15,7 +15,7 @@ Every long step is a copy, a task or a submission. After you start one, tell the
 5. Copy the stream files you need (`BDMV/STREAM/<clip>.m2ts`) with `torrents.copy` into the same DirectoryVFD /session/disc. A disc is tens of GB: when the member's storage limit is near, copy and encode one clip at a time.
 6. Encode one clip per task with `tasks.queue`, inputs `[{name: "disc", file: new DirectoryVFD("/session/disc")}]`, and a new empty output directory per task, such as `new DirectoryVFD("/session/encode-01")`. The job:
    `{tool: "ffmpeg", sources: [{input: "disc", paths: ["<disc folder>/BDMV/STREAM/<clip>.m2ts"]}], video: [{encode: {encoder: {codec: "av1", crf: 20, preset: 6, variance_boost: true}, pixel_format: "yuv420p10le", bt709: true}}], audio: [{stream: <n>, encode: {encoder: {codec: "flac"}}}], container: "mkv", name: "<name>"}`
-   - A job is not a command line: it takes only the fields of its schema, and its paths are under an input, without `in/`.
+   - A job is not a command line: it takes only the fields its type declares (`describe("tasks.queue", 2)`, deeper for the types those name), and its paths are under an input, without `in/`.
    - `<n>` counts audio streams from 0 in the order `disc.json` lists them. If unsure, queue `{tool: "ffprobe", file: {input: "disc", path: "<disc folder>/BDMV/STREAM/<clip>.m2ts"}}` first and read `stdout.log`.
    - `<name>` has letters, digits, `.`, `_` and `-` only; the file is `<name>.mkv`.
    - A film whose playlist plays several clips in a row is one task and one file: give every clip in `paths`, in the playlist's order. Never join the episodes of a series disc.

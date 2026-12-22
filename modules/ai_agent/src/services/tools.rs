@@ -88,7 +88,8 @@ pub async fn globals(
             .map(|op| MethodSpec {
                 name: op.name,
                 description: op.description,
-                params: op.input.as_deref().cloned().map(Value::Object),
+                input: op.input.clone(),
+                output: op.output.clone(),
             })
             .collect();
         if methods.is_empty() {
@@ -139,8 +140,9 @@ impl Tool for RunScript {
          declaring a name again replaces it. `print(name, value)` adds a value to the result \
          and returns nothing; only the value of the last expression is echoed, so print every \
          other value you need to read. The answer is cut past 32 000 characters, so print only the \
-         parts of a large value you need. `describe(name)` returns the reference of an object \
-         or class, or of one of its methods."
+         parts of a large value you need. `describe(name, depth = 1)` returns the TypeScript \
+         declarations of an object or class, or of one of its methods, with `depth` levels of \
+         the types they name."
             .to_owned()
     }
 

@@ -587,13 +587,15 @@ impl Processor<StartRun> for AgentService {
             preamble.set(
                 Slot::Scripting,
                 format!(
-                    "Use the `run_script` tool to call these objects and classes. An \
-                     object's method takes one object (`args`) or nothing, is synchronous, and \
-                     throws on failure; a field whose schema has `x-vfd` takes a FileVFD or a \
-                     DirectoryVFD. Pass each value you need to read to `print(name, value)`. \
-                     Only the names are listed here: evaluate `describe(\"<name>\")` or \
-                     `describe(\"<name>.<method>\")` to read what a method does and the \
-                     schema of its `args` before you rely on either.\n\n{}",
+                    "Use the `run_script` tool to call these objects and classes, declared in \
+                     TypeScript. A method is synchronous and throws on failure; where it takes a \
+                     FileVFD or a DirectoryVFD, give it the VFD itself. `integer` is a number \
+                     without a fraction. Pass each value you need to read to \
+                     `print(name, value)`. What a method does and the types it names are not \
+                     shown here: evaluate `describe(\"<name>\")` or \
+                     `describe(\"<name>.<method>\")` to read them before you rely on either. It \
+                     declares one level of types; `describe(\"<name>.<method>\", 2)` also \
+                     declares the types those name, and so on.\n\n{}",
                     api_index(&globals)
                 ),
             );

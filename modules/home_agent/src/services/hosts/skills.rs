@@ -1,14 +1,14 @@
 //! `skills`: the member's skills.
 
-use super::{args, bare, method, no_such_method, thrown};
+use super::{answer, args, bare, method, no_such_method, thrown};
 use crate::services::builtin_skills::BuiltinSkill;
 use crate::services::skills::SkillService;
 use crate::utils::skill_file::SkillFile;
 use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
 use membership::entities::db::member::MemberId;
 use schemars::JsonSchema;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Deserialize, JsonSchema)]
 struct NameArgs {
@@ -24,6 +24,31 @@ struct SaveArgs {
     description: String,
     /// The instructions, Markdown, at most 32 000 characters.
     body: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct ListedSkill {
+    name: String,
+    description: String,
+    enabled: bool,
+    /// Whether it comes with Veritas.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    builtin: bool,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Skill {
+    name: String,
+    description: String,
+    /// The instructions, Markdown.
+    body: String,
+    /// The paths of the files in its directory.
+    files: Vec<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct SavedSkill {
+    name: String,
 }
 
 /// The `skills` global of one member, with the skills Veritas ships that
@@ -51,50 +76,47 @@ impl SkillsHost {
         match method {
             "list" => {
                 let index = self.skills.index(self.member).await.map_err(thrown)?;
-                let mut listed: Vec<Value> = index
+                let builtin: Vec<ListedSkill> = self
+                    .builtin
                     .iter()
-                    .map(|skill| {
-                        json!({
-                            "name": skill.name,
-                            "description": skill.description,
-                            "enabled": skill.enabled,
-                        })
+                    .filter(|builtin| index.iter().all(|skill| skill.name != builtin.name))
+                    .map(|builtin| ListedSkill {
+                        name: builtin.name.to_owned(),
+                        description: builtin.description.to_owned(),
+                        enabled: true,
+                        builtin: true,
                     })
                     .collect();
-                for builtin in &self.builtin {
-                    if index.iter().all(|skill| skill.name != builtin.name) {
-                        listed.push(json!({
-                            "name": builtin.name,
-                            "description": builtin.description,
-                            "enabled": true,
-                            "builtin": true,
-                        }));
-                    }
-                }
-                Ok(Value::Array(listed))
+                let own = index.into_iter().map(|skill| ListedSkill {
+                    name: skill.name,
+                    description: skill.description,
+                    enabled: skill.enabled,
+                    builtin: false,
+                });
+                answer(own.chain(builtin).collect::<Vec<_>>())
             }
             "load" => {
                 let NameArgs { name } = args(arguments)?;
                 let own = self.skills.load(self.member, &name).await.map_err(thrown)?;
                 if let Some((skill, files)) = own {
-                    return Ok(json!({
-                        "name": skill.name,
-                        "description": skill.description,
-                        "body": skill.body,
-                        "files": files,
-                    }));
+                    return answer(Skill {
+                        name: skill.name,
+                        description: skill.description,
+                        body: skill.body,
+                        files,
+                    });
                 }
                 let builtin = self
                     .builtin
                     .iter()
                     .find(|builtin| builtin.name == name)
                     .ok_or_else(|| HostError::new("no such skill"))?;
-                Ok(json!({
-                    "name": builtin.name,
-                    "description": builtin.description,
-                    "body": builtin.body,
-                    "files": [],
-                }))
+                answer(Skill {
+                    name: builtin.name.to_owned(),
+                    description: builtin.description.to_owned(),
+                    body: builtin.body.to_owned(),
+                    files: Vec::new(),
+                })
             }
             "save" => {
                 let SaveArgs {
@@ -122,16 +144,16 @@ impl SkillsHost {
                         ),
                         other => thrown(other),
                     })?;
-                Ok(json!({ "name": saved.name }))
+                answer(SavedSkill { name: saved.name })
             }
             "remove" => {
                 let NameArgs { name } = args(arguments)?;
-                Ok(Value::Bool(
+                answer(
                     self.skills
                         .remove(self.member, &name)
                         .await
                         .map_err(thrown)?,
-                ))
+                )
             }
             other => Err(no_such_method(other)),
         }
@@ -149,18 +171,14 @@ impl HostObject for SkillsHost {
 
     fn methods(&self) -> Vec<MethodSpec> {
         vec![
-            bare("list", "Every skill: `[{name, description, enabled}]`."),
-            method::<NameArgs>(
-                "load",
-                "Skill `name`: `{name, description, body, files}`, `files` being the paths in \
-                 its directory. Throws `no such skill`.",
-            ),
-            method::<SaveArgs>(
+            bare::<Vec<ListedSkill>>("list", "Every skill."),
+            method::<NameArgs, Skill>("load", "Skill `name`. Throws `no such skill`."),
+            method::<SaveArgs, SavedSkill>(
                 "save",
                 "Store a skill as /skills/<name>/SKILL.md, enabled, replacing one of the same \
-                 name. Answers `{name}`.",
+                 name.",
             ),
-            method::<NameArgs>(
+            method::<NameArgs, bool>(
                 "remove",
                 "Delete skill `name` with every file in its directory; whether it existed.",
             ),

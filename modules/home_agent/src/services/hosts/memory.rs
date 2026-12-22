@@ -1,7 +1,7 @@
 //! `memory`: short records about the member, and Hindsight's long-term
 //! memory when it is configured.
 
-use super::{args, method, no_such_method, thrown};
+use super::{answer, args, method, no_such_method, thrown};
 use crate::entities::db::memory::{MemoryEntity, MemoryKind};
 use crate::services::memory::MemoryBank;
 use ai_agent::services::memory::{MemoryService, Recall};
@@ -9,14 +9,14 @@ use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use schemars::JsonSchema;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// How much of a record's content a listing shows.
 const LISTED_CONTENT_CHARS: usize = 120;
 
 /// What a record is about.
-#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 enum Kind {
     /// Who the member and the people around them are.
@@ -40,6 +40,17 @@ impl From<Kind> for MemoryKind {
     }
 }
 
+impl From<MemoryKind> for Kind {
+    fn from(kind: MemoryKind) -> Self {
+        match kind {
+            MemoryKind::Profile => Self::Profile,
+            MemoryKind::Preference => Self::Preference,
+            MemoryKind::Fact => Self::Fact,
+            MemoryKind::Note => Self::Note,
+        }
+    }
+}
+
 #[derive(Deserialize, JsonSchema)]
 struct SaveArgs {
     kind: Kind,
@@ -48,7 +59,7 @@ struct SaveArgs {
     key: String,
     /// The fact, 1 to 2000 characters.
     content: String,
-    /// Show it in every conversation. Default false.
+    /// Show it in every conversation.
     #[serde(default)]
     pinned: bool,
 }
@@ -77,19 +88,29 @@ struct RecallArgs {
     query: String,
 }
 
+#[derive(Serialize, JsonSchema)]
+struct MemoryRecord {
+    kind: Kind,
+    key: String,
+    content: String,
+    /// Shown in every conversation.
+    pinned: bool,
+    updated_at: String,
+}
+
 /// `row` as a script sees it, its content cut to `chars` when set.
-fn record(row: MemoryEntity, chars: Option<usize>) -> Value {
+fn record(row: MemoryEntity, chars: Option<usize>) -> MemoryRecord {
     let content = match chars {
         Some(chars) => row.content.chars().take(chars).collect(),
         None => row.content,
     };
-    json!({
-        "kind": row.kind.as_str(),
-        "key": row.key,
-        "content": content,
-        "pinned": row.pinned,
-        "updated_at": base::ai::rfc3339(row.updated_at),
-    })
+    MemoryRecord {
+        kind: row.kind.into(),
+        key: row.key,
+        content,
+        pinned: row.pinned,
+        updated_at: base::ai::rfc3339(row.updated_at),
+    }
 }
 
 /// The `memory` global of one member.
@@ -129,7 +150,7 @@ impl MemoryHost {
                         ),
                         other => thrown(other),
                     })?;
-                Ok(record(row, None))
+                answer(record(row, None))
             }
             "get" => {
                 let KeyArgs { kind, key } = args(arguments)?;
@@ -138,7 +159,7 @@ impl MemoryHost {
                     .get(self.member, kind.into(), &key)
                     .await
                     .map_err(thrown)?;
-                Ok(row.map_or(Value::Null, |row| record(row, None)))
+                answer(row.map(|row| record(row, None)))
             }
             "search" => {
                 let SearchArgs { query, kind, limit } = args(arguments)?;
@@ -152,9 +173,9 @@ impl MemoryHost {
                     )
                     .await
                     .map_err(thrown)?;
-                Ok(Value::Array(
-                    rows.into_iter().map(|row| record(row, None)).collect(),
-                ))
+                let records: Vec<MemoryRecord> =
+                    rows.into_iter().map(|row| record(row, None)).collect();
+                answer(records)
             }
             "list" => {
                 let ListArgs { kind } = args(arguments)?;
@@ -163,20 +184,20 @@ impl MemoryHost {
                     .list(self.member, kind.map(Into::into))
                     .await
                     .map_err(thrown)?;
-                Ok(Value::Array(
-                    rows.into_iter()
-                        .map(|row| record(row, Some(LISTED_CONTENT_CHARS)))
-                        .collect(),
-                ))
+                let records: Vec<MemoryRecord> = rows
+                    .into_iter()
+                    .map(|row| record(row, Some(LISTED_CONTENT_CHARS)))
+                    .collect();
+                answer(records)
             }
             "remove" => {
                 let KeyArgs { kind, key } = args(arguments)?;
-                Ok(Value::Bool(
+                answer(
                     self.bank
                         .remove(self.member, kind.into(), &key)
                         .await
                         .map_err(thrown)?,
-                ))
+                )
             }
             "recall" => {
                 let Some(hindsight) = &self.hindsight else {
@@ -190,7 +211,7 @@ impl MemoryHost {
                     })
                     .await
                     .map_err(thrown)?;
-                Ok(json!(memories))
+                answer(memories)
             }
             other => Err(no_such_method(other)),
         }
@@ -208,30 +229,32 @@ impl HostObject for MemoryHost {
 
     fn methods(&self) -> Vec<MethodSpec> {
         let mut methods = vec![
-            method::<SaveArgs>(
+            method::<SaveArgs, MemoryRecord>(
                 "save",
                 "Keep a record, replacing the one of the same kind and key. Answers the record.",
             ),
-            method::<KeyArgs>("get", "The record of `kind` and `key`, or null."),
-            method::<SearchArgs>(
-                "search",
-                "The records that bear on `query`, the closest first: \
-                 `[{kind, key, content, pinned, updated_at}]`.",
+            method::<KeyArgs, Option<MemoryRecord>>(
+                "get",
+                "The record of `kind` and `key`, or null.",
             ),
-            method::<ListArgs>(
+            method::<SearchArgs, Vec<MemoryRecord>>(
+                "search",
+                "The records that bear on `query`, the closest first.",
+            ),
+            method::<ListArgs, Vec<MemoryRecord>>(
                 "list",
                 "Every record, or those of `kind`, newest first, each content cut to 120 \
                  characters.",
             ),
-            method::<KeyArgs>(
+            method::<KeyArgs, bool>(
                 "remove",
                 "Delete the record of `kind` and `key`; whether it existed.",
             ),
         ];
         if self.hindsight.is_some() {
-            methods.push(method::<RecallArgs>(
+            methods.push(method::<RecallArgs, Vec<String>>(
                 "recall",
-                "What long-term memory recalls about `query`: `[string]`. Reference only.",
+                "What long-term memory recalls about `query`. Reference only.",
             ));
         }
         methods

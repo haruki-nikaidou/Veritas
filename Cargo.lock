@@ -973,6 +973,8 @@ dependencies = [
  "boa_engine",
  "boa_gc",
  "bytes",
+ "schemars 1.2.3",
+ "serde",
  "serde_json",
  "telemetry",
  "thiserror 2.0.21",

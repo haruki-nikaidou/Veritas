@@ -12,6 +12,7 @@
 #![warn(clippy::arithmetic_side_effects)]
 
 mod convert;
+mod declare;
 mod files;
 mod host;
 mod memory;

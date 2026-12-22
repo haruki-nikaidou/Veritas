@@ -137,12 +137,13 @@ with its message in the script. The permission gate is asked once per run:
 a permission granted meanwhile shows in the next run, and one revoked
 meanwhile is refused by the operation.
 
-The `Scripting` slot is an index: one line per
-global with its description and its calls (`add(args)`, `list()`). What an
-operation does and the schema of its argument are not in the prompt; the
-agent evaluates `describe("torrents")` or `describe("torrents.add")` in a
-script when it needs them. The prompt therefore grows by a line per toolset
-and a few characters per operation, and a schema costs tokens only in the
+The `Scripting` slot is an index in TypeScript: each global with its
+description and the signatures of its methods
+(`add(input: AddArgs): Added`). What an operation does and what its types
+are is not in the prompt; the agent evaluates `describe("torrents")` or
+`describe("torrents.add")` in a script when it needs them, which declares one
+level of types, or `describe("torrents.add", 2)` for one more. The prompt
+therefore grows by a line per operation, and a type costs tokens only in the
 runs that read it. A `describe` is a `run_script` call, so it takes one of
 the run's `max_turns`.
 

@@ -120,7 +120,8 @@ impl HostObject for Echo {
         vec![MethodSpec {
             name: "say",
             description: "Answer the argument.",
-            params: None,
+            input: None,
+            output: None,
         }]
     }
 

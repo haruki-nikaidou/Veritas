@@ -1,8 +1,8 @@
 //! `tasks`: long tool runs on files the script hands, done by the task
 //! runner.
 
-use super::{args, bare, method, no_such_method};
-use ai_background_task::entities::db::task::TaskEntity;
+use super::{answer, args, bare, method, no_such_method};
+use ai_background_task::entities::db::task::{TaskEntity, TaskState};
 use ai_background_task::error::Error as TaskError;
 use ai_background_task::model::job::Job;
 use ai_background_task::services::task::{CancelTask, GetTask, ListTasks, QueueTask, TaskService};
@@ -11,8 +11,8 @@ use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use schemars::JsonSchema;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use service_storage::services::grant::Grant;
 use uuid::Uuid;
 
@@ -27,8 +27,8 @@ struct InputArgs {
 
 #[derive(Deserialize, JsonSchema)]
 struct QueueArgs {
-    /// What to do. There is no command line: a field that is not listed
-    /// here is refused.
+    /// What to do. There is no command line: a field its type does not
+    /// declare is refused.
     job: Job,
     /// The files the job reads.
     #[serde(default)]
@@ -41,6 +41,74 @@ struct QueueArgs {
 struct IdArgs {
     /// The task's ID.
     id: String,
+}
+
+/// Where a task is in its life.
+#[derive(Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum State {
+    Queued,
+    Running,
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+impl From<TaskState> for State {
+    fn from(state: TaskState) -> Self {
+        match state {
+            TaskState::Queued => Self::Queued,
+            TaskState::Running => Self::Running,
+            TaskState::Succeeded => Self::Succeeded,
+            TaskState::Failed => Self::Failed,
+            TaskState::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+#[derive(Serialize, JsonSchema)]
+struct QueuedTask {
+    id: String,
+    state: State,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct ListedTask {
+    id: String,
+    tool: &'static str,
+    state: State,
+    created_at: String,
+}
+
+/// A file the job wrote.
+#[derive(Serialize, JsonSchema)]
+struct OutputFile {
+    /// Relative to the output directory.
+    path: String,
+    size_bytes: u64,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Task {
+    id: String,
+    tool: &'static str,
+    state: State,
+    progress: String,
+    /// The end of what the tool logged.
+    log_tail: String,
+    exit_code: Option<i32>,
+    /// Why it failed.
+    failure: Option<&'static str>,
+    outputs: Vec<OutputFile>,
+    created_at: String,
+    started_at: Option<String>,
+    ended_at: Option<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Cancelled {
+    /// Whether it was queued or running.
+    cancelled: bool,
 }
 
 /// The `tasks` global of one member.
@@ -75,7 +143,10 @@ impl TasksHost {
                     })
                     .await
                     .map_err(thrown)?;
-                Ok(json!({ "id": task.id.to_string(), "state": task.state.as_str() }))
+                answer(QueuedTask {
+                    id: task.id.to_string(),
+                    state: task.state.into(),
+                })
             }
             "get" => {
                 let IdArgs { id } = args(arguments)?;
@@ -87,7 +158,7 @@ impl TasksHost {
                     })
                     .await
                     .map_err(thrown)?;
-                Ok(detail(task))
+                answer(detail(task))
             }
             "list" => {
                 let tasks = self
@@ -97,19 +168,16 @@ impl TasksHost {
                     })
                     .await
                     .map_err(thrown)?;
-                Ok(Value::Array(
-                    tasks
-                        .into_iter()
-                        .map(|task| {
-                            json!({
-                                "id": task.id.to_string(),
-                                "tool": task.tool.as_str(),
-                                "state": task.state.as_str(),
-                                "created_at": base::ai::rfc3339(task.created_at),
-                            })
-                        })
-                        .collect(),
-                ))
+                let listed: Vec<ListedTask> = tasks
+                    .into_iter()
+                    .map(|task| ListedTask {
+                        id: task.id.to_string(),
+                        tool: task.tool.as_str(),
+                        state: task.state.into(),
+                        created_at: base::ai::rfc3339(task.created_at),
+                    })
+                    .collect();
+                answer(listed)
             }
             "cancel" => {
                 let IdArgs { id } = args(arguments)?;
@@ -121,7 +189,7 @@ impl TasksHost {
                     })
                     .await
                     .map_err(thrown)?;
-                Ok(json!({ "cancelled": cancelled }))
+                answer(Cancelled { cancelled })
             }
             other => Err(no_such_method(other)),
         }
@@ -153,24 +221,28 @@ fn task_id(id: &str) -> Result<Uuid, HostError> {
 }
 
 /// `task` as `tasks.get` answers it.
-fn detail(task: TaskEntity) -> Value {
-    json!({
-        "id": task.id.to_string(),
-        "tool": task.tool.as_str(),
-        "state": task.state.as_str(),
-        "progress": task.progress,
-        "log_tail": task.log_tail,
-        "exit_code": task.exit_code,
-        "failure": task.failure.map(|failure| failure.sentence()),
-        "outputs": task
+fn detail(task: TaskEntity) -> Task {
+    Task {
+        id: task.id.to_string(),
+        tool: task.tool.as_str(),
+        state: task.state.into(),
+        progress: task.progress,
+        log_tail: task.log_tail,
+        exit_code: task.exit_code,
+        failure: task.failure.map(|failure| failure.sentence()),
+        outputs: task
             .outputs
-            .iter()
-            .map(|output| json!({ "path": output.path, "size_bytes": output.size_bytes }))
-            .collect::<Vec<_>>(),
-        "created_at": base::ai::rfc3339(task.created_at),
-        "started_at": task.started_at.map(base::ai::rfc3339),
-        "ended_at": task.ended_at.map(base::ai::rfc3339),
-    })
+            .0
+            .into_iter()
+            .map(|output| OutputFile {
+                path: output.path,
+                size_bytes: output.size_bytes,
+            })
+            .collect(),
+        created_at: base::ai::rfc3339(task.created_at),
+        started_at: task.started_at.map(base::ai::rfc3339),
+        ended_at: task.ended_at.map(base::ai::rfc3339),
+    }
 }
 
 impl HostObject for TasksHost {
@@ -187,27 +259,18 @@ impl HostObject for TasksHost {
 
     fn methods(&self) -> Vec<MethodSpec> {
         vec![
-            method::<QueueArgs>(
+            method::<QueueArgs, QueuedTask>(
                 "queue",
-                "Queue a run of `job`. `inputs` are `{name, file}`: each FileVFD or DirectoryVFD \
-                 under the name the job calls it by; `output` is an empty DirectoryVFD, where \
-                 everything the job writes is stored, with a tool's stdout.log and stderr.log. \
-                 You are told when it ends. Answers `{id, state}`.",
+                "Queue a run of `job`. Each of `inputs` is a FileVFD or DirectoryVFD under the \
+                 name the job calls it by; `output` is an empty DirectoryVFD, where everything \
+                 the job writes is stored, with a tool's stdout.log and stderr.log. You are told \
+                 when it ends.",
             ),
-            method::<IdArgs>(
-                "get",
-                "Task `id`: `{id, tool, state, progress, log_tail, exit_code, failure, outputs: \
-                 [{path, size_bytes}], created_at, started_at, ended_at}`; `outputs[].path` is \
-                 relative to the output directory.",
-            ),
-            bare(
-                "list",
-                "The newest 50 tasks: `[{id, tool, state, created_at}]`.",
-            ),
-            method::<IdArgs>(
+            method::<IdArgs, Task>("get", "Task `id`."),
+            bare::<Vec<ListedTask>>("list", "The newest 50 tasks."),
+            method::<IdArgs, Cancelled>(
                 "cancel",
-                "Cancel task `id`: a queued one at once, a running one within seconds. \
-                 Answers `{cancelled}`: whether it was queued or running.",
+                "Cancel task `id`: a queued one at once, a running one within seconds.",
             ),
         ]
     }

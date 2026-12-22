@@ -4,10 +4,39 @@ use crate::vfd::has_vfd;
 use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
 use serde_json::{Map, Value};
+use std::borrow::Cow;
 use std::sync::Arc;
 
 /// A JSON Schema (2020-12), shared by every transport that sends it.
 pub type Schema = Arc<Map<String, Value>>;
+
+/// A Rust type as the transports tell a model about it.
+#[derive(Debug, Clone)]
+pub struct TypeSpec {
+    /// The type's name; `None` for one written out where it is used, such
+    /// as a list or an optional value.
+    pub name: Option<Cow<'static, str>>,
+    pub schema: Schema,
+}
+
+impl TypeSpec {
+    /// `T` as an argument: a field with a default may be left out.
+    pub fn input<T: JsonSchema>() -> Self {
+        Self::new::<T>(SchemaSettings::draft2020_12())
+    }
+
+    /// `T` as a result: a field with a default is always there.
+    pub fn output<T: JsonSchema>() -> Self {
+        Self::new::<T>(SchemaSettings::draft2020_12().for_serialize())
+    }
+
+    fn new<T: JsonSchema>(settings: SchemaSettings) -> Self {
+        Self {
+            name: (!T::inline_schema()).then(T::schema_name),
+            schema: schema::<T>(settings),
+        }
+    }
+}
 
 /// What an operation does to what it acts on. Transports pass it on as a
 /// hint, and an [`Approver`](crate::Approver) decides on it.
@@ -33,10 +62,10 @@ pub struct OpSpec {
     /// What it does, for the model.
     pub description: &'static str,
     pub effect: Effect,
-    /// The schema of its single argument, an object; `None`: it takes none.
-    pub input: Option<Schema>,
-    /// The schema of its result; `None`: any JSON.
-    pub output: Option<Schema>,
+    /// Its single argument, an object; `None`: it takes none.
+    pub input: Option<TypeSpec>,
+    /// Its result; `None`: any JSON.
+    pub output: Option<TypeSpec>,
 }
 
 impl OpSpec {
@@ -54,14 +83,14 @@ impl OpSpec {
     /// It takes one argument: a `T`, which is a struct.
     #[must_use]
     pub(crate) fn input<T: JsonSchema>(mut self) -> Self {
-        self.input = Some(schema::<T>(SchemaSettings::draft2020_12()));
+        self.input = Some(TypeSpec::input::<T>());
         self
     }
 
     /// Its result is a `T`.
     #[must_use]
     pub(crate) fn output<T: JsonSchema>(mut self) -> Self {
-        self.output = Some(schema::<T>(SchemaSettings::draft2020_12().for_serialize()));
+        self.output = Some(TypeSpec::output::<T>());
         self
     }
 
@@ -70,8 +99,8 @@ impl OpSpec {
     /// a transport with a script runtime can run it.
     pub fn takes_files(&self) -> bool {
         self.input
-            .as_deref()
-            .is_some_and(|input| input.values().any(has_vfd))
+            .as_ref()
+            .is_some_and(|input| input.schema.values().any(has_vfd))
     }
 }
 
@@ -107,7 +136,7 @@ mod tests {
     #[test]
     fn a_schema_keeps_its_fields_and_drops_the_root_noise() {
         let spec = OpSpec::new("add", "Add.", Effect::Create).input::<Args>();
-        let input = spec.input.unwrap();
+        let input = spec.input.unwrap().schema;
         assert_eq!(input["type"], "object");
         assert_eq!(
             input["properties"]["name"]["description"],
@@ -141,7 +170,7 @@ mod tests {
         let spec = OpSpec::new("add", "Add.", Effect::Create)
             .input::<Args>()
             .output::<Args>();
-        let required = |schema: &Schema| schema["required"].as_array().unwrap().len();
+        let required = |ty: &TypeSpec| ty.schema["required"].as_array().unwrap().len();
         assert_eq!(required(&spec.input.unwrap()), 1);
         assert_eq!(required(&spec.output.unwrap()), 2);
     }

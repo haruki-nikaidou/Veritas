@@ -1,8 +1,10 @@
 //! What a script can call: host objects and their methods, and the VFD
 //! classes over a file system.
 
-use crate::files::{CLASSES, ClassSpec, FileSystem};
-use std::{fmt::Write as _, future::Future, pin::Pin, sync::Arc};
+use crate::declare;
+use crate::files::{CLASSES, FileSystem};
+use ai_toolset::TypeSpec;
+use std::{future::Future, pin::Pin, sync::Arc};
 
 /// One method of a [`HostObject`].
 #[derive(Debug, Clone)]
@@ -11,8 +13,10 @@ pub struct MethodSpec {
     pub name: &'static str,
     /// What the method does, for the model.
     pub description: &'static str,
-    /// JSON Schema of the method's single argument, if it takes one.
-    pub params: Option<serde_json::Value>,
+    /// The method's single argument, if it takes one.
+    pub input: Option<TypeSpec>,
+    /// What it returns; `None`: any JSON.
+    pub output: Option<TypeSpec>,
 }
 
 /// A host call's failure; the script sees it as a catchable `Error`.
@@ -64,86 +68,34 @@ impl Globals {
     }
 }
 
-/// The call a script writes for `method`, without its object: `add(args)`,
-/// or `list()` for a method that takes nothing.
-fn signature(method: &MethodSpec) -> String {
-    let args = if method.params.is_some() { "args" } else { "" };
-    format!("{}({args})", method.name)
-}
-
-/// One line per object and class of `globals`, for a system prompt: what
-/// it is and the calls it takes. What a method does and the schema of its
-/// argument are not in it: a script reads them with `describe`, when it
-/// needs them.
+/// The objects and classes of `globals` as TypeScript declarations, for a
+/// system prompt: what each is and the calls it takes. What a method does
+/// and the types it names are not in it: a script reads them with
+/// `describe`, when it needs them.
 pub fn api_index(globals: &Globals) -> String {
-    let mut out = String::new();
-    for host in &globals.hosts {
-        let methods = host
-            .methods()
-            .iter()
-            .map(signature)
-            .collect::<Vec<_>>()
-            .join(", ");
-        let _ = writeln!(
-            out,
-            "- {}: {} Methods: {methods}",
-            host.name(),
-            host.description()
-        );
-    }
+    let mut declarations: Vec<String> = globals
+        .hosts
+        .iter()
+        .map(|host| declare::object_line(host.name(), host.description(), &host.methods()))
+        .collect();
     if globals.files.is_some() {
-        for class in &CLASSES {
-            let _ = write!(out, "- class {}: {}", class.name, class.summary);
-            if !class.methods.is_empty() {
-                let calls = class
-                    .methods
-                    .iter()
-                    .map(|method| method.call)
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let _ = write!(out, " Methods: {calls}");
-            }
-            out.push('\n');
-        }
+        declarations.extend(CLASSES.iter().map(declare::class_line));
     }
-    out
+    declarations.join("\n")
 }
 
-/// What `describe` answers for `class`, or its method `method`.
-fn describe_class(class: &ClassSpec, method: Option<&str>) -> Option<serde_json::Value> {
-    let reference = |method: &crate::files::ClassMethod| {
-        serde_json::json!({
-            "method": format!("{}.{}", class.name, method.name),
-            "call": method.call,
-            "description": method.description,
-        })
-    };
-    match method {
-        Some(name) => class
-            .methods
-            .iter()
-            .find(|method| method.name == name)
-            .map(reference),
-        None => Some(serde_json::json!({
-            "class": class.name,
-            "description": class.description,
-            "methods": class.methods.iter().map(reference).collect::<Vec<_>>(),
-        })),
-    }
-}
-
-/// What a script's `describe(name)` answers: the object or class `name`
-/// with every method, or the one method `object.method`; `None` when
-/// nothing has the name. `args` is the JSON Schema of a host method's
-/// argument, `null` when it takes none; a class method has `call`, how it
-/// is called, instead.
+/// What a script's `describe(name, depth)` answers: the TypeScript
+/// declaration of the object or class `name`, or of its member
+/// `object.method` alone, and `depth` levels of the types it names; `None`
+/// when nothing has the name.
 pub(crate) fn describe(
     hosts: &[Arc<dyn HostObject>],
     files: bool,
     name: &str,
-) -> Option<serde_json::Value> {
-    let (object, method) = match name.split_once('.') {
-        Some((object, method)) => (object, Some(method)),
+    depth: usize,
+) -> Option<String> {
+    let (object, member) = match name.split_once('.') {
+        Some((object, member)) => (object, Some(member)),
         None => (name, None),
     };
     let Some(host) = hosts.iter().find(|host| host.name() == object) else {
@@ -151,25 +103,18 @@ pub(crate) fn describe(
             .iter()
             .filter(|_| files)
             .find(|class| class.name == object)
-            .and_then(|class| describe_class(class, method));
+            .and_then(|class| declare::class(class, member));
     };
-    let reference = |spec: &MethodSpec| {
-        serde_json::json!({
-            "method": format!("{object}.{}", spec.name),
-            "description": spec.description,
-            "args": spec.params,
-        })
+    let mut methods = host.methods();
+    let description = match member {
+        Some(member) => {
+            methods.retain(|method| method.name == member);
+            if methods.is_empty() {
+                return None;
+            }
+            None
+        }
+        None => Some(host.description()),
     };
-    let methods = host.methods();
-    match method {
-        Some(method) => methods
-            .iter()
-            .find(|spec| spec.name == method)
-            .map(reference),
-        None => Some(serde_json::json!({
-            "object": object,
-            "description": host.description(),
-            "methods": methods.iter().map(reference).collect::<Vec<_>>(),
-        })),
-    }
+    Some(declare::object(object, description, &methods, name, depth))
 }

@@ -17,9 +17,9 @@ new operation is written once, in its module, and both transports have it.
 - `Toolset`: one named group of operations (`torrents`). `ops` describes
   them, `permitted` is the permission gate, `call` runs one as a caller.
 - `OpSpec`: an operation's name, its description for the model, its
-  `Effect` (`Read`, `Create`, `Update`, `Destroy`), and the JSON Schemas of
-  its single argument and of its result, made from the Rust types with
-  `.input::<T>()` and `.output::<T>()`.
+  `Effect` (`Read`, `Create`, `Update`, `Destroy`), and the `TypeSpec`s of
+  its single argument and of its result: a Rust type's name and JSON Schema.
+  `mcp` sends the schema; a script is shown it as TypeScript.
 - `Toolsets`: every toolset, cheap to clone.
 - `ToolError`: a failure in words for the model. `decode` and `encode`
   convert an operation's argument and result.

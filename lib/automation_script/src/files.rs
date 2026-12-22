@@ -73,79 +73,90 @@ pub trait FileSystem: Send + Sync + 'static {
     fn grant<'a>(&'a self, path: &'a str, directory: bool, write: bool) -> FileFuture<'a, String>;
 }
 
-/// One method of a VFD class, for `describe` and the index.
-pub(crate) struct ClassMethod {
+/// One member of a VFD class, for `describe` and the index.
+pub(crate) struct ClassMember {
     pub name: &'static str,
-    /// How it is called, without the receiver: `write(data)`.
-    pub call: &'static str,
+    /// Its TypeScript declaration.
+    pub signature: &'static str,
     pub description: &'static str,
 }
 
 /// A VFD class, for `describe` and the index.
 pub(crate) struct ClassSpec {
     pub name: &'static str,
-    /// Its line in the index.
-    pub summary: &'static str,
+    /// What its TypeScript declaration starts with.
+    pub head: &'static str,
     pub description: &'static str,
-    pub methods: &'static [ClassMethod],
+    pub members: &'static [ClassMember],
 }
 
 /// The classes a session with a [`FileSystem`] has.
 pub(crate) const CLASSES: [ClassSpec; 3] = [
     ClassSpec {
         name: "VirtualFileDescriptor",
-        summary: "The base of FileVFD and DirectoryVFD: readonly `path`, and readonly \
-                  `canSend`, whether a tool can be given it.",
-        description: "A file or directory. Its readonly `path` is where it is; its readonly \
-                      `canSend` says whether a tool can be given it. Build a FileVFD or a \
-                      DirectoryVFD; `instanceof VirtualFileDescriptor` holds for both.",
-        methods: &[],
+        head: "abstract class VirtualFileDescriptor",
+        description: "A file or directory: a FileVFD or a DirectoryVFD.",
+        members: &[
+            ClassMember {
+                name: "path",
+                signature: "readonly path: string",
+                description: "Where it is.",
+            },
+            ClassMember {
+                name: "canSend",
+                signature: "readonly canSend: boolean",
+                description: "Whether a tool can be given it.",
+            },
+        ],
     },
     ClassSpec {
         name: "FileVFD",
-        summary: "A file: `new FileVFD(path)`. Pass it where a tool takes a file.",
-        description: "A file. `new FileVFD(path, {create})`: `create` (default true) skips the \
-                      check that the file exists, which its first `write` creates; with \
-                      `create: false` it throws unless the file exists. Pass it where a tool \
-                      takes a file.",
-        methods: &[
-            ClassMethod {
+        head: "class FileVFD extends VirtualFileDescriptor",
+        description: "A file. Pass it where a tool takes a file.",
+        members: &[
+            ClassMember {
+                name: "constructor",
+                signature: "constructor(path: string, options?: { create?: boolean })",
+                description: "`create` (default true) skips the check that the file exists, \
+                              which its first `write` creates; with `create: false` it throws \
+                              unless the file exists.",
+            },
+            ClassMember {
                 name: "read",
-                call: "read()",
-                description: "The content, a Uint8Array. Files over 8 MiB, or that would take \
-                              the script past its memory, cannot be read.",
+                signature: "read(): Uint8Array",
+                description: "The content. Files over 8 MiB, or that would take the script past \
+                              its memory, cannot be read.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "readText",
-                call: "readText()",
-                description: "The content as a string; throws unless it is UTF-8.",
+                signature: "readText(): string",
+                description: "The content as text; throws unless it is UTF-8.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "write",
-                call: "write(data)",
-                description: "Store `data`, a Uint8Array or a string (as UTF-8), replacing \
-                              the content.",
+                signature: "write(data: Uint8Array | string): void",
+                description: "Store `data`, a string as UTF-8, replacing the content.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "stat",
-                call: "stat()",
-                description: "`{size_bytes, modified}`; throws when the file does not exist.",
+                signature: "stat(): { size_bytes: integer; modified: string }",
+                description: "Throws when the file does not exist.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "copyTo",
-                call: "copyTo(target)",
-                description: "Copy it into the DirectoryVFD `target` under its own name, or \
-                              to the FileVFD `target`, replacing a file there. Answers the \
-                              copy, a FileVFD. Works for files of any size.",
+                signature: "copyTo(target: DirectoryVFD | FileVFD): FileVFD",
+                description: "Copy it into the directory `target` under its own name, or to the \
+                              file `target`, replacing a file there. Answers the copy. Works \
+                              for files of any size.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "remove",
-                call: "remove()",
+                signature: "remove(): boolean",
                 description: "Delete it; whether it existed.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "grantRead",
-                call: "grantRead()",
+                signature: "grantRead(): string",
                 description: "A read grant token on it for 15 minutes, for work one call does \
                               not cover. A tool given the FileVFD itself needs none.",
             },
@@ -153,44 +164,45 @@ pub(crate) const CLASSES: [ClassSpec; 3] = [
     },
     ClassSpec {
         name: "DirectoryVFD",
-        summary: "A directory: `new DirectoryVFD(path)`, created when missing. Pass it where \
-                  a tool takes a directory.",
-        description: "A directory. `new DirectoryVFD(path, {create})`: `create` (default true) \
-                      creates it when it does not exist, and throws where it cannot; with \
-                      `create: false` it throws unless the directory exists. Pass it where a \
-                      tool takes a directory.",
-        methods: &[
-            ClassMethod {
+        head: "class DirectoryVFD extends VirtualFileDescriptor",
+        description: "A directory. Pass it where a tool takes a directory.",
+        members: &[
+            ClassMember {
+                name: "constructor",
+                signature: "constructor(path: string, options?: { create?: boolean })",
+                description: "`create` (default true) creates it when it does not exist, and \
+                              throws where it cannot; with `create: false` it throws unless the \
+                              directory exists.",
+            },
+            ClassMember {
                 name: "list",
-                call: "list()",
-                description: "What it holds directly: FileVFDs and DirectoryVFDs, at most \
-                              1000 files looked at.",
+                signature: "list(): Array<FileVFD | DirectoryVFD>",
+                description: "What it holds directly, at most 1000 files looked at.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "file",
-                call: "file(name)",
-                description: "The FileVFD `name` in it; nothing is looked up.",
+                signature: "file(name: string): FileVFD",
+                description: "The file `name` in it; nothing is looked up.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "dir",
-                call: "dir(name)",
-                description: "The DirectoryVFD `name` in it, created when it does not exist.",
+                signature: "dir(name: string): DirectoryVFD",
+                description: "The directory `name` in it, created when it does not exist.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "write",
-                call: "write(name, data)",
-                description: "Store `data`, a Uint8Array or a string, as the file `name` in it. \
-                              Answers the FileVFD.",
+                signature: "write(name: string, data: Uint8Array | string): FileVFD",
+                description: "Store `data`, a string as UTF-8, as the file `name` in it.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "grantRead",
-                call: "grantRead()",
+                signature: "grantRead(): string",
                 description: "A read grant token on everything under it for 15 minutes, for \
                               work one call does not cover.",
             },
-            ClassMethod {
+            ClassMember {
                 name: "grantWrite",
-                call: "grantWrite()",
+                signature: "grantWrite(): string",
                 description: "A write grant token to create files under it for 15 minutes, \
                               for work one call does not cover.",
             },

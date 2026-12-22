@@ -88,6 +88,6 @@ pub use operation::{
     Locate, NoArgs, ObjectOf, OnOrganization, Operation, Operations, Proof, Scope, Toolbox, holds,
     toolset,
 };
-pub use spec::{Effect, OpSpec, Schema};
+pub use spec::{Effect, OpSpec, Schema, TypeSpec};
 pub use toolset::{ToolError, ToolFuture, Toolset, Toolsets};
-pub use vfd::{ReadVfd, VFD_KEY, WriteVfd};
+pub use vfd::{ReadVfd, VFD_KEY, VFD_KEYWORD, WriteVfd};

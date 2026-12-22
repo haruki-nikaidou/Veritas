@@ -522,23 +522,30 @@ pub(crate) fn js_error(message: impl Into<std::borrow::Cow<'static, str>>) -> Js
     JsNativeError::error().with_message(message).into()
 }
 
-/// `describe(name)`: the reference of the host object or class `name`, or
-/// of its method `object.method`. It reads what the objects say about
+/// `describe(name, depth)`: the TypeScript declarations of the host object
+/// or class `name`, or of its method `object.method`, with `depth` levels
+/// (default 1) of the types they name. It reads what the objects say about
 /// themselves, so it is no host call.
-fn describe_global(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+fn describe_global(_: &JsValue, args: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
     check_memory()?;
     let Some(name) = args.first().and_then(JsValue::as_string) else {
         return Err(js_error(
             "describe takes the name of an object or of one of its methods",
         ));
     };
+    let depth = match args.get(1).filter(|depth| !depth.is_undefined()) {
+        None => 1,
+        Some(depth) => match depth.as_number() {
+            // The cast rounds down, and takes `Infinity` to the largest.
+            Some(depth) if depth >= 0.0 => depth as usize,
+            _ => return Err(js_error("describe's depth is a number from 0")),
+        },
+    };
     let name = name.to_std_string_escaped();
-    let reference =
-        with_state(|state| describe(&state.hosts, state.files.is_some(), &name)).flatten();
-    match reference {
-        Some(reference) => JsValue::from_json(&reference, context),
-        None => Err(js_error(format!("nothing is named `{name}`"))),
-    }
+    with_state(|state| describe(&state.hosts, state.files.is_some(), &name, depth))
+        .flatten()
+        .map(|declarations| JsString::from(declarations.as_str()).into())
+        .ok_or_else(|| js_error(format!("nothing is named `{name}`")))
 }
 
 fn console_line(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
@@ -714,6 +721,12 @@ mod tests {
     use crate::files::{Child, FileFuture, Node};
     use crate::host::{HostError, HostFuture, MethodSpec, api_index};
 
+    #[derive(schemars::JsonSchema)]
+    #[allow(dead_code)]
+    struct Say {
+        x: String,
+    }
+
     struct Echo;
 
     impl HostObject for Echo {
@@ -728,12 +741,14 @@ mod tests {
                 MethodSpec {
                     name: "say",
                     description: "Says x",
-                    params: Some(json!({"type": "object"})),
+                    input: Some(ai_toolset::TypeSpec::input::<Say>()),
+                    output: None,
                 },
                 MethodSpec {
                     name: "fail",
                     description: "Fails",
-                    params: None,
+                    input: None,
+                    output: None,
                 },
             ]
         }
@@ -1078,27 +1093,28 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn describe_documents_an_object_or_one_method() {
+    async fn describe_declares_an_object_or_one_method() {
         let session = session();
+        let say = "  /** Says x */\n  say(input: Say): unknown;\n";
         assert_eq!(
-            value(&session, "describe('echo.say')").await,
-            json!({
-                "method": "echo.say",
-                "description": "Says x",
-                "args": {"type": "object"},
-            })
+            value(&session, "describe('echo.say', 0)").await,
+            json!(format!(
+                "declare const echo: {{\n{say}}};\n\n// Not declared: Say. \
+                 describe(\"echo.say\", 1) declares them.\n"
+            ))
         );
-        assert_eq!(
-            value(&session, "describe('echo')").await,
-            json!({
-                "object": "echo",
-                "description": "Echoes",
-                "methods": [
-                    {"method": "echo.say", "description": "Says x", "args": {"type": "object"}},
-                    {"method": "echo.fail", "description": "Fails", "args": null},
-                ],
-            })
+        let whole = format!(
+            "/** Echoes */\ndeclare const echo: {{\n{say}  /** Fails */\n  fail(): unknown;\n}};\n\
+             \ninterface Say {{\n  x: string;\n}}\n"
         );
+        // One level of types is the default.
+        for code in [
+            "describe('echo')",
+            "describe('echo', 1)",
+            "describe('echo', Infinity)",
+        ] {
+            assert_eq!(value(&session, code).await, json!(whole), "{code}");
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1107,36 +1123,41 @@ mod tests {
         assert_eq!(
             value(
                 &session,
-                "['echo.nope', 'nope', undefined].map(name => { \
+                "['echo.nope', 'nope', 'FileVFD.nope', undefined].map(name => { \
                      try { describe(name) } catch (e) { return e.message } \
-                 })"
+                 }).concat([-1, NaN, 'all'].map(depth => { \
+                     try { describe('echo', depth) } catch (e) { return e.message } \
+                 }))"
             )
             .await,
             json!([
                 "nothing is named `echo.nope`",
                 "nothing is named `nope`",
+                "nothing is named `FileVFD.nope`",
                 "describe takes the name of an object or of one of its methods",
+                "describe's depth is a number from 0",
+                "describe's depth is a number from 0",
+                "describe's depth is a number from 0",
             ])
         );
     }
 
     #[test]
-    fn the_index_names_each_objects_calls_without_their_schemas() {
+    fn the_index_declares_each_objects_calls_without_their_types() {
         let globals = globals();
         let index = api_index(&globals);
-        let mut lines = index.lines();
-        assert_eq!(
-            lines.next(),
-            Some("- echo: Echoes Methods: say(args), fail()")
-        );
         assert!(
-            lines.any(|line| line.starts_with("- class FileVFD: ")
-                && line.ends_with(
-                    "Methods: read(), readText(), write(data), stat(), \
-                                   copyTo(target), remove(), grantRead()"
-                )),
+            index.starts_with(
+                "/** Echoes */\ndeclare const echo: {\n  say(input: Say): unknown;\n  \
+                 fail(): unknown;\n};\n"
+            ),
             "{index}"
         );
+        assert!(
+            index.contains("\ndeclare class FileVFD extends VirtualFileDescriptor {\n"),
+            "{index}"
+        );
+        assert!(!index.contains("interface"), "{index}");
         let hosts_only = Globals {
             files: None,
             ..globals
@@ -1145,15 +1166,29 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn describe_documents_a_class_and_its_methods() {
+    async fn describe_declares_a_class_or_one_member() {
         let session = session();
         assert_eq!(
-            value(&session, "describe('DirectoryVFD.write').call").await,
-            json!("write(name, data)")
+            value(&session, "describe('DirectoryVFD.file')").await,
+            json!(
+                "declare class DirectoryVFD extends VirtualFileDescriptor {\n  \
+                 /** The file `name` in it; nothing is looked up. */\n  \
+                 file(name: string): FileVFD;\n}\n"
+            )
         );
+        // Every method the class has is declared, and no other.
         assert_eq!(
-            value(&session, "describe('FileVFD').methods.length").await,
-            json!(7)
+            value(
+                &session,
+                "[FileVFD, DirectoryVFD].map(type => { \
+                     const declared = describe(type.name).split('\\n') \
+                         .map(line => /^  (\\w+)\\(/.exec(line)).filter(Boolean).map(m => m[1]); \
+                     return Object.getOwnPropertyNames(type.prototype).sort().join() \
+                         === declared.sort().join() \
+                 })"
+            )
+            .await,
+            json!([true, true])
         );
     }
 

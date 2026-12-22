@@ -19,8 +19,9 @@ use std::borrow::Cow;
 /// The key a VFD is handed on under.
 pub const VFD_KEY: &str = "$vfd";
 
-/// The schema keyword of a VFD parameter: `read` or `write`.
-pub(crate) const VFD_KEYWORD: &str = "x-vfd";
+/// The schema keyword of a VFD parameter: the names of the script classes
+/// it takes.
+pub const VFD_KEYWORD: &str = "x-vfd";
 
 /// A parameter taking a `FileVFD` or `DirectoryVFD` the operation reads: a
 /// file, or everything under a directory. `T` is what the operation decodes
@@ -45,10 +46,7 @@ impl<T> JsonSchema for ReadVfd<T> {
     }
 
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        json_schema!({
-            "description": "A FileVFD or DirectoryVFD, which the operation reads.",
-            "x-vfd": "read",
-        })
+        json_schema!({ "x-vfd": ["FileVFD", "DirectoryVFD"] })
     }
 }
 
@@ -62,10 +60,7 @@ impl<T> JsonSchema for WriteVfd<T> {
     }
 
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        json_schema!({
-            "description": "A DirectoryVFD, which the operation creates files under.",
-            "x-vfd": "write",
-        })
+        json_schema!({ "x-vfd": ["DirectoryVFD"] })
     }
 }
 

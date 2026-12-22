@@ -18,21 +18,20 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
 ```
 
 - A `HostObject` is one global (`name`) with methods described by
-  `MethodSpec` (name, description, optional JSON Schema of the single
-  argument). `call` gets the arguments as JSON and returns JSON or a
-  `HostError`.
+  `MethodSpec` (name, description, and the `ai_toolset::TypeSpec`s of the
+  single argument and of the result). `call` gets the arguments as JSON and
+  returns JSON or a `HostError`.
 - A `FileSystem`, when given, backs the classes `VirtualFileDescriptor`,
   `FileVFD` and `DirectoryVFD` (below).
-- `api_index(&globals)` renders one line per object and class for a system
-  prompt: its description and its calls, `add(args)` or `list()`, without
-  what a method does or the schema of its argument.
-- A script reads those when it needs them: `describe("torrents")` returns
-  the object with every method, `describe("torrents.add")` one method, each
-  as `{ method, description, args }` with `args` the argument's JSON Schema
-  or `null`; `describe("FileVFD")` and `describe("FileVFD.read")` the same
-  for a class, with `call` instead of `args`. A name nothing has is a
-  catchable JS `Error`. It is no host call, so it does not count against
-  `host_calls_per_eval`.
+- `api_index(&globals)` declares each object and class in TypeScript for a
+  system prompt: its description and its calls,
+  `add(input: AddArgs): Added`, without what a method does or what the types
+  are.
+- A script reads those when it needs them: `describe(name, depth = 1)`
+  answers TypeScript declarations as text (below), for an object
+  (`"torrents"`), a class (`"FileVFD"`), or one method of either
+  (`"torrents.add"`). A name nothing has is a catchable JS `Error`. It is no
+  host call, so it does not count against `host_calls_per_eval`.
 - A script calls methods synchronously; a `HostError` or a host-call timeout
   is a catchable JS `Error` with its message.
 - `print(name, value)` keeps `value` as an output and returns `undefined`,
@@ -42,6 +41,42 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
 - The value of the last expression is echoed as `result`, as JSON
   (`undefined` is `null`). When an input throws or hits a limit, `result` is
   the error, and the outputs and console lines from before it are kept.
+
+## Declarations
+
+`describe("tasks.cancel")` answers what a `.d.ts` file would say
+(`src/declare.rs`):
+
+```ts
+declare const tasks: {
+  /** Cancel task `id`: a queued one at once, a running one within seconds. */
+  cancel(input: IdArgs): Cancelled;
+};
+
+interface IdArgs {
+  /** The task's ID. */
+  id: string;
+}
+
+interface Cancelled {
+  /** Whether it was queued or running. */
+  cancelled: boolean;
+}
+```
+
+`depth` is how many levels of types are declared: 0 is the signature alone,
+1 also the types it names, 2 also the types those name. Types left out are
+named in a last comment with the call that declares them. A type is declared
+once, however often it is named; two different types of one name are
+numbered (`Track`, `Track2`), as a type is when its argument may leave out a
+field its result always has.
+
+The types are made from the JSON Schemas of the Rust types, which `mcp`
+sends as they are, so one doc comment serves both. What TypeScript cannot
+say goes in the comment: a number's range and the default of an optional
+field. `integer` is a number without a fraction. A schema's `x-vfd` lists the
+VFD classes a field takes. The classes' own declarations are written by hand
+(`src/files.rs`).
 
 ## Values as JSON
 
@@ -109,9 +144,9 @@ Nothing but the host objects, the VFD classes, `console`, `describe` and
 module loader, file or process access. `console`, `describe` and `print` are
 registered last, so a host object of any of these names is replaced.
 
-A prompt that carried every method's description and schema would grow with
+A prompt that carried every method's description and types would grow with
 the embedder's whole API and be paid on every model call. The index is one
-line per object, and `describe` moves the rest to the turn that needs it:
+line per method, and `describe` moves the rest to the turn that needs it:
 the prompt grows with the number of objects, the conversation with the
 methods actually used.
 

@@ -64,7 +64,10 @@ fn annotations(effect: Effect) -> ToolAnnotations {
 
 /// `spec`, an operation of the toolset `namespace`, as a tool.
 fn tool(namespace: &str, spec: &OpSpec) -> Tool {
-    let input = spec.input.clone().unwrap_or_else(schema_for_empty_input);
+    let input = spec
+        .input
+        .as_ref()
+        .map_or_else(schema_for_empty_input, |input| input.schema.clone());
     let tool = Tool::new(
         format!("{namespace}_{}", spec.name),
         spec.description,
@@ -72,7 +75,7 @@ fn tool(namespace: &str, spec: &OpSpec) -> Tool {
     )
     .with_annotations(annotations(spec.effect));
     match &spec.output {
-        Some(output) => tool.with_raw_output_schema(output.clone()),
+        Some(output) => tool.with_raw_output_schema(output.schema.clone()),
         None => tool,
     }
 }

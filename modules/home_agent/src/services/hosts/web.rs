@@ -1,7 +1,7 @@
 //! `web`: searching the web with the configured backend, and fetching
 //! public pages when the conversation has internet access.
 
-use super::{args, entry, method, no_such_method, thrown};
+use super::{answer, args, method, no_such_method, thrown};
 use crate::entities::db::session::SessionId;
 use crate::services::files::path_of;
 use crate::services::web::WebService;
@@ -9,8 +9,8 @@ use agent_fs::Vfs;
 use automation_script::{HostError, HostFuture, HostObject, MethodSpec};
 use bytes::Bytes;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use service_storage::services::grant::AgentFile;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -37,7 +37,8 @@ struct FetchArgs {
     headers: BTreeMap<String, String>,
     /// The request body, at most 1 MiB.
     body: Option<String>,
-    /// Store the response body as this FileVFD instead of answering it.
+    /// Store the response body as this file, under /session or /home,
+    /// instead of answering it.
     save_to: Option<SavedFile>,
     /// Answer HTML as it is instead of as Markdown.
     #[serde(default)]
@@ -61,8 +62,43 @@ impl JsonSchema for SavedFile {
     }
 
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        json_schema!({ "description": "A FileVFD under /session or /home." })
+        json_schema!({ "x-vfd": ["FileVFD"] })
     }
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Hit {
+    title: String,
+    url: String,
+    snippet: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct StoredFile {
+    path: String,
+    size_bytes: u64,
+    modified: String,
+}
+
+#[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
+enum Response {
+    /// Without `save_to`.
+    Page {
+        status: u16,
+        content_type: Option<String>,
+        /// HTML as Markdown unless `raw`, at most 100 000 characters.
+        text: String,
+        /// Whether `text` was cut.
+        truncated: bool,
+    },
+    /// With `save_to`.
+    Stored {
+        status: u16,
+        content_type: Option<String>,
+        saved: StoredFile,
+        size_bytes: usize,
+    },
 }
 
 /// `text` cut to its first `chars` characters, and whether it was cut.
@@ -124,18 +160,22 @@ impl WebHost {
                     .search(&query, limit.unwrap_or(5))
                     .await
                     .map_err(thrown)?;
-                Ok(Value::Array(
-                    hits.into_iter()
-                        .map(|hit| json!({ "title": hit.title, "url": hit.url, "snippet": hit.snippet }))
-                        .collect(),
-                ))
+                let hits: Vec<Hit> = hits
+                    .into_iter()
+                    .map(|hit| Hit {
+                        title: hit.title,
+                        url: hit.url,
+                        snippet: hit.snippet,
+                    })
+                    .collect();
+                answer(hits)
             }
-            "fetch" if self.internet => self.fetch(args(arguments)?).await,
+            "fetch" if self.internet => answer(self.fetch(args(arguments)?).await?),
             other => Err(no_such_method(other)),
         }
     }
 
-    async fn fetch(&self, request: FetchArgs) -> Result<Value, HostError> {
+    async fn fetch(&self, request: FetchArgs) -> Result<Response, HostError> {
         let headers: Vec<(String, String)> = request.headers.into_iter().collect();
         let fetched = self
             .web
@@ -152,12 +192,16 @@ impl WebHost {
                 .ok_or_else(|| HostError::new("save_to is a FileVFD of this conversation"))?;
             let size_bytes = fetched.body.len();
             let saved = self.vfs.write(&path, fetched.body).await.map_err(thrown)?;
-            return Ok(json!({
-                "status": fetched.status,
-                "content_type": fetched.content_type,
-                "saved": entry(saved),
-                "size_bytes": size_bytes,
-            }));
+            return Ok(Response::Stored {
+                status: fetched.status,
+                content_type: fetched.content_type,
+                saved: StoredFile {
+                    path: saved.path,
+                    size_bytes: saved.size_bytes,
+                    modified: base::ai::rfc3339(saved.modified),
+                },
+                size_bytes,
+            });
         }
         let text = String::from_utf8_lossy(&fetched.body).into_owned();
         let html = fetched
@@ -170,12 +214,12 @@ impl WebHost {
             text
         };
         let (text, truncated) = cut(text, MAX_TEXT_CHARS);
-        Ok(json!({
-            "status": fetched.status,
-            "content_type": fetched.content_type,
-            "text": text,
-            "truncated": truncated,
-        }))
+        Ok(Response::Page {
+            status: fetched.status,
+            content_type: fetched.content_type,
+            text,
+            truncated,
+        })
     }
 }
 
@@ -191,17 +235,13 @@ impl HostObject for WebHost {
     fn methods(&self) -> Vec<MethodSpec> {
         let mut methods = Vec::new();
         if self.search {
-            methods.push(method::<SearchArgs>(
-                "search",
-                "Search the web: `[{title, url, snippet}]`.",
-            ));
+            methods.push(method::<SearchArgs, Vec<Hit>>("search", "Search the web."));
         }
         if self.internet {
-            methods.push(method::<FetchArgs>(
+            methods.push(method::<FetchArgs, Response>(
                 "fetch",
-                "Fetch a public URL: `{status, content_type, text, truncated}`, HTML as \
-                 Markdown, at most 100 000 characters. With `save_to`, a FileVFD, stores the \
-                 body as that file instead: `{status, content_type, saved, size_bytes}`.",
+                "Fetch a public URL; with `save_to`, store the body as that file instead of \
+                 answering it.",
             ));
         }
         methods

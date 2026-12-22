@@ -10,27 +10,31 @@ pub mod skills;
 pub mod tasks;
 pub mod web;
 
-use agent_fs::Entry;
+use ai_toolset::TypeSpec;
 use automation_script::{HostError, MethodSpec};
 use schemars::JsonSchema;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-/// A method whose argument is `A`.
-fn method<A: JsonSchema>(name: &'static str, description: &'static str) -> MethodSpec {
+/// A method whose argument is `A` and whose result is `O`.
+fn method<A: JsonSchema, O: JsonSchema>(
+    name: &'static str,
+    description: &'static str,
+) -> MethodSpec {
     MethodSpec {
-        name,
-        description,
-        params: Some(schemars::schema_for!(A).to_value()),
+        input: Some(TypeSpec::input::<A>()),
+        ..bare::<O>(name, description)
     }
 }
 
-/// A method that takes nothing.
-const fn bare(name: &'static str, description: &'static str) -> MethodSpec {
+/// A method that takes nothing and whose result is `O`.
+fn bare<O: JsonSchema>(name: &'static str, description: &'static str) -> MethodSpec {
     MethodSpec {
         name,
         description,
-        params: None,
+        input: None,
+        output: Some(TypeSpec::output::<O>()),
     }
 }
 
@@ -44,18 +48,14 @@ fn args<A: DeserializeOwned>(args: Vec<Value>) -> Result<A, HostError> {
         .map_err(|error| HostError::new(format!("invalid argument: {error}")))
 }
 
+/// A method's result as the script sees it.
+fn answer(result: impl Serialize) -> Result<Value, HostError> {
+    serde_json::to_value(result).map_err(thrown)
+}
+
 /// A failure as the script sees it: its text.
 fn thrown(error: impl std::fmt::Display) -> HostError {
     HostError::new(error.to_string())
-}
-
-/// `entry` as a script sees it.
-fn entry(entry: Entry) -> Value {
-    json!({
-        "path": entry.path,
-        "size_bytes": entry.size_bytes,
-        "modified": base::ai::rfc3339(entry.modified),
-    })
 }
 
 /// A call of a method the object does not have.
