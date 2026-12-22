@@ -15,7 +15,7 @@ export interface FormInstance<Output = unknown> {
 	readonly pending: number;
 	readonly fields: {
 		allIssues(): RemoteFormIssue[] | undefined;
-		/** Replace what the fields hold; `{}` puts each back to the value it was bound with. */
+		/** Replace what the fields hold; `{}` puts each back to the value it was bound with once the form mounts anew. */
 		set(input: object): unknown;
 	};
 	enhance(callback: (submission: Submission) => Promise<void> | void): {

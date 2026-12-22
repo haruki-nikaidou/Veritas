@@ -40,7 +40,7 @@
 	} = $props();
 
 	const danger = $derived(kind?.startsWith('danger') ?? false);
-	/** Counts the openings: the modal keeps its content once opened, and each opening mounts the fields anew. */
+	/** Counts the openings: the modal keeps its content once opened, and each opening mounts the form anew. */
 	let opening = $state(0);
 
 	toastForm(() => form, (result) => success?.(result) ?? null);
@@ -59,26 +59,26 @@
 	<Button {kind} {size} {icon} disabled={form.pending > 0} onclick={() => (open = true)}>{label}</Button>
 {/if}
 <ComposedModal bind:open lazy size="xs" {danger} alert>
-	<form
-		{...form.enhance(async ({ submit }) => {
-			open = false;
-			await submit();
-		})}
-	>
-		<ModalHeader {title} iconDescription={m.dialog_close()} />
-		<ModalBody hasForm={children !== undefined}>
-			<Stack gap={5}>
-				<p>{description}</p>
-				{#key opening}
+	{#key opening}
+		<form
+			{...form.enhance(async ({ submit }) => {
+				open = false;
+				await submit();
+			})}
+		>
+			<ModalHeader {title} iconDescription={m.dialog_close()} />
+			<ModalBody hasForm={children !== undefined}>
+				<Stack gap={5}>
+					<p>{description}</p>
 					{@render children?.()}
-				{/key}
-			</Stack>
-		</ModalBody>
-		<ModalFooter>
-			<Button kind="secondary" onclick={() => (open = false)}>{m.dialog_cancel()}</Button>
-			<Button type="submit" kind={danger ? 'danger' : 'primary'}>{confirm}</Button>
-		</ModalFooter>
-	</form>
+				</Stack>
+			</ModalBody>
+			<ModalFooter>
+				<Button kind="secondary" onclick={() => (open = false)}>{m.dialog_cancel()}</Button>
+				<Button type="submit" kind={danger ? 'danger' : 'primary'}>{confirm}</Button>
+			</ModalFooter>
+		</form>
+	{/key}
 </ComposedModal>
 
 <style>

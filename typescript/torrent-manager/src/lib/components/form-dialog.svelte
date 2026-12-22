@@ -42,7 +42,12 @@
 
 	/** Whether the form was submitted since the modal opened: only then are its issues this opening's. */
 	let tried = $state(false);
-	/** Counts the openings: the modal keeps its content once opened, and each opening mounts the fields anew. */
+	/**
+	 * Counts the openings: the modal keeps its content once opened, and each
+	 * opening mounts the form anew. It must be the whole form: Kit forgets which
+	 * fields were edited only when the form mounts, and shows an edited field
+	 * without a value as empty, not as the page's value.
+	 */
 	let opening = $state(0);
 
 	toastForm(() => form, (result) => success?.(result) ?? null, { failures: false });
@@ -62,29 +67,29 @@
 	<Button {kind} {size} {icon} onclick={() => (open = true)}>{label}</Button>
 {/if}
 <ComposedModal bind:open lazy>
-	<form
-		{...form.enhance(async ({ submit }) => {
-			tried = true;
-			if (await submit()) open = false;
-		})}
-	>
-		<ModalHeader {title} iconDescription={m.dialog_close()} />
-		<ModalBody hasForm>
-			<Stack gap={6}>
-				{#if description}
-					<p>{description}</p>
-				{/if}
-				<FormAlert issues={tried ? form.fields.allIssues() : undefined} />
-				{#key opening}
+	{#key opening}
+		<form
+			{...form.enhance(async ({ submit }) => {
+				tried = true;
+				if (await submit()) open = false;
+			})}
+		>
+			<ModalHeader {title} iconDescription={m.dialog_close()} />
+			<ModalBody hasForm>
+				<Stack gap={6}>
+					{#if description}
+						<p>{description}</p>
+					{/if}
+					<FormAlert issues={tried ? form.fields.allIssues() : undefined} />
 					{@render children()}
-				{/key}
-			</Stack>
-		</ModalBody>
-		<ModalFooter>
-			<Button kind="secondary" onclick={() => (open = false)}>{m.dialog_cancel()}</Button>
-			<Button type="submit" disabled={form.pending > 0}>{submit}</Button>
-		</ModalFooter>
-	</form>
+				</Stack>
+			</ModalBody>
+			<ModalFooter>
+				<Button kind="secondary" onclick={() => (open = false)}>{m.dialog_cancel()}</Button>
+				<Button type="submit" disabled={form.pending > 0}>{submit}</Button>
+			</ModalFooter>
+		</form>
+	{/key}
 </ComposedModal>
 
 <style>
