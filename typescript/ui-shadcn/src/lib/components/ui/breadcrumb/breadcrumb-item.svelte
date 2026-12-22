@@ -13,7 +13,7 @@
 <li
 	bind:this={ref}
 	data-slot="breadcrumb-item"
-	class={cn("gap-1.5 inline-flex items-center", className)}
+	class={cn("breadcrumbs__item shrink", className)}
 	{...restProps}
 >
 	{@render children?.()}

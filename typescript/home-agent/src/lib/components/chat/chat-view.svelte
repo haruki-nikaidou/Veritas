@@ -214,10 +214,10 @@
 					<MessageScroller.Item messageId={message.id} scrollAnchor={message.kind === 'user' && !message.internal}>
 						{#if message.kind === 'user'}
 							{#if message.internal}
-								<p class="text-center text-xs text-muted-foreground">{message.text}</p>
+								<p class="text-center text-xs text-muted">{message.text}</p>
 							{:else}
 								{#each message.notices as notice, index (index)}
-									<p class="mb-3 text-center text-xs text-muted-foreground">{notice}</p>
+									<p class="mb-3 text-center text-xs text-muted">{notice}</p>
 								{/each}
 								{@render userMessage(message.text, message.attachments)}
 							{/if}
@@ -251,7 +251,7 @@
 					</MessageScroller.Item>
 					{#if message.seq === detail.session.summaryThroughSeq}
 						<MessageScroller.Item>
-							<div class="flex items-center gap-3 text-xs text-muted-foreground">
+							<div class="flex items-center gap-3 text-xs text-muted">
 								<Separator class="flex-1" />
 								<span>{m.chat_summarized()}</span>
 								<Separator class="flex-1" />
@@ -269,7 +269,7 @@
 						{#if chat.live.length > 0}
 							<AssistantMessage parts={chat.live} streaming />
 						{:else}
-							<p class="shimmer text-sm text-muted-foreground">{m.chat_waiting()}</p>
+							<p class="shimmer text-sm text-muted">{m.chat_waiting()}</p>
 						{/if}
 					</MessageScroller.Item>
 				{/if}

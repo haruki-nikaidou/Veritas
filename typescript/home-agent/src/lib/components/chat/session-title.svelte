@@ -56,7 +56,7 @@
 		class="min-w-0 flex-1"
 	>
 		<SessionFields fields={rename.fields} {session} keep="options" />
-		<InputGroup.Root class="h-8 max-w-md">
+		<InputGroup.Root class="h-8 min-h-8 max-w-md">
 			<InputGroup.Input
 				bind:ref={input}
 				{...rename.fields.title.as('text', session.title)}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ContextMenu as ContextMenuPrimitive } from "bits-ui";
+	import { heroState } from "#lib/hero.js";
 	import { cn } from "#lib/utils.js";
 
 	let {
@@ -7,6 +8,8 @@
 		class: className,
 		inset,
 		variant = "default",
+		child: childProp,
+		children,
 		...restProps
 	}: ContextMenuPrimitive.ItemProps & {
 		inset?: boolean;
@@ -20,8 +23,17 @@
 	data-inset={inset}
 	data-variant={variant}
 	class={cn(
-		"focus:bg-accent focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 dark:data-[variant=destructive]:focus:bg-destructive/20 data-[variant=destructive]:focus:text-destructive data-[variant=destructive]:*:[svg]:text-destructive focus:*:[svg]:text-accent-foreground gap-2.5 rounded-xl px-3 py-2 text-sm data-inset:pl-9.5 [&_svg:not([class*='size-'])]:size-4 group/context-menu-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		"menu-item shrink-0 px-2.5 select-none data-[inset=true]:ps-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+		variant === "destructive" ? "menu-item--danger text-danger" : "menu-item--default",
 		className
 	)}
 	{...restProps}
-/>
+>
+	{#snippet child({ props })}
+		{#if childProp}
+			{@render childProp({ props: heroState(props) })}
+		{:else}
+			<div {...heroState(props)}>{@render children?.()}</div>
+		{/if}
+	{/snippet}
+</ContextMenuPrimitive.Item>

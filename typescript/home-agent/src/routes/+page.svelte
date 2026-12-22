@@ -104,7 +104,7 @@
 									<DropdownMenu.RadioItem value={item.id} closeOnSelect>
 										{item.name}
 										{#if item.id === choices.defaultModelId}
-											<span class="ms-auto text-xs text-muted-foreground">{m.composer_default()}</span>
+											<span class="ms-auto text-xs text-muted">{m.composer_default()}</span>
 										{/if}
 									</DropdownMenu.RadioItem>
 								{:else}
@@ -166,20 +166,20 @@
 										</Field.FieldContent>
 									</Field.Field>
 								{:else}
-									<p class="text-sm text-muted-foreground">{m.composer_no_toolsets()}</p>
+									<p class="text-sm text-muted">{m.composer_no_toolsets()}</p>
 								{/each}
 							</Field.FieldGroup>
 						</Field.FieldSet>
 					</Popover.Content>
 				</Popover.Root>
 				<label class="flex items-center gap-2 px-1 text-sm text-foreground">
-					<HugeiconsIcon icon={Globe02Icon} strokeWidth={2} class="size-4 text-muted-foreground" />
+					<HugeiconsIcon icon={Globe02Icon} strokeWidth={2} class="size-4 text-muted" />
 					<span>{m.composer_internet()}</span>
 					<Switch bind:checked={internet} size="sm" />
 				</label>
 			{/snippet}
 		</PromptInput>
-		<p class="mt-2 text-center text-xs text-muted-foreground">
+		<p class="mt-2 text-center text-xs text-muted">
 			{choices.search ? m.composer_search_on() : m.composer_search_off()}
 		</p>
 	</div>

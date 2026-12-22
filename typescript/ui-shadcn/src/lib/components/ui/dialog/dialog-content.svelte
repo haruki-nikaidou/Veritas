@@ -2,7 +2,7 @@
 	import { Dialog as DialogPrimitive } from "bits-ui";
 	import { HugeiconsIcon } from "@hugeicons/svelte"
 	import { Cancel01Icon } from '@hugeicons/core-free-icons';
-	import { Button } from "#lib/components/ui/button/index.js";
+	import { heroOverlay } from "#lib/hero.js";
 	import { cn, type WithoutChildrenOrChild } from "#lib/utils.js";
 	import DialogOverlay from "./dialog-overlay.svelte";
 	import DialogPortal from "./dialog-portal.svelte";
@@ -24,26 +24,34 @@
 </script>
 
 <DialogPortal {...portalProps}>
-	<DialogOverlay />
-	<DialogPrimitive.Content
-		bind:ref
-		data-slot="dialog-content"
-		class={cn(
-			"bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/5 grid max-w-[calc(100%_-_2rem)] gap-6 rounded-4xl p-6 text-sm ring-1 duration-100 sm:max-w-md fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
-			className
-		)}
-		{...restProps}
-	>
-		{@render children?.()}
-		{#if showCloseButton}
-			<DialogPrimitive.Close data-slot="dialog-close">
+	<DialogOverlay>
+		<div class="modal__container">
+			<DialogPrimitive.Content
+				bind:ref
+				data-slot="dialog-content"
+				data-placement="center"
+				class={cn(
+					"modal__dialog modal__dialog--md modal__dialog--scroll-inside gap-5 overflow-y-auto overscroll-contain scrollbar text-sm text-overlay-foreground",
+					className
+				)}
+				{...restProps}
+			>
 				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props}>
-						<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2}  />
-						<span class="sr-only">Close</span>
-					</Button>
+					<div {...heroOverlay(props)}>
+						{@render children?.()}
+						{#if showCloseButton}
+							<DialogPrimitive.Close
+								type="button"
+								data-slot="dialog-close"
+								class="close-button close-button--default modal__close-trigger absolute"
+							>
+								<HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+								<span class="sr-only">Close</span>
+							</DialogPrimitive.Close>
+						{/if}
+					</div>
 				{/snippet}
-			</DialogPrimitive.Close>
-		{/if}
-	</DialogPrimitive.Content>
+			</DialogPrimitive.Content>
+		</div>
+	</DialogOverlay>
 </DialogPortal>

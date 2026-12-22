@@ -61,13 +61,13 @@
 					class="space-y-4 whitespace-normal [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
 				>
 					{#snippet codespan({ children })}
-						<code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]">{@render children()}</code>
+						<code class="rounded-sm bg-default px-1 py-0.5 font-mono text-[0.9em]">{@render children()}</code>
 					{/snippet}
 				</Streamdown>
 			{/if}
 		{/each}
 		{#if stopped}
-			<p class="text-xs text-muted-foreground">{m.assistant_stopped()}</p>
+			<p class="text-xs text-muted">{m.assistant_stopped()}</p>
 		{/if}
 	</Message.Content>
 </Message.Root>

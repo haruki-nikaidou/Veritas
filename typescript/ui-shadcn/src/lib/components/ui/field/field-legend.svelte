@@ -17,7 +17,7 @@
 	bind:this={ref}
 	data-slot="field-legend"
 	data-variant={variant}
-	class={cn("mb-3 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base", className)}
+	class={cn("fieldset__legend mb-3 data-[variant=label]:text-sm", className)}
 	{...restProps}
 >
 	{@render children?.()}

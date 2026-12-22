@@ -2,11 +2,11 @@
 	import { tv, type VariantProps } from "tailwind-variants";
 
 	export const tabsListVariants = tv({
-		base: "rounded-4xl p-[3px] group-data-horizontal/tabs:h-9 group-data-vertical/tabs:rounded-2xl data-[variant=line]:rounded-none group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
+		base: "tabs__list rounded-[inherit]",
 		variants: {
 			variant: {
-				default: "bg-muted",
-				line: "gap-1 bg-transparent",
+				default: "",
+				line: "",
 			},
 		},
 		defaultVariants: {
@@ -25,6 +25,8 @@
 		ref = $bindable(null),
 		variant = "default",
 		class: className,
+		child: childProp,
+		children,
 		...restProps
 	}: TabsPrimitive.ListProps & {
 		variant?: TabsListVariant;
@@ -37,4 +39,19 @@
 	data-variant={variant}
 	class={cn(tabsListVariants({ variant }), className)}
 	{...restProps}
-/>
+>
+	{#snippet child({ props })}
+		<div
+			class={cn("contents", variant === "line" && "tabs--secondary")}
+			data-orientation={props["data-orientation"]}
+		>
+			<div class="tabs__list-container h-fit w-fit max-w-full">
+				{#if childProp}
+					{@render childProp({ props })}
+				{:else}
+					<div {...props}>{@render children?.()}</div>
+				{/if}
+			</div>
+		</div>
+	{/snippet}
+</TabsPrimitive.List>

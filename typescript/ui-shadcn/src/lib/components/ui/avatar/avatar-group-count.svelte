@@ -14,7 +14,7 @@
 	bind:this={ref}
 	data-slot="avatar-group-count"
 	class={cn(
-		"bg-muted text-muted-foreground size-8 rounded-full text-sm group-has-data-[size=lg]/avatar-group:size-10 group-has-data-[size=sm]/avatar-group:size-6 [&>svg]:size-4 group-has-data-[size=lg]/avatar-group:[&>svg]:size-5 group-has-data-[size=sm]/avatar-group:[&>svg]:size-3 relative flex shrink-0 items-center justify-center ring-2 ring-background",
+		"avatar avatar--sm avatar-group__count text-xs font-medium text-default-soft-foreground [&>svg]:size-4 group-has-data-[size=lg]/avatar-group:size-10 group-has-data-[size=lg]/avatar-group:text-sm group-has-data-[size=lg]/avatar-group:[--avatar-radius:calc(var(--radius)*3)] group-has-data-[size=lg]/avatar-group:[&>svg]:size-5 group-has-data-[size=sm]/avatar-group:size-6 group-has-data-[size=sm]/avatar-group:[--avatar-radius:calc(var(--radius)*1.5)] group-has-data-[size=sm]/avatar-group:[&>svg]:size-3",
 		className
 	)}
 	{...restProps}

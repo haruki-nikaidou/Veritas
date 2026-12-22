@@ -56,7 +56,7 @@
 </script>
 
 <div
-	class="markdown-editor rounded-md border border-input shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
+	class="markdown-editor rounded-field bg-field text-field-foreground shadow-field transition-[background-color,box-shadow] focus-within:status-focused-field"
 >
 	<MarkdownEditor
 		{carta}
@@ -77,7 +77,7 @@
 		}
 
 		.carta-toolbar-left button {
-			@apply h-full cursor-pointer border-b-2 border-transparent px-2 text-sm text-muted-foreground;
+			@apply h-full cursor-pointer border-b-2 border-transparent px-2 text-sm text-muted;
 		}
 
 		.carta-toolbar-left button.carta-active {
@@ -85,15 +85,15 @@
 		}
 
 		.carta-icon {
-			@apply size-7 cursor-pointer rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground;
+			@apply size-7 cursor-pointer rounded-md text-muted hover:bg-default hover:text-default-foreground;
 		}
 
 		.carta-icons-menu {
-			@apply me-2 rounded-md border bg-popover p-1 text-popover-foreground shadow-md;
+			@apply me-2 rounded-md border bg-overlay p-1 text-overlay-foreground shadow-overlay;
 		}
 
 		.carta-icon-full {
-			@apply gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground;
+			@apply gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-default hover:text-default-foreground;
 		}
 
 		.carta-wrapper {

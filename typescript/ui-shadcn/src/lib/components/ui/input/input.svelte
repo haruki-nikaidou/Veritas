@@ -18,31 +18,39 @@
 		"data-slot": dataSlot = "input",
 		...restProps
 	}: Props = $props();
+
+	const fileClass =
+		"h-10 py-1 sm:h-9 file:inline-flex file:h-8 file:items-center file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground sm:file:h-7";
+
+	const baseClass = $derived(
+		dataSlot === "input-group-control"
+			? "input-group__input w-full focus:[--tw-ring-shadow:0_0_#0000] [&:disabled:not(.input-group[data-disabled=true]_*)]:status-disabled"
+			: "input input--full-width min-w-0"
+	);
+	const invalid = $derived(
+		restProps["aria-invalid"] === true || restProps["aria-invalid"] === "true" ? "true" : undefined
+	);
 </script>
 
 {#if type === "file"}
 	<input
 		bind:this={ref}
 		data-slot={dataSlot}
-		class={cn(
-			"bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 h-9 rounded-4xl border px-3 py-1 text-base transition-colors file:h-7 file:text-sm file:font-medium focus-visible:ring-[3px] aria-invalid:ring-[3px] md:text-sm w-full min-w-0 outline-none file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-			className
-		)}
+		class={cn(baseClass, fileClass, className)}
 		type="file"
 		bind:files
 		bind:value
+		data-invalid={invalid}
 		{...restProps}
 	/>
 {:else}
 	<input
 		bind:this={ref}
 		data-slot={dataSlot}
-		class={cn(
-			"bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 h-9 rounded-4xl border px-3 py-1 text-base transition-colors file:h-7 file:text-sm file:font-medium focus-visible:ring-[3px] aria-invalid:ring-[3px] md:text-sm w-full min-w-0 outline-none file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-			className
-		)}
+		class={cn(baseClass, className)}
 		{type}
 		bind:value
+		data-invalid={invalid}
 		{...restProps}
 	/>
 {/if}

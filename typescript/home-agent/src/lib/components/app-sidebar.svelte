@@ -45,7 +45,7 @@
 		<a href={resolve('/')} class="flex min-w-0 items-center gap-2 px-2 py-1" onclick={closeSheet}>
 			<img src={asset('logo.svg')} alt="" class="size-6" />
 			<span class="truncate font-semibold">{data.site.name}</span>
-			<span class="truncate text-muted-foreground">{m.app_title()}</span>
+			<span class="truncate text-muted">{m.app_title()}</span>
 		</a>
 		<Sidebar.Menu>
 			<Sidebar.MenuItem>
@@ -92,7 +92,7 @@
 					{/snippet}
 					{#snippet children(listed)}
 						{#if listed.length === 0}
-							<p class="px-2 text-sm text-muted-foreground">{m.nav_no_conversations()}</p>
+							<p class="px-2 text-sm text-muted">{m.nav_no_conversations()}</p>
 						{:else}
 							<Sidebar.Menu>
 								{#each listed as session (session.id)}

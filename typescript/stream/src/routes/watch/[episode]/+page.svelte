@@ -90,7 +90,7 @@
 					<div class="flex flex-wrap gap-2">
 						{#each playback.chapters as chapter, index (index)}
 							<Button variant="secondary" size="sm" disabled={seek === undefined} onclick={() => seek?.(chapter.startMs / 1000)}>
-								<span class="text-muted-foreground tabular-nums">{formatDuration(chapter.startMs)}</span>
+								<span class="text-muted tabular-nums">{formatDuration(chapter.startMs)}</span>
 								{chapter.title || m.chapter_label({ number: index + 1 })}
 							</Button>
 						{/each}

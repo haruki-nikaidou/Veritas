@@ -48,7 +48,7 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<div class="flex flex-col gap-1">
 				<h2 class="text-xl font-semibold">{m.nav_memory()}</h2>
-				<p class="text-muted-foreground">{m.memory_page_description()}</p>
+				<p class="text-muted">{m.memory_page_description()}</p>
 			</div>
 			<div class="ms-auto">
 				<Button onclick={() => open(null)}>{m.memory_add()}</Button>
@@ -65,7 +65,7 @@
 		</Tabs.Root>
 
 		{#if tab !== 'all'}
-			<p class="text-sm text-muted-foreground">{memoryKindDescription(tab)}</p>
+			<p class="text-sm text-muted">{memoryKindDescription(tab)}</p>
 		{/if}
 
 		{#if shown.length === 0}
@@ -92,7 +92,7 @@
 							<Table.Cell class="max-w-48 align-top">
 								<div class="flex items-center gap-1.5">
 									{#if record.pinned}
-										<HugeiconsIcon icon={PinIcon} strokeWidth={2} class="size-4 shrink-0 text-muted-foreground" aria-label={m.memory_pinned()} />
+										<HugeiconsIcon icon={PinIcon} strokeWidth={2} class="size-4 shrink-0 text-muted" aria-label={m.memory_pinned()} />
 									{/if}
 									<span class="truncate font-medium">{record.key}</span>
 								</div>

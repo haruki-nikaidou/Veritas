@@ -14,7 +14,10 @@
 <SelectPrimitive.ScrollDownButton
 	bind:ref
 	data-slot="select-scroll-down-button"
-	class={cn("bg-popover z-10 flex cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-4", className)}
+	class={cn(
+		"z-10 flex cursor-default items-center justify-center bg-overlay py-1 text-muted [&_svg:not([class*='size-'])]:size-4",
+		className
+	)}
 	{...restProps}
 >
 	<HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2}  />

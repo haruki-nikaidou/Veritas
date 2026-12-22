@@ -27,7 +27,7 @@
 					<Badge variant="outline">{m.bucket_off()}</Badge>
 				{/if}
 			</div>
-			<p class="text-muted-foreground">{m.bucket_description()}</p>
+			<p class="text-muted">{m.bucket_description()}</p>
 		</div>
 
 		<form {...setBucket.enhance(keepValues)}>
@@ -92,7 +92,7 @@
 						<Field.FieldDescription>{m.bucket_secret_key_keep()}</Field.FieldDescription>
 					{/if}
 				</Field.Field>
-				<p class="text-sm text-muted-foreground">{m.bucket_hint()}</p>
+				<p class="text-sm text-muted">{m.bucket_hint()}</p>
 				<Button type="submit" class="self-start" disabled={setBucket.pending > 0}>{m.save()}</Button>
 			</Field.FieldGroup>
 		</form>

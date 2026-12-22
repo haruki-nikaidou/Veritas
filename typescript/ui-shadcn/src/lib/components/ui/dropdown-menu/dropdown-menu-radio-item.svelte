@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
-	import { HugeiconsIcon } from "@hugeicons/svelte"
-	import { Tick02Icon } from '@hugeicons/core-free-icons';
+	import { heroState } from "#lib/hero.js";
 	import { cn, type WithoutChild } from "#lib/utils.js";
 
 	let {
@@ -17,21 +16,21 @@
 	bind:ref
 	{closeOnSelect}
 	data-slot="dropdown-menu-radio-item"
+	data-selection-mode="single"
 	class={cn(
-		"focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground gap-2.5 rounded-xl py-2 pr-8 pl-3 text-sm data-inset:pl-9.5 [&_svg:not([class*='size-'])]:size-4 relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		"menu-item shrink-0 pe-2.5 select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 		className
 	)}
 	{...restProps}
 >
-	{#snippet children({ checked })}
-		<span
-			class="absolute right-2 flex items-center justify-center pointer-events-none"
-			data-slot="dropdown-menu-radio-item-indicator"
-		>
-			{#if checked}
-				<HugeiconsIcon icon={Tick02Icon} strokeWidth={2}  />
-			{/if}
-		</span>
-		{@render childrenProp?.({ checked })}
+	{#snippet child({ props, checked })}
+		<div {...heroState(props)}>
+			<span class="menu-item__indicator" data-slot="dropdown-menu-radio-item-indicator" aria-hidden="true">
+				<svg class="size-2" data-slot="menu-item-indicator--dot" viewBox="0 0 16 16" fill="currentColor">
+					<path fill-rule="evenodd" clip-rule="evenodd" d="M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14" />
+				</svg>
+			</span>
+			{@render childrenProp?.({ checked })}
+		</div>
 	{/snippet}
 </DropdownMenuPrimitive.RadioItem>

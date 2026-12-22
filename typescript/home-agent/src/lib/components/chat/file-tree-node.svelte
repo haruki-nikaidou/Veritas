@@ -80,7 +80,7 @@
 		>
 			<HugeiconsIcon icon={File01Icon} strokeWidth={2} />
 			<span class="truncate">{node.name}</span>
-			<span class="ms-auto shrink-0 text-xs text-muted-foreground tabular-nums">{formatBytes(node.size)}</span>
+			<span class="ms-auto shrink-0 text-xs text-muted tabular-nums">{formatBytes(node.size)}</span>
 		</Button>
 		<Button
 			variant="ghost"

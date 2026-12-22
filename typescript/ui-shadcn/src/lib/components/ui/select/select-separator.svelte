@@ -13,6 +13,6 @@
 <Separator
 	bind:ref
 	data-slot="select-separator"
-	class={cn("bg-border/50 -mx-1 my-1 h-px pointer-events-none", className)}
+	class={cn("pointer-events-none my-1 ms-[3%] w-[94%]", className)}
 	{...restProps}
 />

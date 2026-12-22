@@ -14,7 +14,7 @@
 <SelectPrimitive.GroupHeading
 	bind:ref
 	data-slot="select-group-heading"
-	class={cn("text-muted-foreground px-3 py-2.5 text-xs", className)}
+	class={cn("header px-2.5", className)}
 	{...restProps}
 >
 	{@render children?.()}

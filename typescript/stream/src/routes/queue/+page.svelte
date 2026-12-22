@@ -92,7 +92,7 @@
 							</Table.Cell>
 							<Table.Cell>{submission.source === 'grant' ? m.source_grant() : m.source_upload()}</Table.Cell>
 							<Table.Cell><Badge variant={state.variant}>{state.label()}</Badge></Table.Cell>
-							<Table.Cell class="max-w-96 whitespace-normal text-muted-foreground">{status(submission)}</Table.Cell>
+							<Table.Cell class="max-w-96 whitespace-normal text-muted">{status(submission)}</Table.Cell>
 							<Table.Cell class="tabular-nums">{dateFormat.format(new Date(submission.createdAt))}</Table.Cell>
 							<Table.Cell class="text-end">
 								{#if submission.state === 'refused' || submission.state === 'failed'}

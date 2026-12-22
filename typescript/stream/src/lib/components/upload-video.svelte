@@ -92,7 +92,7 @@
 	{#if sent !== null && file !== null}
 		<div class="flex flex-col gap-1">
 			<Progress value={sent} max={file.size} />
-			<p class="text-sm text-muted-foreground tabular-nums">
+			<p class="text-sm text-muted tabular-nums">
 				{m.upload_progress({ sent: formatBytes(sent), size: formatBytes(file.size) })}
 			</p>
 		</div>

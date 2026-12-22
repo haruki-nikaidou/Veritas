@@ -14,7 +14,7 @@
 	bind:this={ref}
 	data-slot="message-footer"
 	class={cn(
-		"text-xs font-medium text-muted-foreground px-3.5 group-has-data-[variant=ghost]/message:px-0 flex max-w-full min-w-0 items-center group-data-[align=end]/message:justify-end",
+		"text-xs font-medium text-muted px-3.5 group-has-data-[variant=ghost]/message:px-0 flex max-w-full min-w-0 items-center group-data-[align=end]/message:justify-end",
 		className
 	)}
 	{...restProps}

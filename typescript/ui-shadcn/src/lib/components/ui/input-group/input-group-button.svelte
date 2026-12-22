@@ -2,13 +2,13 @@
 	import { tv, type VariantProps } from "tailwind-variants";
 
 	const inputGroupButtonVariants = tv({
-		base: "gap-2 rounded-4xl text-sm flex items-center shadow-none",
+		base: "shadow-none",
 		variants: {
 			size: {
-				xs: "h-6 gap-1 px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
-				sm: "",
-				"icon-xs": "size-6 p-0 has-[>svg]:p-0",
-				"icon-sm": "size-8 p-0 has-[>svg]:p-0",
+				xs: "button--sm h-6 gap-1 px-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+				sm: "button--sm h-8 px-3",
+				"icon-xs": "button--icon-only button--sm size-6 p-0",
+				"icon-sm": "button--icon-only button--sm size-8 p-0",
 			},
 		},
 		defaultVariants: {

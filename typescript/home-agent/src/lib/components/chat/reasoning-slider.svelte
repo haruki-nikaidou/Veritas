@@ -30,7 +30,7 @@
 	<input type="hidden" {name} value={value ?? ''} />
 {/if}
 {#if shown === undefined}
-	<p class="text-sm text-muted-foreground">{m.reasoning_none()}</p>
+	<p class="text-sm text-muted">{m.reasoning_none()}</p>
 {:else}
 	<div class="flex flex-col gap-3">
 		<p class="text-sm font-medium" aria-live="polite">{current}</p>
@@ -45,7 +45,7 @@
 			thumbLabel={m.reasoning()}
 			thumbValueText={current}
 		/>
-		<div class="flex justify-between gap-2 text-xs text-muted-foreground">
+		<div class="flex justify-between gap-2 text-xs text-muted">
 			<span>{reasoningLabel(levels[0])}</span>
 			<span>{reasoningLabel(levels[levels.length - 1])}</span>
 		</div>

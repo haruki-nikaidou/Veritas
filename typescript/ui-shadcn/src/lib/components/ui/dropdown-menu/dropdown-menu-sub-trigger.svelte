@@ -2,12 +2,14 @@
 	import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
 	import { HugeiconsIcon } from "@hugeicons/svelte"
 	import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
+	import { heroState } from "#lib/hero.js";
 	import { cn } from "#lib/utils.js";
 
 	let {
 		ref = $bindable(null),
 		class: className,
 		inset,
+		child: childProp,
 		children,
 		...restProps
 	}: DropdownMenuPrimitive.SubTriggerProps & {
@@ -18,13 +20,28 @@
 <DropdownMenuPrimitive.SubTrigger
 	bind:ref
 	data-slot="dropdown-menu-sub-trigger"
+	data-has-submenu="true"
 	data-inset={inset}
 	class={cn(
-		"focus:bg-accent focus:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground gap-2 rounded-xl px-3 py-2 text-sm data-inset:pl-9.5 [&_svg:not([class*='size-'])]:size-4 flex cursor-default items-center outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		"menu-item shrink-0 ps-2.5 select-none aria-expanded:bg-default data-[inset=true]:ps-7 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 		className
 	)}
 	{...restProps}
 >
-	{@render children?.()}
-	<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} class="cn-rtl-flip ml-auto" />
+	{#snippet child({ props })}
+		{#if childProp}
+			{@render childProp({ props: heroState(props) })}
+		{:else}
+			<div {...heroState(props)}>
+				{@render children?.()}
+				<span
+					class="menu-item__indicator menu-item__indicator--submenu"
+					data-slot="submenu-indicator"
+					aria-hidden="true"
+				>
+					<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} class="size-3.5 rtl:rotate-180" />
+				</span>
+			</div>
+		{/if}
+	{/snippet}
 </DropdownMenuPrimitive.SubTrigger>

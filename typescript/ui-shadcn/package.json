@@ -19,7 +19,8 @@
 		"tailwindcss": "^4.3.5"
 	},
 	"dependencies": {
-		"@fontsource-variable/source-sans-3": "^5.3.2",
+		"@fontsource-variable/inter": "^5.3.2",
+		"@heroui/styles": "3.2.9",
 		"@hugeicons/core-free-icons": "^4.5.1",
 		"@hugeicons/svelte": "^1.1.6",
 		"@shadcn-svelte/primitives": "^0.0.1",

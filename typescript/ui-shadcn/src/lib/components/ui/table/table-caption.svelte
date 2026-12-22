@@ -13,7 +13,7 @@
 <caption
 	bind:this={ref}
 	data-slot="table-caption"
-	class={cn("text-muted-foreground mt-4 text-sm", className)}
+	class={cn("px-4 py-2.5 text-sm text-muted", className)}
 	{...restProps}
 >
 	{@render children?.()}

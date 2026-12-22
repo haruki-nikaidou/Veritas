@@ -22,7 +22,7 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<div class="flex flex-col gap-1">
 				<h2 class="text-xl font-semibold">{m.nav_skills()}</h2>
-				<p class="text-muted-foreground">{m.ai_skill_page_description()}</p>
+				<p class="text-muted">{m.ai_skill_page_description()}</p>
 			</div>
 			<div class="ms-auto">
 				<Button href={resolve('/skills/new')}>{m.ai_skill_create()}</Button>

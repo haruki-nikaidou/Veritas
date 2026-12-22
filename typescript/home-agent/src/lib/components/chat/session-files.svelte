@@ -59,11 +59,11 @@
 						{#each [{ root: '/session', label: m.files_session(), listed: files.session }, { root: '/home', label: m.files_home(), listed: files.home }] as mount (mount.root)}
 							<section class="flex flex-col gap-1">
 								<h3 class="font-mono text-sm font-medium">{mount.root}</h3>
-								<p class="text-xs text-muted-foreground">{mount.label}</p>
+								<p class="text-xs text-muted">{mount.label}</p>
 								{#each fileTree(mount.root, mount.listed) as node (node.path)}
 									<FileTreeNode {node} {sessionId} ondelete={(path) => (deleting = path)} />
 								{:else}
-									<p class="text-sm text-muted-foreground">{m.files_none()}</p>
+									<p class="text-sm text-muted">{m.files_none()}</p>
 								{/each}
 							</section>
 						{/each}

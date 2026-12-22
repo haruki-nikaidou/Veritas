@@ -19,8 +19,8 @@
 	<HoverCard.Content class="flex w-72 flex-col gap-2 text-sm">
 		<div class="flex items-center justify-between gap-3">
 			<span class="font-medium">{m.context_title()}</span>
-			<span class="text-muted-foreground tabular-nums">{tokens.toLocaleString()}</span>
+			<span class="text-muted tabular-nums">{tokens.toLocaleString()}</span>
 		</div>
-		<p class="text-muted-foreground">{m.context_description()}</p>
+		<p class="text-muted">{m.context_description()}</p>
 	</HoverCard.Content>
 </HoverCard.Root>

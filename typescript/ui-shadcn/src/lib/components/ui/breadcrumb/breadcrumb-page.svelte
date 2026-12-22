@@ -16,7 +16,8 @@
 	role="link"
 	aria-disabled="true"
 	aria-current="page"
-	class={cn("text-foreground font-normal", className)}
+	data-current="true"
+	class={cn("breadcrumbs__link hover:no-underline", className)}
 	{...restProps}
 >
 	{@render children?.()}

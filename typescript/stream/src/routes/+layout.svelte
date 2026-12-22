@@ -45,7 +45,7 @@
 			<a href={resolve('/')} class="flex min-w-0 items-center gap-2">
 				<img src={asset('logo.svg')} alt="" class="size-6" />
 				<span class="truncate font-semibold max-sm:sr-only">{data.site.name}</span>
-				<span class="text-muted-foreground max-md:hidden">{m.app_title()}</span>
+				<span class="text-muted max-md:hidden">{m.app_title()}</span>
 			</a>
 			<!-- Narrow screens show the tabs' icons only; the label stays for screen readers. -->
 			<nav class="flex items-center gap-1">

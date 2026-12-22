@@ -53,8 +53,8 @@
 		{:else}
 			<div class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-4">
 				{#each titles as item (item.id)}
-					<a href={resolve('/titles/[title]', { title: item.id })} class="rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-						<Card.Root class="h-full transition-colors hover:bg-muted/50">
+					<a href={resolve('/titles/[title]', { title: item.id })} class="rounded-3xl focus-visible:status-focused">
+						<Card.Root class="h-full transition-colors hover:bg-surface-hover">
 							<Card.Header>
 								<Card.Title class="line-clamp-2">{item.name}</Card.Title>
 							</Card.Header>
