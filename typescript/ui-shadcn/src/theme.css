@@ -66,7 +66,8 @@
 
 /* HeroUI's "Coinbase" preset, as its documentation site defines it (heroui-inc/heroui,
    branch v3, apps/docs/src/styles/theme-presets.css). Unlayered, so it overrides the default
-   theme's values; the colours HeroUI derives from them (hover, soft, field) follow. */
+   theme's values; the colours HeroUI derives from them (hover, soft, field) follow. The preset's
+   square fields (`--field-radius: 0.125rem`) are left out: corners are the default theme's. */
 :root {
 	--background: oklch(97.02% 0.002 277.63);
 	--border: oklch(90% 0.002 277.63);
@@ -100,7 +101,6 @@
 	--warning-foreground: oklch(15% 0.0336 61.69);
 	--danger: oklch(0.5507 0.2062 24);
 	--danger-foreground: oklch(99.11% 0 0);
-	--field-radius: 0.125rem;
 
 	/* React Aria sets this at runtime for HeroUI's modal, alert dialog and drawer. */
 	--visual-viewport-height: 100dvh;
@@ -140,7 +140,6 @@
 	--warning-foreground: oklch(15% 0.0336 61.69);
 	--danger: oklch(0.6545 0.2145 22.31);
 	--danger-foreground: oklch(15% 0.05 22.31);
-	--field-radius: 0.125rem;
 }
 
 @theme inline {
