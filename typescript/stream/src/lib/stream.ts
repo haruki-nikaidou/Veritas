@@ -37,6 +37,8 @@ export interface EpisodeView {
 	video: VideoView;
 	/** The video's length; 0 without a ready one. */
 	durationMs: number;
+	/** A frame of the video at `/thumbnails/<id>`: an id never changes its image. */
+	thumbnailId: string | null;
 }
 
 export interface SubtitleView {
@@ -84,6 +86,8 @@ export interface ContinueView {
 	episodeName: string;
 	positionMs: number;
 	durationMs: number;
+	/** As `EpisodeView.thumbnailId`. */
+	thumbnailId: string | null;
 }
 
 /** A title the member watched, with the episode they watched last. */

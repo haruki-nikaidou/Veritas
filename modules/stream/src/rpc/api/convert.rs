@@ -6,6 +6,7 @@ use crate::entities::db::title::TitleEntity;
 use crate::services::library::{EpisodeView, VideoState};
 use app_protobuf::stream::api as pb;
 use base::rpc::convert::timestamp;
+use uuid::Uuid;
 
 pub(super) fn title(title: TitleEntity) -> pb::Title {
     pb::Title {
@@ -41,7 +42,13 @@ pub(super) fn episode(view: EpisodeView) -> pb::Episode {
         name: view.episode.name,
         video: video.into(),
         duration_ms: view.duration_ms.unwrap_or(0),
+        thumbnail_id: thumbnail_id(view.thumbnail),
     }
+}
+
+/// A thumbnail as the wire names it: empty for none.
+pub(super) fn thumbnail_id(thumbnail: Option<Uuid>) -> String {
+    thumbnail.map(|id| id.to_string()).unwrap_or_default()
 }
 
 pub(super) fn subtitle(subtitle: SubtitleEntity) -> pb::Subtitle {

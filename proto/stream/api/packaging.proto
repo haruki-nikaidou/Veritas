@@ -42,6 +42,7 @@ message Packaged {
   int64 duration_ms = 1;
   repeated Track tracks = 2; // the video, then the audio tracks by position
   repeated Chapter chapters = 3;
+  bool thumbnail = 4; // a frame of the video is stored as `<output_prefix>thumbnail.jpg`
 }
 
 message Refused {

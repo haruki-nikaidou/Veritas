@@ -136,6 +136,8 @@ pub struct ContinueRow {
     pub duration_ms: i64,
     /// UTC; when the member last watched the title.
     pub watched_at: PrimitiveDateTime,
+    /// The submission of the episode, when it has a thumbnail.
+    pub thumbnail_id: Option<Uuid>,
 }
 
 /// Where `member` goes on in each title they watch, or in `title` alone,

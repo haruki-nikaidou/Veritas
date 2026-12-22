@@ -24,6 +24,9 @@ service LibraryService {
   rpc RemoveCover(RemoveCoverRequest) returns (Title);
   // Needs `stream.base` only. A cover ID always names the same image.
   rpc GetCover(GetCoverRequest) returns (Cover);
+  // Needs `stream.base` only. A frame of an episode's video. A thumbnail ID
+  // always names the same image.
+  rpc GetThumbnail(GetThumbnailRequest) returns (Thumbnail);
   // Deletes the cover and every episode, its video and its subtitles.
   // `FAILED_PRECONDITION` (`being_processed`): a video of it is being
   // processed; nothing is deleted.
@@ -110,6 +113,14 @@ message GetCoverRequest {
 message Cover {
   string content_type = 1;
   bytes data = 2;
+}
+
+message GetThumbnailRequest {
+  string thumbnail_id = 1;
+}
+
+message Thumbnail {
+  bytes data = 1; // a JPEG
 }
 
 message DeleteTitleRequest {

@@ -80,6 +80,7 @@ message Episode {
   string name = 4; // empty: no name of its own
   VideoState video = 5;
   int64 duration_ms = 6; // 0 unless the video is ready
+  string thumbnail_id = 7; // empty: no thumbnail
 }
 
 message Subtitle {

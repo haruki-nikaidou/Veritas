@@ -31,6 +31,11 @@ pub const MAX_CHAPTERS: usize = 500;
 /// The longest refusal detail, in characters.
 pub const MAX_DETAIL_CHARS: usize = 32;
 
+/// The frame of a packaged video shown for it, beside its HLS files.
+pub const THUMBNAIL_FILE: &str = "thumbnail.jpg";
+/// The largest thumbnail.
+pub const MAX_THUMBNAIL_BYTES: u64 = 1024 * 1024;
+
 /// What a track carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

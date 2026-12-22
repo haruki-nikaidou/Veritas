@@ -1,10 +1,11 @@
 //! One submission, from the submitted file to its stored HLS files.
 
-use super::probe::{Probe, check_key_frames, plan, sniff};
-use super::split;
+use super::probe::{Container, Plan, Probe, check_key_frames, plan, sniff};
 use super::uplink::{Client, Runtime};
+use super::{split, thumbnail};
 use crate::model::{
-    Chapter, Failure, MAX_PROGRESS_CHARS, REPORT_EVERY, Refusal, Track, track_file,
+    Chapter, Failure, MAX_PROGRESS_CHARS, MAX_THUMBNAIL_BYTES, REPORT_EVERY, Refusal,
+    THUMBNAIL_FILE, Track, track_file,
 };
 use app_protobuf::stream::api as pb;
 use object_store::path::Path as BucketPath;
@@ -36,6 +37,8 @@ pub struct Packaged {
     /// The video, then the audio tracks by position.
     pub tracks: Vec<Track>,
     pub chapters: Vec<Chapter>,
+    /// Whether a frame of the video is beside its HLS files.
+    pub thumbnail: bool,
 }
 
 impl From<Packaged> for pb::Packaged {
@@ -44,6 +47,7 @@ impl From<Packaged> for pb::Packaged {
             duration_ms: i64::try_from(packaged.duration_ms).unwrap_or(i64::MAX),
             tracks: packaged.tracks.into_iter().map(Into::into).collect(),
             chapters: packaged.chapters.into_iter().map(Into::into).collect(),
+            thumbnail: packaged.thumbnail,
         }
     }
 }
@@ -64,7 +68,8 @@ impl From<(Refusal, String)> for Rejected {
 }
 
 /// Check `source` and split it into HLS under `out`: per track
-/// `<file>.m3u8` and `<file>.m4s`. `progress` gets the step being taken.
+/// `<file>.m3u8` and `<file>.m4s`, and a thumbnail when the video has a frame
+/// that is not blank. `progress` gets the step being taken.
 pub async fn package(
     source: &Path,
     out: &Path,
@@ -137,6 +142,9 @@ pub async fn package(
         return Err(Rejected::Refused(Refusal::NotSplittable, String::new()));
     }
 
+    progress("taking a thumbnail".to_owned());
+    let thumbnail = take_thumbnail(container, source, out, &plan).await;
+
     let mut tracks = Vec::with_capacity(plan.audio.len().saturating_add(1));
     for mut track in std::iter::once(plan.video).chain(plan.audio) {
         let file = out.join(format!("{}.m4s", track_file(track.kind, track.position)));
@@ -158,7 +166,41 @@ pub async fn package(
         duration_ms: plan.duration_ms,
         tracks,
         chapters: plan.chapters,
+        thumbnail,
     })
+}
+
+/// Write the first frame that is not blank, of those at
+/// [`thumbnail::POSITIONS`], to `out`; whether there was one. A video is
+/// watched as well without a thumbnail, so nothing here fails the work.
+#[tracing::instrument(name = "Service:TakeThumbnail", skip_all)]
+async fn take_thumbnail(container: Container, source: &Path, out: &Path, plan: &Plan) -> bool {
+    let image = out.join(THUMBNAIL_FILE);
+    for percent in thumbnail::POSITIONS {
+        let at_ms = plan.duration_ms.saturating_mul(percent) / 100;
+        let arguments = thumbnail::arguments(container, source, plan.video_index, at_ms, &image);
+        let Ok(taken) = run_tool("ffmpeg", arguments).await else {
+            break;
+        };
+        if !taken.status.success() {
+            log_failure("ffmpeg", &taken);
+            continue;
+        }
+        let fits = tokio::fs::metadata(&image)
+            .await
+            .is_ok_and(|image| (1..=MAX_THUMBNAIL_BYTES).contains(&image.len()));
+        if fits && !thumbnail::is_blank(&taken.stdout) {
+            return true;
+        }
+    }
+    tracing::warn!("no frame of the video makes a thumbnail");
+    // The last one tried must not be uploaded.
+    if let Err(error) = tokio::fs::remove_file(&image).await
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        tracing::warn!(%error, "an unused thumbnail stays among the HLS files");
+    }
+    false
 }
 
 /// The first [`HEAD_BYTES`] of `file`, fewer when it is shorter.

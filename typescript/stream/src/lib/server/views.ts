@@ -76,7 +76,8 @@ export function episodeView(episode: Episode): EpisodeView {
 		number: episode.number,
 		name: episode.name,
 		video: VIDEO[episode.video],
-		durationMs: Number(episode.durationMs)
+		durationMs: Number(episode.durationMs),
+		thumbnailId: episode.thumbnailId || null
 	};
 }
 
@@ -114,7 +115,8 @@ export function continueView(item: Continue): ContinueView {
 		episodeNumber: item.episodeNumber,
 		episodeName: item.episodeName,
 		positionMs: Number(item.positionMs),
-		durationMs: Number(item.durationMs)
+		durationMs: Number(item.durationMs),
+		thumbnailId: item.thumbnailId || null
 	};
 }
 

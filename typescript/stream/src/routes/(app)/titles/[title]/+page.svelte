@@ -3,6 +3,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowLeft02Icon, Film01Icon, PencilEdit01Icon, PlayIcon } from '@hugeicons/core-free-icons';
 	import Cover from '#lib/components/cover.svelte';
+	import EpisodeThumbnail from '#lib/components/episode-thumbnail.svelte';
 	import { Badge } from 'ui-shadcn/badge';
 	import { Button } from 'ui-shadcn/button';
 	import * as Empty from 'ui-shadcn/empty';
@@ -94,8 +95,25 @@
 				<Item.Group class="gap-2">
 					{#each episodes as episode (episode.id)}
 						{@const progress = progressOf(episode.id)}
+						{#snippet thumbnail()}
+							<EpisodeThumbnail thumbnailId={episode.thumbnailId} class="w-28 sm:w-40">
+								{#snippet fallback()}
+									<div class="flex size-full items-center justify-center text-muted">
+										<HugeiconsIcon icon={Film01Icon} strokeWidth={2} class="size-6" />
+									</div>
+								{/snippet}
+							</EpisodeThumbnail>
+						{/snippet}
 						<Item.Root variant="outline" size="sm">
-							<Item.Media class="w-10 justify-center text-lg font-semibold tabular-nums">{episode.number}</Item.Media>
+							<Item.Media class="w-10 justify-center self-center! text-lg font-semibold tabular-nums max-sm:w-5">{episode.number}</Item.Media>
+							{#if episode.video === 'ready'}
+								<!-- The name beside it is the same link, for the keyboard and screen readers. -->
+								<a href={resolve('/watch/[episode]', { episode: episode.id })} tabindex="-1" aria-hidden="true" class="shrink-0">
+									{@render thumbnail()}
+								</a>
+							{:else}
+								<div class="shrink-0">{@render thumbnail()}</div>
+							{/if}
 							<Item.Content>
 								<Item.Title>
 									{#if episode.video === 'ready'}
@@ -122,7 +140,8 @@
 								{/if}
 							</Item.Content>
 							{#if episode.video === 'ready'}
-								<Item.Actions>
+								<!-- A narrow screen has no room for it beside the frame, which links there too. -->
+								<Item.Actions class="max-sm:hidden">
 									<Button href={resolve('/watch/[episode]', { episode: episode.id })} variant="outline" size="sm">
 										<HugeiconsIcon icon={PlayIcon} strokeWidth={2} data-icon="inline-start" />
 										{m.action_watch()}

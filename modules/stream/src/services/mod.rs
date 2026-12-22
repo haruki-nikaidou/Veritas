@@ -13,6 +13,7 @@ pub mod packaging;
 pub mod playback;
 pub mod submission;
 pub mod subtitle;
+pub mod thumbnail;
 
 use crate::error::Error;
 use crate::permissions::{ActAsStreamAgent, ManageStream, WatchStream};

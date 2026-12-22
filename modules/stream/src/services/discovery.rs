@@ -12,6 +12,7 @@ use crate::utils::metadata::escape_like;
 use kanau::processor::Processor;
 use std::collections::HashMap;
 use time::PrimitiveDateTime;
+use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly};
 
@@ -42,6 +43,8 @@ pub struct ContinueItem {
     /// 0 for an episode not started.
     pub position_ms: i64,
     pub duration_ms: i64,
+    /// The thumbnail of the episode, if it has one.
+    pub thumbnail: Option<Uuid>,
 }
 
 /// What the first page shows a member.
@@ -146,6 +149,7 @@ impl Processor<Explore> for DiscoveryService {
                         name: row.name,
                         position_ms: row.position_ms,
                         duration_ms: row.duration_ms,
+                        thumbnail: row.thumbnail_id,
                     })
                 })
                 .collect(),

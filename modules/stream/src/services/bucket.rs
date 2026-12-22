@@ -1,7 +1,8 @@
 //! The platform bucket and where things are kept in it:
 //!
 //! - `incoming/<submission id>`: a submitted file, until it ends;
-//! - `media/<submission id>/<track>.m4s` and `.m3u8`: a packaged video;
+//! - `media/<submission id>/<track>.m4s` and `.m3u8`: a packaged video, and
+//!   its `thumbnail.jpg`;
 //! - `subtitles/<subtitle id>.vtt`: a subtitle file;
 //! - `covers/<cover id>`: a title's cover.
 
@@ -168,7 +169,7 @@ pub(crate) async fn delete_object(store: &dyn ObjectStore, path: &Path) -> Resul
     }
 }
 
-/// Delete every HLS file of submission `submission`.
+/// Delete every HLS file and the thumbnail of submission `submission`.
 #[tracing::instrument(name = "Bucket:DeleteMedia", skip_all, err, fields(submission = %submission))]
 pub(crate) async fn delete_media(store: &dyn ObjectStore, submission: Uuid) -> Result<(), Error> {
     let prefix = Path::from_iter(["media".to_owned(), submission.to_string()]);

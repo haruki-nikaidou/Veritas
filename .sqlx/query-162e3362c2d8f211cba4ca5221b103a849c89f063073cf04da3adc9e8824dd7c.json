@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "-- The episodes of title $1 by number, each with the state of its live\n-- submission (at most one, by the `submission_live` index); NULL without one.\nSELECT \"episode\".\"id\" AS \"id: EpisodeId\", \"episode\".\"title_id\" AS \"title_id: TitleId\",\n    \"episode\".\"number\", \"episode\".\"name\", \"episode\".\"created_at\",\n    \"submission\".\"state\" AS \"state?: SubmissionState\",\n    \"submission\".\"duration_ms\" AS \"duration_ms?\"\nFROM \"stream\".\"episode\"\nLEFT JOIN \"stream\".\"submission\"\n    ON \"submission\".\"episode_id\" = \"episode\".\"id\"\n    AND \"submission\".\"state\" IN ('receiving', 'queued', 'packaging', 'ready')\nWHERE \"episode\".\"title_id\" = $1\nORDER BY \"episode\".\"number\"\n",
+  "query": "-- The episodes of title $1 by number, each with the state of its live\n-- submission (at most one, by the `submission_live` index); NULL without one.\nSELECT \"episode\".\"id\" AS \"id: EpisodeId\", \"episode\".\"title_id\" AS \"title_id: TitleId\",\n    \"episode\".\"number\", \"episode\".\"name\", \"episode\".\"created_at\",\n    \"submission\".\"state\" AS \"state?: SubmissionState\",\n    \"submission\".\"duration_ms\" AS \"duration_ms?\",\n    CASE WHEN \"submission\".\"thumbnail\" THEN \"submission\".\"id\" END AS \"thumbnail_id?\"\nFROM \"stream\".\"episode\"\nLEFT JOIN \"stream\".\"submission\"\n    ON \"submission\".\"episode_id\" = \"episode\".\"id\"\n    AND \"submission\".\"state\" IN ('receiving', 'queued', 'packaging', 'ready')\nWHERE \"episode\".\"title_id\" = $1\nORDER BY \"episode\".\"number\"\n",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,12 @@
             "name": "duration_ms"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "thumbnail_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -93,8 +99,9 @@
       false,
       false,
       false,
-      true
+      true,
+      null
     ]
   },
-  "hash": "c3358adac9f8a124fc4f56350ecb00af4153a241c2de89a0adedd403b9aa98f5"
+  "hash": "162e3362c2d8f211cba4ca5221b103a849c89f063073cf04da3adc9e8824dd7c"
 }

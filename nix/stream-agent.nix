@@ -61,7 +61,7 @@ rustPlatform.buildRustPackage {
     PROTOC = lib.getExe protobuf;
   };
 
-  # ffprobe checks a submitted file; ffmpeg splits it.
+  # ffprobe checks a submitted file; ffmpeg splits it and takes its thumbnail.
   postFixup = ''
     wrapProgram $out/bin/stream-agent \
       --prefix PATH : ${lib.makeBinPath [ ffmpeg-full ]}

@@ -11,7 +11,7 @@ use crate::entities::redis::agent::{AGENT_KEY, AGENT_SEEN, AgentSeen};
 use crate::error::Error;
 use crate::model::{
     Chapter, Failure, LEASE, MAX_ATTEMPTS, MAX_AUDIO_TRACKS, MAX_CHAPTERS, MAX_PROGRESS_CHARS,
-    Refusal, Track, TrackKind, detail, track_file,
+    MAX_THUMBNAIL_BYTES, Refusal, THUMBNAIL_FILE, Track, TrackKind, detail, track_file,
 };
 use crate::services::bucket::{delete_object, incoming_path, media_path, media_prefix};
 use crate::services::submission::SubmissionService;
@@ -54,6 +54,8 @@ pub enum Outcome {
         /// The video, then the audio tracks by position.
         tracks: Vec<Track>,
         chapters: Vec<Chapter>,
+        /// Whether a thumbnail is stored beside them.
+        thumbnail: bool,
     },
     Refused {
         refusal: Refusal,
@@ -152,6 +154,20 @@ impl SubmissionService {
             }
         }
         Ok(true)
+    }
+
+    /// Whether the bucket holds a thumbnail of `submission` small enough to
+    /// be served.
+    #[tracing::instrument(name = "Bucket:HeadThumbnail", skip_all, err, fields(submission = %submission))]
+    async fn thumbnail_stored(&self, submission: Uuid) -> Result<bool, Error> {
+        let store = self.bucket.platform().await?.store;
+        match store.head(&media_path(submission, THUMBNAIL_FILE)).await {
+            Ok(thumbnail) => Ok((1..=MAX_THUMBNAIL_BYTES).contains(&thumbnail.size)),
+            Err(error) => {
+                tracing::warn!(%error, submission = %submission, "a thumbnail is not stored");
+                Ok(false)
+            }
+        }
     }
 }
 
@@ -261,6 +277,7 @@ impl Processor<Finish> for SubmissionService {
                 duration_ms,
                 tracks,
                 chapters,
+                thumbnail,
             } => {
                 if !packaged_allowed(duration_ms, &tracks, &chapters) {
                     return Err(base::Error::InvalidInput.into());
@@ -270,6 +287,8 @@ impl Processor<Finish> for SubmissionService {
                         .end(id, SubmissionState::Failed, None, Some(Failure::Upload))
                         .await;
                 }
+                // A video is watched as well without one.
+                let thumbnail = thumbnail && self.thumbnail_stored(id).await?;
                 let ready = self
                     .db
                     .process(MarkReady {
@@ -279,6 +298,7 @@ impl Processor<Finish> for SubmissionService {
                             .map_err(|_| base::Error::InvalidInput)?,
                         tracks,
                         chapters,
+                        thumbnail,
                         at: now_utc(),
                     })
                     .await?

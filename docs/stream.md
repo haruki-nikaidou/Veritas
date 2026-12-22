@@ -29,8 +29,8 @@ flowchart LR
 | Part | Runs | Does |
 |---|---|---|
 | `app-server` | as usual | Keeps the library, the submissions and how far each member watched, receives each submitted file into the platform bucket, asks AniDB and TMDB about titles, and hands the browser playlists whose media links are signed bucket URLs, valid for 12 hours. |
-| The platform bucket | an S3-compatible store of its own | Holds incoming files, the packaged tracks, the subtitles and the covers. Browsers read the tracks from it directly. |
-| `stream-agent` | beside ffmpeg and ffprobe | Asks `app-server` for queued submissions, one at a time, checks each with ffprobe and splits it with ffmpeg, and stores the result in the platform bucket. Nothing connects to it. |
+| The platform bucket | an S3-compatible store of its own | Holds incoming files, the packaged tracks and a thumbnail of each video, the subtitles and the covers. Browsers read the tracks from it directly. |
+| `stream-agent` | beside ffmpeg and ffprobe | Asks `app-server` for queued submissions, one at a time, checks each with ffprobe, splits it and takes a frame as its thumbnail with ffmpeg, and stores the result in the platform bucket. Nothing connects to it. |
 | The web app | beside the dashboard, on a host of its own | *Explore*, *Library*, *History* and *Search*, the player, uploads, and *Administration* with the queue, the bucket and the metadata settings. It shares the dashboard's login. |
 
 A submission goes *receiving* (the file is copied into the bucket),
@@ -87,7 +87,8 @@ must reach `anidb.net`, `cdn.anidb.net`, `api.themoviedb.org` and
 1. In the admin console, create a role holding `stream.agent`, a service
    account, grant it the role, and issue it a secret (`svc_…`).
 2. Start the agent on a machine with ffmpeg and ffprobe on its `PATH` (the
-   Nix package brings them):
+   Nix package brings them). ffmpeg needs an AV1 decoder, such as libdav1d,
+   for the thumbnails:
 
 | Variable | Default | |
 |---|---|---|
@@ -137,6 +138,11 @@ are refused; the Nix package sets it.
 - **Uploading:** on an episode's page, choose a file of up to 512 MiB. A
   larger file goes through the home agent instead. To replace a ready video,
   remove it first.
+- **Thumbnails:** the agent takes one from every video it packages: the
+  frame a tenth into it, or the next tenth whose frame is not black or white
+  all over. A title's episodes and *Continue watching* show it. A video
+  without such a frame, or packaged before thumbnails were added, has none;
+  removing it and uploading it again gives it one.
 - **Queue** (*Administration*): every submission with its state, progress
   and, when it ended badly, the reason. Refused and failed rows can be
   dismissed.
@@ -183,6 +189,7 @@ failed. Keep the file until then.
 | The player stays black or errors, the console names CORS | The bucket does not allow the web app's origin for `GET` with `Range`. |
 | Submissions stay *queued* and the queue says the agent is not connected | `stream-agent` is not running, its secret was revoked, or its service account lost `stream.agent`. Its log names the refusal. |
 | Every submission fails with "the HLS files could not be stored" | The agent's key may not write to the platform bucket, or its `STORAGE_*` names another bucket. |
+| New episodes have no thumbnail | `stream-agent` is older than the server, or its ffmpeg has no AV1 decoder: its log then says "a tool failed" while taking the thumbnail. |
 | An upload fails at once | `BODY_SIZE_LIMIT` is unset on the web app. |
 | "The metadata source refused or could not be reached" | TMDB's token was revoked, AniDB does not know the client's name and version or has banned the address for a while, or `app-server` has no way out. Its log says which. |
 | A search at AniDB finds nothing | Its title list is not loaded yet; the Metadata API page says when it was. |

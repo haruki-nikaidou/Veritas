@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "-- Lease the oldest queued submission to lease $1 until $2. No row: nothing is\n-- queued, or every queued submission is being claimed by another agent.\nUPDATE \"stream\".\"submission\"\nSET \"state\" = 'packaging', \"lease_id\" = $1, \"lease_expires_at\" = $2,\n    \"attempts\" = \"attempts\" + 1, \"progress\" = ''\nWHERE \"id\" = (\n    SELECT \"id\" FROM \"stream\".\"submission\"\n    WHERE \"state\" = 'queued'\n    ORDER BY \"created_at\"\n    LIMIT 1\n    FOR UPDATE SKIP LOCKED\n)\nRETURNING \"id\", \"episode_id\" AS \"episode_id: EpisodeId\",\n    \"member_id\" AS \"member_id: MemberId\", \"source\" AS \"source: SubmissionSource\",\n    \"label\", \"size_bytes\", \"received_bytes\", \"state\" AS \"state: SubmissionState\",\n    \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\",\n    \"refusal\" AS \"refusal: Refusal\", \"refusal_detail\",\n    \"failure\" AS \"failure: Failure\", \"duration_ms\",\n    \"tracks\" AS \"tracks: Json<Vec<Track>>\",\n    \"chapters\" AS \"chapters: Json<Vec<Chapter>>\", \"created_at\", \"heartbeat_at\",\n    \"ended_at\"\n",
+  "query": "-- Lease the oldest queued submission to lease $1 until $2. No row: nothing is\n-- queued, or every queued submission is being claimed by another agent.\nUPDATE \"stream\".\"submission\"\nSET \"state\" = 'packaging', \"lease_id\" = $1, \"lease_expires_at\" = $2,\n    \"attempts\" = \"attempts\" + 1, \"progress\" = ''\nWHERE \"id\" = (\n    SELECT \"id\" FROM \"stream\".\"submission\"\n    WHERE \"state\" = 'queued'\n    ORDER BY \"created_at\"\n    LIMIT 1\n    FOR UPDATE SKIP LOCKED\n)\nRETURNING \"id\", \"episode_id\" AS \"episode_id: EpisodeId\",\n    \"member_id\" AS \"member_id: MemberId\", \"source\" AS \"source: SubmissionSource\",\n    \"label\", \"size_bytes\", \"received_bytes\", \"state\" AS \"state: SubmissionState\",\n    \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\",\n    \"refusal\" AS \"refusal: Refusal\", \"refusal_detail\",\n    \"failure\" AS \"failure: Failure\", \"duration_ms\",\n    \"tracks\" AS \"tracks: Json<Vec<Track>>\",\n    \"chapters\" AS \"chapters: Json<Vec<Chapter>>\", \"created_at\", \"heartbeat_at\",\n    \"ended_at\", \"thumbnail\"\n",
   "describe": {
     "columns": [
       {
@@ -233,6 +233,17 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 21,
+        "name": "thumbnail",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "thumbnail"
+          }
+        }
       }
     ],
     "parameters": {
@@ -262,8 +273,9 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "185f54a5a3eb6adceeccd7ac55bbaeb16040e631a06ad25bdef1a1bc7068f6f2"
+  "hash": "be54ce552f7d87cda315563c4d673ce2d378f168cd5ca92264dcf0d8118b9005"
 }

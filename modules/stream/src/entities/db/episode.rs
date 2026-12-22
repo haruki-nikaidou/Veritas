@@ -205,6 +205,8 @@ pub struct EpisodeRow {
     pub state: Option<SubmissionState>,
     /// Set when `state` is `ready`.
     pub duration_ms: Option<i64>,
+    /// The submission, when it has a thumbnail.
+    pub thumbnail_id: Option<Uuid>,
 }
 
 impl EpisodeRow {

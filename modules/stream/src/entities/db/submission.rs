@@ -133,6 +133,8 @@ pub struct SubmissionEntity {
     pub heartbeat_at: PrimitiveDateTime,
     /// UTC.
     pub ended_at: Option<PrimitiveDateTime>,
+    /// Whether the bucket holds a frame of the video; only when ready.
+    pub thumbnail: bool,
 }
 
 impl Entity for SubmissionEntity {}
@@ -175,7 +177,7 @@ impl Execute<PgSource> for InsertSubmission {
                    "failure" AS "failure: Failure", "duration_ms",
                    "tracks" AS "tracks: Json<Vec<Track>>",
                    "chapters" AS "chapters: Json<Vec<Chapter>>", "created_at", "heartbeat_at",
-                   "ended_at""#,
+                   "ended_at", "thumbnail""#,
             self.id,
             self.episode as EpisodeId,
             self.member as MemberId,
@@ -215,7 +217,7 @@ impl Execute<PgSource> for FindSubmission {
                    "failure" AS "failure: Failure", "duration_ms",
                    "tracks" AS "tracks: Json<Vec<Track>>",
                    "chapters" AS "chapters: Json<Vec<Chapter>>", "created_at", "heartbeat_at",
-                   "ended_at"
+                   "ended_at", "thumbnail"
                FROM "stream"."submission" WHERE "id" = $1"#,
             self.id,
         )
@@ -250,7 +252,7 @@ impl Execute<PgSource> for FindLiveSubmission {
                    "failure" AS "failure: Failure", "duration_ms",
                    "tracks" AS "tracks: Json<Vec<Track>>",
                    "chapters" AS "chapters: Json<Vec<Chapter>>", "created_at", "heartbeat_at",
-                   "ended_at"
+                   "ended_at", "thumbnail"
                FROM "stream"."submission"
                WHERE "episode_id" = $1
                    AND "state" IN ('receiving', 'queued', 'packaging', 'ready')"#,
@@ -399,6 +401,7 @@ pub struct MarkReady {
     pub duration_ms: i64,
     pub tracks: Vec<Track>,
     pub chapters: Vec<Chapter>,
+    pub thumbnail: bool,
     /// UTC.
     pub at: PrimitiveDateTime,
 }
@@ -417,6 +420,7 @@ impl Execute<PgSource> for MarkReady {
             SubmissionEntity,
             r#"UPDATE "stream"."submission" SET "state" = 'ready', "duration_ms" = $3,
                    "tracks" = $4, "chapters" = $5, "ended_at" = $6, "progress" = '',
+                   "thumbnail" = $7,
                    "lease_id" = NULL, "lease_expires_at" = NULL
                WHERE "id" = $1 AND "lease_id" = $2 AND "state" = 'packaging'
                RETURNING "id", "episode_id" AS "episode_id: EpisodeId",
@@ -427,13 +431,14 @@ impl Execute<PgSource> for MarkReady {
                    "failure" AS "failure: Failure", "duration_ms",
                    "tracks" AS "tracks: Json<Vec<Track>>",
                    "chapters" AS "chapters: Json<Vec<Chapter>>", "created_at", "heartbeat_at",
-                   "ended_at""#,
+                   "ended_at", "thumbnail""#,
             self.id,
             self.lease,
             self.duration_ms,
             Json(&self.tracks) as _,
             Json(&self.chapters) as _,
             self.at,
+            self.thumbnail,
         )
         .fetch_optional(conn)
         .await
@@ -477,7 +482,7 @@ impl Execute<PgSource> for EndSubmission {
                    "failure" AS "failure: Failure", "duration_ms",
                    "tracks" AS "tracks: Json<Vec<Track>>",
                    "chapters" AS "chapters: Json<Vec<Chapter>>", "created_at", "heartbeat_at",
-                   "ended_at""#,
+                   "ended_at", "thumbnail""#,
             self.id,
             self.state as SubmissionState,
             self.refusal as Option<Refusal>,
@@ -550,7 +555,7 @@ impl Execute<PgSource> for ListExpiredSubmissions {
                    "failure" AS "failure: Failure", "duration_ms",
                    "tracks" AS "tracks: Json<Vec<Track>>",
                    "chapters" AS "chapters: Json<Vec<Chapter>>", "created_at", "heartbeat_at",
-                   "ended_at"
+                   "ended_at", "thumbnail"
                FROM "stream"."submission"
                WHERE "state" = 'packaging' AND "lease_expires_at" < $1
                ORDER BY "lease_expires_at"
@@ -592,7 +597,7 @@ impl Execute<PgSource> for ListLostReceives {
                    "failure" AS "failure: Failure", "duration_ms",
                    "tracks" AS "tracks: Json<Vec<Track>>",
                    "chapters" AS "chapters: Json<Vec<Chapter>>", "created_at", "heartbeat_at",
-                   "ended_at"
+                   "ended_at", "thumbnail"
                FROM "stream"."submission"
                WHERE "state" = 'receiving' AND "heartbeat_at" < $1
                ORDER BY "heartbeat_at"

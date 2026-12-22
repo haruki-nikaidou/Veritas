@@ -36,6 +36,8 @@ export interface Continue {
   /** 0: not started */
   positionMs: bigint;
   durationMs: bigint;
+  /** empty: the episode has no thumbnail */
+  thumbnailId: string;
 }
 
 export interface ListHistoryRequest {
@@ -211,7 +213,15 @@ export const Explore: MessageFns<Explore> = {
 };
 
 function createBaseContinue(): Continue {
-  return { title: undefined, episodeId: "", episodeNumber: 0, episodeName: "", positionMs: 0n, durationMs: 0n };
+  return {
+    title: undefined,
+    episodeId: "",
+    episodeNumber: 0,
+    episodeName: "",
+    positionMs: 0n,
+    durationMs: 0n,
+    thumbnailId: "",
+  };
 }
 
 export const Continue: MessageFns<Continue> = {
@@ -239,6 +249,9 @@ export const Continue: MessageFns<Continue> = {
         throw new globalThis.Error("value provided for field message.durationMs of type int64 too large");
       }
       writer.uint32(48).int64(message.durationMs);
+    }
+    if (message.thumbnailId !== "") {
+      writer.uint32(58).string(message.thumbnailId);
     }
     return writer;
   },
@@ -298,6 +311,14 @@ export const Continue: MessageFns<Continue> = {
           message.durationMs = reader.int64() as bigint;
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.thumbnailId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -335,6 +356,11 @@ export const Continue: MessageFns<Continue> = {
         : isSet(object.duration_ms)
         ? BigInt(object.duration_ms)
         : 0n,
+      thumbnailId: isSet(object.thumbnailId)
+        ? globalThis.String(object.thumbnailId)
+        : isSet(object.thumbnail_id)
+        ? globalThis.String(object.thumbnail_id)
+        : "",
     };
   },
 
@@ -358,6 +384,9 @@ export const Continue: MessageFns<Continue> = {
     if (message.durationMs !== 0n) {
       obj.durationMs = message.durationMs.toString();
     }
+    if (message.thumbnailId !== "") {
+      obj.thumbnailId = message.thumbnailId;
+    }
     return obj;
   },
 
@@ -376,6 +405,7 @@ export const Continue: MessageFns<Continue> = {
     message.durationMs = (object.durationMs !== undefined && object.durationMs !== null)
       ? BigInt(object.durationMs)
       : 0n;
+    message.thumbnailId = object.thumbnailId ?? "";
     return message;
   },
 };

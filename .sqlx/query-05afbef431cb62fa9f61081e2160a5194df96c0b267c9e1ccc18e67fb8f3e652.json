@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE \"stream\".\"submission\" SET \"state\" = 'ready', \"duration_ms\" = $3,\n                   \"tracks\" = $4, \"chapters\" = $5, \"ended_at\" = $6, \"progress\" = '',\n                   \"lease_id\" = NULL, \"lease_expires_at\" = NULL\n               WHERE \"id\" = $1 AND \"lease_id\" = $2 AND \"state\" = 'packaging'\n               RETURNING \"id\", \"episode_id\" AS \"episode_id: EpisodeId\",\n                   \"member_id\" AS \"member_id: MemberId\", \"source\" AS \"source: SubmissionSource\",\n                   \"label\", \"size_bytes\", \"received_bytes\", \"state\" AS \"state: SubmissionState\",\n                   \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\",\n                   \"refusal\" AS \"refusal: Refusal\", \"refusal_detail\",\n                   \"failure\" AS \"failure: Failure\", \"duration_ms\",\n                   \"tracks\" AS \"tracks: Json<Vec<Track>>\",\n                   \"chapters\" AS \"chapters: Json<Vec<Chapter>>\", \"created_at\", \"heartbeat_at\",\n                   \"ended_at\"",
+  "query": "SELECT \"id\", \"episode_id\" AS \"episode_id: EpisodeId\",\n                   \"member_id\" AS \"member_id: MemberId\", \"source\" AS \"source: SubmissionSource\",\n                   \"label\", \"size_bytes\", \"received_bytes\", \"state\" AS \"state: SubmissionState\",\n                   \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\",\n                   \"refusal\" AS \"refusal: Refusal\", \"refusal_detail\",\n                   \"failure\" AS \"failure: Failure\", \"duration_ms\",\n                   \"tracks\" AS \"tracks: Json<Vec<Track>>\",\n                   \"chapters\" AS \"chapters: Json<Vec<Chapter>>\", \"created_at\", \"heartbeat_at\",\n                   \"ended_at\", \"thumbnail\"\n               FROM \"stream\".\"submission\"\n               WHERE \"state\" = 'packaging' AND \"lease_expires_at\" < $1\n               ORDER BY \"lease_expires_at\"\n               LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -233,16 +233,23 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 21,
+        "name": "thumbnail",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "thumbnail"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Int8",
-        "Jsonb",
-        "Jsonb",
-        "Timestamp"
+        "Timestamp",
+        "Int8"
       ]
     },
     "nullable": [
@@ -266,8 +273,9 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "0f2ff86dd760a4e6d77d1e52726a34cddbbc58761007a2b92b6936d7ac0a6ce1"
+  "hash": "05afbef431cb62fa9f61081e2160a5194df96c0b267c9e1ccc18e67fb8f3e652"
 }

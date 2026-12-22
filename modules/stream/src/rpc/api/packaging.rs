@@ -60,6 +60,7 @@ fn outcome(outcome: Option<pb::finish_submission_request::Outcome>) -> Result<Ou
                 .map(Chapter::try_from)
                 .collect::<Result<_, _>>()
                 .map_err(|()| invalid())?,
+            thumbnail: packaged.thumbnail,
         }),
         Some(Wire::Refused(refused)) => {
             let refusal = pb::Refusal::try_from(refused.refusal)

@@ -20,6 +20,7 @@ use stream::model::{Chapter, Failure, LEASE, Refusal, Track, TrackKind};
 use stream::services::packaging::{Claim, Finish, Outcome, Report, WorkOrder};
 use stream::services::playback::{GetPlayback, MediaPlaylist};
 use stream::services::submission::{GetSubmission, LOST_AFTER, Submit};
+use stream::services::thumbnail::GetThumbnail;
 use stream::services::utc;
 use uuid::Uuid;
 use wakuwaku::CronTick;
@@ -54,6 +55,7 @@ fn packaged() -> Outcome {
             start_ms: 0,
             title: "Opening".into(),
         }],
+        thumbnail: true,
     }
 }
 
@@ -157,6 +159,8 @@ async fn a_granted_file_is_received_packaged_and_ready(pool: PgPool) {
     assert_eq!(order.size_bytes, FILE.len() as u64);
     assert_eq!(order.output_prefix, format!("media/{id}/"));
     env.put_media(id).await;
+    env.put_platform(&format!("media/{id}/thumbnail.jpg"), b"a jpeg")
+        .await;
     env.finish(&order, packaged()).await.unwrap();
 
     assert_eq!(env.row(id).await.state, SubmissionState::Ready);
@@ -173,6 +177,16 @@ async fn a_granted_file_is_received_packaged_and_ready(pool: PgPool) {
     assert_eq!(playback.audio[0].codec, "flac");
     assert_eq!(playback.chapters.len(), 1);
     assert_eq!(playback.episode.duration_ms, Some(60_000));
+    assert_eq!(playback.episode.thumbnail, Some(id));
+    let thumbnail = env
+        .library
+        .process(GetThumbnail {
+            guard: env.watch().await,
+            thumbnail: id,
+        })
+        .await
+        .unwrap();
+    assert_eq!(thumbnail.as_ref(), b"a jpeg");
 
     let playlist = env
         .playback
@@ -194,6 +208,36 @@ async fn a_granted_file_is_received_packaged_and_ready(pool: PgPool) {
             guard: env.watch().await,
             episode,
             track: "audio-1".into(),
+        })
+        .await;
+    assert!(
+        matches!(missing, Err(Error::Internal(base::Error::NotFound))),
+        "{missing:?}"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_video_is_ready_without_the_thumbnail_it_lacks(pool: PgPool) {
+    let env = env(pool).await;
+    let (episode, id) = env.queued_submission("Tenbin").await;
+    let order = env.claim().await.unwrap();
+    env.put_media(id).await;
+    env.finish(&order, packaged()).await.unwrap();
+
+    let playback = env
+        .playback
+        .process(GetPlayback {
+            guard: env.watch().await,
+            episode,
+        })
+        .await
+        .unwrap();
+    assert_eq!(playback.episode.thumbnail, None);
+    let missing = env
+        .library
+        .process(GetThumbnail {
+            guard: env.watch().await,
+            thumbnail: id,
         })
         .await;
     assert!(

@@ -3,7 +3,8 @@
 SELECT "episode"."id" AS "id: EpisodeId", "episode"."title_id" AS "title_id: TitleId",
     "episode"."number", "episode"."name", "episode"."created_at",
     "submission"."state" AS "state?: SubmissionState",
-    "submission"."duration_ms" AS "duration_ms?"
+    "submission"."duration_ms" AS "duration_ms?",
+    CASE WHEN "submission"."thumbnail" THEN "submission"."id" END AS "thumbnail_id?"
 FROM "stream"."episode"
 LEFT JOIN "stream"."submission"
     ON "submission"."episode_id" = "episode"."id"

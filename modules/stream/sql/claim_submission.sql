@@ -18,4 +18,4 @@ RETURNING "id", "episode_id" AS "episode_id: EpisodeId",
     "failure" AS "failure: Failure", "duration_ms",
     "tracks" AS "tracks: Json<Vec<Track>>",
     "chapters" AS "chapters: Json<Vec<Chapter>>", "created_at", "heartbeat_at",
-    "ended_at"
+    "ended_at", "thumbnail"

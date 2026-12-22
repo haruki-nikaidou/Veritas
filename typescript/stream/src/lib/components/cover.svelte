@@ -3,11 +3,14 @@
 	import { coverGradient } from '#lib/cover.js';
 	import type { TitleView } from '#lib/stream.js';
 
-	/** A title's cover, upright at 2:3; without one its name, on a background the name decides. */
-	let { title, class: className }: { title: TitleView; class?: string } = $props();
+	/**
+	 * A title's cover, upright at 2:3, or cut to 16:9 when `wide`; without one
+	 * its name, on a background the name decides.
+	 */
+	let { title, wide = false, class: className }: { title: TitleView; wide?: boolean; class?: string } = $props();
 </script>
 
-<div class={['aspect-[2/3] overflow-hidden rounded-xl bg-surface-secondary', className]}>
+<div class={[wide ? 'aspect-video' : 'aspect-[2/3]', 'overflow-hidden rounded-xl bg-surface-secondary', className]}>
 	{#if title.coverId !== null}
 		<img
 			src={resolve('/covers/[cover]', { cover: title.coverId })}

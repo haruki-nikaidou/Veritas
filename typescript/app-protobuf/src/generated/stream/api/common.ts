@@ -398,6 +398,8 @@ export interface Episode {
   video: VideoState;
   /** 0 unless the video is ready */
   durationMs: bigint;
+  /** empty: no thumbnail */
+  thumbnailId: string;
 }
 
 export interface Subtitle {
@@ -637,7 +639,7 @@ export const Title: MessageFns<Title> = {
 };
 
 function createBaseEpisode(): Episode {
-  return { id: "", titleId: "", number: 0, name: "", video: 0, durationMs: 0n };
+  return { id: "", titleId: "", number: 0, name: "", video: 0, durationMs: 0n, thumbnailId: "" };
 }
 
 export const Episode: MessageFns<Episode> = {
@@ -662,6 +664,9 @@ export const Episode: MessageFns<Episode> = {
         throw new globalThis.Error("value provided for field message.durationMs of type int64 too large");
       }
       writer.uint32(48).int64(message.durationMs);
+    }
+    if (message.thumbnailId !== "") {
+      writer.uint32(58).string(message.thumbnailId);
     }
     return writer;
   },
@@ -721,6 +726,14 @@ export const Episode: MessageFns<Episode> = {
           message.durationMs = reader.int64() as bigint;
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.thumbnailId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -746,6 +759,11 @@ export const Episode: MessageFns<Episode> = {
         : isSet(object.duration_ms)
         ? BigInt(object.duration_ms)
         : 0n,
+      thumbnailId: isSet(object.thumbnailId)
+        ? globalThis.String(object.thumbnailId)
+        : isSet(object.thumbnail_id)
+        ? globalThis.String(object.thumbnail_id)
+        : "",
     };
   },
 
@@ -769,6 +787,9 @@ export const Episode: MessageFns<Episode> = {
     if (message.durationMs !== 0n) {
       obj.durationMs = message.durationMs.toString();
     }
+    if (message.thumbnailId !== "") {
+      obj.thumbnailId = message.thumbnailId;
+    }
     return obj;
   },
 
@@ -785,6 +806,7 @@ export const Episode: MessageFns<Episode> = {
     message.durationMs = (object.durationMs !== undefined && object.durationMs !== null)
       ? BigInt(object.durationMs)
       : 0n;
+    message.thumbnailId = object.thumbnailId ?? "";
     return message;
   },
 };

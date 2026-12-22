@@ -3,6 +3,8 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Film01Icon } from '@hugeicons/core-free-icons';
 	import type { Snippet } from 'svelte';
+	import Cover from '#lib/components/cover.svelte';
+	import EpisodeThumbnail from '#lib/components/episode-thumbnail.svelte';
 	import TitleCard from '#lib/components/title-card.svelte';
 	import { Button } from 'ui-shadcn/button';
 	import * as Empty from 'ui-shadcn/empty';
@@ -36,8 +38,14 @@
 		{#if continueWatching.length > 0}
 			{#snippet continueCards()}
 				{#each continueWatching as item (item.title.id)}
-					<div class="w-36 shrink-0 sm:w-44">
+					{#snippet picture()}
+						<EpisodeThumbnail thumbnailId={item.thumbnailId}>
+							{#snippet fallback()}<Cover title={item.title} wide />{/snippet}
+						</EpisodeThumbnail>
+					{/snippet}
+					<div class="w-60 shrink-0 sm:w-72">
 						<TitleCard
+							{picture}
 							title={item.title}
 							href={resolve('/watch/[episode]', { episode: item.episodeId })}
 							subline={episodeLine(item.episodeNumber, item.episodeName)}

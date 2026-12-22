@@ -87,6 +87,15 @@ export interface Cover {
   data: Uint8Array;
 }
 
+export interface GetThumbnailRequest {
+  thumbnailId: string;
+}
+
+export interface Thumbnail {
+  /** a JPEG */
+  data: Uint8Array;
+}
+
 export interface DeleteTitleRequest {
   id: string;
 }
@@ -1130,6 +1139,128 @@ export const Cover: MessageFns<Cover> = {
   },
 };
 
+function createBaseGetThumbnailRequest(): GetThumbnailRequest {
+  return { thumbnailId: "" };
+}
+
+export const GetThumbnailRequest: MessageFns<GetThumbnailRequest> = {
+  encode(message: GetThumbnailRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.thumbnailId !== "") {
+      writer.uint32(10).string(message.thumbnailId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetThumbnailRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetThumbnailRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.thumbnailId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetThumbnailRequest {
+    return {
+      thumbnailId: isSet(object.thumbnailId)
+        ? globalThis.String(object.thumbnailId)
+        : isSet(object.thumbnail_id)
+        ? globalThis.String(object.thumbnail_id)
+        : "",
+    };
+  },
+
+  toJSON(message: GetThumbnailRequest): unknown {
+    const obj: any = {};
+    if (message.thumbnailId !== "") {
+      obj.thumbnailId = message.thumbnailId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GetThumbnailRequest>): GetThumbnailRequest {
+    return GetThumbnailRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GetThumbnailRequest>): GetThumbnailRequest {
+    const message = createBaseGetThumbnailRequest();
+    message.thumbnailId = object.thumbnailId ?? "";
+    return message;
+  },
+};
+
+function createBaseThumbnail(): Thumbnail {
+  return { data: new Uint8Array(0) };
+}
+
+export const Thumbnail: MessageFns<Thumbnail> = {
+  encode(message: Thumbnail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.data.length !== 0) {
+      writer.uint32(10).bytes(message.data);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): Thumbnail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseThumbnail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.data = reader.bytes();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): Thumbnail {
+    return { data: isSet(object.data) ? bytesFromBase64(object.data) : new Uint8Array(0) };
+  },
+
+  toJSON(message: Thumbnail): unknown {
+    const obj: any = {};
+    if (message.data.length !== 0) {
+      obj.data = base64FromBytes(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<Thumbnail>): Thumbnail {
+    return Thumbnail.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<Thumbnail>): Thumbnail {
+    const message = createBaseThumbnail();
+    message.data = object.data ?? new Uint8Array(0);
+    return message;
+  },
+};
+
 function createBaseDeleteTitleRequest(): DeleteTitleRequest {
   return { id: "" };
 }
@@ -1919,6 +2050,18 @@ export const LibraryServiceDefinition = {
       options: {},
     },
     /**
+     * Needs `stream.base` only. A frame of an episode's video. A thumbnail ID
+     * always names the same image.
+     */
+    getThumbnail: {
+      name: "GetThumbnail",
+      requestType: GetThumbnailRequest as typeof GetThumbnailRequest,
+      requestStream: false,
+      responseType: Thumbnail as typeof Thumbnail,
+      responseStream: false,
+      options: {},
+    },
+    /**
      * Deletes the cover and every episode, its video and its subtitles.
      * `FAILED_PRECONDITION` (`being_processed`): a video of it is being
      * processed; nothing is deleted.
@@ -2036,6 +2179,11 @@ export interface LibraryServiceImplementation<CallContextExt = {}> {
   /** Needs `stream.base` only. A cover ID always names the same image. */
   getCover(request: GetCoverRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Cover>>;
   /**
+   * Needs `stream.base` only. A frame of an episode's video. A thumbnail ID
+   * always names the same image.
+   */
+  getThumbnail(request: GetThumbnailRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Thumbnail>>;
+  /**
    * Deletes the cover and every episode, its video and its subtitles.
    * `FAILED_PRECONDITION` (`being_processed`): a video of it is being
    * processed; nothing is deleted.
@@ -2098,6 +2246,11 @@ export interface LibraryServiceClient<CallOptionsExt = {}> {
   removeCover(request: DeepPartial<RemoveCoverRequest>, options?: CallOptions & CallOptionsExt): Promise<Title>;
   /** Needs `stream.base` only. A cover ID always names the same image. */
   getCover(request: DeepPartial<GetCoverRequest>, options?: CallOptions & CallOptionsExt): Promise<Cover>;
+  /**
+   * Needs `stream.base` only. A frame of an episode's video. A thumbnail ID
+   * always names the same image.
+   */
+  getThumbnail(request: DeepPartial<GetThumbnailRequest>, options?: CallOptions & CallOptionsExt): Promise<Thumbnail>;
   /**
    * Deletes the cover and every episode, its video and its subtitles.
    * `FAILED_PRECONDITION` (`being_processed`): a video of it is being

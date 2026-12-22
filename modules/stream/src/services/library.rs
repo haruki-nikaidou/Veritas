@@ -1,6 +1,7 @@
 //! `LibraryService`: titles, episodes and their videos. Its subtitle
 //! operations are in [`subtitle`](super::subtitle), its cover operations in
-//! [`cover`](super::cover).
+//! [`cover`](super::cover), reading a thumbnail in
+//! [`thumbnail`](super::thumbnail).
 
 use crate::entities::db::episode::{
     DeleteEpisode as DeleteEpisodeRow, EpisodeEntity, EpisodeId, EpisodeRow, FindEpisode,
@@ -22,6 +23,7 @@ use crate::services::bucket::{
 };
 use crate::services::{BaseGuard, ManageGuard, member_of};
 use kanau::processor::Processor;
+use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 
@@ -75,6 +77,8 @@ pub struct EpisodeView {
     pub video: VideoState,
     /// Set when the video is ready.
     pub duration_ms: Option<i64>,
+    /// The thumbnail of a ready video, if it has one.
+    pub thumbnail: Option<Uuid>,
 }
 
 impl EpisodeView {
@@ -87,6 +91,9 @@ impl EpisodeView {
             duration_ms: live
                 .filter(|submission| submission.state == SubmissionState::Ready)
                 .and_then(|submission| submission.duration_ms),
+            thumbnail: live
+                .filter(|submission| submission.thumbnail)
+                .map(|submission| submission.id),
         }
     }
 }
@@ -99,6 +106,7 @@ impl From<EpisodeRow> for EpisodeView {
             duration_ms: row
                 .duration_ms
                 .filter(|_| row.state == Some(SubmissionState::Ready)),
+            thumbnail: row.thumbnail_id,
         }
     }
 }

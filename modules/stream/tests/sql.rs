@@ -55,6 +55,15 @@ async fn episode(pool: &PgPool, title: TitleId, number: i32) -> EpisodeId {
         .id
 }
 
+/// Give the ready submission `id` a thumbnail.
+async fn add_thumbnail(pool: &PgPool, id: Uuid) {
+    sqlx::query(r#"UPDATE "stream"."submission" SET "thumbnail" = TRUE WHERE "id" = $1"#)
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 /// A submission of `episode` in `state`, as its columns require.
 async fn submission(pool: &PgPool, episode: EpisodeId, state: &str) -> Uuid {
     let id = Uuid::now_v7();
@@ -131,7 +140,10 @@ async fn an_episode_is_listed_once_with_its_live_submission(pool: PgPool) {
     let empty = episode(&pool, title, 1).await;
     let refused = episode(&pool, title, 3).await;
     submission(&pool, watched, "refused").await;
-    submission(&pool, watched, "ready").await;
+    let ready = submission(&pool, watched, "ready").await;
+    add_thumbnail(&pool, ready).await;
+    let plain = episode(&pool, title, 4).await;
+    submission(&pool, plain, "ready").await;
     submission(&pool, refused, "refused").await;
     let other = episode(&pool, self::title(&pool, "Other").await, 1).await;
     submission(&pool, other, "queued").await;
@@ -139,14 +151,29 @@ async fn an_episode_is_listed_once_with_its_live_submission(pool: PgPool) {
     let rows = pg(&pool).process(ListEpisodes { title }).await.unwrap();
     let listed: Vec<_> = rows
         .iter()
-        .map(|row| (row.id, row.number, row.state, row.duration_ms))
+        .map(|row| {
+            (
+                row.id,
+                row.number,
+                row.state,
+                row.duration_ms,
+                row.thumbnail_id,
+            )
+        })
         .collect();
     assert_eq!(
         listed,
         [
-            (empty, 1, None, None),
-            (watched, 2, Some(SubmissionState::Ready), Some(1000)),
-            (refused, 3, None, None),
+            (empty, 1, None, None, None),
+            (
+                watched,
+                2,
+                Some(SubmissionState::Ready),
+                Some(1000),
+                Some(ready),
+            ),
+            (refused, 3, None, None, None),
+            (plain, 4, Some(SubmissionState::Ready), Some(1000), None),
         ]
     );
 }
@@ -252,7 +279,8 @@ async fn watching_goes_on_where_it_stopped_or_at_the_next_ready_episode(pool: Pg
     // Episode 2 has no video, episode 3 has one.
     episode(&pool, tenbin, 2).await;
     let third = episode(&pool, tenbin, 3).await;
-    submission(&pool, third, "ready").await;
+    let video = submission(&pool, third, "ready").await;
+    add_thumbnail(&pool, video).await;
     let (film, only) = tagged(&pool, "Film", "", &[]).await;
 
     watch(&pool, me, first, 899, 1).await;
@@ -267,6 +295,16 @@ async fn watching_goes_on_where_it_stopped_or_at_the_next_ready_episode(pool: Pg
     watch(&pool, me, first, 900, 4).await;
     watch(&pool, me, only, 1000, 5).await;
     assert_eq!(continues(&pool, me).await, [(tenbin, third, 0)]);
+    // The thumbnail is of the episode they go on with.
+    let of_tenbin = pg(&pool)
+        .process(ListContinueWatching {
+            member: me,
+            title: Some(tenbin),
+            limit: 1,
+        })
+        .await
+        .unwrap();
+    assert_eq!(of_tenbin[0].thumbnail_id, Some(video));
 
     watch(&pool, me, third, 1000, 6).await;
     assert_eq!(continues(&pool, me).await, []);

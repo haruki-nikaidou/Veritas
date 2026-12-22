@@ -1,5 +1,5 @@
-//! `app.stream.api.LibraryService`: titles, their covers, episodes and
-//! subtitles.
+//! `app.stream.api.LibraryService`: titles, their covers, episodes, their
+//! thumbnails and subtitles.
 
 use super::convert::{episode, subtitle, title};
 use crate::entities::db::episode::EpisodeId;
@@ -11,6 +11,7 @@ use crate::services::library::{
     ListTitles, RemoveVideo, Resume, UpdateEpisode, UpdateTitle,
 };
 use crate::services::subtitle::{AddSubtitle, DeleteSubtitle};
+use crate::services::thumbnail::GetThumbnail;
 use crate::services::{Base, Manage};
 use app_protobuf::stream::api as pb;
 use app_protobuf::stream::api::library_service_server::LibraryService as LibraryApi;
@@ -172,6 +173,21 @@ impl LibraryApi for LibraryRpc {
             content_type: cover.content_type.to_owned(),
             data: cover.data.into(),
         }))
+    }
+
+    #[tracing::instrument(name = "grpc:LibraryService.GetThumbnail", skip_all, err, fields(identity = tracing::field::Empty))]
+    async fn get_thumbnail(
+        &self,
+        request: Request<pb::GetThumbnailRequest>,
+    ) -> Result<Response<pb::Thumbnail>, Status> {
+        let caller = base::rpc::caller(&request)?;
+        let thumbnail = uuid(&request.get_ref().thumbnail_id)?;
+        let guard = guard::<_, Base>(&self.resolver, caller, Organization).await?;
+        let data = self
+            .library
+            .process(GetThumbnail { guard, thumbnail })
+            .await?;
+        Ok(Response::new(pb::Thumbnail { data: data.into() }))
     }
 
     #[tracing::instrument(name = "grpc:LibraryService.DeleteTitle", skip_all, err, fields(identity = tracing::field::Empty))]

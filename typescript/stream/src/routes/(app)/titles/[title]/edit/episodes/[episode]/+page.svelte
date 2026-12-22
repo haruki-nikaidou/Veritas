@@ -3,6 +3,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { ArrowLeft02Icon, PlayIcon, SubtitleIcon } from '@hugeicons/core-free-icons';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import EpisodeThumbnail from '#lib/components/episode-thumbnail.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import UploadVideo from '#lib/components/upload-video.svelte';
 	import { Badge } from 'ui-shadcn/badge';
@@ -124,6 +125,11 @@
 			</Card.Header>
 			<Card.Content class="flex flex-wrap items-center gap-2">
 				{#if episode.video === 'ready'}
+					{#if episode.thumbnailId !== null}
+						<EpisodeThumbnail thumbnailId={episode.thumbnailId} class="mb-2 w-full max-w-72" />
+						<!-- The buttons go under it. -->
+						<div class="w-full"></div>
+					{/if}
 					<Button href={resolve('/watch/[episode]', { episode: episode.id })} size="sm">
 						<HugeiconsIcon icon={PlayIcon} strokeWidth={2} data-icon="inline-start" />
 						{m.action_watch()}

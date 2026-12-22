@@ -51,6 +51,8 @@ export interface Packaged {
   /** the video, then the audio tracks by position */
   tracks: Track[];
   chapters: Chapter[];
+  /** a frame of the video is stored as `<output_prefix>thumbnail.jpg` */
+  thumbnail: boolean;
 }
 
 export interface Refused {
@@ -436,7 +438,7 @@ export const ReportProgressRequest: MessageFns<ReportProgressRequest> = {
 };
 
 function createBasePackaged(): Packaged {
-  return { durationMs: 0n, tracks: [], chapters: [] };
+  return { durationMs: 0n, tracks: [], chapters: [], thumbnail: false };
 }
 
 export const Packaged: MessageFns<Packaged> = {
@@ -452,6 +454,9 @@ export const Packaged: MessageFns<Packaged> = {
     }
     for (const v of message.chapters) {
       Chapter.encode(v!, writer.uint32(26).fork()).join();
+    }
+    if (message.thumbnail !== false) {
+      writer.uint32(32).bool(message.thumbnail);
     }
     return writer;
   },
@@ -487,6 +492,14 @@ export const Packaged: MessageFns<Packaged> = {
           message.chapters.push(Chapter.decode(reader, reader.uint32()));
           continue;
         }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.thumbnail = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -505,6 +518,7 @@ export const Packaged: MessageFns<Packaged> = {
         : 0n,
       tracks: globalThis.Array.isArray(object?.tracks) ? object.tracks.map((e: any) => Track.fromJSON(e)) : [],
       chapters: globalThis.Array.isArray(object?.chapters) ? object.chapters.map((e: any) => Chapter.fromJSON(e)) : [],
+      thumbnail: isSet(object.thumbnail) ? globalThis.Boolean(object.thumbnail) : false,
     };
   },
 
@@ -519,6 +533,9 @@ export const Packaged: MessageFns<Packaged> = {
     if (message.chapters?.length) {
       obj.chapters = message.chapters.map((e) => Chapter.toJSON(e));
     }
+    if (message.thumbnail !== false) {
+      obj.thumbnail = message.thumbnail;
+    }
     return obj;
   },
 
@@ -532,6 +549,7 @@ export const Packaged: MessageFns<Packaged> = {
       : 0n;
     message.tracks = object.tracks?.map((e) => Track.fromPartial(e)) || [];
     message.chapters = object.chapters?.map((e) => Chapter.fromPartial(e)) || [];
+    message.thumbnail = object.thumbnail ?? false;
     return message;
   },
 };

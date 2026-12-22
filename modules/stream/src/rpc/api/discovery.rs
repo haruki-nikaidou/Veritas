@@ -1,7 +1,7 @@
 //! `app.stream.api.DiscoveryService`: what a member may want to watch, what
 //! they watched, and searching the library.
 
-use super::convert::title;
+use super::convert::{thumbnail_id, title};
 use crate::services::Base;
 use crate::services::discovery::{
     ContinueItem, DiscoveryService, Explore, History, HistoryEntry, SearchTitles,
@@ -39,6 +39,7 @@ fn continues(item: ContinueItem) -> pb::Continue {
         episode_name: item.name,
         position_ms: item.position_ms,
         duration_ms: item.duration_ms,
+        thumbnail_id: thumbnail_id(item.thumbnail),
     }
 }
 

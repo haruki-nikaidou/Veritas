@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT \"id\", \"episode_id\" AS \"episode_id: EpisodeId\",\n                   \"member_id\" AS \"member_id: MemberId\", \"source\" AS \"source: SubmissionSource\",\n                   \"label\", \"size_bytes\", \"received_bytes\", \"state\" AS \"state: SubmissionState\",\n                   \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\",\n                   \"refusal\" AS \"refusal: Refusal\", \"refusal_detail\",\n                   \"failure\" AS \"failure: Failure\", \"duration_ms\",\n                   \"tracks\" AS \"tracks: Json<Vec<Track>>\",\n                   \"chapters\" AS \"chapters: Json<Vec<Chapter>>\", \"created_at\", \"heartbeat_at\",\n                   \"ended_at\"\n               FROM \"stream\".\"submission\"\n               WHERE \"state\" = 'receiving' AND \"heartbeat_at\" < $1\n               ORDER BY \"heartbeat_at\"\n               LIMIT $2",
+  "query": "SELECT \"id\", \"episode_id\" AS \"episode_id: EpisodeId\",\n                   \"member_id\" AS \"member_id: MemberId\", \"source\" AS \"source: SubmissionSource\",\n                   \"label\", \"size_bytes\", \"received_bytes\", \"state\" AS \"state: SubmissionState\",\n                   \"attempts\", \"lease_id\", \"lease_expires_at\", \"progress\",\n                   \"refusal\" AS \"refusal: Refusal\", \"refusal_detail\",\n                   \"failure\" AS \"failure: Failure\", \"duration_ms\",\n                   \"tracks\" AS \"tracks: Json<Vec<Track>>\",\n                   \"chapters\" AS \"chapters: Json<Vec<Chapter>>\", \"created_at\", \"heartbeat_at\",\n                   \"ended_at\", \"thumbnail\"\n               FROM \"stream\".\"submission\" WHERE \"id\" = $1",
   "describe": {
     "columns": [
       {
@@ -233,12 +233,22 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 21,
+        "name": "thumbnail",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "stream.submission",
+            "name": "thumbnail"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Timestamp",
-        "Int8"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -262,8 +272,9 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "6776e31b7f45ada05d5552d08004ee11700e17dd64780934bff315c18e64d8ba"
+  "hash": "dcdf4f5a5a5e0e66c7adf23024aadebebd5a8f1ef25ba29f78df360d0ad8c8a4"
 }
