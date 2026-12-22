@@ -53,8 +53,9 @@
 					{#each categories as category (category.id)}
 						{@const rename = renameCategory.for(category.id)}
 						<ContainedListItem icon={Category}>
-							{category.name}
-							<svelte:fragment slot="action">
+							<!-- Not in Carbon's `action` slot, which would lay the buttons over a long name. -->
+							<div class="category">
+								<span class="name">{category.name}</span>
 								{#if data.can.manage}
 									<div class="actions">
 										<FormDialog
@@ -85,7 +86,7 @@
 										/>
 									</div>
 								{/if}
-							</svelte:fragment>
+							</div>
 						</ContainedListItem>
 					{/each}
 				</ContainedList>
@@ -142,9 +143,27 @@
 		color: var(--cds-text-secondary);
 	}
 
+	/* Short of room for the name, the actions go to a line of their own. */
+	.category {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--cds-spacing-05);
+	}
+
+	.name {
+		flex: 1 1 8rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	/* The block margin keeps a one-line item at Carbon's height: its padding makes room for the buttons. */
 	.actions {
 		display: flex;
+		flex-shrink: 0;
 		gap: var(--cds-spacing-02);
+		margin-block: calc(-1 * var(--cds-spacing-03));
 	}
 
 	@media (max-width: 42rem) {

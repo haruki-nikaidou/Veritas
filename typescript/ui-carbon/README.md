@@ -11,8 +11,8 @@ The apps import Carbon's components directly from `carbon-components-svelte`,
 and its icons from `carbon-icons-svelte`. If Carbon has no fitting icon, they
 use Lucide (`@lucide/svelte`) instead. If neither has one, they use Iconify
 (`@iconify/svelte`), with offline icon data: the content security policy
-refuses Iconify's API. This package holds only what all three apps share
-around them.
+refuses Iconify's API. This package holds only what the apps share around
+them.
 
 ## Using it
 
@@ -21,7 +21,7 @@ An app depends on it with `"ui-carbon": "workspace:*"` and wires it in once:
 | Where | What |
 |---|---|
 | `vite.config.ts` | `carbon()` from `ui-carbon/vite`. It rewrites Carbon's `all.css`: it drops the `@font-face` rules, which load IBM Plex from IBM's CDN that the CSP refuses, adds the Indigo tokens for both themes, and puts what is inside a `Tile` on the second layer, so fields and tables in a tile stand out from it (what `<Layer>` around each tile's content would do) |
-| root `+layout.svelte` | `import 'ui-carbon/styles'` brings Carbon's CSS, the IBM Plex weights Carbon uses (served from the app's own origin) and `overrides.css`, the few rules where the apps differ from Carbon. The layout also renders `ui-carbon/toaster.svelte` once |
+| root `+layout.svelte` | `import 'ui-carbon/styles'` brings Carbon's CSS, the IBM Plex weights Carbon uses (served from the app's own origin) and `overrides.css`, the few rules where the apps differ from Carbon. The layout also renders `ui-carbon/toaster.svelte` once, and an app whose sections are in its header (`bookkeeping`, `torrent-manager`) puts its pages in `ui-carbon/app-frame.svelte` |
 | `app.html` | `<html theme="g10">`, and `<script nonce="%sveltekit.nonce%">%ui-carbon.mode%</script>` in `<head>` |
 | `hooks.server.ts` | `transformPageChunk` replaces `%ui-carbon.mode%` with `MODE_SCRIPT` from `ui-carbon/mode-script`, so the theme is set before the first paint |
 

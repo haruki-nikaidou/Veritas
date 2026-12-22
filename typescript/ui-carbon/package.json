@@ -4,6 +4,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./app-frame.svelte": "./src/app-frame.svelte",
 		"./vite": "./src/vite.ts",
 		"./styles": "./src/styles.ts",
 		"./mode": "./src/mode.svelte.ts",
