@@ -1,5 +1,6 @@
 //! `LibraryService`: titles, episodes and their videos. Its subtitle
-//! operations are in [`subtitle`](super::subtitle).
+//! operations are in [`subtitle`](super::subtitle), its cover operations in
+//! [`cover`](super::cover).
 
 use crate::entities::db::episode::{
     DeleteEpisode as DeleteEpisodeRow, EpisodeEntity, EpisodeId, EpisodeRow, FindEpisode,
@@ -11,21 +12,33 @@ use crate::entities::db::submission::{
 use crate::entities::db::subtitle::{ListSubtitles, SubtitleEntity};
 use crate::entities::db::title::{
     DeleteTitle as DeleteTitleRow, FindTitle, InsertTitle, ListTitles as ListTitleRows,
-    RenameTitle as RenameTitleRow, TitleEntity, TitleId,
+    TitleEntity, TitleId, UpdateTitle as UpdateTitleRow,
 };
+use crate::entities::db::title_source::FindTitleSource;
+use crate::entities::db::watch::{ListContinueWatching, ListTitleWatches, WatchEntity};
 use crate::error::Error;
-use crate::services::bucket::{PlatformBucket, delete_media, delete_object, subtitle_path};
-use crate::services::{BaseGuard, ManageGuard};
+use crate::services::bucket::{
+    PlatformBucket, cover_path, delete_media, delete_object, subtitle_path,
+};
+use crate::services::{BaseGuard, ManageGuard, member_of};
 use kanau::processor::Processor;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 
-/// The longest title name, in characters.
-const MAX_TITLE_CHARS: usize = 200;
+/// The longest name and original name of a title, in characters.
+pub(super) const MAX_TITLE_CHARS: usize = 200;
+/// The longest synopsis, in characters.
+pub(super) const MAX_SYNOPSIS_CHARS: usize = 5000;
+/// The years a title may be of.
+pub(super) const YEARS: std::ops::RangeInclusive<i32> = 1870..=2200;
+/// The longest category and tag, in characters.
+pub(super) const MAX_LABEL_CHARS: usize = 40;
+/// The most tags of a title.
+pub(super) const MAX_TAGS: usize = 30;
 /// The longest episode name, in characters.
-const MAX_EPISODE_NAME_CHARS: usize = 200;
+pub(super) const MAX_EPISODE_NAME_CHARS: usize = 200;
 /// The highest episode number.
-const MAX_EPISODE_NUMBER: u32 = 9999;
+pub(super) const MAX_EPISODE_NUMBER: u32 = 9999;
 
 /// Keeps the library: titles, episodes, their videos and subtitles.
 #[derive(Clone)]
@@ -90,6 +103,26 @@ impl From<EpisodeRow> for EpisodeView {
     }
 }
 
+/// Where a member goes on in a title.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Resume {
+    pub episode: EpisodeId,
+    /// 0 for an episode not started.
+    pub position_ms: i64,
+}
+
+/// A title as the member who opens it sees it.
+#[derive(Debug, Clone)]
+pub struct TitleDetail {
+    pub title: TitleEntity,
+    /// By number.
+    pub episodes: Vec<EpisodeView>,
+    /// How far they are in each episode they opened.
+    pub watched: Vec<WatchEntity>,
+    /// `None` when they never opened it, or watched all there is.
+    pub resume: Option<Resume>,
+}
+
 /// An episode with its title and subtitles.
 #[derive(Debug, Clone)]
 pub struct EpisodeDetail {
@@ -106,6 +139,62 @@ fn title_name(name: &str) -> Result<String, Error> {
         return Err(base::Error::InvalidInput.into());
     }
     Ok(name.to_owned())
+}
+
+/// What a manager writes of a title besides its name.
+#[derive(Debug, PartialEq, Eq)]
+struct TitleFacts {
+    original_name: String,
+    synopsis: String,
+    year: Option<i32>,
+    category: String,
+    tags: Vec<String>,
+}
+
+/// `text` trimmed; `InvalidInput` over `limit` characters.
+fn bounded(text: &str, limit: usize) -> Result<String, Error> {
+    let text = text.trim();
+    if text.chars().count() > limit {
+        return Err(base::Error::InvalidInput.into());
+    }
+    Ok(text.to_owned())
+}
+
+/// A title's facts, trimmed, each tag once. `InvalidInput` for an original
+/// name over 200 characters, a synopsis over 5000, a year outside
+/// [`YEARS`], a category over 40, more than 30 tags, or a tag that is
+/// empty, over 40 characters or has a `,`.
+fn title_facts(
+    original_name: &str,
+    synopsis: &str,
+    year: Option<i32>,
+    category: &str,
+    tags: &[String],
+) -> Result<TitleFacts, Error> {
+    if year.is_some_and(|year| !YEARS.contains(&year)) {
+        return Err(base::Error::InvalidInput.into());
+    }
+    let mut kept: Vec<String> = Vec::with_capacity(tags.len().min(MAX_TAGS));
+    for tag in tags {
+        let tag = bounded(tag, MAX_LABEL_CHARS)?;
+        if tag.is_empty() || tag.contains(',') {
+            return Err(base::Error::InvalidInput.into());
+        }
+        if kept.contains(&tag) {
+            continue;
+        }
+        if kept.len() == MAX_TAGS {
+            return Err(base::Error::InvalidInput.into());
+        }
+        kept.push(tag);
+    }
+    Ok(TitleFacts {
+        original_name: bounded(original_name, MAX_TITLE_CHARS)?,
+        synopsis: bounded(synopsis, MAX_SYNOPSIS_CHARS)?,
+        year,
+        category: bounded(category, MAX_LABEL_CHARS)?,
+        tags: kept,
+    })
 }
 
 /// An episode's number and trimmed name; `InvalidInput` for a number over
@@ -202,18 +291,19 @@ impl Processor<ListTitles> for LibraryService {
     }
 }
 
-/// Title `id` with its episodes by number; `NotFound` without it.
+/// Title `id` with its episodes by number, and where the caller is in it;
+/// `NotFound` without it. A service account watches nothing.
 pub struct GetTitle {
     pub guard: BaseGuard,
     pub id: TitleId,
 }
 
 impl Processor<GetTitle> for LibraryService {
-    type Output = (TitleEntity, Vec<EpisodeView>);
+    type Output = TitleDetail;
     type Error = Error;
 
     #[tracing::instrument(name = "Service:GetTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
-    async fn process(&self, input: GetTitle) -> Result<Self::Output, Error> {
+    async fn process(&self, input: GetTitle) -> Result<TitleDetail, Error> {
         let title = self.title(input.id).await?;
         let episodes = self
             .db
@@ -222,7 +312,37 @@ impl Processor<GetTitle> for LibraryService {
             .into_iter()
             .map(EpisodeView::from)
             .collect();
-        Ok((title, episodes))
+        let (watched, resume) = match member_of(&input.guard) {
+            Ok(member) => {
+                let watched = self
+                    .db
+                    .process(ListTitleWatches {
+                        member,
+                        title: input.id,
+                    })
+                    .await?;
+                let next = self
+                    .db
+                    .process(ListContinueWatching {
+                        member,
+                        title: Some(input.id),
+                        limit: 1,
+                    })
+                    .await?;
+                let resume = next.first().map(|row| Resume {
+                    episode: row.episode_id,
+                    position_ms: row.position_ms,
+                });
+                (watched, resume)
+            }
+            Err(_) => (Vec::new(), None),
+        };
+        Ok(TitleDetail {
+            title,
+            episodes,
+            watched,
+            resume,
+        })
     }
 }
 
@@ -250,29 +370,53 @@ impl Processor<CreateTitle> for LibraryService {
     }
 }
 
-/// Rename title `id`; as [`CreateTitle`], and `NotFound` without it.
-pub struct RenameTitle {
+/// Replace the name and the facts of title `id`: as [`CreateTitle`],
+/// `NotFound` without it, and `InvalidInput` for an original name over 200
+/// characters, a synopsis over 5000, a year outside 1870 to 2200, a category
+/// over 40, more than 30 tags, or a tag that is empty, over 40 characters or
+/// has a `,`. A tag given twice is kept once.
+pub struct UpdateTitle {
     pub guard: ManageGuard,
     pub id: TitleId,
     pub name: String,
+    pub original_name: String,
+    pub synopsis: String,
+    pub year: Option<i32>,
+    pub category: String,
+    pub tags: Vec<String>,
 }
 
-impl Processor<RenameTitle> for LibraryService {
+impl Processor<UpdateTitle> for LibraryService {
     type Output = TitleEntity;
     type Error = Error;
 
-    #[tracing::instrument(name = "Service:RenameTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
-    async fn process(&self, input: RenameTitle) -> Result<TitleEntity, Error> {
+    #[tracing::instrument(name = "Service:UpdateTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: UpdateTitle) -> Result<TitleEntity, Error> {
         let name = title_name(&input.name)?;
+        let facts = title_facts(
+            &input.original_name,
+            &input.synopsis,
+            input.year,
+            &input.category,
+            &input.tags,
+        )?;
         self.db
-            .process(RenameTitleRow { id: input.id, name })
+            .process(UpdateTitleRow {
+                id: input.id,
+                name,
+                original_name: facts.original_name,
+                synopsis: facts.synopsis,
+                year: facts.year,
+                category: facts.category,
+                tags: facts.tags,
+            })
             .await
             .map_err(title_error)?
             .ok_or_else(|| base::Error::NotFound.into())
     }
 }
 
-/// Delete title `id` with every episode, video and subtitle.
+/// Delete title `id` with its cover and every episode, video and subtitle.
 /// [`Error::InUse`] while a video of it is being processed, which deletes
 /// nothing; `NotFound` without it.
 pub struct DeleteTitle {
@@ -286,6 +430,7 @@ impl Processor<DeleteTitle> for LibraryService {
 
     #[tracing::instrument(name = "Service:DeleteTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteTitle) -> Result<(), Error> {
+        let title = self.title(input.id).await?;
         let episodes = self.db.process(ListEpisodes { title: input.id }).await?;
         if episodes
             .iter()
@@ -295,6 +440,10 @@ impl Processor<DeleteTitle> for LibraryService {
         }
         for episode in &episodes {
             self.delete_episode(episode.id).await?;
+        }
+        if let Some(cover) = title.cover_id {
+            let store = self.bucket.platform().await?.store;
+            delete_object(store.as_ref(), &cover_path(cover)).await?;
         }
         if !self.db.process(DeleteTitleRow { id: input.id }).await? {
             return Err(base::Error::NotFound.into());
@@ -330,8 +479,9 @@ impl Processor<GetEpisode> for LibraryService {
     }
 }
 
-/// Add an episode to `title`. `InvalidInput` for a number over 9999 or a
-/// name over 200 characters, `NotFound` for an unknown title,
+/// Add an episode to `title`. An empty name is the one the title's metadata
+/// provider gives that number, if any. `InvalidInput` for a number over
+/// 9999 or a name over 200 characters, `NotFound` for an unknown title,
 /// [`Error::EpisodeNumberTaken`] for a number the title has.
 pub struct CreateEpisode {
     pub guard: ManageGuard,
@@ -346,7 +496,20 @@ impl Processor<CreateEpisode> for LibraryService {
 
     #[tracing::instrument(name = "Service:CreateEpisode", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateEpisode) -> Result<EpisodeView, Error> {
-        let (number, name) = episode_fields(input.number, &input.name)?;
+        let (number, mut name) = episode_fields(input.number, &input.name)?;
+        if name.is_empty()
+            && let Some(source) = self
+                .db
+                .process(FindTitleSource { title: input.title })
+                .await?
+            && let Some(known) = source
+                .episode_names
+                .0
+                .into_iter()
+                .find(|episode| episode.number == input.number)
+        {
+            name = known.name;
+        }
         let episode = self
             .db
             .process(InsertEpisode {
@@ -464,6 +627,52 @@ mod tests {
         assert_eq!(episode_fields(0, "").ok(), Some((0, String::new())));
         assert!(episode_fields(10000, "").is_err());
         assert!(episode_fields(1, &"a".repeat(201)).is_err());
+    }
+
+    #[test]
+    fn facts_are_trimmed_and_bounded() {
+        let tags =
+            |tags: &[&str]| -> Vec<String> { tags.iter().map(|tag| (*tag).to_owned()).collect() };
+        assert_eq!(
+            title_facts(
+                " 天秤 ",
+                " s\n",
+                Some(1870),
+                " Anime ",
+                &tags(&[" b", "a", "b "])
+            )
+            .ok(),
+            Some(TitleFacts {
+                original_name: "天秤".to_owned(),
+                synopsis: "s".to_owned(),
+                year: Some(1870),
+                category: "Anime".to_owned(),
+                tags: tags(&["b", "a"]),
+            })
+        );
+        let accepted =
+            |original: usize, synopsis: usize, year: i32, category: usize, tag: usize| {
+                title_facts(
+                    &"字".repeat(original),
+                    &"字".repeat(synopsis),
+                    Some(year),
+                    &"字".repeat(category),
+                    &["字".repeat(tag)],
+                )
+                .is_ok()
+            };
+        assert!(accepted(200, 5000, 2200, 40, 40));
+        assert!(!accepted(201, 5000, 2200, 40, 40));
+        assert!(!accepted(200, 5001, 2200, 40, 40));
+        assert!(!accepted(200, 5000, 2201, 40, 40));
+        assert!(!accepted(200, 5000, 1869, 40, 40));
+        assert!(!accepted(200, 5000, 2200, 41, 40));
+        assert!(!accepted(200, 5000, 2200, 40, 41));
+        assert!(!accepted(200, 5000, 2200, 40, 0));
+        assert!(title_facts("", "", None, "", &tags(&["a,b"])).is_err());
+        let many: Vec<String> = (0..31).map(|index| format!("tag {index}")).collect();
+        assert!(title_facts("", "", None, "", &many).is_err());
+        assert!(title_facts("", "", None, "", many.get(..30).unwrap_or_default()).is_ok());
     }
 
     #[test]

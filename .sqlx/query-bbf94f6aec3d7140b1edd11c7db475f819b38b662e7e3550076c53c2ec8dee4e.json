@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"stream\".\"title\" SET \"original_name\" = $2, \"synopsis\" = $3, \"year\" = $4\n               WHERE \"id\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bbf94f6aec3d7140b1edd11c7db475f819b38b662e7e3550076c53c2ec8dee4e"
+}

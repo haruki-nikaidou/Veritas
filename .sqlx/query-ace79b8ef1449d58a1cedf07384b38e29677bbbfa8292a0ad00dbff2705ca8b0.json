@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- At most $2 anime with a title whose normalized form contains $1 (letters\n-- and digits only), each once with its main title and one that matched: the\n-- one with the shortest match first.\nSELECT \"hit\".\"aid\" AS \"aid!\",\n    COALESCE(\n        (\n            SELECT min(\"main\".\"title\") FROM \"stream\".\"anidb_title\" AS \"main\"\n            WHERE \"main\".\"aid\" = \"hit\".\"aid\" AND \"main\".\"kind\" = 'main'\n        ),\n        \"hit\".\"matched\"\n    ) AS \"name!\",\n    \"hit\".\"matched\" AS \"matched!\"\nFROM (\n    SELECT \"aid\", min(\"title\") AS \"matched\", min(char_length(\"normalized\")) AS \"length\"\n    FROM \"stream\".\"anidb_title\"\n    WHERE \"normalized\" LIKE '%' || $1::text || '%'\n    GROUP BY \"aid\"\n) AS \"hit\"\nORDER BY \"hit\".\"length\", \"hit\".\"aid\"\nLIMIT $2\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "aid!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stream.anidb_title",
+            "name": "aid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "matched!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "ace79b8ef1449d58a1cedf07384b38e29677bbbfa8292a0ad00dbff2705ca8b0"
+}

@@ -11,7 +11,21 @@ pub(super) fn title(title: TitleEntity) -> pb::Title {
     pb::Title {
         id: title.id.0.to_string(),
         name: title.name,
+        original_name: title.original_name,
+        synopsis: title.synopsis,
+        year: wire_year(title.year),
+        category: title.category,
+        tags: title.tags,
+        cover_id: title
+            .cover_id
+            .map(|cover| cover.to_string())
+            .unwrap_or_default(),
     }
+}
+
+/// A year as the wire carries it: 0 when unknown.
+pub(super) fn wire_year(year: Option<i32>) -> u32 {
+    year.and_then(|year| u32::try_from(year).ok()).unwrap_or(0)
 }
 
 pub(super) fn episode(view: EpisodeView) -> pb::Episode {

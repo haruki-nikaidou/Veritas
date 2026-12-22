@@ -37,7 +37,7 @@ permission!(
 permission!(
     ManageStream,
     "stream.manage",
-    "Submit and upload videos, edit and delete titles, episodes and subtitles, and set the platform's bucket."
+    "Submit and upload videos, edit and delete titles, episodes and subtitles, and administer the platform: its queue, bucket and metadata sources."
 );
 permission!(
     ActAsStreamAgent,

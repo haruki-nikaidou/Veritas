@@ -15,14 +15,24 @@ service LibraryService {
   // `ALREADY_EXISTS` (`title_name_taken`): a title has that name, in any case.
   // `INVALID_ARGUMENT`: an empty name or one over 200 characters.
   rpc CreateTitle(CreateTitleRequest) returns (Title);
-  rpc RenameTitle(RenameTitleRequest) returns (Title);
-  // Deletes every episode, its video and its subtitles. `FAILED_PRECONDITION`
-  // (`being_processed`): a video of it is being processed; nothing is deleted.
+  // Replaces every field. As CreateTitle, and `INVALID_ARGUMENT` for a value
+  // out of the bounds its field names.
+  rpc UpdateTitle(UpdateTitleRequest) returns (Title);
+  // `INVALID_ARGUMENT`: `too_large` (over 2 MiB), `cover_not_image` (not JPEG,
+  // PNG or WebP).
+  rpc SetCover(SetCoverRequest) returns (Title);
+  rpc RemoveCover(RemoveCoverRequest) returns (Title);
+  // Needs `stream.base` only. A cover ID always names the same image.
+  rpc GetCover(GetCoverRequest) returns (Cover);
+  // Deletes the cover and every episode, its video and its subtitles.
+  // `FAILED_PRECONDITION` (`being_processed`): a video of it is being
+  // processed; nothing is deleted.
   rpc DeleteTitle(DeleteTitleRequest) returns (google.protobuf.Empty);
   rpc GetEpisode(GetEpisodeRequest) returns (GetEpisodeResponse);
-  // `ALREADY_EXISTS` (`episode_number_taken`): the title has an episode of
-  // that number. `INVALID_ARGUMENT`: a number over 9999 or a name over 200
-  // characters.
+  // An empty name is the one the title's metadata provider gives that number,
+  // if any. `ALREADY_EXISTS` (`episode_number_taken`): the title has an
+  // episode of that number. `INVALID_ARGUMENT`: a number over 9999 or a name
+  // over 200 characters.
   rpc CreateEpisode(CreateEpisodeRequest) returns (Episode);
   rpc UpdateEpisode(UpdateEpisodeRequest) returns (Episode);
   // Deletes its video and subtitles too. `FAILED_PRECONDITION`
@@ -52,15 +62,54 @@ message GetTitleRequest {
 message GetTitleResponse {
   Title title = 1;
   repeated Episode episodes = 2; // by number
+  repeated Watched watched = 3;  // the episodes the caller opened
+  Resume resume = 4;             // unset: never opened, or nothing left to watch
+}
+
+// How far the caller is in an episode.
+message Watched {
+  string episode_id = 1;
+  int64 position_ms = 2;
+  int64 duration_ms = 3;
+  bool finished = 4;
+}
+
+// Where the caller goes on in a title.
+message Resume {
+  string episode_id = 1;
+  int64 position_ms = 2; // 0: not started
 }
 
 message CreateTitleRequest {
   string name = 1;
 }
 
-message RenameTitleRequest {
+message UpdateTitleRequest {
   string id = 1;
   string name = 2;
+  string original_name = 3; // at most 200 characters
+  string synopsis = 4;      // at most 5000 characters
+  uint32 year = 5;          // 1870 to 2200; 0: unknown
+  string category = 6;      // at most 40 characters; empty: none
+  repeated string tags = 7; // at most 30, each 1 to 40 characters without `,`
+}
+
+message SetCoverRequest {
+  string title_id = 1;
+  bytes data = 2;
+}
+
+message RemoveCoverRequest {
+  string title_id = 1;
+}
+
+message GetCoverRequest {
+  string cover_id = 1;
+}
+
+message Cover {
+  string content_type = 1;
+  bytes data = 2;
 }
 
 message DeleteTitleRequest {

@@ -35,6 +35,8 @@ use service_storage::hooks::stale_uploads::ReleaseStaleUploads;
 use service_storage::services::bucket::Bucket;
 use stream::hooks::expired::RequeueExpiredSubmissions;
 use stream::hooks::lost_receives::FailLostReceives;
+use stream::hooks::metadata::{MatchPendingTitles, RefreshAnidbTitlesJob};
+use stream::services::metadata::MetadataService;
 use stream::services::submission::SubmissionService;
 use torrent::hooks::lost_copies::FailLostCopies;
 use torrent::services::copy::CopyService;
@@ -151,6 +153,18 @@ pub fn start(services: &Services) -> CronRuntime {
             RequeueExpiredSubmissions::new(s.provide::<SubmissionService, _>().clone())
         })
         .compose_cron_job(|s| FailLostReceives::new(s.provide::<SubmissionService, _>().clone()))
+        .compose_cron_job(|s| {
+            MatchPendingTitles::new(
+                s.provide::<MetadataService, _>().clone(),
+                s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            )
+        })
+        .compose_cron_job(|s| {
+            RefreshAnidbTitlesJob::new(
+                s.provide::<MetadataService, _>().clone(),
+                s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            )
+        })
         // torrent
         .compose_cron_job(|s| FailLostCopies::new(s.provide::<CopyService, _>().clone()))
         .start();

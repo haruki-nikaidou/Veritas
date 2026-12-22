@@ -380,8 +380,9 @@ export const SetBucketRequest: MessageFns<SetBucketRequest> = {
 
 /**
  * The streaming platform's own S3-compatible bucket, which holds the packaged
- * videos and the subtitles. Browsers read the videos from it directly, so it
- * must allow the web app's origin with CORS. Every call needs `stream.manage`.
+ * videos, the subtitles and the covers. Browsers read the videos from it
+ * directly, so it must allow the web app's origin with CORS. Every call needs
+ * `stream.manage`.
  */
 export type BucketServiceDefinition = typeof BucketServiceDefinition;
 export const BucketServiceDefinition = {

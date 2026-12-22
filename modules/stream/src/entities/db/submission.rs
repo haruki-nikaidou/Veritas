@@ -5,11 +5,8 @@
 use super::episode::EpisodeId;
 use crate::model::{Chapter, Failure, Refusal, Track};
 use membership::entities::db::member::MemberId;
-use sqlx::encode::IsNull;
-use sqlx::error::BoxDynError;
-use sqlx::postgres::{PgArgumentBuffer, PgTypeInfo, PgValueRef};
+use sqlx::PgConnection;
 use sqlx::types::Json;
-use sqlx::{Decode, Encode, PgConnection, Postgres, Type};
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
@@ -90,35 +87,6 @@ impl SubmissionSource {
             Self::Upload => "upload",
         }
     }
-}
-
-/// A text column's codec for a type with `as_str` and `parse`; `what`
-/// names the column in a decode error.
-macro_rules! text_enum {
-    ($ty:ty, $what:literal) => {
-        impl Type<Postgres> for $ty {
-            fn type_info() -> PgTypeInfo {
-                <&str as Type<Postgres>>::type_info()
-            }
-
-            fn compatible(ty: &PgTypeInfo) -> bool {
-                <&str as Type<Postgres>>::compatible(ty)
-            }
-        }
-
-        impl Encode<'_, Postgres> for $ty {
-            fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
-                <&str as Encode<Postgres>>::encode(self.as_str(), buf)
-            }
-        }
-
-        impl<'r> Decode<'r, Postgres> for $ty {
-            fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
-                let text = <&str as Decode<Postgres>>::decode(value)?;
-                <$ty>::parse(text).ok_or_else(|| format!("unknown {} {text:?}", $what).into())
-            }
-        }
-    };
 }
 
 text_enum!(SubmissionState, "submission state");

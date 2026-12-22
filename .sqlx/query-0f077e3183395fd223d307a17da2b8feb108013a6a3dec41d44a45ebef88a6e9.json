@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- At most $3 titles of which the name, the original name, the category, a\n-- tag or an alias from the provider matches the `ILIKE` pattern $1: those\n-- whose name matches $2 first, then by name.\nSELECT \"title\".\"id\" AS \"id: TitleId\"\nFROM \"stream\".\"title\"\nLEFT JOIN \"stream\".\"title_source\" ON \"title_source\".\"title_id\" = \"title\".\"id\"\nWHERE \"title\".\"name\" ILIKE $1\n    OR \"title\".\"original_name\" ILIKE $1\n    OR \"title\".\"category\" ILIKE $1\n    OR EXISTS (\n        SELECT FROM unnest(\"title\".\"tags\") AS \"given\" (\"tag\") WHERE \"given\".\"tag\" ILIKE $1\n    )\n    OR EXISTS (\n        SELECT FROM unnest(\"title_source\".\"aliases\") AS \"given\" (\"alias\") WHERE \"given\".\"alias\" ILIKE $1\n    )\nORDER BY (\"title\".\"name\" ILIKE $2) DESC, lower(\"title\".\"name\")\nLIMIT $3\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TitleId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0f077e3183395fd223d307a17da2b8feb108013a6a3dec41d44a45ebef88a6e9"
+}

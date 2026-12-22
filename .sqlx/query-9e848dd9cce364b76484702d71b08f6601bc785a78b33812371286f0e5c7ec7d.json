@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"stream\".\"watch\" (\"member_id\", \"episode_id\", \"position_ms\", \"duration_ms\",\n                   \"watched_at\")\n               VALUES ($1, $2, $3, $4, $5)\n               ON CONFLICT (\"member_id\", \"episode_id\") DO UPDATE SET \"position_ms\" = $3,\n                   \"duration_ms\" = $4, \"watched_at\" = $5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Int8",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9e848dd9cce364b76484702d71b08f6601bc785a78b33812371286f0e5c7ec7d"
+}

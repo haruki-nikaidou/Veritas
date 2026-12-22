@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"stream\".\"title\" SET \"cover_id\" = $2, \"cover_type\" = $3 WHERE \"id\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "498176d7cd1fa587fefaab9bce7a18eae6c1d4afb3d3c690c53d35f6fd772c77"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"stream\".\"title\" SET \"match_state\" = $3 WHERE \"id\" = $1 AND \"match_state\" = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a7de188975872ffaa8329aba723a58476fd207ec6f707864eb1359f33b91185b"
+}

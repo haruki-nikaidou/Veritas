@@ -1,31 +1,32 @@
-//! `PlaybackService`: what a player needs to play an episode. The master
-//! playlist is written from the stored tracks; a media playlist is the
-//! agent's with its media URIs replaced by signed URLs of the platform
-//! bucket, which browsers read directly.
+//! `PlaybackService`: what a player needs to play an episode, and how far
+//! the member is in it. The master playlist is written from the stored
+//! tracks; a media playlist is the agent's with its media URIs replaced by
+//! signed URLs of the platform bucket, which browsers read directly.
 
 use crate::entities::db::episode::{EpisodeEntity, EpisodeId, FindEpisode};
 use crate::entities::db::submission::{FindLiveSubmission, SubmissionEntity, SubmissionState};
 use crate::entities::db::subtitle::{FindSubtitle, ListSubtitles, SubtitleEntity};
 use crate::entities::db::title::{FindTitle, TitleEntity};
+use crate::entities::db::watch::{FindWatch, UpsertWatch};
 use crate::error::{self, Error};
 use crate::model::{Chapter, Track, TrackKind, parse_track_file, track_file};
-use crate::services::BaseGuard;
 use crate::services::bucket::{PlatformBucket, media_path, read_object, subtitle_path};
 use crate::services::library::EpisodeView;
+use crate::services::{BaseGuard, member_of, now_utc};
 use crate::utils::playlist;
 use kanau::processor::Processor;
 use std::time::Duration;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::{Db, ReadOnly};
+use wakuwaku::entity::{Db, ReadWrite};
 
 /// How long a signed URL in a media playlist can be read.
 pub const PLAYBACK_URL_TTL: Duration = Duration::from_secs(12 * 60 * 60);
 
-/// Serves playlists and subtitles.
+/// Serves playlists and subtitles, and keeps members' positions.
 #[derive(Clone)]
 pub struct PlaybackService {
-    db: Db<PgSource, ReadOnly>,
+    db: Db<PgSource, ReadWrite>,
     bucket: PlatformBucket,
 }
 
@@ -38,10 +39,13 @@ pub struct Playback {
     pub audio: Vec<Track>,
     pub subtitles: Vec<SubtitleEntity>,
     pub chapters: Vec<Chapter>,
+    /// Where the member stopped; 0 when they never opened it or watched it
+    /// to the end.
+    pub resume_ms: i64,
 }
 
 impl PlaybackService {
-    pub const fn new(db: Db<PgSource, ReadOnly>, bucket: PlatformBucket) -> Self {
+    pub const fn new(db: Db<PgSource, ReadWrite>, bucket: PlatformBucket) -> Self {
         Self { db, bucket }
     }
 
@@ -99,6 +103,18 @@ impl Processor<GetPlayback> for PlaybackService {
                 episode: input.episode,
             })
             .await?;
+        let resume_ms = match member_of(&input.guard) {
+            Ok(member) => self
+                .db
+                .process(FindWatch {
+                    member,
+                    episode: input.episode,
+                })
+                .await?
+                .filter(|watch| !watch.finished)
+                .map_or(0, |watch| watch.position_ms),
+            Err(_) => 0,
+        };
         let mut audio = tracks_of(&ready, TrackKind::Audio);
         audio.sort_by_key(|track| track.position);
         Ok(Playback {
@@ -107,7 +123,39 @@ impl Processor<GetPlayback> for PlaybackService {
             audio,
             subtitles,
             chapters: ready.chapters.0.clone(),
+            resume_ms,
         })
+    }
+}
+
+/// Record that the caller is at `position_ms` of `episode`, bounded by its
+/// video's length. As [`GetPlayback`], and `InvalidInput` for a service
+/// account.
+pub struct ReportPosition {
+    pub guard: BaseGuard,
+    pub episode: EpisodeId,
+    pub position_ms: i64,
+}
+
+impl Processor<ReportPosition> for PlaybackService {
+    type Output = ();
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:ReportPosition", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ReportPosition) -> Result<(), Error> {
+        let member = member_of(&input.guard)?;
+        let (_, ready) = self.ready(input.episode).await?;
+        let duration_ms = ready.duration_ms.ok_or(Error::NotReady)?;
+        self.db
+            .process(UpsertWatch {
+                member,
+                episode: input.episode,
+                position_ms: input.position_ms.clamp(0, duration_ms),
+                duration_ms,
+                at: now_utc(),
+            })
+            .await?;
+        Ok(())
     }
 }
 

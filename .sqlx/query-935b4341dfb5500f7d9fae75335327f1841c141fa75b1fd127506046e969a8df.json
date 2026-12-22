@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- At most $2 titles member $1 has not opened and can watch, that share a tag\n-- or the category of titles they opened. A tag weighs as many points as\n-- opened titles carry it, and so does a category; the most points first.\nWITH \"watched\" AS (\n    SELECT DISTINCT \"episode\".\"title_id\" AS \"id\"\n    FROM \"stream\".\"watch\"\n    JOIN \"stream\".\"episode\" ON \"episode\".\"id\" = \"watch\".\"episode_id\"\n    WHERE \"watch\".\"member_id\" = $1\n), \"tag_weight\" AS (\n    SELECT \"given\".\"tag\", count(*) AS \"weight\"\n    FROM \"stream\".\"title\"\n    JOIN \"watched\" USING (\"id\")\n    CROSS JOIN LATERAL unnest(\"title\".\"tags\") AS \"given\" (\"tag\")\n    GROUP BY \"given\".\"tag\"\n), \"category_weight\" AS (\n    SELECT \"title\".\"category\", count(*) AS \"weight\"\n    FROM \"stream\".\"title\"\n    JOIN \"watched\" USING (\"id\")\n    WHERE \"title\".\"category\" <> ''\n    GROUP BY \"title\".\"category\"\n)\nSELECT \"title\".\"id\" AS \"id: TitleId\"\nFROM \"stream\".\"title\"\nCROSS JOIN LATERAL (\n    SELECT\n        COALESCE((\n            SELECT sum(\"tag_weight\".\"weight\") FROM \"tag_weight\"\n            WHERE \"tag_weight\".\"tag\" = ANY(\"title\".\"tags\")\n        ), 0) + COALESCE((\n            SELECT \"category_weight\".\"weight\" FROM \"category_weight\"\n            WHERE \"category_weight\".\"category\" = \"title\".\"category\"\n        ), 0) AS \"score\"\n) AS \"scored\"\nWHERE \"scored\".\"score\" > 0\n    AND NOT EXISTS (SELECT FROM \"watched\" WHERE \"watched\".\"id\" = \"title\".\"id\")\n    AND EXISTS (\n        SELECT FROM \"stream\".\"episode\"\n        JOIN \"stream\".\"submission\" ON \"submission\".\"episode_id\" = \"episode\".\"id\"\n        WHERE \"episode\".\"title_id\" = \"title\".\"id\" AND \"submission\".\"state\" = 'ready'\n    )\nORDER BY \"scored\".\"score\" DESC, lower(\"title\".\"name\")\nLIMIT $2\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TitleId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "935b4341dfb5500f7d9fae75335327f1841c141fa75b1fd127506046e969a8df"
+}

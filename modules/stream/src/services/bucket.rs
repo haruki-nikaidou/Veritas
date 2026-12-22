@@ -2,7 +2,8 @@
 //!
 //! - `incoming/<submission id>`: a submitted file, until it ends;
 //! - `media/<submission id>/<track>.m4s` and `.m3u8`: a packaged video;
-//! - `subtitles/<subtitle id>.vtt`: a subtitle file.
+//! - `subtitles/<subtitle id>.vtt`: a subtitle file;
+//! - `covers/<cover id>`: a title's cover.
 
 use crate::entities::db::bucket::{BucketEntity, FindBucket, SECRET_KEY_ASSOCIATED_DATA};
 use crate::error::{self, Error};
@@ -141,6 +142,11 @@ pub(crate) fn subtitle_path(subtitle: Uuid) -> Path {
     Path::from_iter(["subtitles".to_owned(), format!("{subtitle}.vtt")])
 }
 
+/// Where cover `cover` is: `covers/<id>`.
+pub(crate) fn cover_path(cover: Uuid) -> Path {
+    Path::from_iter(["covers".to_owned(), cover.to_string()])
+}
+
 /// The bytes of the object `path`.
 #[tracing::instrument(name = "Bucket:ReadObject", skip_all, err)]
 pub(crate) async fn read_object(store: &dyn ObjectStore, path: &Path) -> Result<Bytes, Error> {
@@ -192,6 +198,7 @@ mod tests {
             format!("{}audio-0.m4s", media_prefix(id))
         );
         assert_eq!(subtitle_path(id).to_string(), format!("subtitles/{id}.vtt"));
+        assert_eq!(cover_path(id).to_string(), format!("covers/{id}"));
     }
 
     #[tokio::test]

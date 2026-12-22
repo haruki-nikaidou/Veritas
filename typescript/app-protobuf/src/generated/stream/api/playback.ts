@@ -7,6 +7,7 @@
 /* eslint-disable */
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import type { CallContext, CallOptions } from "nice-grpc-common";
+import { Empty } from "../../google/protobuf/empty.js";
 import { Chapter, Episode, Subtitle, Title, Track } from "./common.js";
 
 export const protobufPackage = "app.stream.api";
@@ -24,6 +25,13 @@ export interface Playback {
   audio: Track[];
   subtitles: Subtitle[];
   chapters: Chapter[];
+  /** where the caller stopped; 0: at the start */
+  resumeMs: bigint;
+}
+
+export interface ReportPositionRequest {
+  episodeId: string;
+  positionMs: bigint;
 }
 
 export interface GetMasterPlaylistRequest {
@@ -115,7 +123,7 @@ export const GetPlaybackRequest: MessageFns<GetPlaybackRequest> = {
 };
 
 function createBasePlayback(): Playback {
-  return { title: undefined, episode: undefined, audio: [], subtitles: [], chapters: [] };
+  return { title: undefined, episode: undefined, audio: [], subtitles: [], chapters: [], resumeMs: 0n };
 }
 
 export const Playback: MessageFns<Playback> = {
@@ -134,6 +142,12 @@ export const Playback: MessageFns<Playback> = {
     }
     for (const v of message.chapters) {
       Chapter.encode(v!, writer.uint32(42).fork()).join();
+    }
+    if (message.resumeMs !== 0n) {
+      if (BigInt.asIntN(64, message.resumeMs) !== message.resumeMs) {
+        throw new globalThis.Error("value provided for field message.resumeMs of type int64 too large");
+      }
+      writer.uint32(48).int64(message.resumeMs);
     }
     return writer;
   },
@@ -185,6 +199,14 @@ export const Playback: MessageFns<Playback> = {
           message.chapters.push(Chapter.decode(reader, reader.uint32()));
           continue;
         }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.resumeMs = reader.int64() as bigint;
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -203,6 +225,11 @@ export const Playback: MessageFns<Playback> = {
         ? object.subtitles.map((e: any) => Subtitle.fromJSON(e))
         : [],
       chapters: globalThis.Array.isArray(object?.chapters) ? object.chapters.map((e: any) => Chapter.fromJSON(e)) : [],
+      resumeMs: isSet(object.resumeMs)
+        ? BigInt(object.resumeMs)
+        : isSet(object.resume_ms)
+        ? BigInt(object.resume_ms)
+        : 0n,
     };
   },
 
@@ -223,6 +250,9 @@ export const Playback: MessageFns<Playback> = {
     if (message.chapters?.length) {
       obj.chapters = message.chapters.map((e) => Chapter.toJSON(e));
     }
+    if (message.resumeMs !== 0n) {
+      obj.resumeMs = message.resumeMs.toString();
+    }
     return obj;
   },
 
@@ -238,6 +268,96 @@ export const Playback: MessageFns<Playback> = {
     message.audio = object.audio?.map((e) => Track.fromPartial(e)) || [];
     message.subtitles = object.subtitles?.map((e) => Subtitle.fromPartial(e)) || [];
     message.chapters = object.chapters?.map((e) => Chapter.fromPartial(e)) || [];
+    message.resumeMs = (object.resumeMs !== undefined && object.resumeMs !== null) ? BigInt(object.resumeMs) : 0n;
+    return message;
+  },
+};
+
+function createBaseReportPositionRequest(): ReportPositionRequest {
+  return { episodeId: "", positionMs: 0n };
+}
+
+export const ReportPositionRequest: MessageFns<ReportPositionRequest> = {
+  encode(message: ReportPositionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.episodeId !== "") {
+      writer.uint32(10).string(message.episodeId);
+    }
+    if (message.positionMs !== 0n) {
+      if (BigInt.asIntN(64, message.positionMs) !== message.positionMs) {
+        throw new globalThis.Error("value provided for field message.positionMs of type int64 too large");
+      }
+      writer.uint32(16).int64(message.positionMs);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ReportPositionRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseReportPositionRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.episodeId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.positionMs = reader.int64() as bigint;
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ReportPositionRequest {
+    return {
+      episodeId: isSet(object.episodeId)
+        ? globalThis.String(object.episodeId)
+        : isSet(object.episode_id)
+        ? globalThis.String(object.episode_id)
+        : "",
+      positionMs: isSet(object.positionMs)
+        ? BigInt(object.positionMs)
+        : isSet(object.position_ms)
+        ? BigInt(object.position_ms)
+        : 0n,
+    };
+  },
+
+  toJSON(message: ReportPositionRequest): unknown {
+    const obj: any = {};
+    if (message.episodeId !== "") {
+      obj.episodeId = message.episodeId;
+    }
+    if (message.positionMs !== 0n) {
+      obj.positionMs = message.positionMs.toString();
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ReportPositionRequest>): ReportPositionRequest {
+    return ReportPositionRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ReportPositionRequest>): ReportPositionRequest {
+    const message = createBaseReportPositionRequest();
+    message.episodeId = object.episodeId ?? "";
+    message.positionMs = (object.positionMs !== undefined && object.positionMs !== null)
+      ? BigInt(object.positionMs)
+      : 0n;
     return message;
   },
 };
@@ -583,9 +703,9 @@ export const SubtitleText: MessageFns<SubtitleText> = {
 };
 
 /**
- * What a player needs to play an episode. Every call needs `stream.base`.
- * `FAILED_PRECONDITION` (`no_video`): the episode has no ready video.
- * `NOT_FOUND`: no such episode, track or subtitle.
+ * What a player needs to play an episode, and how far the caller is in it.
+ * Every call needs `stream.base`. `FAILED_PRECONDITION` (`no_video`): the
+ * episode has no ready video. `NOT_FOUND`: no such episode, track or subtitle.
  */
 export type PlaybackServiceDefinition = typeof PlaybackServiceDefinition;
 export const PlaybackServiceDefinition = {
@@ -597,6 +717,15 @@ export const PlaybackServiceDefinition = {
       requestType: GetPlaybackRequest as typeof GetPlaybackRequest,
       requestStream: false,
       responseType: Playback as typeof Playback,
+      responseStream: false,
+      options: {},
+    },
+    /** Records where the caller is; a position past the end counts as the end. */
+    reportPosition: {
+      name: "ReportPosition",
+      requestType: ReportPositionRequest as typeof ReportPositionRequest,
+      requestStream: false,
+      responseType: Empty as typeof Empty,
       responseStream: false,
       options: {},
     },
@@ -638,6 +767,8 @@ export const PlaybackServiceDefinition = {
 
 export interface PlaybackServiceImplementation<CallContextExt = {}> {
   getPlayback(request: GetPlaybackRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Playback>>;
+  /** Records where the caller is; a position past the end counts as the end. */
+  reportPosition(request: ReportPositionRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Empty>>;
   /**
    * The HLS master playlist with `audio` as the default audio track, listing
    * only the audio tracks of its codec. Its URIs are relative:
@@ -660,6 +791,8 @@ export interface PlaybackServiceImplementation<CallContextExt = {}> {
 
 export interface PlaybackServiceClient<CallOptionsExt = {}> {
   getPlayback(request: DeepPartial<GetPlaybackRequest>, options?: CallOptions & CallOptionsExt): Promise<Playback>;
+  /** Records where the caller is; a position past the end counts as the end. */
+  reportPosition(request: DeepPartial<ReportPositionRequest>, options?: CallOptions & CallOptionsExt): Promise<Empty>;
   /**
    * The HLS master playlist with `audio` as the default audio track, listing
    * only the audio tracks of its codec. Its URIs are relative:

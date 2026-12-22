@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"stream\".\"metadata_api\" SET \"anidb_titles_tried_at\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d53bfc7b40252617e767ef85c19c26717cdcab2d2950947ca76d8d607804876d"
+}

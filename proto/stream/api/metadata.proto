@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package app.stream.api;
+
+import "google/protobuf/timestamp.proto";
+import "stream/api/common.proto";
+
+enum MetadataProvider {
+  METADATA_PROVIDER_UNSPECIFIED = 0;
+  METADATA_PROVIDER_ANIDB = 1;
+  METADATA_PROVIDER_TMDB = 2;
+}
+
+// How a title stands with the metadata providers.
+enum MatchState {
+  MATCH_STATE_UNSPECIFIED = 0;
+  MATCH_STATE_PENDING = 1;   // the matching job has yet to look for it
+  MATCH_STATE_MATCHED = 2;   // linked to an entry
+  MATCH_STATE_UNMATCHED = 3; // the job found no certain match
+  MATCH_STATE_MANUAL = 4;    // a manager said there is none; the job leaves it alone
+}
+
+// The titles' metadata at AniDB and TMDB, and the settings of both. Every
+// call needs `stream.manage`. `FAILED_PRECONDITION`
+// (`metadata_not_configured`): the provider asked is not set up.
+// `UNAVAILABLE` (`metadata_unavailable`): it failed or refused.
+// `NOT_FOUND`: no such title or entry.
+service MetadataService {
+  rpc GetMetadataApi(GetMetadataApiRequest) returns (MetadataApi);
+  // Tries a new TMDB token first; when TMDB refuses it, nothing is saved.
+  // `INVALID_ARGUMENT`: a malformed value, or TMDB turned on with no token
+  // given and none stored.
+  rpc SetMetadataApi(SetMetadataApiRequest) returns (MetadataApi);
+  // The pending and unmatched titles, the oldest first.
+  rpc ListWaiting(ListWaitingRequest) returns (ListWaitingResponse);
+  rpc GetTitleMatch(TitleMatchRequest) returns (TitleMatch);
+  // At most 20. `INVALID_ARGUMENT`: an empty query or one over 100 characters.
+  rpc SearchMetadata(SearchMetadataRequest) returns (SearchMetadataResponse);
+  // Fills in the original name, the synopsis, the year, the cover and the
+  // names of unnamed episodes. The category and the tags are only suggested.
+  // `INVALID_ARGUMENT`: a malformed reference.
+  rpc LinkTitle(LinkTitleRequest) returns (TitleMatch);
+  // Removes the link, or says there is none: the matching job leaves the
+  // title alone. What was filled in stays.
+  rpc UnlinkTitle(TitleMatchRequest) returns (TitleMatch);
+  // Lets the matching job look for an unlinked title again.
+  rpc RequeueTitle(TitleMatchRequest) returns (TitleMatch);
+}
+
+message GetMetadataApiRequest {}
+
+message MetadataApi {
+  string anidb_client = 1; // empty: AniDB is off
+  uint32 anidb_client_version = 2;
+  google.protobuf.Timestamp anidb_titles_loaded_at = 3; // unset: AniDB's title list was never loaded
+  bool tmdb_configured = 4;
+  string language = 5; // a BCP 47 tag
+}
+
+message SetMetadataApiRequest {
+  string anidb_client = 1; // 1 to 32 letters and digits; empty turns AniDB off
+  uint32 anidb_client_version = 2; // 1 to 9999
+  bool tmdb_enabled = 3;
+  optional string tmdb_token = 4; // unset or empty: keeps the stored token
+  string language = 5;
+}
+
+message ListWaitingRequest {}
+
+message ListWaitingResponse {
+  repeated WaitingTitle titles = 1;
+}
+
+message WaitingTitle {
+  Title title = 1;
+  MatchState state = 2;
+}
+
+message TitleMatchRequest {
+  string title_id = 1;
+}
+
+message TitleMatch {
+  MatchState state = 1;
+  // The rest is empty unless matched.
+  MetadataProvider provider = 2;
+  string reference = 3;
+  string suggested_category = 4;
+  repeated string suggested_tags = 5;
+}
+
+message SearchMetadataRequest {
+  MetadataProvider provider = 1;
+  string query = 2;
+}
+
+message SearchMetadataResponse {
+  repeated Candidate candidates = 1;
+}
+
+message Candidate {
+  string reference = 1; // AniDB: `<id>`; TMDB: `movie/<id>` or `tv/<id>`
+  string name = 2;
+  string original_name = 3;
+  uint32 year = 4; // 0: unknown
+  string kind = 5; // `anime`, `tv` or `movie`
+}
+
+message LinkTitleRequest {
+  string title_id = 1;
+  MetadataProvider provider = 2;
+  string reference = 3; // a candidate's; `tv/<id>/<season>` picks a season, the first by default
+}

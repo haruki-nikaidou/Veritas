@@ -148,6 +148,7 @@ pub struct Env {
     pub library: LibraryService,
     pub submissions: SubmissionService,
     pub playback: PlaybackService,
+    pub redis: RedisDb<ReadWrite>,
     pub resolver: PermissionResolver,
     /// Holds root.
     pub member: MemberId,
@@ -174,9 +175,9 @@ pub async fn env(pool: PgPool) -> Env {
         transfers,
     );
     let library = LibraryService::new(pg(&pool), platform_bucket.clone());
-    let playback = PlaybackService::new(pg_read(&pool), platform_bucket);
+    let playback = PlaybackService::new(pg(&pool), platform_bucket);
     let media = Storage::new(pg(&pool), bucket, quota);
-    let resolver = PermissionResolver::new(pg_read(&pool), redis);
+    let resolver = PermissionResolver::new(pg_read(&pool), redis.clone());
     let member = member(&pool, "root", true).await;
     Env {
         pool,
@@ -186,6 +187,7 @@ pub async fn env(pool: PgPool) -> Env {
         library,
         submissions,
         playback,
+        redis,
         resolver,
         member,
     }

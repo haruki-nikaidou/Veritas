@@ -3,8 +3,9 @@ syntax = "proto3";
 package app.stream.api;
 
 // The streaming platform's own S3-compatible bucket, which holds the packaged
-// videos and the subtitles. Browsers read the videos from it directly, so it
-// must allow the web app's origin with CORS. Every call needs `stream.manage`.
+// videos, the subtitles and the covers. Browsers read the videos from it
+// directly, so it must allow the web app's origin with CORS. Every call needs
+// `stream.manage`.
 service BucketService {
   rpc GetBucket(GetBucketRequest) returns (Bucket);
   // Writes, reads and deletes a probe object first. `UNAVAILABLE`: the probe

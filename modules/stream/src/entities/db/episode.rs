@@ -133,6 +133,37 @@ impl Execute<PgSource> for UpdateEpisode {
     }
 }
 
+/// Name the episodes of `title` that have no name: number `numbers[i]` is
+/// named `names[i]`. A named episode keeps its name.
+#[derive(Debug, Clone)]
+pub struct NameEpisodes {
+    pub title: TitleId,
+    pub numbers: Vec<i32>,
+    pub names: Vec<String>,
+}
+
+impl Query for NameEpisodes {
+    type Effect = Write<EpisodeEntity>;
+}
+
+impl Execute<PgSource> for NameEpisodes {
+    type Output = ();
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(name = "SQL:NameEpisodes", skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        sqlx::query_file!(
+            "sql/name_episodes.sql",
+            self.title as TitleId,
+            &self.numbers,
+            &self.names,
+        )
+        .execute(conn)
+        .await?;
+        Ok(())
+    }
+}
+
 /// Delete episode `id` with its submissions and subtitles; whether it
 /// existed.
 #[derive(Debug, Clone, Copy)]

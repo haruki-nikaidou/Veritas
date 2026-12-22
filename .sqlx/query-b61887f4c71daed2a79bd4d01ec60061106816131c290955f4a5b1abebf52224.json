@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"stream\".\"title_source\" WHERE \"title_id\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b61887f4c71daed2a79bd4d01ec60061106816131c290955f4a5b1abebf52224"
+}

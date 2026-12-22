@@ -29,15 +29,62 @@ export interface GetTitleResponse {
     | undefined;
   /** by number */
   episodes: Episode[];
+  /** the episodes the caller opened */
+  watched: Watched[];
+  /** unset: never opened, or nothing left to watch */
+  resume: Resume | undefined;
+}
+
+/** How far the caller is in an episode. */
+export interface Watched {
+  episodeId: string;
+  positionMs: bigint;
+  durationMs: bigint;
+  finished: boolean;
+}
+
+/** Where the caller goes on in a title. */
+export interface Resume {
+  episodeId: string;
+  /** 0: not started */
+  positionMs: bigint;
 }
 
 export interface CreateTitleRequest {
   name: string;
 }
 
-export interface RenameTitleRequest {
+export interface UpdateTitleRequest {
   id: string;
   name: string;
+  /** at most 200 characters */
+  originalName: string;
+  /** at most 5000 characters */
+  synopsis: string;
+  /** 1870 to 2200; 0: unknown */
+  year: number;
+  /** at most 40 characters; empty: none */
+  category: string;
+  /** at most 30, each 1 to 40 characters without `,` */
+  tags: string[];
+}
+
+export interface SetCoverRequest {
+  titleId: string;
+  data: Uint8Array;
+}
+
+export interface RemoveCoverRequest {
+  titleId: string;
+}
+
+export interface GetCoverRequest {
+  coverId: string;
+}
+
+export interface Cover {
+  contentType: string;
+  data: Uint8Array;
 }
 
 export interface DeleteTitleRequest {
@@ -249,7 +296,7 @@ export const GetTitleRequest: MessageFns<GetTitleRequest> = {
 };
 
 function createBaseGetTitleResponse(): GetTitleResponse {
-  return { title: undefined, episodes: [] };
+  return { title: undefined, episodes: [], watched: [], resume: undefined };
 }
 
 export const GetTitleResponse: MessageFns<GetTitleResponse> = {
@@ -259,6 +306,12 @@ export const GetTitleResponse: MessageFns<GetTitleResponse> = {
     }
     for (const v of message.episodes) {
       Episode.encode(v!, writer.uint32(18).fork()).join();
+    }
+    for (const v of message.watched) {
+      Watched.encode(v!, writer.uint32(26).fork()).join();
+    }
+    if (message.resume !== undefined) {
+      Resume.encode(message.resume, writer.uint32(34).fork()).join();
     }
     return writer;
   },
@@ -286,6 +339,22 @@ export const GetTitleResponse: MessageFns<GetTitleResponse> = {
           message.episodes.push(Episode.decode(reader, reader.uint32()));
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.watched.push(Watched.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.resume = Resume.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -299,6 +368,8 @@ export const GetTitleResponse: MessageFns<GetTitleResponse> = {
     return {
       title: isSet(object.title) ? Title.fromJSON(object.title) : undefined,
       episodes: globalThis.Array.isArray(object?.episodes) ? object.episodes.map((e: any) => Episode.fromJSON(e)) : [],
+      watched: globalThis.Array.isArray(object?.watched) ? object.watched.map((e: any) => Watched.fromJSON(e)) : [],
+      resume: isSet(object.resume) ? Resume.fromJSON(object.resume) : undefined,
     };
   },
 
@@ -310,6 +381,12 @@ export const GetTitleResponse: MessageFns<GetTitleResponse> = {
     if (message.episodes?.length) {
       obj.episodes = message.episodes.map((e) => Episode.toJSON(e));
     }
+    if (message.watched?.length) {
+      obj.watched = message.watched.map((e) => Watched.toJSON(e));
+    }
+    if (message.resume !== undefined) {
+      obj.resume = Resume.toJSON(message.resume);
+    }
     return obj;
   },
 
@@ -320,6 +397,229 @@ export const GetTitleResponse: MessageFns<GetTitleResponse> = {
     const message = createBaseGetTitleResponse();
     message.title = (object.title !== undefined && object.title !== null) ? Title.fromPartial(object.title) : undefined;
     message.episodes = object.episodes?.map((e) => Episode.fromPartial(e)) || [];
+    message.watched = object.watched?.map((e) => Watched.fromPartial(e)) || [];
+    message.resume = (object.resume !== undefined && object.resume !== null)
+      ? Resume.fromPartial(object.resume)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseWatched(): Watched {
+  return { episodeId: "", positionMs: 0n, durationMs: 0n, finished: false };
+}
+
+export const Watched: MessageFns<Watched> = {
+  encode(message: Watched, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.episodeId !== "") {
+      writer.uint32(10).string(message.episodeId);
+    }
+    if (message.positionMs !== 0n) {
+      if (BigInt.asIntN(64, message.positionMs) !== message.positionMs) {
+        throw new globalThis.Error("value provided for field message.positionMs of type int64 too large");
+      }
+      writer.uint32(16).int64(message.positionMs);
+    }
+    if (message.durationMs !== 0n) {
+      if (BigInt.asIntN(64, message.durationMs) !== message.durationMs) {
+        throw new globalThis.Error("value provided for field message.durationMs of type int64 too large");
+      }
+      writer.uint32(24).int64(message.durationMs);
+    }
+    if (message.finished !== false) {
+      writer.uint32(32).bool(message.finished);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): Watched {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseWatched();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.episodeId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.positionMs = reader.int64() as bigint;
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.durationMs = reader.int64() as bigint;
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.finished = reader.bool();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): Watched {
+    return {
+      episodeId: isSet(object.episodeId)
+        ? globalThis.String(object.episodeId)
+        : isSet(object.episode_id)
+        ? globalThis.String(object.episode_id)
+        : "",
+      positionMs: isSet(object.positionMs)
+        ? BigInt(object.positionMs)
+        : isSet(object.position_ms)
+        ? BigInt(object.position_ms)
+        : 0n,
+      durationMs: isSet(object.durationMs)
+        ? BigInt(object.durationMs)
+        : isSet(object.duration_ms)
+        ? BigInt(object.duration_ms)
+        : 0n,
+      finished: isSet(object.finished) ? globalThis.Boolean(object.finished) : false,
+    };
+  },
+
+  toJSON(message: Watched): unknown {
+    const obj: any = {};
+    if (message.episodeId !== "") {
+      obj.episodeId = message.episodeId;
+    }
+    if (message.positionMs !== 0n) {
+      obj.positionMs = message.positionMs.toString();
+    }
+    if (message.durationMs !== 0n) {
+      obj.durationMs = message.durationMs.toString();
+    }
+    if (message.finished !== false) {
+      obj.finished = message.finished;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<Watched>): Watched {
+    return Watched.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<Watched>): Watched {
+    const message = createBaseWatched();
+    message.episodeId = object.episodeId ?? "";
+    message.positionMs = (object.positionMs !== undefined && object.positionMs !== null)
+      ? BigInt(object.positionMs)
+      : 0n;
+    message.durationMs = (object.durationMs !== undefined && object.durationMs !== null)
+      ? BigInt(object.durationMs)
+      : 0n;
+    message.finished = object.finished ?? false;
+    return message;
+  },
+};
+
+function createBaseResume(): Resume {
+  return { episodeId: "", positionMs: 0n };
+}
+
+export const Resume: MessageFns<Resume> = {
+  encode(message: Resume, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.episodeId !== "") {
+      writer.uint32(10).string(message.episodeId);
+    }
+    if (message.positionMs !== 0n) {
+      if (BigInt.asIntN(64, message.positionMs) !== message.positionMs) {
+        throw new globalThis.Error("value provided for field message.positionMs of type int64 too large");
+      }
+      writer.uint32(16).int64(message.positionMs);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): Resume {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseResume();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.episodeId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.positionMs = reader.int64() as bigint;
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): Resume {
+    return {
+      episodeId: isSet(object.episodeId)
+        ? globalThis.String(object.episodeId)
+        : isSet(object.episode_id)
+        ? globalThis.String(object.episode_id)
+        : "",
+      positionMs: isSet(object.positionMs)
+        ? BigInt(object.positionMs)
+        : isSet(object.position_ms)
+        ? BigInt(object.position_ms)
+        : 0n,
+    };
+  },
+
+  toJSON(message: Resume): unknown {
+    const obj: any = {};
+    if (message.episodeId !== "") {
+      obj.episodeId = message.episodeId;
+    }
+    if (message.positionMs !== 0n) {
+      obj.positionMs = message.positionMs.toString();
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<Resume>): Resume {
+    return Resume.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<Resume>): Resume {
+    const message = createBaseResume();
+    message.episodeId = object.episodeId ?? "";
+    message.positionMs = (object.positionMs !== undefined && object.positionMs !== null)
+      ? BigInt(object.positionMs)
+      : 0n;
     return message;
   },
 };
@@ -382,25 +682,40 @@ export const CreateTitleRequest: MessageFns<CreateTitleRequest> = {
   },
 };
 
-function createBaseRenameTitleRequest(): RenameTitleRequest {
-  return { id: "", name: "" };
+function createBaseUpdateTitleRequest(): UpdateTitleRequest {
+  return { id: "", name: "", originalName: "", synopsis: "", year: 0, category: "", tags: [] };
 }
 
-export const RenameTitleRequest: MessageFns<RenameTitleRequest> = {
-  encode(message: RenameTitleRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const UpdateTitleRequest: MessageFns<UpdateTitleRequest> = {
+  encode(message: UpdateTitleRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.id !== "") {
       writer.uint32(10).string(message.id);
     }
     if (message.name !== "") {
       writer.uint32(18).string(message.name);
     }
+    if (message.originalName !== "") {
+      writer.uint32(26).string(message.originalName);
+    }
+    if (message.synopsis !== "") {
+      writer.uint32(34).string(message.synopsis);
+    }
+    if (message.year !== 0) {
+      writer.uint32(40).uint32(message.year);
+    }
+    if (message.category !== "") {
+      writer.uint32(50).string(message.category);
+    }
+    for (const v of message.tags) {
+      writer.uint32(58).string(v!);
+    }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): RenameTitleRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): UpdateTitleRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseRenameTitleRequest();
+    const message = createBaseUpdateTitleRequest();
     while (reader.pos < end) {
       const tag = reader.uint32();
       switch (tag >>> 3) {
@@ -420,6 +735,46 @@ export const RenameTitleRequest: MessageFns<RenameTitleRequest> = {
           message.name = reader.string();
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.originalName = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.synopsis = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.year = reader.uint32();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.category = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.tags.push(reader.string());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -429,14 +784,23 @@ export const RenameTitleRequest: MessageFns<RenameTitleRequest> = {
     return message;
   },
 
-  fromJSON(object: any): RenameTitleRequest {
+  fromJSON(object: any): UpdateTitleRequest {
     return {
       id: isSet(object.id) ? globalThis.String(object.id) : "",
       name: isSet(object.name) ? globalThis.String(object.name) : "",
+      originalName: isSet(object.originalName)
+        ? globalThis.String(object.originalName)
+        : isSet(object.original_name)
+        ? globalThis.String(object.original_name)
+        : "",
+      synopsis: isSet(object.synopsis) ? globalThis.String(object.synopsis) : "",
+      year: isSet(object.year) ? globalThis.Number(object.year) : 0,
+      category: isSet(object.category) ? globalThis.String(object.category) : "",
+      tags: globalThis.Array.isArray(object?.tags) ? object.tags.map((e: any) => globalThis.String(e)) : [],
     };
   },
 
-  toJSON(message: RenameTitleRequest): unknown {
+  toJSON(message: UpdateTitleRequest): unknown {
     const obj: any = {};
     if (message.id !== "") {
       obj.id = message.id;
@@ -444,16 +808,324 @@ export const RenameTitleRequest: MessageFns<RenameTitleRequest> = {
     if (message.name !== "") {
       obj.name = message.name;
     }
+    if (message.originalName !== "") {
+      obj.originalName = message.originalName;
+    }
+    if (message.synopsis !== "") {
+      obj.synopsis = message.synopsis;
+    }
+    if (message.year !== 0) {
+      obj.year = Math.round(message.year);
+    }
+    if (message.category !== "") {
+      obj.category = message.category;
+    }
+    if (message.tags?.length) {
+      obj.tags = message.tags;
+    }
     return obj;
   },
 
-  create(base?: DeepPartial<RenameTitleRequest>): RenameTitleRequest {
-    return RenameTitleRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<UpdateTitleRequest>): UpdateTitleRequest {
+    return UpdateTitleRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<RenameTitleRequest>): RenameTitleRequest {
-    const message = createBaseRenameTitleRequest();
+  fromPartial(object: DeepPartial<UpdateTitleRequest>): UpdateTitleRequest {
+    const message = createBaseUpdateTitleRequest();
     message.id = object.id ?? "";
     message.name = object.name ?? "";
+    message.originalName = object.originalName ?? "";
+    message.synopsis = object.synopsis ?? "";
+    message.year = object.year ?? 0;
+    message.category = object.category ?? "";
+    message.tags = object.tags?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseSetCoverRequest(): SetCoverRequest {
+  return { titleId: "", data: new Uint8Array(0) };
+}
+
+export const SetCoverRequest: MessageFns<SetCoverRequest> = {
+  encode(message: SetCoverRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.titleId !== "") {
+      writer.uint32(10).string(message.titleId);
+    }
+    if (message.data.length !== 0) {
+      writer.uint32(18).bytes(message.data);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): SetCoverRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseSetCoverRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.titleId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = reader.bytes();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): SetCoverRequest {
+    return {
+      titleId: isSet(object.titleId)
+        ? globalThis.String(object.titleId)
+        : isSet(object.title_id)
+        ? globalThis.String(object.title_id)
+        : "",
+      data: isSet(object.data) ? bytesFromBase64(object.data) : new Uint8Array(0),
+    };
+  },
+
+  toJSON(message: SetCoverRequest): unknown {
+    const obj: any = {};
+    if (message.titleId !== "") {
+      obj.titleId = message.titleId;
+    }
+    if (message.data.length !== 0) {
+      obj.data = base64FromBytes(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<SetCoverRequest>): SetCoverRequest {
+    return SetCoverRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<SetCoverRequest>): SetCoverRequest {
+    const message = createBaseSetCoverRequest();
+    message.titleId = object.titleId ?? "";
+    message.data = object.data ?? new Uint8Array(0);
+    return message;
+  },
+};
+
+function createBaseRemoveCoverRequest(): RemoveCoverRequest {
+  return { titleId: "" };
+}
+
+export const RemoveCoverRequest: MessageFns<RemoveCoverRequest> = {
+  encode(message: RemoveCoverRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.titleId !== "") {
+      writer.uint32(10).string(message.titleId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RemoveCoverRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRemoveCoverRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.titleId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RemoveCoverRequest {
+    return {
+      titleId: isSet(object.titleId)
+        ? globalThis.String(object.titleId)
+        : isSet(object.title_id)
+        ? globalThis.String(object.title_id)
+        : "",
+    };
+  },
+
+  toJSON(message: RemoveCoverRequest): unknown {
+    const obj: any = {};
+    if (message.titleId !== "") {
+      obj.titleId = message.titleId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<RemoveCoverRequest>): RemoveCoverRequest {
+    return RemoveCoverRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<RemoveCoverRequest>): RemoveCoverRequest {
+    const message = createBaseRemoveCoverRequest();
+    message.titleId = object.titleId ?? "";
+    return message;
+  },
+};
+
+function createBaseGetCoverRequest(): GetCoverRequest {
+  return { coverId: "" };
+}
+
+export const GetCoverRequest: MessageFns<GetCoverRequest> = {
+  encode(message: GetCoverRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.coverId !== "") {
+      writer.uint32(10).string(message.coverId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetCoverRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetCoverRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.coverId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetCoverRequest {
+    return {
+      coverId: isSet(object.coverId)
+        ? globalThis.String(object.coverId)
+        : isSet(object.cover_id)
+        ? globalThis.String(object.cover_id)
+        : "",
+    };
+  },
+
+  toJSON(message: GetCoverRequest): unknown {
+    const obj: any = {};
+    if (message.coverId !== "") {
+      obj.coverId = message.coverId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GetCoverRequest>): GetCoverRequest {
+    return GetCoverRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GetCoverRequest>): GetCoverRequest {
+    const message = createBaseGetCoverRequest();
+    message.coverId = object.coverId ?? "";
+    return message;
+  },
+};
+
+function createBaseCover(): Cover {
+  return { contentType: "", data: new Uint8Array(0) };
+}
+
+export const Cover: MessageFns<Cover> = {
+  encode(message: Cover, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.contentType !== "") {
+      writer.uint32(10).string(message.contentType);
+    }
+    if (message.data.length !== 0) {
+      writer.uint32(18).bytes(message.data);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): Cover {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCover();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.contentType = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = reader.bytes();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): Cover {
+    return {
+      contentType: isSet(object.contentType)
+        ? globalThis.String(object.contentType)
+        : isSet(object.content_type)
+        ? globalThis.String(object.content_type)
+        : "",
+      data: isSet(object.data) ? bytesFromBase64(object.data) : new Uint8Array(0),
+    };
+  },
+
+  toJSON(message: Cover): unknown {
+    const obj: any = {};
+    if (message.contentType !== "") {
+      obj.contentType = message.contentType;
+    }
+    if (message.data.length !== 0) {
+      obj.data = base64FromBytes(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<Cover>): Cover {
+    return Cover.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<Cover>): Cover {
+    const message = createBaseCover();
+    message.contentType = object.contentType ?? "";
+    message.data = object.data ?? new Uint8Array(0);
     return message;
   },
 };
@@ -1205,17 +1877,51 @@ export const LibraryServiceDefinition = {
       responseStream: false,
       options: {},
     },
-    renameTitle: {
-      name: "RenameTitle",
-      requestType: RenameTitleRequest as typeof RenameTitleRequest,
+    /**
+     * Replaces every field. As CreateTitle, and `INVALID_ARGUMENT` for a value
+     * out of the bounds its field names.
+     */
+    updateTitle: {
+      name: "UpdateTitle",
+      requestType: UpdateTitleRequest as typeof UpdateTitleRequest,
       requestStream: false,
       responseType: Title as typeof Title,
       responseStream: false,
       options: {},
     },
     /**
-     * Deletes every episode, its video and its subtitles. `FAILED_PRECONDITION`
-     * (`being_processed`): a video of it is being processed; nothing is deleted.
+     * `INVALID_ARGUMENT`: `too_large` (over 2 MiB), `cover_not_image` (not JPEG,
+     * PNG or WebP).
+     */
+    setCover: {
+      name: "SetCover",
+      requestType: SetCoverRequest as typeof SetCoverRequest,
+      requestStream: false,
+      responseType: Title as typeof Title,
+      responseStream: false,
+      options: {},
+    },
+    removeCover: {
+      name: "RemoveCover",
+      requestType: RemoveCoverRequest as typeof RemoveCoverRequest,
+      requestStream: false,
+      responseType: Title as typeof Title,
+      responseStream: false,
+      options: {},
+    },
+    /** Needs `stream.base` only. A cover ID always names the same image. */
+    getCover: {
+      name: "GetCover",
+      requestType: GetCoverRequest as typeof GetCoverRequest,
+      requestStream: false,
+      responseType: Cover as typeof Cover,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * Deletes the cover and every episode, its video and its subtitles.
+     * `FAILED_PRECONDITION` (`being_processed`): a video of it is being
+     * processed; nothing is deleted.
      */
     deleteTitle: {
       name: "DeleteTitle",
@@ -1234,9 +1940,10 @@ export const LibraryServiceDefinition = {
       options: {},
     },
     /**
-     * `ALREADY_EXISTS` (`episode_number_taken`): the title has an episode of
-     * that number. `INVALID_ARGUMENT`: a number over 9999 or a name over 200
-     * characters.
+     * An empty name is the one the title's metadata provider gives that number,
+     * if any. `ALREADY_EXISTS` (`episode_number_taken`): the title has an
+     * episode of that number. `INVALID_ARGUMENT`: a number over 9999 or a name
+     * over 200 characters.
      */
     createEpisode: {
       name: "CreateEpisode",
@@ -1315,10 +2022,23 @@ export interface LibraryServiceImplementation<CallContextExt = {}> {
    * `INVALID_ARGUMENT`: an empty name or one over 200 characters.
    */
   createTitle(request: CreateTitleRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Title>>;
-  renameTitle(request: RenameTitleRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Title>>;
   /**
-   * Deletes every episode, its video and its subtitles. `FAILED_PRECONDITION`
-   * (`being_processed`): a video of it is being processed; nothing is deleted.
+   * Replaces every field. As CreateTitle, and `INVALID_ARGUMENT` for a value
+   * out of the bounds its field names.
+   */
+  updateTitle(request: UpdateTitleRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Title>>;
+  /**
+   * `INVALID_ARGUMENT`: `too_large` (over 2 MiB), `cover_not_image` (not JPEG,
+   * PNG or WebP).
+   */
+  setCover(request: SetCoverRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Title>>;
+  removeCover(request: RemoveCoverRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Title>>;
+  /** Needs `stream.base` only. A cover ID always names the same image. */
+  getCover(request: GetCoverRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Cover>>;
+  /**
+   * Deletes the cover and every episode, its video and its subtitles.
+   * `FAILED_PRECONDITION` (`being_processed`): a video of it is being
+   * processed; nothing is deleted.
    */
   deleteTitle(request: DeleteTitleRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Empty>>;
   getEpisode(
@@ -1326,9 +2046,10 @@ export interface LibraryServiceImplementation<CallContextExt = {}> {
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<GetEpisodeResponse>>;
   /**
-   * `ALREADY_EXISTS` (`episode_number_taken`): the title has an episode of
-   * that number. `INVALID_ARGUMENT`: a number over 9999 or a name over 200
-   * characters.
+   * An empty name is the one the title's metadata provider gives that number,
+   * if any. `ALREADY_EXISTS` (`episode_number_taken`): the title has an
+   * episode of that number. `INVALID_ARGUMENT`: a number over 9999 or a name
+   * over 200 characters.
    */
   createEpisode(request: CreateEpisodeRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Episode>>;
   updateEpisode(request: UpdateEpisodeRequest, context: CallContext & CallContextExt): Promise<DeepPartial<Episode>>;
@@ -1364,10 +2085,23 @@ export interface LibraryServiceClient<CallOptionsExt = {}> {
    * `INVALID_ARGUMENT`: an empty name or one over 200 characters.
    */
   createTitle(request: DeepPartial<CreateTitleRequest>, options?: CallOptions & CallOptionsExt): Promise<Title>;
-  renameTitle(request: DeepPartial<RenameTitleRequest>, options?: CallOptions & CallOptionsExt): Promise<Title>;
   /**
-   * Deletes every episode, its video and its subtitles. `FAILED_PRECONDITION`
-   * (`being_processed`): a video of it is being processed; nothing is deleted.
+   * Replaces every field. As CreateTitle, and `INVALID_ARGUMENT` for a value
+   * out of the bounds its field names.
+   */
+  updateTitle(request: DeepPartial<UpdateTitleRequest>, options?: CallOptions & CallOptionsExt): Promise<Title>;
+  /**
+   * `INVALID_ARGUMENT`: `too_large` (over 2 MiB), `cover_not_image` (not JPEG,
+   * PNG or WebP).
+   */
+  setCover(request: DeepPartial<SetCoverRequest>, options?: CallOptions & CallOptionsExt): Promise<Title>;
+  removeCover(request: DeepPartial<RemoveCoverRequest>, options?: CallOptions & CallOptionsExt): Promise<Title>;
+  /** Needs `stream.base` only. A cover ID always names the same image. */
+  getCover(request: DeepPartial<GetCoverRequest>, options?: CallOptions & CallOptionsExt): Promise<Cover>;
+  /**
+   * Deletes the cover and every episode, its video and its subtitles.
+   * `FAILED_PRECONDITION` (`being_processed`): a video of it is being
+   * processed; nothing is deleted.
    */
   deleteTitle(request: DeepPartial<DeleteTitleRequest>, options?: CallOptions & CallOptionsExt): Promise<Empty>;
   getEpisode(
@@ -1375,9 +2109,10 @@ export interface LibraryServiceClient<CallOptionsExt = {}> {
     options?: CallOptions & CallOptionsExt,
   ): Promise<GetEpisodeResponse>;
   /**
-   * `ALREADY_EXISTS` (`episode_number_taken`): the title has an episode of
-   * that number. `INVALID_ARGUMENT`: a number over 9999 or a name over 200
-   * characters.
+   * An empty name is the one the title's metadata provider gives that number,
+   * if any. `ALREADY_EXISTS` (`episode_number_taken`): the title has an
+   * episode of that number. `INVALID_ARGUMENT`: a number over 9999 or a name
+   * over 200 characters.
    */
   createEpisode(request: DeepPartial<CreateEpisodeRequest>, options?: CallOptions & CallOptionsExt): Promise<Episode>;
   updateEpisode(request: DeepPartial<UpdateEpisodeRequest>, options?: CallOptions & CallOptionsExt): Promise<Episode>;

@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"member_id\" AS \"member_id: MemberId\", \"episode_id\" AS \"episode_id: EpisodeId\",\n                   \"position_ms\", \"duration_ms\", \"finished\", \"watched_at\"\n               FROM \"stream\".\"watch\" WHERE \"member_id\" = $1 AND \"episode_id\" = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member_id: MemberId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.watch",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "episode_id: EpisodeId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.watch",
+            "name": "episode_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "position_ms",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stream.watch",
+            "name": "position_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "duration_ms",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stream.watch",
+            "name": "duration_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "finished",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "stream.watch",
+            "name": "finished"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "watched_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.watch",
+            "name": "watched_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "af6c98344b58300e23074c246caa3cab7ef392e55ee6b45ae63d97c653092dc3"
+}

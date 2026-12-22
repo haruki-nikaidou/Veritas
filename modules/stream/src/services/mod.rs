@@ -5,7 +5,10 @@
 
 pub mod bucket;
 pub mod bucket_settings;
+pub mod cover;
+pub mod discovery;
 pub mod library;
+pub mod metadata;
 pub mod packaging;
 pub mod playback;
 pub mod submission;

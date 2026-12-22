@@ -78,6 +78,8 @@ const PROTOS: &[&str] = &[
     "../../proto/stream/api/intake.proto",
     "../../proto/stream/api/playback.proto",
     "../../proto/stream/api/packaging.proto",
+    "../../proto/stream/api/discovery.proto",
+    "../../proto/stream/api/metadata.proto",
 ];
 
 fn main() -> std::io::Result<()> {

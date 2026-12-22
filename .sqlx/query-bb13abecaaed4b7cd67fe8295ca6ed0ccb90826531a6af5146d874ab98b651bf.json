@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"stream\".\"anidb_title\" WHERE \"loaded_at\" < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb13abecaaed4b7cd67fe8295ca6ed0ccb90826531a6af5146d874ab98b651bf"
+}

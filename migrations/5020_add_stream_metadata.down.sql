@@ -1,0 +1,14 @@
+DROP TABLE "stream"."anidb_title";
+DROP TABLE "stream"."metadata_api";
+DROP TABLE "stream"."title_source";
+DROP INDEX "stream"."title_pending";
+DROP INDEX "stream"."title_cover_id";
+ALTER TABLE "stream"."title"
+    DROP COLUMN "match_state",
+    DROP COLUMN "cover_type",
+    DROP COLUMN "cover_id",
+    DROP COLUMN "tags",
+    DROP COLUMN "category",
+    DROP COLUMN "year",
+    DROP COLUMN "synopsis",
+    DROP COLUMN "original_name";

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT \"aid\" FROM \"stream\".\"anidb_title\" WHERE \"normalized\" = $1 LIMIT 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "aid",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stream.anidb_title",
+            "name": "aid"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "671b82ac9952d049ec9f3cf3416719102c060a6ef344140e50a52a14215b9526"
+}

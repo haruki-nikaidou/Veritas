@@ -1,11 +1,14 @@
-//! `app.stream.api.LibraryService`: titles, episodes and subtitles.
+//! `app.stream.api.LibraryService`: titles, their covers, episodes and
+//! subtitles.
 
 use super::convert::{episode, subtitle, title};
 use crate::entities::db::episode::EpisodeId;
 use crate::entities::db::title::TitleId;
+use crate::entities::db::watch::WatchEntity;
+use crate::services::cover::{GetCover, RemoveCover, SetCover};
 use crate::services::library::{
     CreateEpisode, CreateTitle, DeleteEpisode, DeleteTitle, GetEpisode, GetTitle, LibraryService,
-    ListTitles, RemoveVideo, RenameTitle, UpdateEpisode,
+    ListTitles, RemoveVideo, Resume, UpdateEpisode, UpdateTitle,
 };
 use crate::services::subtitle::{AddSubtitle, DeleteSubtitle};
 use crate::services::{Base, Manage};
@@ -32,6 +35,22 @@ impl LibraryRpc {
     }
 }
 
+fn watched(watch: WatchEntity) -> pb::Watched {
+    pb::Watched {
+        episode_id: watch.episode_id.0.to_string(),
+        position_ms: watch.position_ms,
+        duration_ms: watch.duration_ms,
+        finished: watch.finished,
+    }
+}
+
+fn resume(resume: Resume) -> pb::Resume {
+    pb::Resume {
+        episode_id: resume.episode.0.to_string(),
+        position_ms: resume.position_ms,
+    }
+}
+
 #[tonic::async_trait]
 impl LibraryApi for LibraryRpc {
     #[tracing::instrument(name = "grpc:LibraryService.ListTitles", skip_all, err, fields(identity = tracing::field::Empty))]
@@ -55,10 +74,12 @@ impl LibraryApi for LibraryRpc {
         let caller = base::rpc::caller(&request)?;
         let id = TitleId(uuid(&request.get_ref().id)?);
         let guard = guard::<_, Base>(&self.resolver, caller, Organization).await?;
-        let (found, episodes) = self.library.process(GetTitle { guard, id }).await?;
+        let detail = self.library.process(GetTitle { guard, id }).await?;
         Ok(Response::new(pb::GetTitleResponse {
-            title: Some(title(found)),
-            episodes: episodes.into_iter().map(episode).collect(),
+            title: Some(title(detail.title)),
+            episodes: detail.episodes.into_iter().map(episode).collect(),
+            watched: detail.watched.into_iter().map(watched).collect(),
+            resume: detail.resume.map(resume),
         }))
     }
 
@@ -74,24 +95,83 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(title(created)))
     }
 
-    #[tracing::instrument(name = "grpc:LibraryService.RenameTitle", skip_all, err, fields(identity = tracing::field::Empty))]
-    async fn rename_title(
+    #[tracing::instrument(name = "grpc:LibraryService.UpdateTitle", skip_all, err, fields(identity = tracing::field::Empty))]
+    async fn update_title(
         &self,
-        request: Request<pb::RenameTitleRequest>,
+        request: Request<pb::UpdateTitleRequest>,
     ) -> Result<Response<pb::Title>, Status> {
         let caller = base::rpc::caller(&request)?;
         let request = request.into_inner();
         let id = TitleId(uuid(&request.id)?);
+        let year = match request.year {
+            0 => None,
+            year => Some(i32::try_from(year).map_err(|_| base::Error::InvalidInput)?),
+        };
         let guard = guard::<_, Manage>(&self.resolver, caller, Organization).await?;
-        let renamed = self
+        let updated = self
             .library
-            .process(RenameTitle {
+            .process(UpdateTitle {
                 guard,
                 id,
                 name: request.name,
+                original_name: request.original_name,
+                synopsis: request.synopsis,
+                year,
+                category: request.category,
+                tags: request.tags,
             })
             .await?;
-        Ok(Response::new(title(renamed)))
+        Ok(Response::new(title(updated)))
+    }
+
+    #[tracing::instrument(name = "grpc:LibraryService.SetCover", skip_all, err, fields(identity = tracing::field::Empty))]
+    async fn set_cover(
+        &self,
+        request: Request<pb::SetCoverRequest>,
+    ) -> Result<Response<pb::Title>, Status> {
+        let caller = base::rpc::caller(&request)?;
+        let request = request.into_inner();
+        let id = TitleId(uuid(&request.title_id)?);
+        let guard = guard::<_, Manage>(&self.resolver, caller, Organization).await?;
+        let updated = self
+            .library
+            .process(SetCover {
+                guard,
+                title: id,
+                data: Bytes::from(request.data),
+            })
+            .await?;
+        Ok(Response::new(title(updated)))
+    }
+
+    #[tracing::instrument(name = "grpc:LibraryService.RemoveCover", skip_all, err, fields(identity = tracing::field::Empty))]
+    async fn remove_cover(
+        &self,
+        request: Request<pb::RemoveCoverRequest>,
+    ) -> Result<Response<pb::Title>, Status> {
+        let caller = base::rpc::caller(&request)?;
+        let id = TitleId(uuid(&request.get_ref().title_id)?);
+        let guard = guard::<_, Manage>(&self.resolver, caller, Organization).await?;
+        let updated = self
+            .library
+            .process(RemoveCover { guard, title: id })
+            .await?;
+        Ok(Response::new(title(updated)))
+    }
+
+    #[tracing::instrument(name = "grpc:LibraryService.GetCover", skip_all, err, fields(identity = tracing::field::Empty))]
+    async fn get_cover(
+        &self,
+        request: Request<pb::GetCoverRequest>,
+    ) -> Result<Response<pb::Cover>, Status> {
+        let caller = base::rpc::caller(&request)?;
+        let cover = uuid(&request.get_ref().cover_id)?;
+        let guard = guard::<_, Base>(&self.resolver, caller, Organization).await?;
+        let cover = self.library.process(GetCover { guard, cover }).await?;
+        Ok(Response::new(pb::Cover {
+            content_type: cover.content_type.to_owned(),
+            data: cover.data.into(),
+        }))
     }
 
     #[tracing::instrument(name = "grpc:LibraryService.DeleteTitle", skip_all, err, fields(identity = tracing::field::Empty))]

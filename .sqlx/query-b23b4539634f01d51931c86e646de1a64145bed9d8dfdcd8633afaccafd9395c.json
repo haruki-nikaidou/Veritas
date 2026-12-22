@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Add the titles in $1..$5, or mark those there are as loaded at $6. No key\n-- may come twice.\nINSERT INTO \"stream\".\"anidb_title\" (\"aid\", \"kind\", \"language\", \"title\", \"normalized\", \"loaded_at\")\nSELECT \"given\".*, $6::timestamp\nFROM unnest($1::integer[], $2::text[], $3::text[], $4::text[], $5::text[]) AS \"given\"\nON CONFLICT (\"aid\", \"kind\", \"language\", \"title\") DO UPDATE SET\n    \"normalized\" = EXCLUDED.\"normalized\", \"loaded_at\" = EXCLUDED.\"loaded_at\"\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b23b4539634f01d51931c86e646de1a64145bed9d8dfdcd8633afaccafd9395c"
+}

@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package app.stream.api;
+
+import "google/protobuf/timestamp.proto";
+import "stream/api/common.proto";
+
+// What the caller may want to watch, what they watched, and searching the
+// library. Every call needs `stream.base`.
+service DiscoveryService {
+  rpc GetExplore(GetExploreRequest) returns (Explore);
+  // Every title the caller watched, the last watched first.
+  rpc ListHistory(ListHistoryRequest) returns (ListHistoryResponse);
+  // By name, original name, category, tag or another name the metadata
+  // provider knows; at most 60, those whose name starts with the query first.
+  // `INVALID_ARGUMENT`: a query over 100 characters.
+  rpc SearchTitles(SearchTitlesRequest) returns (SearchTitlesResponse);
+}
+
+message GetExploreRequest {}
+
+message Explore {
+  repeated Continue continue_watching = 1; // the last watched first
+  repeated Title just_added = 2;           // titles that can be watched, the newest first
+  repeated Title similar = 3;              // not opened yet, sharing tags or the category of those watched
+}
+
+// Where the caller goes on in a title: the episode they were in, or after its
+// end the next one.
+message Continue {
+  Title title = 1;
+  string episode_id = 2;
+  uint32 episode_number = 3;
+  string episode_name = 4;
+  int64 position_ms = 5; // 0: not started
+  int64 duration_ms = 6;
+}
+
+message ListHistoryRequest {}
+
+message ListHistoryResponse {
+  repeated HistoryEntry entries = 1;
+}
+
+message HistoryEntry {
+  Title title = 1;
+  string episode_id = 2; // the episode watched last
+  uint32 episode_number = 3;
+  string episode_name = 4;
+  uint32 episodes_watched = 5; // how many of the title's episodes were opened
+  google.protobuf.Timestamp watched_at = 6;
+}
+
+message SearchTitlesRequest {
+  string query = 1; // empty: finds nothing
+}
+
+message SearchTitlesResponse {
+  repeated Title titles = 1;
+}

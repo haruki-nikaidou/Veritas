@@ -1,0 +1,154 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"stream\".\"title\" SET \"name\" = $2, \"original_name\" = $3, \"synopsis\" = $4,\n                   \"year\" = $5, \"category\" = $6, \"tags\" = $7\n               WHERE \"id\" = $1\n               RETURNING \"id\" AS \"id: TitleId\", \"name\", \"created_at\", \"original_name\", \"synopsis\",\n                   \"year\", \"category\", \"tags\", \"cover_id\", \"cover_type\" AS \"cover_type: CoverType\",\n                   \"match_state\" AS \"match_state: MatchState\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TitleId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "original_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "original_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "synopsis",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "synopsis"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "year",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "year"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "category"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "tags",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "tags"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "cover_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "cover_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "cover_type: CoverType",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "cover_type"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "match_state: MatchState",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title",
+            "name": "match_state"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "6192b602d12b76109945797ca3f4f070eb8d3e61f528a430f75397fbe83db9da"
+}

@@ -31,6 +31,10 @@ server = [
     "dep:bucket_client",
     "dep:object_store",
     "dep:type_safe_data",
+    "dep:reqwest",
+    "dep:quick-xml",
+    "dep:flate2",
+    "dep:zeroize",
 ]
 # The stream agent: claims submissions, checks them with ffprobe and splits
 # them into HLS with ffmpeg. stream-agent.
@@ -85,6 +89,10 @@ schemars = { workspace = true, optional = true }
 time = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+quick-xml = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 
 # server and agent
 bucket_client = { path = "../../lib/bucket_client", optional = true }
@@ -93,6 +101,7 @@ serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 async-trait = { workspace = true }
+axum = { workspace = true }
 bytes = { workspace = true }
 http = { workspace = true }
 object_store = { workspace = true }

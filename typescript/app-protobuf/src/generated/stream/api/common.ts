@@ -376,6 +376,17 @@ export function trackKindToJSON(object: TrackKind): string {
 export interface Title {
   id: string;
   name: string;
+  /** empty: unknown */
+  originalName: string;
+  /** empty: unknown */
+  synopsis: string;
+  /** 0: unknown */
+  year: number;
+  /** empty: none */
+  category: string;
+  tags: string[];
+  /** empty: no cover */
+  coverId: string;
 }
 
 export interface Episode {
@@ -446,7 +457,7 @@ export interface Submission {
 }
 
 function createBaseTitle(): Title {
-  return { id: "", name: "" };
+  return { id: "", name: "", originalName: "", synopsis: "", year: 0, category: "", tags: [], coverId: "" };
 }
 
 export const Title: MessageFns<Title> = {
@@ -456,6 +467,24 @@ export const Title: MessageFns<Title> = {
     }
     if (message.name !== "") {
       writer.uint32(18).string(message.name);
+    }
+    if (message.originalName !== "") {
+      writer.uint32(26).string(message.originalName);
+    }
+    if (message.synopsis !== "") {
+      writer.uint32(34).string(message.synopsis);
+    }
+    if (message.year !== 0) {
+      writer.uint32(40).uint32(message.year);
+    }
+    if (message.category !== "") {
+      writer.uint32(50).string(message.category);
+    }
+    for (const v of message.tags) {
+      writer.uint32(58).string(v!);
+    }
+    if (message.coverId !== "") {
+      writer.uint32(66).string(message.coverId);
     }
     return writer;
   },
@@ -483,6 +512,54 @@ export const Title: MessageFns<Title> = {
           message.name = reader.string();
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.originalName = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.synopsis = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.year = reader.uint32();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.category = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.tags.push(reader.string());
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.coverId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -496,6 +573,20 @@ export const Title: MessageFns<Title> = {
     return {
       id: isSet(object.id) ? globalThis.String(object.id) : "",
       name: isSet(object.name) ? globalThis.String(object.name) : "",
+      originalName: isSet(object.originalName)
+        ? globalThis.String(object.originalName)
+        : isSet(object.original_name)
+        ? globalThis.String(object.original_name)
+        : "",
+      synopsis: isSet(object.synopsis) ? globalThis.String(object.synopsis) : "",
+      year: isSet(object.year) ? globalThis.Number(object.year) : 0,
+      category: isSet(object.category) ? globalThis.String(object.category) : "",
+      tags: globalThis.Array.isArray(object?.tags) ? object.tags.map((e: any) => globalThis.String(e)) : [],
+      coverId: isSet(object.coverId)
+        ? globalThis.String(object.coverId)
+        : isSet(object.cover_id)
+        ? globalThis.String(object.cover_id)
+        : "",
     };
   },
 
@@ -507,6 +598,24 @@ export const Title: MessageFns<Title> = {
     if (message.name !== "") {
       obj.name = message.name;
     }
+    if (message.originalName !== "") {
+      obj.originalName = message.originalName;
+    }
+    if (message.synopsis !== "") {
+      obj.synopsis = message.synopsis;
+    }
+    if (message.year !== 0) {
+      obj.year = Math.round(message.year);
+    }
+    if (message.category !== "") {
+      obj.category = message.category;
+    }
+    if (message.tags?.length) {
+      obj.tags = message.tags;
+    }
+    if (message.coverId !== "") {
+      obj.coverId = message.coverId;
+    }
     return obj;
   },
 
@@ -517,6 +626,12 @@ export const Title: MessageFns<Title> = {
     const message = createBaseTitle();
     message.id = object.id ?? "";
     message.name = object.name ?? "";
+    message.originalName = object.originalName ?? "";
+    message.synopsis = object.synopsis ?? "";
+    message.year = object.year ?? 0;
+    message.category = object.category ?? "";
+    message.tags = object.tags?.map((e) => e) || [];
+    message.coverId = object.coverId ?? "";
     return message;
   },
 };

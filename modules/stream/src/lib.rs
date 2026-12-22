@@ -4,12 +4,13 @@
 //! browser or as a `service_storage` grant (the home agent does that); the
 //! server copies it into the platform's own bucket; the stream agent, a
 //! program on a machine with ffmpeg, checks it and splits it into HLS by
-//! copying, one playlist per track; members watch it in the stream web app.
-//! The crate has two halves:
+//! copying, one playlist per track; members watch it in the stream web app,
+//! which goes on where each of them stopped. Titles get their description
+//! and cover from AniDB or TMDB. The crate has two halves:
 //!
-//! - feature `server`: the library and submission tables, the platform
-//!   bucket, the services, the gRPC handlers, the cron jobs and the AI
-//!   toolset, which `app-server` runs;
+//! - feature `server`: the library, submission and watch tables, the
+//!   platform bucket, the metadata providers, the services, the gRPC
+//!   handlers, the cron jobs and the AI toolset, which `app-server` runs;
 //! - feature `agent`: the stream agent's loop (`bin/stream-agent`), its
 //!   checks and its ffmpeg command line.
 //!

@@ -1,10 +1,11 @@
-//! `app.stream.api.PlaybackService`: what a player needs.
+//! `app.stream.api.PlaybackService`: what a player needs, and how far
+//! members are.
 
 use super::convert::{episode, subtitle, title};
 use crate::entities::db::episode::EpisodeId;
 use crate::services::Base;
 use crate::services::playback::{
-    GetPlayback, MasterPlaylist, MediaPlaylist, PlaybackService, SubtitleText,
+    GetPlayback, MasterPlaylist, MediaPlaylist, PlaybackService, ReportPosition, SubtitleText,
 };
 use app_protobuf::stream::api as pb;
 use app_protobuf::stream::api::playback_service_server::PlaybackService as PlaybackApi;
@@ -52,7 +53,27 @@ impl PlaybackApi for PlaybackRpc {
                 .into_iter()
                 .map(pb::Chapter::from)
                 .collect(),
+            resume_ms: playback.resume_ms,
         }))
+    }
+
+    #[tracing::instrument(name = "grpc:PlaybackService.ReportPosition", skip_all, err, fields(identity = tracing::field::Empty))]
+    async fn report_position(
+        &self,
+        request: Request<pb::ReportPositionRequest>,
+    ) -> Result<Response<()>, Status> {
+        let caller = base::rpc::caller(&request)?;
+        let request = request.into_inner();
+        let episode = EpisodeId(uuid(&request.episode_id)?);
+        let guard = guard::<_, Base>(&self.resolver, caller, Organization).await?;
+        self.playback
+            .process(ReportPosition {
+                guard,
+                episode,
+                position_ms: request.position_ms,
+            })
+            .await?;
+        Ok(Response::new(()))
     }
 
     #[tracing::instrument(name = "grpc:PlaybackService.GetMasterPlaylist", skip_all, err, fields(identity = tracing::field::Empty))]

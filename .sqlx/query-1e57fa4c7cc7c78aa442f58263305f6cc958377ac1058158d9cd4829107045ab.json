@@ -1,0 +1,105 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"stream\".\"metadata_api\" AS \"api\"\n                   (\"anidb_client\", \"anidb_client_version\", \"language\", \"updated_at\",\n                    \"tmdb_token_encrypted\")\n               VALUES ($1, $2, $3, $4, $6)\n               ON CONFLICT (\"id\") DO UPDATE SET \"anidb_client\" = EXCLUDED.\"anidb_client\",\n                   \"anidb_client_version\" = EXCLUDED.\"anidb_client_version\",\n                   \"language\" = EXCLUDED.\"language\", \"updated_at\" = EXCLUDED.\"updated_at\",\n                   \"tmdb_token_encrypted\" = EXCLUDED.\"tmdb_token_encrypted\",\n                   \"anidb_titles_tried_at\" =\n                       CASE WHEN $5 THEN NULL ELSE \"api\".\"anidb_titles_tried_at\" END\n               RETURNING \"anidb_client\", \"anidb_client_version\",\n                   \"tmdb_token_encrypted\" AS \"tmdb_token_encrypted: TmdbToken\", \"language\",\n                   \"anidb_titles_tried_at\", \"anidb_titles_loaded_at\", \"updated_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "anidb_client",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.metadata_api",
+            "name": "anidb_client"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "anidb_client_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stream.metadata_api",
+            "name": "anidb_client_version"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "tmdb_token_encrypted: TmdbToken",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "stream.metadata_api",
+            "name": "tmdb_token_encrypted"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "language",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.metadata_api",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "anidb_titles_tried_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.metadata_api",
+            "name": "anidb_titles_tried_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "anidb_titles_loaded_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.metadata_api",
+            "name": "anidb_titles_loaded_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.metadata_api",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Text",
+        "Timestamp",
+        "Bool",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "1e57fa4c7cc7c78aa442f58263305f6cc958377ac1058158d9cd4829107045ab"
+}

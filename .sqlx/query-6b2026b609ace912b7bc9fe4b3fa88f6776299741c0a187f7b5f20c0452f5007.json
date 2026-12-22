@@ -1,0 +1,112 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"title_id\" AS \"title_id: TitleId\", \"provider\" AS \"provider: Provider\",\n                   \"reference\", \"aliases\", \"suggested_category\", \"suggested_tags\",\n                   \"episode_names\" AS \"episode_names: Json<Vec<ProviderEpisode>>\", \"fetched_at\"\n               FROM \"stream\".\"title_source\" WHERE \"title_id\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title_id: TitleId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.title_source",
+            "name": "title_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "provider: Provider",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title_source",
+            "name": "provider"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "reference",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title_source",
+            "name": "reference"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "aliases",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "stream.title_source",
+            "name": "aliases"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "suggested_category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.title_source",
+            "name": "suggested_category"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "suggested_tags",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "stream.title_source",
+            "name": "suggested_tags"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "episode_names: Json<Vec<ProviderEpisode>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "stream.title_source",
+            "name": "episode_names"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "fetched_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.title_source",
+            "name": "fetched_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6b2026b609ace912b7bc9fe4b3fa88f6776299741c0a187f7b5f20c0452f5007"
+}

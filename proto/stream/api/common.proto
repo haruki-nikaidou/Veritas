@@ -65,6 +65,12 @@ enum TrackKind {
 message Title {
   string id = 1;
   string name = 2;
+  string original_name = 3; // empty: unknown
+  string synopsis = 4;      // empty: unknown
+  uint32 year = 5;          // 0: unknown
+  string category = 6;      // empty: none
+  repeated string tags = 7;
+  string cover_id = 8;      // empty: no cover
 }
 
 message Episode {

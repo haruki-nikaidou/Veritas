@@ -2,13 +2,16 @@ syntax = "proto3";
 
 package app.stream.api;
 
+import "google/protobuf/empty.proto";
 import "stream/api/common.proto";
 
-// What a player needs to play an episode. Every call needs `stream.base`.
-// `FAILED_PRECONDITION` (`no_video`): the episode has no ready video.
-// `NOT_FOUND`: no such episode, track or subtitle.
+// What a player needs to play an episode, and how far the caller is in it.
+// Every call needs `stream.base`. `FAILED_PRECONDITION` (`no_video`): the
+// episode has no ready video. `NOT_FOUND`: no such episode, track or subtitle.
 service PlaybackService {
   rpc GetPlayback(GetPlaybackRequest) returns (Playback);
+  // Records where the caller is; a position past the end counts as the end.
+  rpc ReportPosition(ReportPositionRequest) returns (google.protobuf.Empty);
   // The HLS master playlist with `audio` as the default audio track, listing
   // only the audio tracks of its codec. Its URIs are relative:
   // `tracks/<track>.m3u8`.
@@ -29,6 +32,12 @@ message Playback {
   repeated Track audio = 3; // by position
   repeated Subtitle subtitles = 4;
   repeated Chapter chapters = 5;
+  int64 resume_ms = 6; // where the caller stopped; 0: at the start
+}
+
+message ReportPositionRequest {
+  string episode_id = 1;
+  int64 position_ms = 2;
 }
 
 message GetMasterPlaylistRequest {

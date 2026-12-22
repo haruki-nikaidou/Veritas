@@ -121,7 +121,9 @@ use service_storage::services::transfer::TransferService;
 use std::sync::Arc;
 use stream::services::bucket::PlatformBucket;
 use stream::services::bucket_settings::BucketService;
+use stream::services::discovery::DiscoveryService;
 use stream::services::library::LibraryService;
+use stream::services::metadata::{Endpoints, MetadataService};
 use stream::services::playback::PlaybackService;
 use stream::services::submission::SubmissionService;
 use tokio::task::JoinSet;
@@ -224,6 +226,8 @@ pub type Services = registry![
     // ai_agent: what its toolset reads and writes
     BugReportService,
     // stream
+    MetadataService,
+    DiscoveryService,
     PlaybackService,
     SubmissionService,
     LibraryService,
@@ -339,6 +343,8 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     let webhook_client = WebhookClient::new().context("building the webhook HTTP client")?;
     let fetch_client = fetch_client().context("building the home agent's fetch HTTP client")?;
     let search_client = search_client().context("building the home agent's search HTTP client")?;
+    let stream_http = stream::services::metadata::http_client()
+        .context("building the stream metadata HTTP client")?;
     // `BackendService` takes the key last; the web search backend needs it too.
     let search_key = secret_key.clone();
 
@@ -924,8 +930,19 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     })
     .compose_subservice(|s| {
         PlaybackService::new(
-            s.provide::<Db<PgSource, ReadOnly>, _>().clone(),
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
             s.provide::<PlatformBucket, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| DiscoveryService::new(s.provide::<Db<PgSource, ReadOnly>, _>().clone()))
+    .compose_subservice(|s| {
+        MetadataService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            s.provide::<RedisDb<ReadWrite>, _>().clone(),
+            secret_key.clone(),
+            stream_http.clone(),
+            Endpoints::default(),
+            s.provide::<LibraryService, _>().clone(),
         )
     })
     // ai_agent: what its toolset reads and writes
@@ -974,6 +991,7 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
             toolset(stream::ai::Stream::new(
                 s.provide::<LibraryService, _>().clone(),
                 s.provide::<SubmissionService, _>().clone(),
+                s.provide::<MetadataService, _>().clone(),
                 resolver.clone(),
             )),
             // ai_agent

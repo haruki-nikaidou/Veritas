@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Every title member $1 watched, once, with the episode they watched last\n-- and how many they opened; the last watched first.\nSELECT \"title_id\" AS \"title_id!: TitleId\", \"episode_id\" AS \"episode_id!: EpisodeId\",\n    \"number\" AS \"number!\", \"name\" AS \"name!\", \"episodes_watched\" AS \"episodes_watched!\",\n    \"watched_at\" AS \"watched_at!\"\nFROM (\n    SELECT DISTINCT ON (\"episode\".\"title_id\") \"episode\".\"title_id\", \"episode\".\"id\" AS \"episode_id\",\n        \"episode\".\"number\", \"episode\".\"name\",\n        count(*) OVER (PARTITION BY \"episode\".\"title_id\") AS \"episodes_watched\",\n        \"watch\".\"watched_at\"\n    FROM \"stream\".\"watch\"\n    JOIN \"stream\".\"episode\" ON \"episode\".\"id\" = \"watch\".\"episode_id\"\n    WHERE \"watch\".\"member_id\" = $1\n    ORDER BY \"episode\".\"title_id\", \"watch\".\"watched_at\" DESC\n) AS \"last\"\nORDER BY \"watched_at\" DESC\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title_id!: TitleId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "title_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "episode_id!: EpisodeId",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "number!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stream.episode",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "episodes_watched!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "watched_at!",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "stream.watch",
+            "name": "watched_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "4dc70ed4d47218e61d89827fd3a822bdc059ef24962fc19f661697f3a4c6de16"
+}
