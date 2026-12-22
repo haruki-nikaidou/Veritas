@@ -141,6 +141,14 @@ An answer past 32 000 characters is cut to its first ones with a note
 saying so: the answer stays in the application's history, and one larger
 than the model's context would fail every later call of the conversation.
 
+`show(name, file)` in a script puts a picture beside the answer, which lists
+each under `pictures`; an error answer carries none. It exists unless rig's
+catalog says the run's model reads no images
+(`ResolvedModel::reads_pictures`). `Committed` and `Finished` hand the
+pictures out as base64 in the tool result: an application that keeps its
+history should leave them out, as the home agent does, or every later call
+sends them again.
+
 A script's globals are the toolsets named in `StartRun.toolsets`
 (`services/tools.rs`, `globals`), then the application's own `hosts`.
 When the run starts, each toolset's permission gate is asked what the

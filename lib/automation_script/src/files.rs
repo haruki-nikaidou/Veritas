@@ -81,6 +81,26 @@ pub(crate) struct ClassMember {
     pub description: &'static str,
 }
 
+/// A function that is no method, for `describe` and the index.
+pub(crate) struct FunctionSpec {
+    pub name: &'static str,
+    /// Its TypeScript declaration.
+    pub signature: &'static str,
+    pub description: &'static str,
+}
+
+/// What shows a picture, in a session whose reader sees them.
+pub(crate) const SHOW: FunctionSpec = FunctionSpec {
+    name: "show",
+    signature: "function show(name: string, file: FileVFD, options?: { title_card?: boolean }): void",
+    description: "Look at the picture in `file` (JPEG, PNG, GIF or WebP): you see it beside the \
+                  script's answer, whose `pictures` lists the name and path of each, in order. \
+                  `title_card` (default false) writes the file's path on the picture, white on \
+                  black in its top left corner; set it when you show more than one, to tell them \
+                  apart. You see a picture until your reply ends, and only when the script does \
+                  not throw. At most 32 in one reply.",
+};
+
 /// A VFD class, for `describe` and the index.
 pub(crate) struct ClassSpec {
     pub name: &'static str,

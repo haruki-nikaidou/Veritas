@@ -11,10 +11,10 @@ depends on no module.
 #[global_allocator]
 static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
 
-let globals = Globals { hosts, files: Some(file_system) };
+let globals = Globals { hosts, files: Some(file_system), pictures: true };
 let session = ScriptSession::spawn(globals, Limits::default(), tokio::runtime::Handle::current())?;
 let out = session.eval("print('count', torrents.list().torrents.length)".into()).await?;
-// out.result, out.outputs, out.logs
+// out.result, out.outputs, out.pictures, out.logs
 ```
 
 - A `HostObject` is one global (`name`) with methods described by
@@ -38,6 +38,7 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
   so an input that ends with a `print` does not echo the value again.
   Outputs are an ordered list: a loop or a repeated name keeps every value.
 - `console.log`/`info`/`warn`/`error` lines are returned in `logs`.
+- `show(name, file)` keeps a picture (below).
 - The value of the last expression is echoed as `result`, as JSON
   (`undefined` is `null`). When an input throws or hits a limit, `result` is
   the error, and the outputs and console lines from before it are kept.
@@ -109,6 +110,22 @@ set, so an object given the prototype by hand is refused. Bytes cross as
 `Uint8Array`; `readText()` decodes UTF-8 on the host. Every method is a host
 call.
 
+## Pictures
+
+`show(name, file, { title_card })` keeps the picture in a `FileVFD` for who
+reads the result, in `out.pictures`. It exists when `Globals.pictures` says
+the reader sees pictures and there is a `FileSystem`. `src/picture.rs`
+decodes every file (JPEG, PNG, GIF, WebP, by content), so a broken one is a
+catchable `Error` here and not a refusal by the model's provider. One of at
+most 1568 pixels a side and 512 KiB is passed on as it is; any other is
+scaled down, turned as its EXIF says and written as a JPEG. Over 50
+megapixels it is refused before it is decoded.
+
+`title_card` writes the file's path in the top left corner, white on a black
+rectangle, in Noto Sans Mono at 16 to 32 pixels by the picture's width. A
+path too long for the picture is cut to its last characters, after `...`.
+The font has ASCII only, as the paths do.
+
 ## A REPL
 
 A session is a REPL, like the DevTools console: what an input declares
@@ -139,10 +156,10 @@ session's state from a thread-local: no traced captures. The only `unsafe`
 is `Allocator`, which passes every call on to the system allocator. Host
 calls block that thread on the given Tokio runtime.
 
-Nothing but the host objects, the VFD classes, `console`, `describe` and
-`print` is registered: no `boa_runtime` (so no `TextDecoder`), `fetch`,
-module loader, file or process access. `console`, `describe` and `print` are
-registered last, so a host object of any of these names is replaced.
+Nothing but the host objects, the VFD classes, `console`, `describe`,
+`print` and `show` is registered: no `boa_runtime` (so no `TextDecoder`),
+`fetch`, module loader, file or process access. The functions and `console`
+are registered last, so a host object of any of these names is replaced.
 
 A prompt that carried every method's description and types would grow with
 the embedder's whole API and be paid on every model call. The index is one
@@ -163,6 +180,7 @@ methods actually used.
 | `max_result_bytes` | 64 KiB | outputs and result together; a `print` past it is a catchable `Error`, a result past it `Limit("result size")` |
 | `max_log_bytes` | 16 KiB | further lines dropped |
 | `max_memory_bytes` | 512 MiB | see below |
+| `max_pictures` | 32 | a catchable `Error`; counted over the session, as a reader is sent every picture again with each later answer |
 
 boa has no time budget, so a script stuck in a host-free loop is stopped by
 the iteration limit, not the timeout; after `Timeout` the thread may still
@@ -181,7 +199,7 @@ collection:
 - an `ArrayBuffer` (and so a `Uint8Array` or a file read) may take only
   what is left, else a catchable `RangeError`; a read checks the file's
   size before reading it;
-- a native call (a host call, a VFD method, `print`, `console`,
+- a native call (a host call, a VFD method, `print`, `show`, `console`,
   `describe`) past the limit stops the input with an uncatchable
   `Limit("memory")`;
 - after an input, a session still past the limit starts over with a fresh
@@ -195,13 +213,15 @@ thread itself holds. A single allocation between two checks (a huge
 
 ## Tests
 
-Unit tests in `src/session.rs` and `src/memory.rs` (`cargo test -p
+Unit tests in `src/session.rs`, `src/memory.rs` and `src/picture.rs` (what
+is refused, scaling, the title card) (`cargo test -p
 automation_script`): globals persisting, declaring a name again in a later
 input, a failed input keeping the session's declarations, prints kept in
-order through a throw, the output limit, JSON round trips, catchable host
-errors, an endless loop hitting the limit with the session still usable,
-no ambient capabilities, captured console lines, `describe` for an object,
-a class, a method and an unknown name, the index, the VFD classes over an
+order through a throw, the output limit, pictures shown, refused and
+limited, JSON round trips, catchable host errors, an endless loop hitting
+the limit with the session still usable, no ambient capabilities, captured
+console lines, `describe` for an object, a class, a method, `show` and an
+unknown name, the index, the VFD classes over an
 in-memory file system, VFDs that cannot be forged, VFD arguments and the
 `$vfd` refusal, how VFDs and bytes are shown, the memory limit (a buffer, a
 read, a stopped input, a reset session), and the thread count.

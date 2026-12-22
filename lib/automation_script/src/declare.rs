@@ -5,7 +5,7 @@
 //! types; how many levels of the named types are declared below it is the
 //! reader's choice, so a large type costs only what is asked for.
 
-use crate::files::ClassSpec;
+use crate::files::{ClassSpec, FunctionSpec};
 use crate::host::MethodSpec;
 use ai_toolset::{TypeSpec, VFD_KEYWORD};
 use serde_json::{Map, Value};
@@ -397,6 +397,15 @@ pub(crate) fn class_line(class: &ClassSpec) -> String {
         doc(class.description),
         class.head,
         block(&members, 0)
+    )
+}
+
+/// The function `function`, as `describe` and the index declare it.
+pub(crate) fn function(function: &FunctionSpec) -> String {
+    format!(
+        "{}\ndeclare {};\n",
+        doc(function.description),
+        function.signature
     )
 }
 

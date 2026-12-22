@@ -5,9 +5,9 @@
 use super::Failure;
 use super::job::{
     AudioEncode, AudioEncoder, AudioTrack, BdinfoJob, Channels, ChapterFormat, Container,
-    ExtractedTrack, FfmpegJob, FfmpegSource, FfprobeJob, InputRef, Job, MkvextractJob, MkvmergeJob,
-    MkvmergeSource, PixelFormat, SpeedPreset, SubtitleFormat, SubtitleTrack, VideoEncode,
-    VideoEncoder, VideoTrack,
+    ExtractedTrack, FfmpegJob, FfmpegSource, FfprobeJob, Frame, FramesJob, InputRef, Job,
+    MkvextractJob, MkvmergeJob, MkvmergeSource, PixelFormat, SpeedPreset, SubtitleFormat,
+    SubtitleTrack, VideoEncode, VideoEncoder, VideoTrack,
 };
 use super::value::{InputName, Invalid, Language, OutputName, Ranged, RelPath};
 use app_protobuf::ai_background_task::api as pb;
@@ -626,6 +626,45 @@ impl TryFrom<pb::BdinfoJob> for BdinfoJob {
     }
 }
 
+impl From<FramesJob> for pb::FramesJob {
+    fn from(job: FramesJob) -> Self {
+        Self {
+            frames: job
+                .frames
+                .into_iter()
+                .map(|frame| pb::Frame {
+                    file: Some(pb::InputRef {
+                        input: frame.input.into(),
+                        path: frame.path.into(),
+                    }),
+                    stream: frame.stream.into(),
+                    at_ms: frame.at_ms,
+                    name: frame.name.into(),
+                })
+                .collect(),
+        }
+    }
+}
+
+impl TryFrom<pb::FramesJob> for FramesJob {
+    type Error = Invalid;
+
+    fn try_from(job: pb::FramesJob) -> Result<Self, Invalid> {
+        let mut frames = Vec::with_capacity(job.frames.len());
+        for frame in job.frames {
+            let InputRef { input, path } = frame.file.ok_or(MISSING)?.try_into()?;
+            frames.push(Frame {
+                input,
+                path,
+                stream: small(frame.stream)?,
+                at_ms: frame.at_ms,
+                name: OutputName::new(frame.name)?,
+            });
+        }
+        Ok(Self { frames })
+    }
+}
+
 impl From<Job> for pb::Job {
     fn from(job: Job) -> Self {
         use pb::job::Job as Wire;
@@ -638,6 +677,7 @@ impl From<Job> for pb::Job {
                 Job::Mkvmerge(job) => Wire::Mkvmerge(job.into()),
                 Job::Mkvextract(job) => Wire::Mkvextract(job.into()),
                 Job::Bdinfo(job) => Wire::Bdinfo(job.into()),
+                Job::Frames(job) => Wire::Frames(job.into()),
             }),
         }
     }
@@ -657,6 +697,7 @@ impl TryFrom<pb::Job> for Job {
             Wire::Mkvmerge(job) => Self::Mkvmerge(job.try_into()?),
             Wire::Mkvextract(job) => Self::Mkvextract(job.try_into()?),
             Wire::Bdinfo(job) => Self::Bdinfo(job.try_into()?),
+            Wire::Frames(job) => Self::Frames(job.try_into()?),
         };
         job.check()?;
         Ok(job)
@@ -813,6 +854,13 @@ mod tests {
             "tool": "bdinfo", "input": "disc", "folder": "DISC_1", "full": true, "playlists": [1, 800]
         })));
         jobs.push(job(json!({ "tool": "bdinfo", "input": "disc" })));
+        jobs.push(job(json!({
+            "tool": "frames",
+            "frames": [
+                { "input": "a", "path": "a.mkv", "at_ms": 0, "name": "start" },
+                { "input": "b", "path": "x/b.mkv", "stream": 1, "at_ms": 90000, "name": "b-01m30s" }
+            ]
+        })));
         jobs
     }
 

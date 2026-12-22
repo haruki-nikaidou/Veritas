@@ -64,6 +64,7 @@ fn run_job(job: serde_json::Value, dir: &TaskDir) -> Output {
         Job::Ffprobe(job) => (Program::Ffprobe, argv::ffprobe(job)),
         Job::Mkvmerge(job) => (Program::Mkvmerge, argv::mkvmerge(job)),
         Job::Mkvextract(job) => (Program::Mkvextract, argv::mkvextract(job)),
+        Job::Frames(job) => (Program::Ffmpeg, argv::frames(job)),
         Job::Bdinfo(_) => panic!("bdinfo is not a program"),
     };
     let output = Command::new(program("bwrap"))
@@ -81,6 +82,82 @@ fn run_job(job: serde_json::Value, dir: &TaskDir) -> Output {
         String::from_utf8_lossy(&output.stderr)
     );
     output
+}
+
+/// Frames near the start, inside and in the last group of pictures of an
+/// MPEG-TS clip, which has no index to seek by.
+#[test]
+#[ignore = "needs bwrap and ffmpeg"]
+fn frames_are_taken_where_they_were_asked_for() {
+    let dir = TaskDir::new();
+    let input = dir.0.join("in/a");
+    std::fs::create_dir_all(&input).unwrap();
+    // Black for 10 seconds, then white for 10, a key frame every 2.
+    let made = run(
+        &program("ffmpeg"),
+        &[
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=black:duration=20:size=192x108:rate=24,\
+             drawbox=color=white:t=fill:enable='gte(t,10)'",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-g",
+            "48",
+            "-f",
+            "mpegts",
+            "out/clip.ts",
+        ],
+        &dir,
+    );
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    std::fs::rename(dir.0.join("out/clip.ts"), input.join("00001.m2ts")).unwrap();
+    let frame = |at_ms: u32, name: &str| json!({ "input": "a", "path": "00001.m2ts", "at_ms": at_ms, "name": name });
+    run_job(
+        json!({
+            "tool": "frames",
+            "frames": [
+                frame(0, "start"),
+                frame(9_800, "before"),
+                frame(10_200, "after"),
+                frame(19_500, "end"),
+                frame(60_000, "past")
+            ]
+        }),
+        &dir,
+    );
+    // The first pixel's brightness and the picture's width.
+    let light = |name: &str| {
+        let picture = format!("out/{name}.jpg");
+        let raw = run(
+            &program("ffmpeg"),
+            &[
+                "-v", "error", "-i", &picture, "-f", "rawvideo", "-pix_fmt", "gray", "-",
+            ],
+            &dir,
+        );
+        assert_eq!(raw.stdout.len(), 960 * 540, "{name}");
+        raw.stdout[0]
+    };
+    for (name, white) in [
+        ("start", false),
+        ("before", false),
+        ("after", true),
+        ("end", true),
+    ] {
+        assert_eq!(light(name) > 128, white, "{name}");
+    }
+    assert!(!dir.0.join("out/past.jpg").exists());
 }
 
 #[test]

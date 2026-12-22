@@ -156,6 +156,7 @@ fn tool_name(task: &pb::Task) -> &'static str {
         Some(Wire::Mkvmerge(_)) => Tool::Mkvmerge,
         Some(Wire::Mkvextract(_)) => Tool::Mkvextract,
         Some(Wire::Bdinfo(_)) => Tool::Bdinfo,
+        Some(Wire::Frames(_)) => Tool::Frames,
         None => return "unknown",
     };
     tool.as_str()
@@ -340,6 +341,7 @@ async fn run_job(
         Job::Ffprobe(job) => (Program::Ffprobe, argv::ffprobe(job)),
         Job::Mkvmerge(job) => (Program::Mkvmerge, argv::mkvmerge(job)),
         Job::Mkvextract(job) => (Program::Mkvextract, argv::mkvextract(job)),
+        Job::Frames(job) => (Program::Ffmpeg, argv::frames(job)),
         Job::Bdinfo(job) => return scan_disc(job, dir, shared, stops).await,
     };
     run_program(runtime, program, &arguments, dir, shared, stops).await

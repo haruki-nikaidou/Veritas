@@ -612,6 +612,46 @@ async fn a_title_is_written_again_from_the_whole_conversation(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn a_shown_picture_is_seen_in_its_reply_and_not_kept(pool: PgPool) {
+    // A GIF of one white pixel.
+    let show = "const gif = new FileVFD('/session/dot.gif'); \
+                gif.write(new Uint8Array([71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 128, 0, 0, 255, \
+                255, 255, 0, 0, 0, 44, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 68, 1, 0, 59])); \
+                show('dot', gif)";
+    let env = env(
+        pool,
+        vec![
+            script("c1", show),
+            answer("A white dot."),
+            answer("A dot"),
+            answer("As I said, a dot."),
+        ],
+    )
+    .await;
+    let session = env.session(env.root).await;
+    let turn = env
+        .send(session.id, "What is in the picture?")
+        .await
+        .unwrap();
+    let output = results(&env.chunks(session.id, turn).await)[0].clone();
+    assert!(
+        output.contains(r#""pictures":[{"name":"dot","path":"/session/dot.gif"}]"#),
+        "{output}"
+    );
+    env.settle(session.id).await;
+    let history = |index: usize| format!("{:?}", env.model.requests()[index].chat_history);
+    assert!(history(1).contains("Base64(\"R0lGODlh"), "{}", history(1));
+
+    let turn = env.send(session.id, "Are you sure?").await.unwrap();
+    env.chunks(session.id, turn).await;
+    env.settle(session.id).await;
+    let later = format!("{:?}", env.model.requests().last().unwrap().chat_history);
+    assert!(!later.contains("Base64("), "{later}");
+    assert!(later.contains("You no longer see this picture"), "{later}");
+    assert!(later.contains("/session/dot.gif"), "{later}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn tasks_exist_only_while_a_runner_is_connected(pool: PgPool) {
     use ai_background_task::entities::redis::runner::{RUNNER_KEY, RUNNER_SEEN, RunnerSeen};
     let probe = "({ tasks: typeof tasks, skills: skills.list().map((skill) => skill.name) })";

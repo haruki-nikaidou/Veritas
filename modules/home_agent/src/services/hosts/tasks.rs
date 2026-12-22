@@ -251,10 +251,11 @@ impl HostObject for TasksHost {
     }
 
     fn description(&self) -> &'static str {
-        "Long tool runs (ffmpeg, ffprobe, mkvmerge, mkvextract, bdinfo) on files you hand it as \
-         VFDs, done by the task runner after your reply ends. A run is a typed job, never a \
-         command line: it names its files as `{input, path}` under its inputs, and what it \
-         writes is stored in the output directory. There is no network."
+        "Long tool runs (ffmpeg, ffprobe, mkvmerge, mkvextract, bdinfo, and frames, which takes \
+         pictures of a video) on files you hand it as VFDs, done by the task runner after your \
+         reply ends. A run is a typed job, never a command line: it names its files as \
+         `{input, path}` under its inputs, and what it writes is stored in the output directory. \
+         There is no network."
     }
 
     fn methods(&self) -> Vec<MethodSpec> {

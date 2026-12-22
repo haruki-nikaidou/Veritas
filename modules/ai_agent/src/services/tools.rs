@@ -3,9 +3,13 @@
 
 use ai_toolset::{Approver, ToolError, Toolset, Toolsets};
 use automation_script::{
-    Globals, HostError, HostFuture, HostObject, Limits, MethodSpec, ScriptSession, SessionError,
+    EvalOutput, Globals, HostError, HostFuture, HostObject, Limits, MethodSpec, ScriptSession,
+    SessionError,
 };
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use rebac::Caller;
+use rig::completion::message::{DocumentSourceKind, Image, ImageMediaType, ToolResultContent};
 use rig::tool::{Tool, ToolContext, ToolExecutionError, ToolOutput};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -176,30 +180,50 @@ impl Tool for RunScript {
             }
         };
         *slot = Some(session);
-        let outputs: Vec<Value> = output
-            .outputs
-            .into_iter()
-            .map(|output| json!({ "name": output.name, "value": output.value }))
-            .collect();
-        match output.result {
-            Ok(result) => {
-                let answer = json!({ "result": result, "outputs": outputs, "logs": output.logs });
-                Ok(match cut_answer(&answer.to_string()) {
-                    Some(cut) => ToolOutput::text(cut),
-                    None => ToolOutput::json(answer),
-                })
-            }
-            // What the script printed and logged before it failed is kept.
-            Err(error) => {
-                let answer =
-                    json!({ "error": error.to_string(), "outputs": outputs, "logs": output.logs })
-                        .to_string();
-                Err(ToolExecutionError::other(
-                    cut_answer(&answer).unwrap_or(answer),
-                ))
-            }
-        }
+        answer(output)
     }
+}
+
+/// What the model reads of `output`: its JSON, then the pictures it showed.
+/// A script that failed answers an error, which carries no picture.
+fn answer(output: EvalOutput) -> Result<ToolOutput, ToolExecutionError> {
+    let outputs: Vec<Value> = output
+        .outputs
+        .into_iter()
+        .map(|output| json!({ "name": output.name, "value": output.value }))
+        .collect();
+    let result = match output.result {
+        Ok(result) => result,
+        // What the script printed and logged before it failed is kept.
+        Err(error) => {
+            let answer =
+                json!({ "error": error.to_string(), "outputs": outputs, "logs": output.logs })
+                    .to_string();
+            return Err(ToolExecutionError::other(
+                cut_answer(&answer).unwrap_or(answer),
+            ));
+        }
+    };
+    let mut answer = json!({ "result": result, "outputs": outputs, "logs": output.logs });
+    if !output.pictures.is_empty() {
+        answer["pictures"] = output
+            .pictures
+            .iter()
+            .map(|picture| json!({ "name": picture.name, "path": picture.path }))
+            .collect();
+    }
+    let answer = match cut_answer(&answer.to_string()) {
+        Some(cut) => ToolResultContent::text(cut),
+        None => ToolResultContent::json(answer),
+    };
+    let pictures = output.pictures.into_iter().map(|picture| {
+        ToolResultContent::Image(Image {
+            media_type: ImageMediaType::sniff(&picture.body),
+            data: DocumentSourceKind::base64(BASE64_STANDARD.encode(&picture.body)),
+            ..Image::default()
+        })
+    });
+    ToolOutput::content(std::iter::once(answer).chain(pictures).collect())
 }
 
 #[cfg(test)]
@@ -208,6 +232,7 @@ mod tests {
     use ai_toolset::{
         Effect, OnOrganization, OpCall, Operation, Operations, Proof, ToolFuture, Toolbox, toolset,
     };
+    use automation_script::{Picture, ScriptError};
     use rebac::{Action, AuthMethod, Organization, Subject};
     use std::marker::PhantomData;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -465,5 +490,57 @@ mod tests {
         let (kept, note) = cut.split_once('\n').unwrap();
         assert_eq!(kept, "é".repeat(MAX_ANSWER_CHARS));
         assert!(note.contains(&format!("{} characters", MAX_ANSWER_CHARS + 1)));
+    }
+
+    fn shown(name: &str, body: &'static [u8]) -> Picture {
+        Picture {
+            name: name.into(),
+            path: format!("/session/{name}.jpg"),
+            body: body.into(),
+        }
+    }
+
+    #[test]
+    fn shown_pictures_follow_the_answer_that_lists_them() {
+        let output = answer(EvalOutput {
+            result: Ok(Value::Null),
+            outputs: Vec::new(),
+            pictures: vec![
+                shown("a", b"\xff\xd8\xffa"),
+                shown("b", b"\x89PNG\r\n\x1a\n"),
+            ],
+            logs: Vec::new(),
+        })
+        .unwrap();
+        let [ToolResultContent::Json { value }, first, second] = output.as_content() else {
+            unreachable!("the answer and two pictures: {output:?}")
+        };
+        assert_eq!(
+            value["pictures"],
+            json!([
+                { "name": "a", "path": "/session/a.jpg" },
+                { "name": "b", "path": "/session/b.jpg" },
+            ])
+        );
+        let image = |media_type, data: &str| {
+            ToolResultContent::Image(Image {
+                data: DocumentSourceKind::base64(data),
+                media_type: Some(media_type),
+                ..Image::default()
+            })
+        };
+        assert_eq!(first, &image(ImageMediaType::JPEG, "/9j/YQ=="));
+        assert_eq!(second, &image(ImageMediaType::PNG, "iVBORw0KGgo="));
+    }
+
+    #[test]
+    fn a_failed_script_shows_no_picture() {
+        let failed = answer(EvalOutput {
+            result: Err(ScriptError::Thrown("boom".into())),
+            outputs: Vec::new(),
+            pictures: vec![shown("a", b"\xff\xd8\xff")],
+            logs: Vec::new(),
+        });
+        assert!(failed.unwrap_err().to_string().contains("boom"));
     }
 }

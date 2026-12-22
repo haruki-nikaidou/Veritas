@@ -405,12 +405,12 @@ fn event_of(item: MultiTurnStreamItem) -> Option<RunEvent> {
 }
 
 /// A tool result's parts as text: text as it is, JSON as its compact text,
-/// anything else as `[binary]`, one part per line.
+/// a picture as `[picture]`, one part per line.
 fn tool_output(result: &ToolResult) -> String {
     result
         .content
         .iter()
-        .map(|part| part.to_text("[binary]"))
+        .map(|part| part.to_text("[picture]"))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -578,6 +578,7 @@ impl Processor<StartRun> for AgentService {
         let globals = Globals {
             hosts,
             files: input.files,
+            pictures: metering.model.reads_pictures(),
         };
 
         let mut preamble = Preamble::default();

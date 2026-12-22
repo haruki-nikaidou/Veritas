@@ -111,7 +111,7 @@ its next turn. A conversation answers one message at a time.
 
 The member's message may carry up to 10 files, uploaded with the paperclip
 from the second message on (the first creates the conversation). The agent
-reads text files; it does not see images.
+reads text files and looks at [pictures](#pictures).
 
 ## What the agent reaches
 
@@ -138,6 +138,21 @@ operation and its exact arguments with **Approve** and **Deny**. Approve,
 and the agent is told to call it again with those arguments: that one call
 runs. Deny, and it is told to go on without. An approval is used once and
 only for its arguments; a pending one survives a reload.
+
+## Pictures
+
+The agent looks at a picture (JPEG, PNG, GIF or WebP) by showing it to its
+model, at most 32 in one reply: one the member uploaded, or a frame of a
+video, which the task runner takes. It compares frames with the title before
+it encodes a clip. It can have a picture's path written in its top left
+corner, white on black, to tell several apart. Larger pictures are scaled
+down to 1568 pixels first.
+
+The model sees a picture until the reply ends; the conversation keeps its
+path, and the agent shows it again when it needs to. Pictures cost input
+tokens on the member's budget. With a model that rig's model catalog lists
+as reading no images, the agent has no way to look and asks the member
+instead.
 
 ## Files
 

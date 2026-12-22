@@ -25,8 +25,9 @@ use tokio::sync::oneshot;
 use tracing::{Instrument, Span};
 
 use crate::convert::{self, Mode};
-use crate::files::FileSystem;
-use crate::host::{Globals, HostError, HostObject, describe};
+use crate::files::{FileSystem, SHOW};
+use crate::host::{Globals, HostError, describe};
+use crate::picture::{self, Picture};
 use crate::{memory, vfd};
 
 /// The scope an input runs in: it evaluates the input and hands the next
@@ -61,6 +62,9 @@ pub struct Limits {
     /// What the session's thread may hold, whatever allocates it: its
     /// bindings persist across inputs, so the limit is the session's.
     pub max_memory_bytes: usize,
+    /// Pictures the session shows, over all its inputs: who reads them sees
+    /// every one again with each later answer.
+    pub max_pictures: usize,
 }
 
 impl Default for Limits {
@@ -75,6 +79,7 @@ impl Default for Limits {
             max_result_bytes: 64 * 1024,
             max_log_bytes: 16 * 1024,
             max_memory_bytes: 512 * 1024 * 1024,
+            max_pictures: 32,
         }
     }
 }
@@ -94,6 +99,8 @@ pub struct EvalOutput {
     pub result: Result<Value, ScriptError>,
     /// The values the input printed, in order, up to where it ended.
     pub outputs: Vec<Output>,
+    /// The pictures the input showed, in order, up to where it ended.
+    pub pictures: Vec<Picture>,
     /// The console lines the input wrote, up to where it ended.
     pub logs: Vec<String>,
 }
@@ -212,20 +219,35 @@ const fn outcome(answered: &Result<EvalOutput, SessionError>) -> &'static str {
 }
 
 struct State {
-    hosts: Vec<Arc<dyn HostObject>>,
+    globals: Globals,
     methods: Vec<Vec<&'static str>>,
-    files: Option<Arc<dyn FileSystem>>,
     runtime: tokio::runtime::Handle,
     limits: Limits,
     logs: Vec<String>,
     log_bytes: usize,
     outputs: Vec<Output>,
     output_bytes: usize,
+    pictures: Vec<Picture>,
+    /// How many pictures the session showed, those of earlier inputs too.
+    pictures_shown: usize,
     host_calls: u32,
     /// A native call found the memory full and stopped the input.
     out_of_memory: bool,
     /// The running input's span, none between inputs.
     span: Span,
+}
+
+impl State {
+    /// Count `size` more bytes of output; whether they fit
+    /// [`Limits::max_result_bytes`]. What does not is not counted.
+    fn count_output(&mut self, size: usize) -> bool {
+        let bytes = self.output_bytes.saturating_add(size);
+        let fits = bytes <= self.limits.max_result_bytes;
+        if fits {
+            self.output_bytes = bytes;
+        }
+        fits
+    }
 }
 
 thread_local! {
@@ -246,7 +268,7 @@ struct Repl {
 impl Repl {
     /// A fresh context with the session's globals; `None`, logged, when it
     /// cannot be made.
-    fn start(hosts: &[Arc<dyn HostObject>], files: bool, limits: &Limits) -> Option<Self> {
+    fn start(globals: &Globals, limits: &Limits) -> Option<Self> {
         let mut context = match ContextBuilder::new().host_hooks(Rc::new(Hooks)).build() {
             Ok(context) => context,
             Err(error) => {
@@ -260,7 +282,7 @@ impl Repl {
         context
             .runtime_limits_mut()
             .set_recursion_limit(limits.recursion);
-        if let Err(error) = register(&mut context, hosts, files) {
+        if let Err(error) = register(&mut context, globals) {
             tracing::error!(%error, "registering the script globals failed");
             return None;
         }
@@ -298,29 +320,29 @@ fn run(
     jobs: &mpsc::Receiver<Job>,
 ) {
     memory::start();
-    let Globals { hosts, files } = globals;
-    let methods = hosts
+    let methods = globals
+        .hosts
         .iter()
         .map(|host| host.methods().iter().map(|m| m.name).collect())
         .collect();
-    let has_files = files.is_some();
     STATE.with_borrow_mut(|state| {
         *state = Some(State {
-            hosts: hosts.clone(),
+            globals: globals.clone(),
             methods,
-            files,
             runtime,
             limits,
             logs: Vec::new(),
             log_bytes: 0,
             outputs: Vec::new(),
             output_bytes: 0,
+            pictures: Vec::new(),
+            pictures_shown: 0,
             host_calls: 0,
             out_of_memory: false,
             span: Span::none(),
         });
     });
-    let Some(mut repl) = Repl::start(&hosts, has_files, &limits) else {
+    let Some(mut repl) = Repl::start(&globals, &limits) else {
         return;
     };
     while let Ok(Job { code, reply, span }) = jobs.recv() {
@@ -337,7 +359,7 @@ fn run(
         if output.result == Err(ScriptError::OutOfMemory) {
             drop(repl);
             gc::force_collect();
-            let Some(fresh) = Repl::start(&hosts, has_files, &limits) else {
+            let Some(fresh) = Repl::start(&globals, &limits) else {
                 let _ = reply.send(memory::hand_over(output));
                 return;
             };
@@ -400,7 +422,7 @@ pub(crate) fn check_memory() -> JsResult<()> {
 
 /// The session's file system.
 pub(crate) fn files() -> JsResult<Arc<dyn FileSystem>> {
-    with_state(|state| state.files.clone())
+    with_state(|state| state.globals.files.clone())
         .flatten()
         .ok_or_else(|| js_error("this session has no files"))
 }
@@ -452,8 +474,8 @@ where
     }
 }
 
-fn register(context: &mut Context, hosts: &[Arc<dyn HostObject>], files: bool) -> JsResult<()> {
-    for (host_index, host) in hosts.iter().enumerate() {
+fn register(context: &mut Context, globals: &Globals) -> JsResult<()> {
+    for (host_index, host) in globals.hosts.iter().enumerate() {
         let mut object = ObjectInitializer::new(context);
         for (method_index, method) in host.methods().iter().enumerate() {
             let function = NativeFunction::from_copy_closure(move |_, args, context| {
@@ -464,8 +486,15 @@ fn register(context: &mut Context, hosts: &[Arc<dyn HostObject>], files: bool) -
         let object = object.build();
         context.register_global_property(JsString::from(host.name()), object, Attribute::all())?;
     }
-    if files {
+    if globals.files.is_some() {
         vfd::register(context)?;
+    }
+    if globals.has_show() {
+        context.register_global_builtin_callable(
+            JsString::from(SHOW.name),
+            2,
+            NativeFunction::from_copy_closure(show),
+        )?;
     }
     let mut console = ObjectInitializer::new(context);
     for name in ["log", "info", "warn", "error"] {
@@ -503,7 +532,7 @@ fn call_host(
     }
     let json_args = memory::hand_over(json_args);
     let call = with_state(|state| {
-        let host = Arc::clone(state.hosts.get(host_index)?);
+        let host = Arc::clone(state.globals.hosts.get(host_index)?);
         let method = *state.methods.get(host_index)?.get(method_index)?;
         Some((host, method))
     })
@@ -542,7 +571,7 @@ fn describe_global(_: &JsValue, args: &[JsValue], _: &mut Context) -> JsResult<J
         },
     };
     let name = name.to_std_string_escaped();
-    with_state(|state| describe(&state.hosts, state.files.is_some(), &name, depth))
+    with_state(|state| describe(&state.globals, &name, depth))
         .flatten()
         .map(|declarations| JsString::from(declarations.as_str()).into())
         .ok_or_else(|| js_error(format!("nothing is named `{name}`")))
@@ -595,16 +624,63 @@ fn print(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsVal
         .map_or(usize::MAX, |bytes| bytes.len())
         .saturating_add(name.len());
     let kept = with_state(|state| {
-        let bytes = state.output_bytes.saturating_add(size);
-        if bytes > state.limits.max_result_bytes {
-            return false;
+        let fits = state.count_output(size);
+        if fits {
+            state.outputs.push(Output { name, value: json });
         }
-        state.output_bytes = bytes;
-        state.outputs.push(Output { name, value: json });
-        true
+        fits
     })
     .unwrap_or(false);
     if !kept {
+        return Err(js_error("the output limit is reached"));
+    }
+    Ok(JsValue::undefined())
+}
+
+/// `show(name, file, { title_card })`: keeps the picture in `file` for who
+/// reads the result. A file that is no picture, one past
+/// [`Limits::max_pictures`] and one whose name would take the outputs over
+/// [`Limits::max_result_bytes`] throw and keep nothing. Reading the file is
+/// a host call.
+fn show(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    check_memory()?;
+    let name = args.first().and_then(JsValue::as_string);
+    let file = args
+        .get(1)
+        .and_then(JsValue::as_object)
+        .and_then(|object| vfd::of(&object));
+    let (Some(name), Some((path, false))) = (name, file) else {
+        return Err(js_error("show takes a name and a FileVFD"));
+    };
+    let name = name.to_std_string_escaped();
+    let title_card = match args.get(2).and_then(JsValue::as_object) {
+        Some(options) => options
+            .get(JsString::from("title_card"), context)?
+            .to_boolean(),
+        None => false,
+    };
+    let full = with_state(|state| state.pictures_shown >= state.limits.max_pictures);
+    if full.unwrap_or(true) {
+        return Err(js_error("no more pictures can be shown in this reply"));
+    }
+    let files = files()?;
+    let body = block_on(|| files.read(&path, picture::MAX_FILE_BYTES))?;
+    // The picture is the reader's, not the script's to hold.
+    let body = memory::paused(|| picture::prepare(body, title_card.then_some(path.as_str())))
+        .map_err(|error| js_error(error.message))?;
+    let picture = Picture { name, path, body };
+    let rejected = with_state(|state| {
+        let size = picture.name.len().saturating_add(picture.path.len());
+        if !state.count_output(size) {
+            return Some(picture);
+        }
+        state.pictures_shown = state.pictures_shown.saturating_add(1);
+        state.pictures.push(picture);
+        None
+    })
+    .flatten();
+    if let Some(Picture { body, .. }) = rejected {
+        memory::release(body);
         return Err(js_error("the output limit is reached"));
     }
     Ok(JsValue::undefined())
@@ -615,6 +691,7 @@ fn eval(repl: &mut Repl, code: &str, limits: &Limits) -> EvalOutput {
         return EvalOutput {
             result: Err(ScriptError::Limit("code size")),
             outputs: Vec::new(),
+            pictures: Vec::new(),
             logs: Vec::new(),
         };
     }
@@ -623,6 +700,7 @@ fn eval(repl: &mut Repl, code: &str, limits: &Limits) -> EvalOutput {
         state.log_bytes = 0;
         state.outputs.clear();
         state.output_bytes = 0;
+        state.pictures.clear();
         state.host_calls = 0;
     });
     let Repl { context, scope } = repl;
@@ -642,10 +720,11 @@ fn eval(repl: &mut Repl, code: &str, limits: &Limits) -> EvalOutput {
     }
     // Run promise jobs a script may have queued.
     let _ = context.run_jobs();
-    let (outputs, output_bytes, logs) = with_state(|state| {
+    let (outputs, output_bytes, pictures, logs) = with_state(|state| {
         (
             std::mem::take(&mut state.outputs),
             state.output_bytes,
+            std::mem::take(&mut state.pictures),
             std::mem::take(&mut state.logs),
         )
     })
@@ -669,6 +748,7 @@ fn eval(repl: &mut Repl, code: &str, limits: &Limits) -> EvalOutput {
     EvalOutput {
         result,
         outputs,
+        pictures,
         logs,
     }
 }
@@ -719,7 +799,7 @@ mod tests {
 
     use super::*;
     use crate::files::{Child, FileFuture, Node};
-    use crate::host::{HostError, HostFuture, MethodSpec, api_index};
+    use crate::host::{HostError, HostFuture, HostObject, MethodSpec, api_index};
 
     #[derive(schemars::JsonSchema)]
     #[allow(dead_code)]
@@ -911,6 +991,7 @@ mod tests {
         Globals {
             hosts: vec![Arc::new(Echo)],
             files: Some(Arc::new(Disk::default())),
+            pictures: false,
         }
     }
 
@@ -1289,6 +1370,126 @@ mod tests {
         );
         assert_eq!(output.logs, vec!["<3 bytes>".to_owned()]);
         assert_eq!(output.result, Ok(json!("<3 bytes>")));
+    }
+
+    /// A session whose reader sees pictures, with `/m/a.png` (32 by 16,
+    /// red) and the text `/m/b.jpg`.
+    fn session_with_pictures(limits: Limits) -> ScriptSession {
+        let disk = Disk::default();
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(32, 16, image::Rgb([255, 0, 0]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        disk.files().insert("/m/a.png".into(), png.into_inner());
+        disk.files().insert("/m/b.jpg".into(), b"text".to_vec());
+        let globals = Globals {
+            hosts: Vec::new(),
+            files: Some(Arc::new(disk)),
+            pictures: true,
+        };
+        ScriptSession::spawn(globals, limits, tokio::runtime::Handle::current()).unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn shown_pictures_are_in_the_result_in_order() {
+        let session = session_with_pictures(Limits::default());
+        let output = run(
+            &session,
+            "const f = new FileVFD('/m/a.png'); \
+             show('plain', f); show('carded', f, { title_card: true })",
+        )
+        .await;
+        assert_eq!(output.result, Ok(Value::Null));
+        let [plain, carded] = output.pictures.as_slice() else {
+            unreachable!("two are shown: {output:?}")
+        };
+        assert_eq!(
+            (plain.name.as_str(), plain.path.as_str()),
+            ("plain", "/m/a.png")
+        );
+        assert_eq!(carded.name, "carded");
+        let corner = |picture: &Picture| {
+            let image = image::load_from_memory(&picture.body).unwrap().into_rgb8();
+            assert_eq!(image.dimensions(), (32, 16));
+            image.get_pixel(1, 1).0[0]
+        };
+        assert_eq!(corner(plain), 255);
+        assert!(corner(carded) < 64);
+        // The next input starts without them.
+        assert_eq!(run(&session, "1").await.pictures, Vec::new());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_cannot_be_shown_throws_and_is_left_out() {
+        let session = session_with_pictures(Limits {
+            max_pictures: 2,
+            ..Limits::default()
+        });
+        let output = run(
+            &session,
+            "const f = new FileVFD('/m/a.png'); \
+             [() => show('text', new FileVFD('/m/b.jpg')), \
+              () => show('missing', new FileVFD('/m/c.png')), \
+              () => show('directory', new DirectoryVFD('/m/d')), \
+              () => show('path', '/m/a.png'), \
+              () => show(f), \
+              () => show('x'.repeat(65 * 1024), f), \
+              () => show('one', f)] \
+             .map(g => { try { g(); return 'shown' } catch (e) { return e.message } })",
+        )
+        .await;
+        assert_eq!(
+            output.result,
+            Ok(json!([
+                "the file is no picture that can be shown: JPEG, PNG, GIF or WebP",
+                "no such file",
+                "show takes a name and a FileVFD",
+                "show takes a name and a FileVFD",
+                "show takes a name and a FileVFD",
+                "the output limit is reached",
+                "shown",
+            ]))
+        );
+        let names: Vec<&str> = output.pictures.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["one"]);
+        // The limit is the session's, not the input's.
+        assert_eq!(
+            value(
+                &session,
+                "show('two', f); try { show('three', f) } catch (e) { e.message }"
+            )
+            .await,
+            json!("no more pictures can be shown in this reply")
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn only_a_reader_of_pictures_is_offered_show() {
+        let blind = session();
+        assert_eq!(
+            value(
+                &blind,
+                "[typeof show, (() => { try { describe('show') } catch (e) { return e.message } })()]"
+            )
+            .await,
+            json!(["undefined", "nothing is named `show`"])
+        );
+        assert!(!api_index(&globals()).contains("function show("));
+
+        let globals = Globals {
+            pictures: true,
+            ..globals()
+        };
+        let index = api_index(&globals);
+        let described = value(
+            &session_with_pictures(Limits::default()),
+            "describe('show')",
+        )
+        .await;
+        let declaration = "\ndeclare function show(name: string, file: FileVFD, \
+                           options?: { title_card?: boolean }): void;\n";
+        assert!(described.as_str().unwrap().ends_with(declaration));
+        assert!(index.ends_with(described.as_str().unwrap()), "{index}");
     }
 
     #[tokio::test(flavor = "multi_thread")]

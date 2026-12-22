@@ -207,6 +207,19 @@ htmd = "0.8"
 quick-xml = "0.42"
 flate2 = "1.1"
 
+# Pictures
+# Decodes the pictures agents' scripts show; only the formats models read.
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+# The rasterized monospaced font of the title card on them, ASCII only.
+noto-sans-mono-bitmap = { version = "0.4", default-features = false, features = [
+    "regular",
+    "size_16",
+    "size_20",
+    "size_24",
+    "size_32",
+    "unicode-basic-latin",
+] }
+
 # Media
 # Blu-ray disc structure and streams (BDInfo), for the task runner's
 # `bdinfo` tool. LGPL-2.1-or-later, linked as a library.

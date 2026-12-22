@@ -31,16 +31,19 @@ pub enum Tool {
     Mkvextract,
     /// The runner's own BDInfo: reads a Blu-ray folder.
     Bdinfo,
+    /// Pictures of single frames, taken by ffmpeg.
+    Frames,
 }
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Ffmpeg,
         Self::Ffprobe,
         Self::Mkvmerge,
         Self::Mkvextract,
         Self::Bdinfo,
+        Self::Frames,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -50,6 +53,7 @@ impl Tool {
             Self::Mkvmerge => "mkvmerge",
             Self::Mkvextract => "mkvextract",
             Self::Bdinfo => "bdinfo",
+            Self::Frames => "frames",
         }
     }
 

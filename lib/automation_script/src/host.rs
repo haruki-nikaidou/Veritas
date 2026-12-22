@@ -2,7 +2,7 @@
 //! classes over a file system.
 
 use crate::declare;
-use crate::files::{CLASSES, FileSystem};
+use crate::files::{CLASSES, FileSystem, SHOW};
 use ai_toolset::TypeSpec;
 use std::{future::Future, pin::Pin, sync::Arc};
 
@@ -59,6 +59,9 @@ pub trait HostObject: Send + Sync + 'static {
 pub struct Globals {
     pub hosts: Vec<Arc<dyn HostObject>>,
     pub files: Option<Arc<dyn FileSystem>>,
+    /// Whether who reads the results sees pictures: scripts then have
+    /// `show`, if they have files.
+    pub pictures: bool,
 }
 
 impl Globals {
@@ -66,12 +69,17 @@ impl Globals {
     pub fn is_empty(&self) -> bool {
         self.hosts.is_empty() && self.files.is_none()
     }
+
+    /// Whether scripts have `show`.
+    pub(crate) fn has_show(&self) -> bool {
+        self.pictures && self.files.is_some()
+    }
 }
 
-/// The objects and classes of `globals` as TypeScript declarations, for a
-/// system prompt: what each is and the calls it takes. What a method does
-/// and the types it names are not in it: a script reads them with
-/// `describe`, when it needs them.
+/// The objects, classes and functions of `globals` as TypeScript
+/// declarations, for a system prompt: what each is and the calls it takes.
+/// What a method does and the types it names are not in it: a script reads
+/// them with `describe`, when it needs them.
 pub fn api_index(globals: &Globals) -> String {
     let mut declarations: Vec<String> = globals
         .hosts
@@ -81,27 +89,28 @@ pub fn api_index(globals: &Globals) -> String {
     if globals.files.is_some() {
         declarations.extend(CLASSES.iter().map(declare::class_line));
     }
+    if globals.has_show() {
+        declarations.push(declare::function(&SHOW));
+    }
     declarations.join("\n")
 }
 
 /// What a script's `describe(name, depth)` answers: the TypeScript
-/// declaration of the object or class `name`, or of its member
+/// declaration of the object, class or function `name`, or of the member
 /// `object.method` alone, and `depth` levels of the types it names; `None`
 /// when nothing has the name.
-pub(crate) fn describe(
-    hosts: &[Arc<dyn HostObject>],
-    files: bool,
-    name: &str,
-    depth: usize,
-) -> Option<String> {
+pub(crate) fn describe(globals: &Globals, name: &str, depth: usize) -> Option<String> {
+    if name == SHOW.name && globals.has_show() {
+        return Some(declare::function(&SHOW));
+    }
     let (object, member) = match name.split_once('.') {
         Some((object, member)) => (object, Some(member)),
         None => (name, None),
     };
-    let Some(host) = hosts.iter().find(|host| host.name() == object) else {
+    let Some(host) = globals.hosts.iter().find(|host| host.name() == object) else {
         return CLASSES
             .iter()
-            .filter(|_| files)
+            .filter(|_| globals.files.is_some())
             .find(|class| class.name == object)
             .and_then(|class| declare::class(class, member));
     };

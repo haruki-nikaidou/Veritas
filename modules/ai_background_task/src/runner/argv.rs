@@ -7,7 +7,7 @@
 //! Paths are relative to the task's directory, where the tool runs.
 
 use crate::model::job::{
-    AudioEncoder, AudioTrack, Channels, ChapterFormat, Container, FfmpegJob, FfprobeJob,
+    AudioEncoder, AudioTrack, Channels, ChapterFormat, Container, FfmpegJob, FfprobeJob, FramesJob,
     MkvextractJob, MkvmergeJob, PixelFormat, SpeedPreset, SubtitleFormat, SubtitleTrack,
     VideoEncode, VideoEncoder, VideoTrack,
 };
@@ -47,6 +47,15 @@ impl Program {
 /// What tags a picture as BT.709, limited range. The output flags
 /// (`-color_primaries` and the like) do not tag an untagged source.
 const BT709: &str = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709";
+
+/// How long before a frame its file is read from. Longer than the distance
+/// between key frames, which a Blu-ray keeps within two seconds.
+const RUN_UP_MS: u32 = 5_000;
+
+/// What makes a frame a picture 960 pixels wide. A JPEG is BT.601 at full
+/// range, and has square pixels.
+const PICTURE: &str =
+    "scale=960:960/dar:out_color_matrix=bt601:out_range=full,setsar=1,format=yuvj420p";
 
 /// Adds arguments to a command line.
 struct Arguments(Vec<String>);
@@ -414,6 +423,33 @@ pub fn mkvextract(job: &MkvextractJob) -> Vec<String> {
     args.0
 }
 
+/// ffmpeg's arguments for `job`: one input and one picture per frame.
+///
+/// Each is sought in two steps, to [`RUN_UP_MS`] before it in the file and
+/// from there by decoding: MPEG-TS, a Blu-ray's format, has no index, so
+/// ffmpeg lands after the time asked for, and past the last frame when the
+/// time is near the end.
+pub fn frames(job: &FramesJob) -> Vec<String> {
+    let mut args = Arguments::new(&["-nostdin", "-hide_banner", "-stats_period", "5"]);
+    for frame in &job.frames {
+        args.option("-ss", seconds(frame.at_ms.saturating_sub(RUN_UP_MS)));
+        args.option("-protocol_whitelist", "file");
+        args.option("-i", input_path(&frame.input, &frame.path));
+    }
+    for (index, frame) in job.frames.iter().enumerate() {
+        args.option("-map", format!("{index}:v:{}", frame.stream));
+        args.option("-ss", seconds(frame.at_ms.min(RUN_UP_MS)));
+        args.option("-frames:v", "1");
+        args.option("-vf", PICTURE);
+        args.option("-c:v", "mjpeg");
+        args.option("-q:v", "3");
+        args.option("-f", "image2");
+        args.option("-update", "1");
+        args.flag(&format!("out/{}.jpg", frame.name.as_str()));
+    }
+    args.0
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -434,6 +470,7 @@ mod tests {
             Job::Mkvmerge(job) => mkvmerge(job),
             Job::Mkvextract(job) => mkvextract(job),
             Job::Bdinfo(_) => unreachable!("bdinfo has no command line"),
+            Job::Frames(job) => frames(job),
         }
     }
 
@@ -575,5 +612,30 @@ mod tests {
             "chapters": "xml"
         }));
         assert_eq!(only_chapters, "in/a/a.mkv chapters out/chapters.xml");
+    }
+
+    #[test]
+    fn frames_are_taken_from_shortly_before_each() {
+        let line = line(json!({
+            "tool": "frames",
+            "frames": [
+                { "input": "c3", "path": "00003.m2ts", "at_ms": 1500, "name": "00003-01s" },
+                { "input": "disc", "path": "BDMV/STREAM/00004.m2ts", "stream": 1,
+                  "at_ms": 300000, "name": "00004-05m00s" }
+            ]
+        }));
+        let picture = "-frames:v 1 \
+                       -vf scale=960:960/dar:out_color_matrix=bt601:out_range=full,setsar=1,format=yuvj420p \
+                       -c:v mjpeg -q:v 3 -f image2 -update 1";
+        assert_eq!(
+            line,
+            format!(
+                "-nostdin -hide_banner -stats_period 5 \
+                 -ss 0.000 -protocol_whitelist file -i in/c3/00003.m2ts \
+                 -ss 295.000 -protocol_whitelist file -i in/disc/BDMV/STREAM/00004.m2ts \
+                 -map 0:v:0 -ss 1.500 {picture} out/00003-01s.jpg \
+                 -map 1:v:1 -ss 5.000 {picture} out/00004-05m00s.jpg"
+            )
+        );
     }
 }

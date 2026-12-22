@@ -139,6 +139,7 @@ dependencies = [
  "auth",
  "automation_script",
  "base",
+ "base64 0.22.1",
  "kanau",
  "membership",
  "rebac",
@@ -973,6 +974,8 @@ dependencies = [
  "boa_engine",
  "boa_gc",
  "bytes",
+ "image",
+ "noto-sans-mono-bitmap",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -6711,6 +6714,12 @@ dependencies = [
  "wakuwaku",
  "zeroize",
 ]
+
+[[package]]
+name = "noto-sans-mono-bitmap"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09b7b72dee69e4110d1b91fb8d497c1b74a54082da5738dff84136142c4f767b"
 
 [[package]]
 name = "nu-ansi-term"

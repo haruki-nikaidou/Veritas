@@ -19,6 +19,8 @@ pub const MAX_JOINED: usize = 64;
 pub const MAX_TRACKS: usize = 32;
 /// The most playlists a disc scan measures by name.
 pub const MAX_PLAYLISTS: usize = 64;
+/// The most frames one job takes.
+pub const MAX_FRAMES: usize = 16;
 
 const fn yes() -> bool {
     true
@@ -52,6 +54,9 @@ pub enum Job {
     /// Read a Blu-ray folder into `disc.json`: its playlists, clips and
     /// streams.
     Bdinfo(BdinfoJob),
+    /// Take single frames of videos as pictures, `<name>.jpg`, 960 pixels
+    /// wide, to look at with `show`.
+    Frames(FramesJob),
 }
 
 /// An ffmpeg run. The output holds the `video` tracks, then the `audio`
@@ -428,6 +433,34 @@ pub struct BdinfoJob {
     pub playlists: Vec<Ranged<0, 99999>>,
 }
 
+/// Frames of video files as pictures.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FramesJob {
+    /// The frames, 1 to 16. They may come from different files.
+    pub frames: Vec<Frame>,
+}
+
+/// One frame.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Frame {
+    /// The name of one of the task's `inputs`.
+    pub input: InputName,
+    /// The video's path under that input's directory; for a file input, its
+    /// name.
+    pub path: RelPath,
+    /// Which of the file's video streams, from 0.
+    #[serde(default)]
+    pub stream: u8,
+    /// Where in the file, in milliseconds. A time past its end writes no
+    /// picture, and is no failure.
+    pub at_ms: u32,
+    /// The picture's name without `.jpg`, unlike every other frame's. Say
+    /// the file and the time in it, such as `00003-05m00s`.
+    pub name: OutputName,
+}
+
 /// `Ok` when `count` is from `min` to `max`.
 fn counted(count: usize, min: usize, max: usize, otherwise: &'static str) -> Result<(), Invalid> {
     if (min..=max).contains(&count) {
@@ -519,6 +552,23 @@ impl MkvextractJob {
     }
 }
 
+impl FramesJob {
+    fn check(&self) -> Result<(), Invalid> {
+        counted(self.frames.len(), 1, MAX_FRAMES, "1 to 16 frames")?;
+        for (index, frame) in self.frames.iter().enumerate() {
+            let taken = self
+                .frames
+                .iter()
+                .take(index)
+                .any(|earlier| earlier.name == frame.name);
+            if taken {
+                return Err(Invalid("two outputs have the same name"));
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Job {
     /// The tool that runs it.
     pub const fn tool(&self) -> Tool {
@@ -528,6 +578,7 @@ impl Job {
             Self::Mkvmerge(_) => Tool::Mkvmerge,
             Self::Mkvextract(_) => Tool::Mkvextract,
             Self::Bdinfo(_) => Tool::Bdinfo,
+            Self::Frames(_) => Tool::Frames,
         }
     }
 
@@ -543,6 +594,7 @@ impl Job {
                 .collect(),
             Self::Mkvextract(job) => vec![&job.file.input],
             Self::Bdinfo(job) => vec![&job.input],
+            Self::Frames(job) => job.frames.iter().map(|frame| &frame.input).collect(),
         }
     }
 
@@ -563,6 +615,7 @@ impl Job {
                 MAX_PLAYLISTS,
                 "at most 64 playlists",
             ),
+            Self::Frames(job) => job.check(),
         }
     }
 }
@@ -707,5 +760,17 @@ mod tests {
         assert!(extract(same, Value::Null).is_err());
         let chapters = json!([{ "id": 1, "name": "chapters.txt" }]);
         assert!(extract(chapters, json!("simple")).is_err());
+        let frames = |names: &[String]| {
+            let frames: Vec<Value> = names
+                .iter()
+                .map(|name| json!({ "input": "a", "path": "a.mkv", "at_ms": 1000, "name": name }))
+                .collect();
+            check(json!({ "tool": "frames", "frames": frames }))
+        };
+        let named = |count: usize| (0..count).map(|n| n.to_string()).collect::<Vec<_>>();
+        assert!(frames(&named(MAX_FRAMES)).is_ok());
+        assert!(frames(&named(MAX_FRAMES + 1)).is_err());
+        assert!(frames(&[]).is_err());
+        assert!(frames(&["x".into(), "y".into(), "x".into()]).is_err());
     }
 }

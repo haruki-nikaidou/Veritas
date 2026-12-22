@@ -3,7 +3,9 @@
 
 use crate::entities::db::message::{MessageEntity, MessageKind, NewMessage};
 use rig::completion::Message;
-use rig::completion::message::{AssistantContent, AssistantMessage, StopReason};
+use rig::completion::message::{
+    AssistantContent, AssistantMessage, StopReason, ToolResult, ToolResultContent, UserContent,
+};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -47,17 +49,57 @@ pub(super) fn history_of(rows: &[MessageEntity]) -> Result<Vec<Message>, Uuid> {
     Ok(history)
 }
 
-/// The row a message of a run is kept as; system messages are not kept.
+/// What a kept message has in place of a picture the model was shown.
+const PICTURE_GONE: &str = "[You no longer see this picture. show() it again if you need it.]";
+
+/// `content` without its pictures, a note in place of each. The script's
+/// answer beside them names their files.
+///
+/// The model saw them in the reply that showed them. Kept, each would be
+/// sent again in every later turn, and its base64 would fill the messages
+/// that summarizing keeps word for word.
+fn without_pictures(content: &[UserContent]) -> Vec<UserContent> {
+    content
+        .iter()
+        .map(|part| match part {
+            UserContent::ToolResult(result) => UserContent::ToolResult(ToolResult {
+                call: result.call.clone(),
+                name: result.name.clone(),
+                content: result
+                    .content
+                    .iter()
+                    .map(|part| match part {
+                        ToolResultContent::Image(_) => ToolResultContent::text(PICTURE_GONE),
+                        part => part.clone(),
+                    })
+                    .collect(),
+                is_error: result.is_error,
+            }),
+            part => part.clone(),
+        })
+        .collect()
+}
+
+/// The row a message of a run is kept as, [without the
+/// pictures](without_pictures) its scripts showed; system messages are not
+/// kept.
 pub(super) fn row_of(message: &Message) -> Option<NewMessage> {
-    let kind = match message {
-        Message::Assistant(_) => MessageKind::Assistant,
-        Message::User { .. } => MessageKind::Tool,
+    let (kind, content) = match message {
+        Message::Assistant(_) => (MessageKind::Assistant, serde_json::to_value(message)),
+        Message::User { content } if message.images().next().is_some() => {
+            let content = without_pictures(content);
+            (
+                MessageKind::Tool,
+                serde_json::to_value(Message::User { content }),
+            )
+        }
+        Message::User { .. } => (MessageKind::Tool, serde_json::to_value(message)),
         Message::System { .. } => return None,
     };
     Some(NewMessage {
         id: Uuid::now_v7(),
         kind,
-        content: serde_json::to_value(message).ok(),
+        content: content.ok(),
         display: None,
     })
 }
@@ -140,6 +182,8 @@ impl Segment {
 mod tests {
     use super::*;
     use crate::entities::db::session::SessionId;
+    use rig::completion::message::{DocumentSourceKind, Image, ToolCall, ToolFunction, ToolName};
+    use serde_json::json;
     use time::macros::datetime;
 
     fn row(seq: i64, kind: MessageKind, content: Option<Message>) -> MessageEntity {
@@ -224,5 +268,27 @@ mod tests {
             history_of(&rows).unwrap(),
             [Message::user("one"), Message::assistant(NO_REPLY)]
         );
+    }
+
+    #[test]
+    fn a_shown_picture_is_kept_as_a_note() {
+        let answer = json!({ "pictures": [{ "name": "a", "path": "/session/a.jpg" }] });
+        let call = ToolCall::from_wire(
+            "call-1",
+            ToolFunction::new(ToolName::new("run_script").unwrap(), json!({})),
+        );
+        let result = |shown: ToolResultContent| Message::User {
+            content: vec![UserContent::ToolResult(
+                call.result(vec![ToolResultContent::json(answer.clone()), shown]),
+            )],
+        };
+        let kept = row_of(&result(ToolResultContent::Image(Image {
+            data: DocumentSourceKind::base64("/9j/".repeat(1000)),
+            ..Image::default()
+        })))
+        .unwrap();
+        assert_eq!(kept.kind, MessageKind::Tool);
+        let kept: Message = serde_json::from_value(kept.content.unwrap()).unwrap();
+        assert_eq!(kept, result(ToolResultContent::text(PICTURE_GONE)));
     }
 }

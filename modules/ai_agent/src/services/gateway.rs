@@ -123,6 +123,13 @@ impl ResolvedModel {
         }
         reasoning
     }
+
+    /// Whether the model reads pictures. A model rig's catalog does not
+    /// know is taken to: rig decides again when it sends one, and leaves a
+    /// note in its place where it can't be read.
+    pub fn reads_pictures(&self) -> bool {
+        self.handle.spec().is_none_or(|spec| spec.input.image)
+    }
 }
 
 /// A model members may pick.

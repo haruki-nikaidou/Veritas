@@ -400,6 +400,7 @@ export interface Job {
   mkvmerge?: MkvmergeJob | undefined;
   mkvextract?: MkvextractJob | undefined;
   bdinfo?: BdinfoJob | undefined;
+  frames?: FramesJob | undefined;
 }
 
 /**
@@ -566,8 +567,32 @@ export interface BdinfoJob {
   playlists: number[];
 }
 
+/** Writes a picture of each frame. */
+export interface FramesJob {
+  /** 1 to 16. */
+  frames: Frame[];
+}
+
+/**
+ * The picture `at_ms` milliseconds into the file, from its video stream
+ * `stream` counted from 0, written to `out/<name>.jpg`.
+ */
+export interface Frame {
+  file: InputRef | undefined;
+  stream: number;
+  atMs: number;
+  name: string;
+}
+
 function createBaseJob(): Job {
-  return { ffmpeg: undefined, ffprobe: undefined, mkvmerge: undefined, mkvextract: undefined, bdinfo: undefined };
+  return {
+    ffmpeg: undefined,
+    ffprobe: undefined,
+    mkvmerge: undefined,
+    mkvextract: undefined,
+    bdinfo: undefined,
+    frames: undefined,
+  };
 }
 
 export const Job: MessageFns<Job> = {
@@ -586,6 +611,9 @@ export const Job: MessageFns<Job> = {
     }
     if (message.bdinfo !== undefined) {
       BdinfoJob.encode(message.bdinfo, writer.uint32(42).fork()).join();
+    }
+    if (message.frames !== undefined) {
+      FramesJob.encode(message.frames, writer.uint32(50).fork()).join();
     }
     return writer;
   },
@@ -637,6 +665,14 @@ export const Job: MessageFns<Job> = {
           message.bdinfo = BdinfoJob.decode(reader, reader.uint32());
           continue;
         }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.frames = FramesJob.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -653,6 +689,7 @@ export const Job: MessageFns<Job> = {
       mkvmerge: isSet(object.mkvmerge) ? MkvmergeJob.fromJSON(object.mkvmerge) : undefined,
       mkvextract: isSet(object.mkvextract) ? MkvextractJob.fromJSON(object.mkvextract) : undefined,
       bdinfo: isSet(object.bdinfo) ? BdinfoJob.fromJSON(object.bdinfo) : undefined,
+      frames: isSet(object.frames) ? FramesJob.fromJSON(object.frames) : undefined,
     };
   },
 
@@ -672,6 +709,9 @@ export const Job: MessageFns<Job> = {
     }
     if (message.bdinfo !== undefined) {
       obj.bdinfo = BdinfoJob.toJSON(message.bdinfo);
+    }
+    if (message.frames !== undefined) {
+      obj.frames = FramesJob.toJSON(message.frames);
     }
     return obj;
   },
@@ -695,6 +735,9 @@ export const Job: MessageFns<Job> = {
       : undefined;
     message.bdinfo = (object.bdinfo !== undefined && object.bdinfo !== null)
       ? BdinfoJob.fromPartial(object.bdinfo)
+      : undefined;
+    message.frames = (object.frames !== undefined && object.frames !== null)
+      ? FramesJob.fromPartial(object.frames)
       : undefined;
     return message;
   },
@@ -2720,6 +2763,176 @@ export const BdinfoJob: MessageFns<BdinfoJob> = {
     message.folder = object.folder ?? undefined;
     message.full = object.full ?? false;
     message.playlists = object.playlists?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseFramesJob(): FramesJob {
+  return { frames: [] };
+}
+
+export const FramesJob: MessageFns<FramesJob> = {
+  encode(message: FramesJob, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    for (const v of message.frames) {
+      Frame.encode(v!, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): FramesJob {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseFramesJob();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.frames.push(Frame.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): FramesJob {
+    return { frames: globalThis.Array.isArray(object?.frames) ? object.frames.map((e: any) => Frame.fromJSON(e)) : [] };
+  },
+
+  toJSON(message: FramesJob): unknown {
+    const obj: any = {};
+    if (message.frames?.length) {
+      obj.frames = message.frames.map((e) => Frame.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<FramesJob>): FramesJob {
+    return FramesJob.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<FramesJob>): FramesJob {
+    const message = createBaseFramesJob();
+    message.frames = object.frames?.map((e) => Frame.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseFrame(): Frame {
+  return { file: undefined, stream: 0, atMs: 0, name: "" };
+}
+
+export const Frame: MessageFns<Frame> = {
+  encode(message: Frame, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.file !== undefined) {
+      InputRef.encode(message.file, writer.uint32(10).fork()).join();
+    }
+    if (message.stream !== 0) {
+      writer.uint32(16).uint32(message.stream);
+    }
+    if (message.atMs !== 0) {
+      writer.uint32(24).uint32(message.atMs);
+    }
+    if (message.name !== "") {
+      writer.uint32(34).string(message.name);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): Frame {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseFrame();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.file = InputRef.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.stream = reader.uint32();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.atMs = reader.uint32();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.name = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): Frame {
+    return {
+      file: isSet(object.file) ? InputRef.fromJSON(object.file) : undefined,
+      stream: isSet(object.stream) ? globalThis.Number(object.stream) : 0,
+      atMs: isSet(object.atMs)
+        ? globalThis.Number(object.atMs)
+        : isSet(object.at_ms)
+        ? globalThis.Number(object.at_ms)
+        : 0,
+      name: isSet(object.name) ? globalThis.String(object.name) : "",
+    };
+  },
+
+  toJSON(message: Frame): unknown {
+    const obj: any = {};
+    if (message.file !== undefined) {
+      obj.file = InputRef.toJSON(message.file);
+    }
+    if (message.stream !== 0) {
+      obj.stream = Math.round(message.stream);
+    }
+    if (message.atMs !== 0) {
+      obj.atMs = Math.round(message.atMs);
+    }
+    if (message.name !== "") {
+      obj.name = message.name;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<Frame>): Frame {
+    return Frame.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<Frame>): Frame {
+    const message = createBaseFrame();
+    message.file = (object.file !== undefined && object.file !== null) ? InputRef.fromPartial(object.file) : undefined;
+    message.stream = object.stream ?? 0;
+    message.atMs = object.atMs ?? 0;
+    message.name = object.name ?? "";
     return message;
   },
 };

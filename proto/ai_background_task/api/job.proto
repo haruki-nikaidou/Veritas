@@ -14,6 +14,7 @@ message Job {
     MkvmergeJob mkvmerge = 3;
     MkvextractJob mkvextract = 4;
     BdinfoJob bdinfo = 5;
+    FramesJob frames = 6;
   }
 }
 
@@ -233,4 +234,19 @@ message BdinfoJob {
   bool full = 3;
   // Playlist numbers, 0 to 99999.
   repeated uint32 playlists = 4;
+}
+
+// Writes a picture of each frame.
+message FramesJob {
+  // 1 to 16.
+  repeated Frame frames = 1;
+}
+
+// The picture `at_ms` milliseconds into the file, from its video stream
+// `stream` counted from 0, written to `out/<name>.jpg`.
+message Frame {
+  InputRef file = 1;
+  uint32 stream = 2;
+  uint32 at_ms = 3;
+  string name = 4;
 }

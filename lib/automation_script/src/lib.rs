@@ -2,9 +2,10 @@
 //!
 //! Runs JavaScript (boa) on a dedicated thread per session, as a REPL. The
 //! only globals are `console`, the [`HostObject`]s handed to
-//! [`ScriptSession::spawn`], with a [`FileSystem`] the VFD classes over it,
-//! `describe`, which documents them, and `print`, which puts a value in the
-//! result: no other file, network, process or module access.
+//! [`ScriptSession::spawn`], with a [`FileSystem`] the VFD classes over it
+//! and `show`, which puts a picture in the result, `describe`, which
+//! documents them, and `print`, which puts a value in the result: no other
+//! file, network, process or module access.
 
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
@@ -16,12 +17,14 @@ mod declare;
 mod files;
 mod host;
 mod memory;
+mod picture;
 mod session;
 mod vfd;
 
 pub use files::{Child, FileFuture, FileSystem, Node};
 pub use host::{Globals, HostError, HostFuture, HostObject, MethodSpec, api_index};
 pub use memory::Allocator;
+pub use picture::Picture;
 pub use session::{EvalOutput, Limits, Output, ScriptError, ScriptSession, SessionError};
 
 #[cfg(test)]
