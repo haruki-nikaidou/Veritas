@@ -103,7 +103,7 @@ fn prices(input: i64, output: i64, cached_input: i64, cache_write: i64) -> Resul
 
 #[tonic::async_trait]
 impl ProviderApi for ProviderRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.ListVendors", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_vendors(
         &self,
         request: Request<pb::ListVendorsRequest>,
@@ -116,7 +116,7 @@ impl ProviderApi for ProviderRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.ListProviders", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_providers(
         &self,
         request: Request<pb::ListProvidersRequest>,
@@ -129,7 +129,7 @@ impl ProviderApi for ProviderRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.CreateProvider", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_provider(
         &self,
         request: Request<pb::CreateProviderRequest>,
@@ -150,7 +150,7 @@ impl ProviderApi for ProviderRpc {
         Ok(Response::new(provider(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.UpdateProvider", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_provider(
         &self,
         request: Request<pb::UpdateProviderRequest>,
@@ -172,7 +172,7 @@ impl ProviderApi for ProviderRpc {
         Ok(Response::new(provider(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.DeleteProvider", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_provider(
         &self,
         request: Request<pb::DeleteProviderRequest>,
@@ -184,7 +184,7 @@ impl ProviderApi for ProviderRpc {
         Ok(Response::new(pb::DeleteProviderResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.CreateModel", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_model(
         &self,
         request: Request<pb::CreateModelRequest>,
@@ -213,7 +213,7 @@ impl ProviderApi for ProviderRpc {
         Ok(Response::new(model(row)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.UpdateModel", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_model(
         &self,
         request: Request<pb::UpdateModelRequest>,
@@ -241,7 +241,7 @@ impl ProviderApi for ProviderRpc {
         Ok(Response::new(model(row)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.DeleteModel", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_model(
         &self,
         request: Request<pb::DeleteModelRequest>,
@@ -253,7 +253,7 @@ impl ProviderApi for ProviderRpc {
         Ok(Response::new(pb::DeleteModelResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.ScanModels", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn scan_models(
         &self,
         request: Request<pb::ScanModelsRequest>,
@@ -270,7 +270,7 @@ impl ProviderApi for ProviderRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ProviderService.ImportModels", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn import_models(
         &self,
         request: Request<pb::ImportModelsRequest>,

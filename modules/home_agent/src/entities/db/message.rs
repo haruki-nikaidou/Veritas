@@ -110,7 +110,7 @@ impl Execute<PgSource> for AppendMessages {
     type Output = Option<i64>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AppendMessages", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         if self.rows.is_empty() {
             return Ok(None);
@@ -155,7 +155,7 @@ impl Execute<PgSource> for ListHistory {
     type Output = Vec<MessageEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListHistory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MessageEntity,
@@ -186,7 +186,7 @@ impl Execute<PgSource> for LastSeq {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LastSeq", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query!(
             r#"SELECT COALESCE(MAX("seq"), 0) AS "seq!" FROM "home_agent"."message"
@@ -215,7 +215,7 @@ impl Execute<PgSource> for ListPage {
     type Output = Vec<MessageEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListPage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MessageEntity,

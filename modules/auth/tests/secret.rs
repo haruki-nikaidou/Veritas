@@ -13,6 +13,7 @@ use auth::services::secret::{
 use auth::utils::name::VALID_CREDENTIAL_NAME;
 use base::Error;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use kanau::processor::Processor;
 use membership::entities::db::service_account::ServiceAccountId;
 use membership::services::access::{Allowed, Guard, ServiceAccountObject};
@@ -27,7 +28,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{CheckOrder, prove};
 
 const IDENTITY_ADMIN_ROLE: &str = "00000000-0000-7000-8000-000000000002";

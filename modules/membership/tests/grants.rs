@@ -9,6 +9,7 @@
 
 use base::Error;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use kanau::processor::Processor;
 use membership::entities::db::group::GroupId;
 use membership::entities::db::role::RoleId;
@@ -34,7 +35,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{CheckOrder, Predicate, Proven, prove};
 
 /// Who may list the roles grantable in a group.

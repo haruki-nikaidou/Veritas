@@ -100,7 +100,7 @@ impl Execute<PgSource> for InsertTokenGrant {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertTokenGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let grant = self.grant;
         sqlx::query!(
@@ -141,7 +141,7 @@ impl Execute<PgSource> for FindTokenGrant {
     type Output = Option<TokenGrantEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindTokenGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TokenGrantEntity,
@@ -176,7 +176,7 @@ impl Execute<PgSource> for ExtendTokenGrant {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ExtendTokenGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"
@@ -206,7 +206,7 @@ impl Execute<PgSource> for DeleteTokenGrant {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteTokenGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "connection"."token_grant" WHERE "id" = $1"#,
@@ -233,7 +233,7 @@ impl Execute<PgSource> for DeleteTokenGrantsOf {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteTokenGrantsOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"
@@ -263,7 +263,7 @@ impl Execute<PgSource> for DeleteExpiredTokenGrants {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteExpiredTokenGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "connection"."token_grant" WHERE "expires_at" <= $1"#,
@@ -289,7 +289,7 @@ impl Execute<PgSource> for InsertAccessToken {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertAccessToken", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let token = self.token;
         sqlx::query!(
@@ -324,7 +324,7 @@ impl Execute<PgSource> for FindAccessToken {
     type Output = Option<AccessTokenEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindAccessToken", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             AccessTokenEntity,
@@ -356,7 +356,7 @@ impl Execute<PgSource> for DeleteAccessToken {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteAccessToken", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "connection"."access_token" WHERE "token_hash" = $1"#,
@@ -383,7 +383,7 @@ impl Execute<PgSource> for InsertRefreshToken {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertRefreshToken", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let token = self.token;
         sqlx::query!(
@@ -418,7 +418,7 @@ impl Execute<PgSource> for FindRefreshToken {
     type Output = Option<RefreshTokenEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindRefreshToken", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             RefreshTokenEntity,
@@ -451,7 +451,7 @@ impl Execute<PgSource> for LockRefreshToken {
     type Output = Option<RefreshTokenEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockRefreshToken", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             RefreshTokenEntity,
@@ -486,7 +486,7 @@ impl Execute<PgSource> for MarkRefreshTokenUsed {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkRefreshTokenUsed", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"UPDATE "connection"."refresh_token" SET "used_at" = $2 WHERE "token_hash" = $1"#,

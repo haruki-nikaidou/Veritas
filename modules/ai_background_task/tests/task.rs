@@ -18,6 +18,7 @@ use ai_background_task::services::runner::{Claim, Finish, Outcome, Report, Reser
 use ai_background_task::services::task::{CancelTask, GetTask, QueueTask, TaskService};
 use ai_background_task::services::{RunnerGuard, RunnerRule, utc};
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, ConfigUpdater};
 use bytes::Bytes;
 use kanau::processor::Processor;
@@ -46,7 +47,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 struct Media;
 

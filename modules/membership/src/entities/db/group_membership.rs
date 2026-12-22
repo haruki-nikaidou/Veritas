@@ -64,7 +64,7 @@ impl Execute<PgSource> for EffectiveGroups {
     type Output = Vec<EffectiveGroup>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:EffectiveGroups", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             EffectiveGroup,
@@ -98,7 +98,7 @@ impl Execute<PgSource> for InsertGroupMembership {
     type Output = GroupMembershipEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertGroupMembership", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupMembershipEntity,
@@ -132,7 +132,7 @@ impl Execute<PgSource> for FindGroupMembership {
     type Output = Option<GroupMembershipEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindGroupMembership", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupMembershipEntity,
@@ -167,7 +167,7 @@ impl Execute<PgSource> for UpdateGroupMembershipWindow {
     type Output = Option<GroupMembershipEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateGroupMembershipWindow", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupMembershipEntity,
@@ -201,7 +201,7 @@ impl Execute<PgSource> for DeleteGroupMembership {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteGroupMembership", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."group_membership"
@@ -237,7 +237,7 @@ impl Execute<PgSource> for MembershipGroupGrants {
     type Output = Vec<MembershipGrant>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MembershipGroupGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MembershipGrant,
@@ -295,7 +295,7 @@ impl Execute<PgSource> for ListGroupMembershipsPage {
     type Output = Vec<GroupMembershipRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListGroupMembershipsPage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             GroupMembershipRow,
@@ -329,7 +329,7 @@ impl Execute<PgSource> for SubjectMemberships {
     type Output = Vec<GroupMembershipRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectMemberships", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             GroupMembershipRow,
@@ -361,7 +361,7 @@ impl Execute<PgSource> for SubjectIsUndeleted {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectIsUndeleted", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query_file!(
             "sql/subject_is_undeleted.sql",

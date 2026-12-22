@@ -100,7 +100,7 @@ impl Execute<PgSource> for StartTurn {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:StartTurn", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"INSERT INTO "home_agent"."turn" ("id", "session_id", "sign_in", "started_at")
@@ -132,7 +132,7 @@ impl Execute<PgSource> for FindTurnSignIn {
     type Output = Option<Option<Uuid>>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindTurnSignIn", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query!(
             r#"SELECT "sign_in" FROM "home_agent"."turn" WHERE "id" = $1 AND "session_id" = $2"#,
@@ -163,7 +163,7 @@ impl Execute<PgSource> for EndTurn {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:EndTurn", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "home_agent"."turn" SET "state" = $2, "ended_at" = $3
@@ -192,7 +192,7 @@ impl Execute<PgSource> for ListRunningTurns {
     type Output = Vec<Uuid>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListRunningTurns", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"SELECT "id" FROM "home_agent"."turn"

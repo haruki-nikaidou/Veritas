@@ -25,7 +25,7 @@ impl Execute<PgSource> for OtherActiveRootHolders {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:OtherActiveRootHolders", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query_file!("sql/other_active_root_holders.sql", self.except as MemberId)
             .fetch_one(conn)
@@ -49,7 +49,7 @@ impl Execute<PgSource> for PresentRootHolders {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:PresentRootHolders", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query_file!("sql/present_root_holders.sql")
             .fetch_one(conn)

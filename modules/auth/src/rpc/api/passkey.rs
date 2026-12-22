@@ -32,7 +32,7 @@ impl PasskeyRpc {
 }
 #[tonic::async_trait]
 impl PasskeyApi for PasskeyRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeyService.StartPasskeyRegistration", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_passkey_registration(
         &self,
         request: Request<pb::StartPasskeyRegistrationRequest>,
@@ -46,7 +46,7 @@ impl PasskeyApi for PasskeyRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeyService.FinishPasskeyRegistration", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn finish_passkey_registration(
         &self,
         request: Request<pb::FinishPasskeyRegistrationRequest>,
@@ -67,7 +67,7 @@ impl PasskeyApi for PasskeyRpc {
         Ok(Response::new(convert::passkey(passkey)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeyService.ListPasskeys", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_passkeys(
         &self,
         request: Request<pb::ListPasskeysRequest>,
@@ -81,7 +81,7 @@ impl PasskeyApi for PasskeyRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeyService.RenamePasskey", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn rename_passkey(
         &self,
         request: Request<pb::RenamePasskeyRequest>,
@@ -103,7 +103,7 @@ impl PasskeyApi for PasskeyRpc {
         Ok(Response::new(convert::passkey(renamed)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeyService.DeletePasskey", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_passkey(
         &self,
         request: Request<pb::DeletePasskeyRequest>,

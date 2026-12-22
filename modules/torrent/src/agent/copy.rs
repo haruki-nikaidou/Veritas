@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::{Notify, mpsc};
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken;
+use tracing::Instrument;
 use uuid::Uuid;
 
 /// Copies that may wait behind the running one.
@@ -184,6 +185,12 @@ impl Copies {
 }
 
 /// Upload the files of `order`; the first failure ends it.
+#[tracing::instrument(
+    name = "Service:CopyOrder",
+    parent = None,
+    skip_all,
+    fields(copy_id = %order.copy_id, files = order.files.len())
+)]
 async fn copy<Q: Qbittorrent>(
     qbit: &Q,
     store: Option<&dyn ObjectStore>,
@@ -195,10 +202,13 @@ async fn copy<Q: Qbittorrent>(
     let asked = {
         let qbit = qbit.clone();
         let command = Command::GetDetail(order.info_hash.clone());
-        tokio::spawn(async move {
-            let Ok(outcome) = Processor::<Command>::process(&qbit, command).await;
-            outcome
-        })
+        tokio::spawn(
+            async move {
+                let Ok(outcome) = Processor::<Command>::process(&qbit, command).await;
+                outcome
+            }
+            .in_current_span(),
+        )
         .await
     };
     let Ok(CommandOutcome::Detail(detail)) = asked else {

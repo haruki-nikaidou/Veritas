@@ -54,7 +54,9 @@ use crate::utils::token;
 use anyhow::anyhow;
 use base::Error;
 use base::config::SiteMetadataConfig;
+use base::entities::db::transact;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::events::audit::AuditRecord;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -71,11 +73,8 @@ use uuid::Uuid;
 use wakuwaku::entity::redis::Name;
 use wakuwaku::entity::redis::collection::cache::Cache;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{
-    Either, Transaction, Tx, TxEnd, TxFlow, TxOutput, TxState,
-};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxOutput, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::Proven;
 use webauthn_rs::prelude::{
     CreationChallengeResponse, Credential, DiscoverableAuthentication, Passkey,
@@ -478,6 +477,7 @@ impl PasskeyService {
                 flow: input.flow.clone(),
             })
             .await?;
+        telemetry::record_identity(Subject::Member(view.member.0));
         if !view.step.methods().contains(&SignInMethod::Passkey) {
             return Err(SignInError::MethodNotOffered.into());
         }
@@ -516,6 +516,7 @@ impl PasskeyService {
             })
             .await?;
         let enrolment = attempt.enrolment().cloned().ok_or(Error::InvalidInput)?;
+        telemetry::record_identity(Subject::Member(enrolment.member));
         let pending = self.take(ENROLMENTS, &attempt.flow()).await?;
         let state: PasskeyRegistration = decode(&pending.state)?;
         let passkey = self.registered(&state, &input.credential).await?;
@@ -600,10 +601,12 @@ impl PasskeyService {
             .await?;
         let pending = self.take(ASSERTIONS, &flow).await?;
         let outcome = self.check(&pending, &input.credential).await?;
-        Ok(self
+        let reported = self
             .sign_in
             .process(ReportFactor { attempt, outcome })
-            .await?)
+            .await?;
+        reported.record_identity(outcome);
+        Ok(reported)
     }
 
     /// Check the browser's answer `credential` to the challenge `pending`,
@@ -757,7 +760,7 @@ impl Processor<StartRegistration> for PasskeyService {
     type Error = PasskeyError;
 
     // No `err` here or below: `logged` reports refusals at `debug`.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:StartRegistration", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: StartRegistration) -> Result<String, PasskeyError> {
         logged(self.start_registration(input).await)
     }
@@ -767,7 +770,7 @@ impl Processor<FinishRegistration> for PasskeyService {
     type Output = PasskeyView;
     type Error = PasskeyError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:FinishRegistration", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: FinishRegistration) -> Result<PasskeyView, PasskeyError> {
         logged(self.finish_registration(input).await)
     }
@@ -777,7 +780,7 @@ impl Processor<ListPasskeys> for PasskeyService {
     type Output = Vec<PasskeyView>;
     type Error = PasskeyError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:ListPasskeys", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListPasskeys) -> Result<Vec<PasskeyView>, PasskeyError> {
         let member_id = input.guard.subject().object.0;
         let rows = self.db.process(ListPasskeysOfMember { member_id }).await;
@@ -790,7 +793,7 @@ impl Processor<RenamePasskey> for PasskeyService {
     type Output = PasskeyView;
     type Error = PasskeyError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RenamePasskey", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RenamePasskey) -> Result<PasskeyView, PasskeyError> {
         let renamed = self
             .db
@@ -810,17 +813,18 @@ impl Processor<RemovePasskey> for PasskeyService {
     type Output = ();
     type Error = PasskeyError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RemovePasskey", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RemovePasskey) -> Result<(), PasskeyError> {
         let action = input.guard.subject();
         let member = action.object.0;
-        let outcome = self
-            .db
-            .process(Transaction(RemoveFlow::Start {
+        let outcome = transact(
+            &self.db,
+            RemoveFlow::Start {
                 member,
                 passkey: input.passkey,
-            }))
-            .await;
+            },
+        )
+        .await;
         let removed = match outcome {
             Ok(TxOutput::Committed(())) => Ok(()),
             Ok(TxOutput::RolledBack(error)) => Err(error),
@@ -843,7 +847,7 @@ impl Processor<StartPasskeySignIn> for PasskeyService {
     type Output = String;
     type Error = PasskeyError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:StartPasskeySignIn", skip_all)]
     async fn process(&self, input: StartPasskeySignIn) -> Result<String, PasskeyError> {
         logged(self.start_sign_in(input).await)
     }
@@ -853,7 +857,7 @@ impl Processor<FinishPasskeySignIn> for PasskeyService {
     type Output = Reported;
     type Error = PasskeyError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:FinishPasskeySignIn", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: FinishPasskeySignIn) -> Result<Reported, PasskeyError> {
         logged(self.finish_sign_in(input).await)
     }
@@ -863,7 +867,7 @@ impl Processor<StartPasskeyEnrolment> for PasskeyService {
     type Output = String;
     type Error = PasskeyError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:StartPasskeyEnrolment", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: StartPasskeyEnrolment) -> Result<String, PasskeyError> {
         logged(self.start_enrolment(input).await)
     }
@@ -873,7 +877,7 @@ impl Processor<FinishPasskeyEnrolment> for PasskeyService {
     type Output = Reported;
     type Error = PasskeyError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:FinishPasskeyEnrolment", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: FinishPasskeyEnrolment) -> Result<Reported, PasskeyError> {
         logged(self.finish_enrolment(input).await)
     }

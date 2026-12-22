@@ -88,7 +88,7 @@ fn member_spend(view: MemberSpendView) -> pb::MemberSpend {
 
 #[tonic::async_trait]
 impl SpendApi for SpendRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SpendService.GetUsageSummary", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_usage_summary(
         &self,
         request: Request<pb::GetUsageSummaryRequest>,
@@ -107,7 +107,7 @@ impl SpendApi for SpendRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SpendService.ListHourlyUsage", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_hourly_usage(
         &self,
         request: Request<pb::ListHourlyUsageRequest>,
@@ -127,7 +127,7 @@ impl SpendApi for SpendRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SpendService.GetDefaultBudget", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_default_budget(
         &self,
         request: Request<pb::GetDefaultBudgetRequest>,
@@ -140,7 +140,7 @@ impl SpendApi for SpendRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SpendService.SetDefaultBudget", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_default_budget(
         &self,
         request: Request<pb::DefaultBudget>,
@@ -160,7 +160,7 @@ impl SpendApi for SpendRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SpendService.ListMemberSpend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_member_spend(
         &self,
         request: Request<pb::ListMemberSpendRequest>,
@@ -173,7 +173,7 @@ impl SpendApi for SpendRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SpendService.SetMemberBudget", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_member_budget(
         &self,
         request: Request<pb::SetMemberBudgetRequest>,
@@ -204,7 +204,7 @@ impl SpendApi for SpendRpc {
         Ok(Response::new(member_spend(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SpendService.ClearMemberBudget", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn clear_member_budget(
         &self,
         request: Request<pb::ClearMemberBudgetRequest>,

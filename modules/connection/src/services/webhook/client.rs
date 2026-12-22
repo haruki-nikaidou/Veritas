@@ -84,6 +84,7 @@ impl WebhookClient {
     /// Post `body` to `url` as message `msg_id`, signed with `key` under the
     /// Standard Webhooks scheme. `allow_private` lets it reach non-public
     /// addresses and plain `http`.
+    #[tracing::instrument(name = "HTTP:WebhookClient.send", skip_all)]
     pub async fn send(
         &self,
         url: &str,

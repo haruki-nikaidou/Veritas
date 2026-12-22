@@ -83,6 +83,14 @@ impl WebService {
 
     /// Fetch `url` with `method` (`GET` or `POST`), `headers` and `body`.
     /// Unguarded: for the script host. Errors are what the script is told.
+    #[tracing::instrument(
+        name = "HTTP:WebService.fetch",
+        skip_all,
+        fields(
+            http.response.status_code = tracing::field::Empty,
+            bytes = tracing::field::Empty,
+        )
+    )]
     pub async fn fetch(
         &self,
         url: &str,
@@ -123,6 +131,8 @@ impl WebService {
             .await
             .map_err(|error| format!("the request failed: {}", error_chain(&error)))?;
         let status = response.status().as_u16();
+        let span = tracing::Span::current();
+        span.record("http.response.status_code", status);
         let content_type = response
             .headers()
             .get(CONTENT_TYPE)
@@ -139,6 +149,7 @@ impl WebService {
             }
             body.extend_from_slice(&chunk);
         }
+        span.record("bytes", body.len());
         Ok(Fetched {
             status,
             content_type,
@@ -153,6 +164,7 @@ impl WebService {
 
     /// Search the web for `query` (1 to 400 characters), at most `limit`
     /// (1 to 10) results. [`Error::NoSearch`] without a backend.
+    #[tracing::instrument(name = "Service:WebService.search", skip_all)]
     pub async fn search(&self, query: &str, limit: u32) -> Result<Vec<SearchHit>, Error> {
         let query = query.trim();
         if !(1..=MAX_QUERY_CHARS).contains(&query.chars().count()) {
@@ -174,6 +186,7 @@ impl WebService {
             .collect())
     }
 
+    #[tracing::instrument(name = "HTTP:SearXNG.search", skip_all, err)]
     async fn searxng(
         &self,
         backend: &SearchBackendEntity,
@@ -219,6 +232,7 @@ impl WebService {
             .collect())
     }
 
+    #[tracing::instrument(name = "HTTP:Brave.search", skip_all, err)]
     async fn brave(
         &self,
         backend: &SearchBackendEntity,
@@ -281,11 +295,11 @@ impl WebService {
     }
 }
 
-/// A search backend's failure.
+/// A search backend's failure, without the URL: the query is in it.
 fn search_failed(error: reqwest::Error) -> Error {
     base::Error::Io(anyhow!(
         "the search backend failed: {}",
-        error_chain(&error)
+        error_chain(&error.without_url())
     ))
     .into()
 }
@@ -332,8 +346,8 @@ impl Processor<GetSearchBackend> for WebService {
     type Output = SearchBackendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetSearchBackend) -> Result<SearchBackendView, Error> {
+    #[tracing::instrument(name = "Service:GetSearchBackend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetSearchBackend) -> Result<SearchBackendView, Error> {
         Ok(self.db.process(FindSearchBackend).await?.into())
     }
 }
@@ -352,7 +366,7 @@ impl Processor<SetSearchBackend> for WebService {
     type Output = SearchBackendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetSearchBackend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetSearchBackend) -> Result<SearchBackendView, Error> {
         let api_key = input
             .api_key
@@ -426,8 +440,8 @@ impl Processor<DeleteSearchBackend> for WebService {
     type Output = SearchBackendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: DeleteSearchBackend) -> Result<SearchBackendView, Error> {
+    #[tracing::instrument(name = "Service:DeleteSearchBackend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: DeleteSearchBackend) -> Result<SearchBackendView, Error> {
         self.db.process(DeleteBackendRow).await?;
         Ok(SearchBackendView::default())
     }

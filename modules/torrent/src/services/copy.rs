@@ -226,7 +226,7 @@ impl Processor<CopyFiles> for CopyService {
     type Output = CopyStarted;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CopyFiles", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CopyFiles) -> Result<CopyStarted, Error> {
         let member = member_of(&input.guard)?;
         if !indexes_allowed(&input.indexes) {
@@ -378,7 +378,7 @@ impl Processor<GetCopy> for CopyService {
     type Output = FileCopyEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetCopy", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetCopy) -> Result<FileCopyEntity, Error> {
         let member = member_of(&input.guard)?;
         Ok(self
@@ -404,7 +404,7 @@ impl Processor<CopyProgressed> for CopyService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CopyProgressed", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: CopyProgressed) -> Result<(), Error> {
         let Some(renewed_at) = self
             .db
@@ -434,6 +434,7 @@ impl Processor<CopyProgressed> for CopyService {
             .process(FindRunningCopy { id: input.copy_id })
             .await?
         {
+            telemetry::record_identity(rebac::Subject::Member(copy.member_id.0));
             self.transfers
                 .process(RenewUploads {
                     location: Self::location(&copy),
@@ -456,14 +457,17 @@ impl Processor<CopyEnded> for CopyService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CopyEnded", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: CopyEnded) -> Result<(), Error> {
         match self
             .db
             .process(FindRunningCopy { id: input.copy_id })
             .await?
         {
-            Some(copy) => self.end(copy, input.outcome).await,
+            Some(copy) => {
+                telemetry::record_identity(rebac::Subject::Member(copy.member_id.0));
+                self.end(copy, input.outcome).await
+            }
             None => Ok(()),
         }
     }
@@ -480,7 +484,7 @@ impl Processor<EndLostCopies> for CopyService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:EndLostCopies", skip_all, err)]
     async fn process(&self, input: EndLostCopies) -> Result<(), Error> {
         let lost = self
             .db

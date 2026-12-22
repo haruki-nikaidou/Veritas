@@ -33,7 +33,7 @@ impl CategoryRpc {
 
 #[tonic::async_trait]
 impl CategoryApi for CategoryRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CategoryService.ListCategories", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_categories(
         &self,
         request: Request<pb::ListCategoriesRequest>,
@@ -46,7 +46,7 @@ impl CategoryApi for CategoryRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CategoryService.CreateCategory", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_category(
         &self,
         request: Request<pb::CreateCategoryRequest>,
@@ -73,7 +73,7 @@ impl CategoryApi for CategoryRpc {
         Ok(Response::new(category(row)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CategoryService.UpdateCategory", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_category(
         &self,
         request: Request<pb::UpdateCategoryRequest>,
@@ -94,7 +94,7 @@ impl CategoryApi for CategoryRpc {
         Ok(Response::new(category(row)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CategoryService.DeleteCategory", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_category(
         &self,
         request: Request<pb::DeleteCategoryRequest>,

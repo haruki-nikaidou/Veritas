@@ -60,7 +60,7 @@ impl<T: ModuleConfig> Processor<LoadConfig<T>> for ConfigLoader {
     type Output = T;
     type Error = crate::Error;
 
-    #[tracing::instrument(skip_all, err, fields(key))]
+    #[tracing::instrument(name = "Service:LoadConfig", skip_all, err, fields(key))]
     async fn process(&self, _: LoadConfig<T>) -> Result<T, Self::Error> {
         let key = T::full_config_key();
         tracing::Span::current().record("key", key.as_str());
@@ -99,7 +99,7 @@ impl<T: ModuleConfig> Processor<UpdateConfig<T>> for ConfigUpdater {
     type Output = ();
     type Error = crate::Error;
 
-    #[tracing::instrument(skip_all, err, fields(key))]
+    #[tracing::instrument(name = "Service:UpdateConfig", skip_all, err, fields(key))]
     async fn process(&self, input: UpdateConfig<T>) -> Result<(), Self::Error> {
         let key = T::full_config_key();
         tracing::Span::current().record("key", key.as_str());

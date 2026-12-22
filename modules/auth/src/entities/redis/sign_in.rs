@@ -196,7 +196,7 @@ where
     type Output = bool;
     type Error = RedisError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Redis:SetLockout", skip_all, err)]
     async fn execute(self, conn: &mut C) -> Result<bool, RedisError> {
         let ttl_ms = u64::try_from(self.ttl.as_millis())
             .unwrap_or(u64::MAX)
@@ -230,7 +230,7 @@ where
     type Output = Option<i64>;
     type Error = RedisError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Redis:FindLockout", skip_all, err)]
     async fn execute(self, conn: &mut C) -> Result<Option<i64>, RedisError> {
         redis::cmd("GET")
             .arg(lockout_key(&self.key))

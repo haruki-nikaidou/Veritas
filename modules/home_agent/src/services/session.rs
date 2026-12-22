@@ -269,7 +269,7 @@ impl Processor<GetOptions> for SessionService {
     type Output = Options;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetOptions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetOptions) -> Result<Options, Error> {
         self.options(input.guard).await
     }
@@ -290,7 +290,7 @@ impl Processor<CreateSession> for SessionService {
     type Output = SessionEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateSession", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateSession) -> Result<SessionEntity, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let options = self.options(input.guard).await?;
@@ -329,7 +329,7 @@ impl Processor<UpdatePreferences> for SessionService {
     type Output = Preferences;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdatePreferences", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdatePreferences) -> Result<Preferences, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let options = self.options(input.guard).await?;
@@ -349,7 +349,7 @@ impl Processor<ListSessions> for SessionService {
     type Output = Vec<SessionEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListSessions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListSessions) -> Result<Vec<SessionEntity>, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         Ok(self
@@ -599,7 +599,7 @@ impl Processor<GetSession> for SessionService {
     type Output = SessionDetail;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetSession", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetSession) -> Result<SessionDetail, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let session = self
@@ -667,7 +667,7 @@ impl Processor<UpdateSession> for SessionService {
     type Output = SessionEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateSession", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateSession) -> Result<SessionEntity, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let title = input.title.trim().to_owned();
@@ -723,7 +723,7 @@ impl Processor<DeleteSession> for SessionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteSession", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteSession) -> Result<(), Error> {
         let member = member_of(&input.guard.subject().caller)?;
         self.db

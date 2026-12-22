@@ -45,7 +45,7 @@ fn session(text: Option<&str>) -> Result<Option<SessionId>, Status> {
 
 #[tonic::async_trait]
 impl FileApi for FileRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:FileService.ListFiles", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_files(
         &self,
         request: Request<pb::ListFilesRequest>,
@@ -65,7 +65,7 @@ impl FileApi for FileRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:FileService.ReadFile", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn read_file(
         &self,
         request: Request<pb::FileRequest>,
@@ -85,7 +85,7 @@ impl FileApi for FileRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:FileService.WriteFile", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn write_file(
         &self,
         request: Request<pb::WriteFileRequest>,
@@ -104,7 +104,7 @@ impl FileApi for FileRpc {
         Ok(Response::new(entry(written)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:FileService.UploadFile", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn upload_file(
         &self,
         request: Request<pb::UploadFileRequest>,
@@ -123,7 +123,7 @@ impl FileApi for FileRpc {
         Ok(Response::new(entry(uploaded)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:FileService.DeleteFile", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_file(
         &self,
         request: Request<pb::FileRequest>,

@@ -84,7 +84,7 @@ fn outcome(outcome: Option<pb::finish_submission_request::Outcome>) -> Result<Ou
 
 #[tonic::async_trait]
 impl PackagingApi for PackagingRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PackagingService.ClaimSubmission", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn claim_submission(
         &self,
         request: Request<pb::ClaimSubmissionRequest>,
@@ -103,7 +103,7 @@ impl PackagingApi for PackagingRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PackagingService.ReportProgress", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn report_progress(
         &self,
         request: Request<pb::ReportProgressRequest>,
@@ -123,7 +123,7 @@ impl PackagingApi for PackagingRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PackagingService.FinishSubmission", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn finish_submission(
         &self,
         request: Request<pb::FinishSubmissionRequest>,

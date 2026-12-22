@@ -196,8 +196,8 @@ impl Processor<ListTitles> for LibraryService {
     type Output = Vec<TitleEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListTitles) -> Result<Vec<TitleEntity>, Error> {
+    #[tracing::instrument(name = "Service:ListTitles", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListTitles) -> Result<Vec<TitleEntity>, Error> {
         Ok(self.db.process(ListTitleRows).await?)
     }
 }
@@ -212,7 +212,7 @@ impl Processor<GetTitle> for LibraryService {
     type Output = (TitleEntity, Vec<EpisodeView>);
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetTitle) -> Result<Self::Output, Error> {
         let title = self.title(input.id).await?;
         let episodes = self
@@ -237,7 +237,7 @@ impl Processor<CreateTitle> for LibraryService {
     type Output = TitleEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateTitle) -> Result<TitleEntity, Error> {
         let name = title_name(&input.name)?;
         self.db
@@ -261,7 +261,7 @@ impl Processor<RenameTitle> for LibraryService {
     type Output = TitleEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RenameTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RenameTitle) -> Result<TitleEntity, Error> {
         let name = title_name(&input.name)?;
         self.db
@@ -284,7 +284,7 @@ impl Processor<DeleteTitle> for LibraryService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteTitle) -> Result<(), Error> {
         let episodes = self.db.process(ListEpisodes { title: input.id }).await?;
         if episodes
@@ -313,7 +313,7 @@ impl Processor<GetEpisode> for LibraryService {
     type Output = EpisodeDetail;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetEpisode", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetEpisode) -> Result<EpisodeDetail, Error> {
         let episode = self.episode(input.id).await?;
         let title = self.title(episode.title_id).await?;
@@ -344,7 +344,7 @@ impl Processor<CreateEpisode> for LibraryService {
     type Output = EpisodeView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateEpisode", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateEpisode) -> Result<EpisodeView, Error> {
         let (number, name) = episode_fields(input.number, &input.name)?;
         let episode = self
@@ -373,7 +373,7 @@ impl Processor<UpdateEpisode> for LibraryService {
     type Output = EpisodeView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateEpisode", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateEpisode) -> Result<EpisodeView, Error> {
         let (number, name) = episode_fields(input.number, &input.name)?;
         let episode = self
@@ -405,7 +405,7 @@ impl Processor<DeleteEpisode> for LibraryService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteEpisode", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteEpisode) -> Result<(), Error> {
         self.delete_episode(input.id).await
     }
@@ -423,7 +423,7 @@ impl Processor<RemoveVideo> for LibraryService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RemoveVideo", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RemoveVideo) -> Result<(), Error> {
         let live = self
             .db

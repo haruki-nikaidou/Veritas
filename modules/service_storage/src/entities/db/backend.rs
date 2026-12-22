@@ -43,7 +43,7 @@ impl Execute<PgSource> for FindBackend {
     type Output = Option<BackendEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindBackend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             BackendEntity,
@@ -78,7 +78,7 @@ impl Execute<PgSource> for UpsertBackend {
     type Output = BackendEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertBackend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             BackendEntity,

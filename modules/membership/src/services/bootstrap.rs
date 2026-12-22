@@ -27,6 +27,8 @@ use crate::utils::text::{ValidDisplayName, ValidUsername};
 use crate::utils::time::utc;
 use anyhow::anyhow;
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use rebac::Subject;
@@ -35,9 +37,8 @@ use std::convert::Infallible;
 use std::time::{Duration, SystemTime};
 use time::PrimitiveDateTime;
 use uuid::Uuid;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{Proven, PureVerifier, ValidateError};
 
 /// Creates first administrators. Unguarded: only `manage-tool` builds it.
@@ -112,7 +113,7 @@ impl Processor<CreateAdministrator> for BootstrapService {
     type Output = CreatedAdministrator;
     type Error = BootstrapError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateAdministrator", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(
         &self,
         input: CreateAdministrator,
@@ -136,14 +137,11 @@ impl Processor<CreateAdministrator> for BootstrapService {
             display_name: input.display_name.map(|name| name.subject().clone()),
             force: input.force,
         };
-        match committed(
-            self.db
-                .process(Transaction(BootstrapFlow::Start(new)))
-                .await,
-        )? {
+        match committed(transact(&self.db, BootstrapFlow::Start(new)).await)? {
             Outcome::Created => {}
             Outcome::RootHeld(holders) => return Err(BootstrapError::RootHeld(holders)),
         }
+        telemetry::record_identity(Subject::Member(member.0));
         self.publisher
             .publish(MemberCreated {
                 member_id: member.0,

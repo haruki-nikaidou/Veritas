@@ -3,6 +3,7 @@
 
 use anyhow::Context;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use std::sync::Arc;
@@ -12,7 +13,6 @@ use wakuwaku::deps::meilisearch_sdk::client::Client as MeiliClient;
 use wakuwaku::entity::meilisearch::MeiliSource;
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 #[derive(Debug, clap::Args)]
 pub struct Database {

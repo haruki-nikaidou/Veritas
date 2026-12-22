@@ -136,7 +136,7 @@ impl Execute<PgSource> for InsertJoinRequest {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertJoinRequest", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"INSERT INTO "membership"."join_request" ("id", "group_id", "member_id", "expires_at")
@@ -171,7 +171,7 @@ impl Execute<PgSource> for FindJoinRequest {
     type Output = Option<JoinRequestRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindJoinRequest", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(JoinRequestRow, "sql/find_join_request.sql", self.id)
             .fetch_optional(conn)
@@ -197,7 +197,7 @@ impl Execute<PgSource> for LockPendingJoinRequest {
     type Output = Option<Uuid>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockPendingJoinRequest", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_scalar!(
             "sql/lock_pending_join_request.sql",
@@ -231,7 +231,7 @@ impl Execute<PgSource> for DecidePendingJoinRequest {
     type Output = Option<Uuid>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DecidePendingJoinRequest", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_scalar!(
             "sql/decide_pending_join_request.sql",
@@ -271,7 +271,7 @@ impl Execute<PgSource> for ListGroupJoinRequestsPage {
     type Output = Vec<JoinRequestRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListGroupJoinRequestsPage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             JoinRequestRow,
@@ -308,7 +308,7 @@ impl Execute<PgSource> for ListMemberJoinRequestsPage {
     type Output = Vec<JoinRequestRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListMemberJoinRequestsPage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             JoinRequestRow,
@@ -347,7 +347,7 @@ impl Execute<PgSource> for ExpireJoinRequests {
     type Output = Vec<ExpiredJoinRequest>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ExpireJoinRequests", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(ExpiredJoinRequest, "sql/expire_join_requests.sql", self.now)
             .fetch_all(conn)
@@ -370,7 +370,7 @@ impl Execute<PgSource> for DeleteClosedJoinRequests {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteClosedJoinRequests", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."join_request" WHERE "closed_at" < $1"#,
@@ -415,7 +415,7 @@ impl Execute<PgSource> for JoinRequestApprovers {
     type Output = Vec<MemberId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:JoinRequestApprovers", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_scalar!(
             "sql/join_request_approvers.sql",

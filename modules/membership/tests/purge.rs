@@ -8,6 +8,7 @@
 //! with the `membership_*` topics provisioned).
 
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use kanau::processor::Processor;
 use membership::config::MembershipConfig;
@@ -22,7 +23,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 const IDENTITY_ADMIN: &str = "00000000-0000-7000-8000-000000000002";
 const GROUP_MAINTAINER: &str = "00000000-0000-7000-8000-000000000003";

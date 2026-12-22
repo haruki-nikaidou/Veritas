@@ -39,7 +39,7 @@ impl Execute<PgSource> for ListPreferences {
     type Output = Vec<PreferenceEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListPreferences", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PreferenceEntity,
@@ -77,7 +77,7 @@ impl Execute<PgSource> for ListCategoryPreferences {
     type Output = Vec<PreferenceEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListCategoryPreferences", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PreferenceEntity,
@@ -117,7 +117,7 @@ impl Execute<PgSource> for UpsertPreference {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertPreference", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file!(
             "sql/upsert_preference.sql",
@@ -150,7 +150,7 @@ impl Execute<PgSource> for DeletePreference {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeletePreference", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"

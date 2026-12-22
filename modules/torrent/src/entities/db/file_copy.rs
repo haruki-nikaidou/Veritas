@@ -196,7 +196,7 @@ impl Execute<PgSource> for InsertFileCopy {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertFileCopy", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"INSERT INTO "torrent"."file_copy" ("id", "member_id", "info_hash", "scope", "base",
@@ -233,7 +233,7 @@ impl Execute<PgSource> for FindFileCopy {
     type Output = Option<FileCopyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindFileCopy", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             FileCopyEntity,
@@ -265,7 +265,7 @@ impl Execute<PgSource> for FindRunningCopy {
     type Output = Option<FileCopyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindRunningCopy", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             FileCopyEntity,
@@ -298,7 +298,7 @@ impl Execute<PgSource> for ReportFileCopy {
     type Output = Option<PrimitiveDateTime>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ReportFileCopy", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"UPDATE "torrent"."file_copy" SET "bytes_done" = $2
@@ -328,7 +328,7 @@ impl Execute<PgSource> for RenewFileCopy {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RenewFileCopy", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"UPDATE "torrent"."file_copy" SET "renewed_at" = $2 WHERE "id" = $1"#,
@@ -362,7 +362,7 @@ impl Execute<PgSource> for EndFileCopy {
     type Output = Option<FileCopyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:EndFileCopy", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             FileCopyEntity,
@@ -399,7 +399,7 @@ impl Execute<PgSource> for ListLostCopies {
     type Output = Vec<FileCopyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListLostCopies", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             FileCopyEntity,

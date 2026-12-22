@@ -150,7 +150,7 @@ impl Processor<ChannelDelivery<InboxMessage>> for InboxChannel {
 
     /// One item per delivery: a retry after the item was stored stores
     /// nothing.
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ChannelDelivery<InboxMessage>", skip_all, err, fields(identity = %input.subject))]
     async fn process(&self, input: ChannelDelivery<InboxMessage>) -> Result<ChannelOutcome, Error> {
         self.db
             .process(InsertInboxItem {
@@ -205,7 +205,7 @@ impl Processor<ListInbox> for InboxService {
     type Output = Page<InboxItemEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListInbox", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListInbox) -> Result<Page<InboxItemEntity>, Error> {
         let rows = self
             .db
@@ -223,7 +223,7 @@ impl Processor<CountUnread> for InboxService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CountUnread", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CountUnread) -> Result<u64, Error> {
         let count = self
             .db
@@ -240,7 +240,7 @@ impl Processor<MarkRead> for InboxService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:MarkRead", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: MarkRead) -> Result<(), Error> {
         let found = self
             .db
@@ -257,7 +257,7 @@ impl Processor<MarkAllRead> for InboxService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:MarkAllRead", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: MarkAllRead) -> Result<u64, Error> {
         Ok(self
             .db

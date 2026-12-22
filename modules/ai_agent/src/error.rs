@@ -1,5 +1,7 @@
 //! Why an AI agent operation failed.
 
+use rig::error::{ErrorKind, ErrorReport};
+use std::fmt::Write;
 use wakuwaku::iggy::error::HandleError;
 
 /// The error of every service of this module.
@@ -12,7 +14,8 @@ pub enum Error {
     /// gone or disabled.
     #[error("no AI model is configured")]
     NoModel,
-    /// The provider of the model can't be connected to, in rig's words.
+    /// The provider of the model can't be connected to, or failed; never
+    /// with what it was sent.
     #[error("the AI provider refused the connection: {0}")]
     Provider(String),
     /// Another row has the name.
@@ -58,4 +61,25 @@ pub(crate) fn name_taken(error: sqlx::Error) -> Error {
         sqlx::Error::Database(db) if db.is_unique_violation() => Error::NameTaken,
         _ => error.into(),
     }
+}
+
+/// What is told and logged of a provider's failure. Its reply may repeat
+/// what the member or the model wrote, so only what classifies it is kept;
+/// a transport failure has no reply and keeps its text.
+pub(crate) fn provider_failure(report: &ErrorReport) -> String {
+    tracing::debug!(error = %report, "an AI provider's failure in full");
+    if matches!(report.kind, ErrorKind::Http | ErrorKind::Timeout) {
+        return report.message.clone();
+    }
+    let mut text = report.kind.code().to_owned();
+    if let Some(status) = report.http_status {
+        let _ = write!(text, ", HTTP {status}");
+    }
+    if let Some(code) = &report.code {
+        let _ = write!(text, ", code {code}");
+    }
+    if let Some(id) = &report.request_id {
+        let _ = write!(text, ", request {id}");
+    }
+    text
 }

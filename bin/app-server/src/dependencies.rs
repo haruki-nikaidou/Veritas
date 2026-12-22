@@ -5,6 +5,7 @@
 
 use crate::settings::Settings;
 use anyhow::Context;
+use base::events::Publisher;
 use redis::aio::ConnectionManager;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -12,7 +13,6 @@ use std::sync::Arc;
 use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::deps::meilisearch_sdk::client::Client as MeiliClient;
 use wakuwaku::entity::redis::watch_hub::WatchHub;
-use wakuwaku::iggy::Publisher;
 
 /// Connections shared by every module. Cloning shares them.
 #[derive(Clone)]

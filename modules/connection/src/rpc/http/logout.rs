@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use kanau::processor::Processor;
 
+#[tracing::instrument(name = "restful:/end_session", skip_all)]
 pub(super) async fn end_session_get(
     State(http): State<OidcHttp>,
     RawQuery(query): RawQuery,
@@ -21,6 +22,7 @@ pub(super) async fn end_session_get(
     end_session(&http, params, &headers).await
 }
 
+#[tracing::instrument(name = "restful:/end_session", skip_all)]
 pub(super) async fn end_session_post(
     State(http): State<OidcHttp>,
     headers: HeaderMap,

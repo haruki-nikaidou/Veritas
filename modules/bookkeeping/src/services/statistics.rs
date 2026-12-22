@@ -77,7 +77,7 @@ impl Processor<GetStatistics> for StatisticsService {
     type Output = Statistics;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetStatistics", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: GetStatistics) -> Result<Statistics, Error> {
         let span = months_spanned(input.from, input.to).unwrap_or(i32::MAX);
         if (input.owner.is_some() && !input.reach.is_all())

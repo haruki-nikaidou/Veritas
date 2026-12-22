@@ -39,7 +39,7 @@ impl Execute<PgSource> for FindTotp {
     type Output = Option<TotpEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindTotp", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TotpEntity,
@@ -76,7 +76,7 @@ impl Execute<PgSource> for SetTotp {
     type Output = TotpEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetTotp", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             TotpEntity,
@@ -111,7 +111,7 @@ impl Execute<PgSource> for RecordTotpUse {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RecordTotpUse", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"
@@ -143,7 +143,7 @@ impl Execute<PgSource> for DeleteTotp {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteTotp", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "auth"."totp" WHERE "member_id" = $1"#,

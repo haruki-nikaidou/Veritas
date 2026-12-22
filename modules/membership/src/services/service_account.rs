@@ -25,14 +25,15 @@ use crate::services::member::{bail, conflict_is_invalid, now_utc, purge_after_un
 use crate::services::page::{Page, PageRequest};
 use crate::utils::text::{ValidDisplayName, ValidUsername};
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use rebac::Organization;
 use sqlx::Postgres;
 use time::PrimitiveDateTime;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::Proven;
 
 pub use crate::entities::db::service_account::{ServiceAccountId, ServiceAccountState};
@@ -196,7 +197,7 @@ impl Processor<CreateServiceAccount> for ServiceAccountService {
     type Output = ServiceAccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateServiceAccount", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateServiceAccount) -> Result<ServiceAccountView, Error> {
         let id = ServiceAccountId::generate();
         let new = NewServiceAccount {
@@ -204,11 +205,7 @@ impl Processor<CreateServiceAccount> for ServiceAccountService {
             username: input.username.subject().clone(),
             display_name: input.display_name.subject().clone(),
         };
-        let row = committed(
-            self.db
-                .process(Transaction(CreateServiceAccountFlow::Start(new)))
-                .await,
-        )?;
+        let row = committed(transact(&self.db, CreateServiceAccountFlow::Start(new)).await)?;
         self.publisher
             .publish(ServiceAccountCreated {
                 service_account_id: id.0,
@@ -228,7 +225,7 @@ impl Processor<GetServiceAccount> for ServiceAccountService {
     type Output = ServiceAccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetServiceAccount", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetServiceAccount) -> Result<ServiceAccountView, Error> {
         self.db
             .process(FindServiceAccount {
@@ -254,7 +251,7 @@ impl Processor<ListServiceAccounts> for ServiceAccountService {
     type Output = Page<ServiceAccountView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListServiceAccounts", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListServiceAccounts) -> Result<Page<ServiceAccountView>, Error> {
         let rows = self
             .db
@@ -281,7 +278,7 @@ impl Processor<UpdateServiceAccount> for ServiceAccountService {
     type Output = ServiceAccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateServiceAccount", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateServiceAccount) -> Result<ServiceAccountView, Error> {
         let id = target(&input.guard);
         let row = self
@@ -308,7 +305,7 @@ impl Processor<ChangeServiceAccountUsername> for ServiceAccountService {
     type Output = ServiceAccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ChangeServiceAccountUsername", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: ChangeServiceAccountUsername,
@@ -437,11 +434,7 @@ impl ServiceAccountService {
             transition,
             at: now_utc()?,
         };
-        let row = committed(
-            self.db
-                .process(Transaction(ServiceAccountStateFlow::Start(change)))
-                .await,
-        )?;
+        let row = committed(transact(&self.db, ServiceAccountStateFlow::Start(change)).await)?;
         let service_account_id = id.0;
         match transition {
             Transition::Suspend => {
@@ -488,7 +481,7 @@ impl Processor<SuspendServiceAccount> for ServiceAccountService {
     type Output = ServiceAccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SuspendServiceAccount", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SuspendServiceAccount) -> Result<ServiceAccountView, Error> {
         self.transition(target(&input.guard), Transition::Suspend)
             .await
@@ -505,7 +498,7 @@ impl Processor<ReinstateServiceAccount> for ServiceAccountService {
     type Output = ServiceAccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ReinstateServiceAccount", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ReinstateServiceAccount) -> Result<ServiceAccountView, Error> {
         self.transition(target(&input.guard), Transition::Reinstate)
             .await
@@ -523,7 +516,7 @@ impl Processor<DeleteServiceAccount> for ServiceAccountService {
     type Output = ServiceAccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteServiceAccount", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteServiceAccount) -> Result<ServiceAccountView, Error> {
         self.transition(target(&input.guard), Transition::Delete)
             .await
@@ -540,7 +533,7 @@ impl Processor<RestoreServiceAccount> for ServiceAccountService {
     type Output = ServiceAccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RestoreServiceAccount", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RestoreServiceAccount) -> Result<ServiceAccountView, Error> {
         self.transition(target(&input.guard), Transition::Restore)
             .await

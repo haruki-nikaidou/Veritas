@@ -53,7 +53,7 @@ fn terms_input(terms: Option<pb::InvestmentTerms>) -> Result<TermsInput, base::E
 
 #[tonic::async_trait]
 impl InvestmentApi for InvestmentRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvestmentService.ListInvestments", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_investments(
         &self,
         request: Request<pb::ListInvestmentsRequest>,
@@ -73,7 +73,7 @@ impl InvestmentApi for InvestmentRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvestmentService.GetInvestment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_investment(
         &self,
         request: Request<pb::GetInvestmentRequest>,
@@ -90,7 +90,7 @@ impl InvestmentApi for InvestmentRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvestmentService.CreateInvestment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_investment(
         &self,
         request: Request<pb::CreateInvestmentRequest>,
@@ -120,7 +120,7 @@ impl InvestmentApi for InvestmentRpc {
         Ok(Response::new(investment(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvestmentService.UpdateInvestment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_investment(
         &self,
         request: Request<pb::UpdateInvestmentRequest>,
@@ -141,7 +141,7 @@ impl InvestmentApi for InvestmentRpc {
         Ok(Response::new(investment(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvestmentService.GiveNotice", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn give_notice(
         &self,
         request: Request<pb::GiveNoticeRequest>,
@@ -163,7 +163,7 @@ impl InvestmentApi for InvestmentRpc {
         Ok(Response::new(investment(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvestmentService.CancelNotice", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn cancel_notice(
         &self,
         request: Request<pb::CancelNoticeRequest>,
@@ -178,7 +178,7 @@ impl InvestmentApi for InvestmentRpc {
         Ok(Response::new(investment(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvestmentService.RecordPayout", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn record_payout(
         &self,
         request: Request<pb::RecordPayoutRequest>,

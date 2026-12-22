@@ -27,9 +27,10 @@ impl<S: Clone> ServiceCreation for NotifyUnattendedTurn<S> {
 impl<S: ChannelSet<UnattendedTurn>> EventHandler<UnattendedTurnEnded> for NotifyUnattendedTurn<S> {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:UnattendedTurnEnded", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[UnattendedTurnEnded]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(Subject::Member(event.member_id));
             self.notifier
                 .process(Deliver {
                     kind: UnattendedTurn::new(

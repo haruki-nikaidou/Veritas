@@ -311,6 +311,15 @@ fn session_ended(error: &Error) -> bool {
     )
 }
 
+/// The member or service account whose tokens `grant` holds.
+fn holder(grant: &TokenGrantEntity) -> Option<Subject> {
+    match (grant.member_id, grant.service_account_id) {
+        (Some(member), _) => Some(Subject::Member(member.0)),
+        (None, Some(account)) => Some(Subject::ServiceAccount(account.0)),
+        (None, None) => None,
+    }
+}
+
 /// The hash of `presented` when it looks like a token of the kind
 /// `prefix` names.
 fn token_hash(presented: &str, prefix: &str) -> Option<TokenHash> {
@@ -564,6 +573,7 @@ impl TokenService {
             Err(RedeemError::Internal(error)) => return Err(error.into()),
         };
         let member = MemberId(code.member_id);
+        telemetry::record_identity(Subject::Member(member.0));
         self.ensure_bound(member, code.session_id, client.application_id)
             .await?;
 
@@ -677,6 +687,7 @@ impl TokenService {
                 "the refresh token was issued to another client",
             ));
         }
+        telemetry::record_identity(Subject::Member(member.0));
         if old.used_at.is_some() {
             self.db.process(DeleteTokenGrant { id: grant.id }).await?;
             return Err(TokenError::InvalidGrant(
@@ -760,6 +771,7 @@ impl TokenService {
         now: PrimitiveDateTime,
     ) -> Result<IssuedTokens, TokenError> {
         let account = self.service_account_client(creds).await?;
+        telemetry::record_identity(Subject::ServiceAccount(account.0));
         if params
             .single("scope")
             .is_some_and(|text| !parse_scope(text).is_empty())
@@ -850,7 +862,12 @@ impl TokenService {
     ) -> Result<bool, TokenError> {
         match self.db.process(FindTokenGrant { id }).await? {
             None => Ok(false),
-            Some(grant) if grant.application_id == client.application_id => Ok(true),
+            Some(grant) if grant.application_id == client.application_id => {
+                if let Some(subject) = holder(&grant) {
+                    telemetry::record_identity(subject);
+                }
+                Ok(true)
+            }
             Some(_) => Err(TokenError::UnauthorizedClient(
                 "the token was issued to another client",
             )),
@@ -883,6 +900,9 @@ impl TokenService {
         };
         if grant.application_id != client.application_id {
             return Ok(None);
+        }
+        if let Some(subject) = holder(&grant) {
+            telemetry::record_identity(subject);
         }
         let resource = application_resource(grant.application_id);
         let (client_id, subject, decision) = match (grant.member_id, grant.service_account_id) {
@@ -927,7 +947,7 @@ impl Processor<ExchangeToken> for TokenService {
     type Error = TokenError;
 
     // No `err`: client errors are expected.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:ExchangeToken", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: ExchangeToken) -> Result<IssuedTokens, TokenError> {
         let params = params_of(input.params)?;
         let grant_type = match params.single("grant_type") {
@@ -952,7 +972,7 @@ impl Processor<RevokeToken> for TokenService {
     type Error = TokenError;
 
     // No `err`: client errors are expected.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RevokeToken", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: RevokeToken) -> Result<(), TokenError> {
         let params = params_of(input.params)?;
         let creds = client_credentials(&params, input.authorization.as_deref())?;
@@ -986,7 +1006,7 @@ impl Processor<IntrospectToken> for TokenService {
     type Error = TokenError;
 
     // No `err`: client errors are expected.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:IntrospectToken", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: IntrospectToken) -> Result<Introspection, TokenError> {
         let params = params_of(input.params)?;
         let creds = client_credentials(&params, input.authorization.as_deref())?;
@@ -1009,7 +1029,7 @@ impl Processor<ExpireTokenGrants> for TokenService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ExpireTokenGrants", skip_all, err)]
     async fn process(&self, input: ExpireTokenGrants) -> Result<u64, Error> {
         Ok(self
             .db

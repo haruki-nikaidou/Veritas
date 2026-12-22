@@ -251,7 +251,7 @@ impl Processor<ListRecurringPayments> for RecurringService {
     type Output = Vec<RecurringView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListRecurringPayments", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: ListRecurringPayments) -> Result<Vec<RecurringView>, Error> {
         let rows = self
             .db
@@ -276,7 +276,7 @@ impl Processor<ListUpcoming> for RecurringService {
     type Output = Vec<RecurringView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListUpcoming", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: ListUpcoming) -> Result<Vec<RecurringView>, Error> {
         let rows = self
             .db
@@ -304,7 +304,7 @@ impl Processor<CreateRecurringPayment> for RecurringService {
     type Output = RecurringView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateRecurringPayment", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: CreateRecurringPayment) -> Result<RecurringView, Error> {
         let reach = input.reach;
         let start_on = input.input.next_due_on.ok_or(base::Error::InvalidInput)?;
@@ -337,7 +337,7 @@ impl Processor<UpdateRecurringPayment> for RecurringService {
     type Output = RecurringView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateRecurringPayment", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: UpdateRecurringPayment) -> Result<RecurringView, Error> {
         let reach = input.reach;
         let row = self.payment(&reach, input.id).await?;
@@ -385,7 +385,7 @@ impl Processor<DeleteRecurringPayment> for RecurringService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteRecurringPayment", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: DeleteRecurringPayment) -> Result<(), Error> {
         self.payment(&input.reach, input.id).await?;
         if self.db.process(DeleteRow { id: input.id }).await? {
@@ -412,7 +412,7 @@ impl Processor<RecordPayment> for RecurringService {
     type Output = TransactionView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RecordPayment", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: RecordPayment) -> Result<TransactionView, Error> {
         let row = self.payment(&input.reach, input.id).await?;
         if row.next_due_on != Some(input.due_on) {
@@ -464,7 +464,7 @@ impl Processor<SkipPayment> for RecurringService {
     type Output = RecurringView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SkipPayment", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: SkipPayment) -> Result<RecurringView, Error> {
         let row = self.payment(&input.reach, input.id).await?;
         if row.next_due_on != Some(input.due_on) {
@@ -506,7 +506,7 @@ impl Processor<RecordDue> for RecurringService {
     type Output = u32;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RecordDue", skip_all, err)]
     async fn process(&self, input: RecordDue) -> Result<u32, Error> {
         let mut recorded = 0u32;
         for _ in 0..MAX_PASSES {

@@ -57,7 +57,7 @@ impl Execute<PgSource> for EnsureSpendControlRole {
     type Output = SeedOutcome;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:EnsureSpendControlRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let roles = ListRoles.execute(&mut *conn).await?;
         let (role, created) = match roles

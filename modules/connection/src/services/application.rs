@@ -44,6 +44,8 @@ use crate::services::spec::{
 use crate::services::{application_resource, bail, now_utc, try_run};
 use crate::utils::token::{self, CLIENT_SECRET_PREFIX, TokenHash};
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use membership::services::access::{Allowed, Guard};
@@ -57,9 +59,8 @@ use std::collections::HashMap;
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
-use wakuwaku::iggy::Publisher;
 
 /// The caller may read every application.
 pub type ReadApplicationsGuard = Guard<Organization, Allowed<ReadApplications, Organization>>;
@@ -428,7 +429,7 @@ impl Processor<CreateApplication> for ApplicationService {
     type Output = CreatedApplication;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateApplication", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateApplication) -> Result<CreatedApplication, Error> {
         let spec = self.checked(input.spec, input.client_type).await?;
         let id = ApplicationId::generate();
@@ -443,15 +444,17 @@ impl Processor<CreateApplication> for ApplicationService {
             && input.client_type == Some(ClientType::Confidential);
         let client_secret = confidential.then(|| token::generate(CLIENT_SECRET_PREFIX));
         let created = committed(
-            self.db
-                .process(Transaction(CreateApplicationFlow::Start(NewApplication {
+            transact(
+                &self.db,
+                CreateApplicationFlow::Start(NewApplication {
                     id,
                     client_type: input.client_type,
                     spec,
                     secret_hash: client_secret.as_deref().map(token::hash),
                     now: now_utc()?,
-                })))
-                .await,
+                }),
+            )
+            .await,
         );
         let application = match created {
             Ok(application) => application,
@@ -478,7 +481,7 @@ impl Processor<GetApplication> for ApplicationService {
     type Output = ApplicationView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetApplication", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetApplication) -> Result<ApplicationView, Error> {
         let application = self
             .db
@@ -531,8 +534,8 @@ impl Processor<ListApplications> for ApplicationService {
     type Output = Vec<ApplicationView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListApplications) -> Result<Vec<ApplicationView>, Error> {
+    #[tracing::instrument(name = "Service:ListApplications", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListApplications) -> Result<Vec<ApplicationView>, Error> {
         let applications = self.db.process(ListApplicationRows).await?;
         let ids_of = |protocol: Protocol| {
             applications
@@ -609,8 +612,8 @@ impl Processor<GetProviderInfo> for ApplicationService {
     type Output = ProviderEndpoints;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetProviderInfo) -> Result<ProviderEndpoints, Error> {
+    #[tracing::instrument(name = "Service:GetProviderInfo", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetProviderInfo) -> Result<ProviderEndpoints, Error> {
         let config = self
             .config
             .process(LoadConfig::<ApplicationConnectionConfig>::new())
@@ -783,7 +786,7 @@ impl Processor<UpdateApplication> for ApplicationService {
     type Output = ApplicationView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateApplication", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateApplication) -> Result<ApplicationView, Error> {
         // The protocol and the client type never change, so they may be
         // read outside the transaction.
@@ -810,15 +813,15 @@ impl Processor<UpdateApplication> for ApplicationService {
         let spec = self.checked(input.spec, client_type).await?;
         let now = now_utc()?;
         let (application, mut settings) = committed(
-            self.db
-                .process(Transaction(UpdateApplicationFlow::Start(
-                    ChangedApplication {
-                        id: input.id,
-                        spec,
-                        now,
-                    },
-                )))
-                .await,
+            transact(
+                &self.db,
+                UpdateApplicationFlow::Start(ChangedApplication {
+                    id: input.id,
+                    spec,
+                    now,
+                }),
+            )
+            .await,
         )?;
         self.publisher
             .publish(ApplicationUpdated {
@@ -839,7 +842,7 @@ impl Processor<DeleteApplication> for ApplicationService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteApplication", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteApplication) -> Result<(), Error> {
         self.db
             .process(FindApplication { id: input.id })
@@ -869,7 +872,7 @@ impl Processor<ImportSamlMetadata> for ApplicationService {
     type Output = ImportedServiceProvider;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ImportSamlMetadata", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ImportSamlMetadata) -> Result<ImportedServiceProvider, Error> {
         import_sp_metadata(&input.xml)
     }

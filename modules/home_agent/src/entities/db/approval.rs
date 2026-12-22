@@ -101,7 +101,7 @@ impl Execute<PgSource> for RequestApproval {
     type Output = Uuid;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RequestApproval", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query_file!(
             "sql/request_approval.sql",
@@ -135,7 +135,7 @@ impl Execute<PgSource> for ConsumeApproval {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ConsumeApproval", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let used = sqlx::query_file!(
             "sql/consume_approval.sql",
@@ -169,7 +169,7 @@ impl Execute<PgSource> for DecideApproval {
     type Output = Option<ApprovalEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DecideApproval", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ApprovalEntity,
@@ -201,7 +201,7 @@ impl Execute<PgSource> for ListPendingApprovals {
     type Output = Vec<ApprovalEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListPendingApprovals", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ApprovalEntity,

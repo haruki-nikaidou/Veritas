@@ -61,7 +61,7 @@ impl Execute<PgSource> for ListProviders {
     type Output = Vec<ProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListProviders", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ProviderEntity,
@@ -89,7 +89,7 @@ impl Execute<PgSource> for FindProvider {
     type Output = Option<ProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ProviderEntity,
@@ -122,7 +122,7 @@ impl Execute<PgSource> for InsertProvider {
     type Output = ProviderEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ProviderEntity,
@@ -159,7 +159,7 @@ impl Execute<PgSource> for UpdateProvider {
     type Output = Option<ProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         match self.api_key {
             Some(api_key) => {
@@ -212,7 +212,7 @@ impl Execute<PgSource> for DeleteProvider {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "ai_agent"."provider" WHERE "id" = $1"#,

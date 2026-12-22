@@ -54,7 +54,7 @@ impl Execute<PgSource> for InsertEpisode {
     type Output = EpisodeEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertEpisode", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             EpisodeEntity,
@@ -86,7 +86,7 @@ impl Execute<PgSource> for FindEpisode {
     type Output = Option<EpisodeEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindEpisode", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             EpisodeEntity,
@@ -117,7 +117,7 @@ impl Execute<PgSource> for UpdateEpisode {
     type Output = Option<EpisodeEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateEpisode", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             EpisodeEntity,
@@ -148,7 +148,7 @@ impl Execute<PgSource> for DeleteEpisode {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteEpisode", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "stream"."episode" WHERE "id" = $1"#,
@@ -204,7 +204,7 @@ impl Execute<PgSource> for ListEpisodes {
     type Output = Vec<EpisodeRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListEpisodes", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(EpisodeRow, "sql/list_episodes.sql", self.title as TitleId)
             .fetch_all(conn)

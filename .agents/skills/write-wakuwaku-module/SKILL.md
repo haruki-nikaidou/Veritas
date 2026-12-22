@@ -52,9 +52,12 @@ src/
 - One input struct per query/command, implementing `Query` (its effect:
   `Read<T>` / `Write<T>`, or a tuple of them) and `Execute<PgSource>` (the SQL,
   run on `&mut PgConnection`, failing with `sqlx::Error`).
-- Annotate `execute` with `#[tracing::instrument(skip_all, err)]`.
+- Annotate `execute` with
+  `#[tracing::instrument(name = "SQL:<Query>", skip_all, err)]`.
 - Statements that must commit together are a transaction flow
   (`wakuwaku::entity::sqlx::transaction`), not hand-written BEGIN/COMMIT.
+  Services run one with `base::entities::db::transact(&db, flow)`, which
+  gives it its span, not with `db.process(Transaction(flow))`.
 
 ### `entities/redis`
 
@@ -71,7 +74,7 @@ src/
 
 - A service is a `Clone` struct owning its dependencies (`Db<PgSource, _>`
   handles for PostgreSQL, `base::entities::redis::RedisDb<_>` for Redis, the
-  Iggy `Publisher`, loaded config, other services).
+  `base::events::Publisher`, loaded config, other services).
 - Take the narrowest capability: `ReadOnly` when the service only reads.
 - One `Processor` impl per operation, failing with `base::Error`; return
   domain types, not protobuf types.
@@ -107,6 +110,8 @@ src/
   them, so make them idempotent or take a Redis `Lock`. Read the time from
   `tick.fired_at`.
 - Also the home for event loggers.
+- `app-server` registers a handler as `Continue<Hook>` for `Traced<Event>`
+  (`base::hooks`, `base::events`), so it runs in the publisher's trace.
 - Implement `wakuwaku::ServiceCreation` so `app-server` can build the hook from
   its `ServiceBuilder`. Hooks own their dependencies and carry no transport
   logic.
@@ -180,8 +185,29 @@ src/
   Queries keep their native error (`sqlx::Error`, `RedisError`) and `?` lifts
   it. Add a variant to `base::Error` only when every module needs it;
   otherwise define the module's own `thiserror` enum the same way.
-- **Tracing:** instrument entities, services, and RPC handlers with
-  `#[tracing::instrument(skip_all, err)]`.
+- **Tracing:** every entity, service, hook and handler has a span, written
+  `#[tracing::instrument(name = "<prefix>:<input type>", skip_all, err)]`;
+  without a name every `Processor` would be `process`. `lib/telemetry` lists
+  the prefixes (`SQL:`, `Redis:`, `Service:`, `Hook:`, `Cron:`, `grpc:`,
+  `restful:`, …).
+  - A gRPC handler is `grpc:<Service>.<Method>` as the proto names them, and
+    declares `fields(identity = tracing::field::Empty)`, which
+    `base::rpc::caller` fills in. An HTTP handler is `restful:/path/of/:id`.
+  - `identity` is who the work is done for, as `rebac::Subject` displays it.
+    A span whose input names it sets it (`identity = %…`); one that finds
+    out later declares it `Empty` and calls `telemetry::record_identity`.
+    Never put a secret, a mail address or what a member wrote in a field.
+  - Leave `err` out where a refusal is an expected answer: it logs an error.
+  - Compute-heavy work has one span, at its top; the functions and loops
+    inside have none.
+  - A spawned task leaves its span. `.in_current_span()` keeps one its
+    caller waits for. One that goes on after its caller answered runs in
+    `telemetry::detached(info_span!(parent: None, …))`: the caller's span
+    would stay open until an ordinary child closed. A loop that never ends
+    gets a span per unit of work instead.
+  - A trace goes on in another process through an Iggy event
+    (`base::events::Publisher` does it) or a Redis value
+    (`telemetry::TraceContext`), never through PostgreSQL.
 - **Third-party crates:** reach crates in wakuwaku's API through
   `wakuwaku::deps` (`iggy` only that way). `kanau`, `sqlx`, `redis`, and
   `tonic` are also direct workspace dependencies because derive macros and

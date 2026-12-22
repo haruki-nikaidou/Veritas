@@ -34,9 +34,10 @@ impl<S: Clone> ServiceCreation for NotifySignInLocked<S> {
 impl<S: ChannelSet<SignInLocked>> EventHandler<IdentifierLocked> for NotifySignInLocked<S> {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:IdentifierLocked", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[IdentifierLocked]) -> Result<(), HandleError> {
         for event in run.iter().filter(|event| event.notify_member) {
+            telemetry::record_identity(Subject::Member(event.member_id));
             let kind = SignInLocked::new(
                 event.member_id,
                 event.locked_at_unix_ms,

@@ -105,7 +105,7 @@ impl Execute<PgSource> for ListAccountBalances {
     type Output = Vec<AccountBalance>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListAccountBalances", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             AccountBalance,
@@ -133,7 +133,7 @@ impl Execute<PgSource> for FindAccount {
     type Output = Option<AccountEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             AccountEntity,
@@ -174,7 +174,7 @@ impl Execute<PgSource> for InsertAccount {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"
@@ -220,7 +220,7 @@ impl Execute<PgSource> for UpdateAccount {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let updated = sqlx::query!(
             r#"
@@ -265,7 +265,7 @@ impl Execute<PgSource> for DeleteUnusedAccount {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteUnusedAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let deleted = sqlx::query_file!("sql/delete_unused_account.sql", self.id as AccountId)
             .execute(conn)
@@ -290,7 +290,7 @@ impl Execute<PgSource> for ArchiveAccount {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ArchiveAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"

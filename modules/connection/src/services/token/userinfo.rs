@@ -81,7 +81,8 @@ impl Processor<GetUserInfo> for TokenService {
     type Output = Map<String, Value>;
     type Error = UserInfoError;
 
-    #[tracing::instrument(skip_all, err)]
+    // No `err`: rejections are expected.
+    #[tracing::instrument(name = "Service:GetUserInfo", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: GetUserInfo) -> Result<Map<String, Value>, UserInfoError> {
         let params = params_of(input.params)
             .map_err(|_| UserInfoError::InvalidRequest("parameters must not repeat"))?;
@@ -114,6 +115,7 @@ impl Processor<GetUserInfo> for TokenService {
             return Err(UserInfoError::InsufficientScope);
         }
         let member = grant.member_id.ok_or(UserInfoError::InvalidToken)?;
+        telemetry::record_identity(rebac::Subject::Member(member.0));
         let decision = self
             .access
             .process(CheckAccess {

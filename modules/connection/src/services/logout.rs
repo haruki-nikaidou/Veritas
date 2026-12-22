@@ -286,7 +286,7 @@ impl Processor<BeginLogout> for LogoutService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:BeginLogout", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: BeginLogout) -> Result<String, Error> {
         let context = self.context().await?;
         let params = parse_params(input.params);
@@ -317,6 +317,7 @@ impl Processor<BeginLogout> for LogoutService {
         let Some(caller) = self.session(input.session_token).await? else {
             return Ok(done);
         };
+        telemetry::record_identity(caller.subject());
         let hinted_session = hint.is_some_and(|hint| {
             caller.subject() == Subject::Member(hint.member)
                 && hint.session == Some(caller.credential())
@@ -347,7 +348,7 @@ impl Processor<DescribeLogout> for LogoutService {
     type Output = LogoutDescription;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DescribeLogout", skip_all, err)]
     async fn process(&self, input: DescribeLogout) -> Result<LogoutDescription, Error> {
         let (_, request) = self.waiting(&input.request).await?;
         let application = match request.application_id {
@@ -372,7 +373,7 @@ impl Processor<AnswerLogout> for LogoutService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:AnswerLogout", skip_all, err, fields(identity = input.caller.as_ref().map(|caller| tracing::field::display(caller.subject()))))]
     async fn process(&self, input: AnswerLogout) -> Result<String, Error> {
         let (hash, request) = self.waiting(&input.request).await?;
         self.redis.process(LOGOUT_REQUESTS.remove(&hash)).await?;

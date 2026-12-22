@@ -75,7 +75,7 @@ impl Execute<PgSource> for InsertWebhookEndpoint {
     type Output = WebhookEndpointEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertWebhookEndpoint", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             WebhookEndpointEntity,
@@ -113,7 +113,7 @@ impl Execute<PgSource> for FindWebhookEndpoint {
     type Output = Option<WebhookEndpointEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindWebhookEndpoint", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             WebhookEndpointEntity,
@@ -144,7 +144,7 @@ impl Execute<PgSource> for ListWebhookEndpoints {
     type Output = Vec<WebhookEndpointEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListWebhookEndpoints", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             WebhookEndpointEntity,
@@ -181,7 +181,7 @@ impl Execute<PgSource> for UpdateWebhookEndpoint {
     type Output = Option<WebhookEndpointEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateWebhookEndpoint", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             WebhookEndpointEntity,
@@ -224,7 +224,7 @@ impl Execute<PgSource> for SetWebhookSecret {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetWebhookSecret", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -257,7 +257,7 @@ impl Execute<PgSource> for DeleteWebhookEndpoint {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteWebhookEndpoint", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "connection"."webhook_endpoint" WHERE "id" = $1"#,
@@ -286,7 +286,7 @@ impl Execute<PgSource> for DisableWebhookEndpoint {
     type Output = Option<String>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DisableWebhookEndpoint", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"

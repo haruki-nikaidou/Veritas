@@ -1,5 +1,6 @@
 //! `app.auth.edge.SignInService`.
 
+use super::identify;
 use crate::rpc::api::convert::{auth_method_proto, verified};
 use crate::services::sign_in::{
     CompleteSignIn, EnrolmentView, FindEnrolment, FindStep, NameEnrolment, Reported, SignInService,
@@ -13,6 +14,7 @@ use base::rpc::edge::client;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use membership::utils::text::{VALID_DISPLAY_NAME, VALID_USERNAME};
+use rebac::{Caller, Subject};
 use std::net::IpAddr;
 use tonic::{Request, Response, Status};
 
@@ -74,11 +76,12 @@ fn enrolment(view: EnrolmentView) -> pb::Enrolment {
 
 #[tonic::async_trait]
 impl SignInApi for SignInRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInService.StartSignIn", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_sign_in(
         &self,
         request: Request<pb::StartSignInRequest>,
     ) -> Result<Response<pb::StartSignInResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let request = request.into_inner();
         let Started { flow, step: next } = self
@@ -95,7 +98,7 @@ impl SignInApi for SignInRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInService.StartStepUp", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_step_up(
         &self,
         request: Request<pb::StartStepUpRequest>,
@@ -116,11 +119,12 @@ impl SignInApi for SignInRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInService.GetSignInStep", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_sign_in_step(
         &self,
         request: Request<pb::GetSignInStepRequest>,
     ) -> Result<Response<pb::GetSignInStepResponse>, Status> {
+        identify(&request);
         client(&request)?;
         let next = self
             .sign_in
@@ -133,13 +137,14 @@ impl SignInApi for SignInRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInService.CompleteSignIn", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn complete_sign_in(
         &self,
         request: Request<pb::CompleteSignInRequest>,
     ) -> Result<Response<pb::CompleteSignInResponse>, Status> {
         let ip = client_ip(&request)?;
         let user_agent = client(&request)?.user_agent.clone();
+        let caller = request.extensions().get().map(Caller::subject);
         let completed = self
             .sign_in
             .process(CompleteSignIn {
@@ -148,6 +153,15 @@ impl SignInApi for SignInRpc {
                 user_agent,
             })
             .await?;
+        // A step-up creates no session: the caller is who completed it.
+        let identity = completed
+            .session
+            .as_ref()
+            .map(|created| Subject::Member(created.session.member.0))
+            .or(caller);
+        if let Some(identity) = identity {
+            telemetry::record_identity(identity);
+        }
         let (session_token, session_expires_at) = match completed.session {
             Some(created) => (
                 Some(created.token),
@@ -162,7 +176,7 @@ impl SignInApi for SignInRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInService.StartEnrolment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_enrolment(
         &self,
         request: Request<pb::StartEnrolmentRequest>,
@@ -181,13 +195,14 @@ impl SignInApi for SignInRpc {
                 ip,
             })
             .await?;
+        telemetry::record_identity(Subject::Member(view.member.0));
         Ok(Response::new(pb::StartEnrolmentResponse {
             flow,
             enrolment: Some(enrolment(view)),
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInService.StartEnrolmentFromLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_enrolment_from_link(
         &self,
         request: Request<pb::StartEnrolmentFromLinkRequest>,
@@ -205,13 +220,14 @@ impl SignInApi for SignInRpc {
                 ip,
             })
             .await?;
+        telemetry::record_identity(Subject::Member(view.member.0));
         Ok(Response::new(pb::StartEnrolmentResponse {
             flow,
             enrolment: Some(enrolment(view)),
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInService.GetEnrolment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_enrolment(
         &self,
         request: Request<pb::GetEnrolmentRequest>,
@@ -223,10 +239,11 @@ impl SignInApi for SignInRpc {
                 flow: request.into_inner().flow,
             })
             .await?;
+        telemetry::record_identity(Subject::Member(view.member.0));
         Ok(Response::new(enrolment(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInService.NameEnrolment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn name_enrolment(
         &self,
         request: Request<pb::NameEnrolmentRequest>,
@@ -247,6 +264,7 @@ impl SignInApi for SignInRpc {
                     .transpose()?,
             })
             .await?;
+        telemetry::record_identity(Subject::Member(view.member.0));
         Ok(Response::new(enrolment(view)))
     }
 }

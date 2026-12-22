@@ -32,6 +32,7 @@ use auth::services::sign_in::{
 use auth::utils::email_code;
 use auth::utils::token::{self, MAGIC_LINK_PREFIX};
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use kanau::processor::Processor;
 use membership::services::access::MemberObject;
@@ -49,7 +50,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{CheckOrder, prove};
 
 const CODE: &str = "246810";

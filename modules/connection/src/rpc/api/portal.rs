@@ -40,7 +40,7 @@ impl PortalRpc {
 
 #[tonic::async_trait]
 impl PortalApi for PortalRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PortalService.ListLaunchableApplications", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_launchable_applications(
         &self,
         request: Request<pb::ListLaunchableApplicationsRequest>,
@@ -58,7 +58,7 @@ impl PortalApi for PortalRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PortalService.ListConsents", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_consents(
         &self,
         request: Request<pb::ListConsentsRequest>,
@@ -70,7 +70,7 @@ impl PortalApi for PortalRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PortalService.RevokeConsent", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_consent(
         &self,
         request: Request<pb::RevokeConsentRequest>,

@@ -87,8 +87,8 @@ impl Processor<GetMailSettings> for MailAdminService {
     type Output = MailSettingsView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetMailSettings) -> Result<MailSettingsView, Error> {
+    #[tracing::instrument(name = "Service:GetMailSettings", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetMailSettings) -> Result<MailSettingsView, Error> {
         Ok(MailSettingsView {
             transport: self.manage.process(GetTransport).await?,
             notice_sender: self.notice_sender().await?,
@@ -109,7 +109,7 @@ impl Processor<UpdateMailSettings> for MailAdminService {
     type Output = MailSettingsView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateMailSettings", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateMailSettings) -> Result<MailSettingsView, Error> {
         if let Some(name) = &input.notice_sender {
             match prove::<_, ActiveSender>(name.clone(), &self.mailer, CheckOrder::Sequential).await
@@ -152,8 +152,8 @@ impl Processor<ListMailSenders> for MailAdminService {
     type Output = Vec<MailSenderView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListMailSenders) -> Result<Vec<MailSenderView>, Error> {
+    #[tracing::instrument(name = "Service:ListMailSenders", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListMailSenders) -> Result<Vec<MailSenderView>, Error> {
         let notice = self.notice_sender().await?;
         Ok(self
             .manage
@@ -181,7 +181,7 @@ impl Processor<CreateMailSender> for MailAdminService {
     type Output = MailSenderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateMailSender", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateMailSender) -> Result<MailSenderView, Error> {
         let sender = self
             .manage
@@ -209,7 +209,7 @@ impl Processor<UpdateMailSender> for MailAdminService {
     type Output = MailSenderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateMailSender", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateMailSender) -> Result<MailSenderView, Error> {
         let current = self.manage.process(FindSender { id: input.id }).await?;
         let notice = self.notice_sender().await?;
@@ -243,7 +243,7 @@ impl Processor<SetMailSenderEnabled> for MailAdminService {
     type Output = MailSenderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetMailSenderEnabled", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetMailSenderEnabled) -> Result<MailSenderView, Error> {
         let notice = self.notice_sender().await?;
         if !input.enabled {
@@ -279,7 +279,7 @@ impl Processor<SetMailSenderLogin> for MailAdminService {
     type Output = MailSenderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetMailSenderLogin", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetMailSenderLogin) -> Result<MailSenderView, Error> {
         self.manage
             .process(SetSenderLogin {
@@ -305,7 +305,7 @@ impl Processor<SendTestEmail> for MailAdminService {
     type Output = RelayAnswer;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SendTestEmail", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SendTestEmail) -> Result<RelayAnswer, Error> {
         self.delivery
             .process(TestTransport {

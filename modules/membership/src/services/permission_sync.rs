@@ -17,11 +17,12 @@ use crate::entities::db::role::{
 use crate::entities::db::subject::SubjectEntity;
 use crate::services::authz_cache::{AuthzReport, MembershipDb, committed, rollback};
 use base::Error;
+use base::entities::db::transact;
 use kanau::processor::Processor;
 use rebac::{BuiltinRole, PermissionSpec};
 use sqlx::Postgres;
 use std::collections::HashSet;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
 
 /// Syncs declared permissions. Unguarded: only `manage-tool` builds it.
@@ -57,10 +58,10 @@ impl Processor<SyncPermissions> for PermissionSyncService {
     type Output = SyncReport;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SyncPermissions", skip_all, err)]
     async fn process(&self, input: SyncPermissions) -> Result<SyncReport, Error> {
         let plan = SyncPlan::new(&input.specs)?;
-        committed(self.db.process(Transaction(SyncFlow::Start(plan))).await)
+        committed(transact(&self.db, SyncFlow::Start(plan)).await)
     }
 }
 

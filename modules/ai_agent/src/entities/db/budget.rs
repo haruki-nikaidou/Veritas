@@ -34,7 +34,7 @@ impl Execute<PgSource> for FindMemberBudget {
     type Output = Option<MemberBudgetEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindMemberBudget", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberBudgetEntity,
@@ -66,7 +66,7 @@ impl Execute<PgSource> for UpsertMemberBudget {
     type Output = MemberBudgetEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertMemberBudget", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberBudgetEntity,
@@ -99,7 +99,7 @@ impl Execute<PgSource> for DeleteMemberBudget {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteMemberBudget", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "ai_agent"."member_budget" WHERE "member_id" = $1"#,

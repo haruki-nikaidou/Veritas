@@ -11,6 +11,7 @@
 //! visitor typed (an identifier may be a mistyped password) or a bearer
 //! secret (a sign-in flow's ID, a token) in one.
 
+use super::Publisher;
 use kanau::{RkyvMessageDe, RkyvMessageSer};
 use rebac::{Caller, Subject};
 use std::hash::DefaultHasher;
@@ -19,7 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 use wakuwaku::iggy::{
     Event, EventAtomicOrdering, EventBody, EventTypeTag, IggySuperPartitionName, NonAssociative,
-    PartitionKey, Publisher,
+    PartitionKey,
 };
 
 /// The longest user agent a record keeps, in characters.

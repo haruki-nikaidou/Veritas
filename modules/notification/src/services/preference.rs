@@ -67,7 +67,7 @@ impl Processor<GetPreferences> for PreferenceService {
     type Output = Vec<CategoryChoices>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetPreferences", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetPreferences) -> Result<Vec<CategoryChoices>, Error> {
         let subject = input.guard.subject().object.0;
         let rows = self.db.process(ListPreferences { subject }).await?;
@@ -92,7 +92,7 @@ impl Processor<SetPreference> for PreferenceService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetPreference", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetPreference) -> Result<(), Error> {
         let subject = input.guard.subject().object.0;
         let channel = self

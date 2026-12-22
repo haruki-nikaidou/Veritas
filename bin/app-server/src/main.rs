@@ -30,7 +30,6 @@
 
 mod dependencies;
 mod health_check;
-mod observability;
 mod settings;
 pub mod worker;
 
@@ -50,11 +49,14 @@ static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
 #[tokio::main]
 async fn main() -> ExitCode {
     let settings = Settings::parse();
-    if let Err(error) = observability::init(settings.log_format) {
-        eprintln!("app-server: setting up logging: {error:#}");
-        return ExitCode::FAILURE;
-    }
-    match run(settings).await {
+    let telemetry = match telemetry::setup::init("app-server", &settings.telemetry) {
+        Ok(telemetry) => telemetry,
+        Err(error) => {
+            eprintln!("app-server: setting up logging: {error:#}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let code = match run(settings).await {
         Ok(()) => {
             tracing::info!("app-server stopped");
             ExitCode::SUCCESS
@@ -63,7 +65,9 @@ async fn main() -> ExitCode {
             tracing::error!(error = format!("{error:#}"), "app-server failed");
             ExitCode::FAILURE
         }
-    }
+    };
+    telemetry.shutdown();
+    code
 }
 
 async fn run(settings: Settings) -> anyhow::Result<()> {

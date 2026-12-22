@@ -10,6 +10,7 @@ use ai_background_task::services::task::TaskService;
 use auth::hooks::session_expiry::ExpireSessionsJob;
 use auth::services::session::SessionService;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::hooks::audit::DeleteOldAuditRecords;
 use base::services::config::ConfigLoader;
 use bookkeeping::hooks::investment::RecordDuePayouts;
@@ -39,7 +40,6 @@ use torrent::hooks::lost_copies::FailLostCopies;
 use torrent::services::copy::CopyService;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::services::cron_job::CronRuntime;
 
 /// Start every job. Must be called within the Tokio runtime.

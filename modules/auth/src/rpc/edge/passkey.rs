@@ -1,5 +1,6 @@
 //! `app.auth.edge.PasskeySignInService`.
 
+use super::identify;
 use super::sign_in::{client_ip, reported};
 use crate::rpc::api::convert::verified;
 use crate::services::passkey::{
@@ -27,11 +28,12 @@ impl PasskeySignInRpc {
 
 #[tonic::async_trait]
 impl PasskeySignInApi for PasskeySignInRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeySignInService.StartPasskeySignIn", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_passkey_sign_in(
         &self,
         request: Request<pb::StartPasskeySignInRequest>,
     ) -> Result<Response<pb::StartPasskeySignInResponse>, Status> {
+        identify(&request);
         client(&request)?;
         let options = self
             .passkeys
@@ -42,11 +44,12 @@ impl PasskeySignInApi for PasskeySignInRpc {
         Ok(Response::new(pb::StartPasskeySignInResponse { options }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeySignInService.FinishPasskeySignIn", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn finish_passkey_sign_in(
         &self,
         request: Request<pb::FinishPasskeySignInRequest>,
     ) -> Result<Response<pb::FinishPasskeySignInResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let user_agent = client(&request)?.user_agent.clone();
         let request = request.into_inner();
@@ -66,11 +69,12 @@ impl PasskeySignInApi for PasskeySignInRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeySignInService.StartPasskeyEnrolment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_passkey_enrolment(
         &self,
         request: Request<pb::StartPasskeyEnrolmentRequest>,
     ) -> Result<Response<pb::StartPasskeyEnrolmentResponse>, Status> {
+        identify(&request);
         client(&request)?;
         let options = self
             .passkeys
@@ -81,11 +85,12 @@ impl PasskeySignInApi for PasskeySignInRpc {
         Ok(Response::new(pb::StartPasskeyEnrolmentResponse { options }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasskeySignInService.FinishPasskeyEnrolment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn finish_passkey_enrolment(
         &self,
         request: Request<pb::FinishPasskeyEnrolmentRequest>,
     ) -> Result<Response<pb::FinishPasskeyEnrolmentResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let user_agent = client(&request)?.user_agent.clone();
         let request = request.into_inner();

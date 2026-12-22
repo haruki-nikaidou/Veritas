@@ -219,7 +219,7 @@ impl Processor<MemberClaims> for ClaimsService {
     type Output = Option<Map<String, Value>>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:MemberClaims", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: MemberClaims) -> Result<Option<Map<String, Value>>, Error> {
         // An ID token without profile claims skips the directory: the token
         // endpoint has already checked that the member may use the

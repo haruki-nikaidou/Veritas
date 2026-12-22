@@ -119,7 +119,7 @@ impl Processor<GetUsageSummary> for SpendService {
     type Output = UsageSummary;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetUsageSummary", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetUsageSummary) -> Result<UsageSummary, Error> {
         let member = input.guard.subject().object.0;
         let period_start = month_start(now());
@@ -159,7 +159,7 @@ impl Processor<ListHourlyUsage> for SpendService {
     type Output = Vec<UsageHourlyEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListHourlyUsage", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListHourlyUsage) -> Result<Vec<UsageHourlyEntity>, Error> {
         let beyond = |limit: PrimitiveDateTime| input.to > limit;
         if input.to < input.from || input.from.checked_add(MAX_HOURLY_SPAN).is_none_or(beyond) {
@@ -185,8 +185,8 @@ impl Processor<GetDefaultBudget> for SpendService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetDefaultBudget) -> Result<u64, Error> {
+    #[tracing::instrument(name = "Service:GetDefaultBudget", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetDefaultBudget) -> Result<u64, Error> {
         self.default_budget().await
     }
 }
@@ -201,7 +201,7 @@ impl Processor<SetDefaultBudget> for SpendService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetDefaultBudget", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetDefaultBudget) -> Result<u64, Error> {
         column(input.monthly_micro_usd)?;
         self.updater
@@ -237,8 +237,8 @@ impl Processor<ListMemberSpend> for SpendService {
     type Output = Vec<MemberSpendView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListMemberSpend) -> Result<Vec<MemberSpendView>, Error> {
+    #[tracing::instrument(name = "Service:ListMemberSpend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListMemberSpend) -> Result<Vec<MemberSpendView>, Error> {
         let rows = self
             .db
             .process(ListMemberSpendRows {
@@ -286,7 +286,7 @@ impl Processor<SetMemberBudget> for SpendService {
     type Output = MemberSpendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetMemberBudget", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetMemberBudget) -> Result<MemberSpendView, Error> {
         let monthly_micro_usd = column(input.monthly_micro_usd)?;
         let member = match input.member {
@@ -324,7 +324,7 @@ impl Processor<ClearMemberBudget> for SpendService {
     type Output = MemberSpendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ClearMemberBudget", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ClearMemberBudget) -> Result<MemberSpendView, Error> {
         self.db
             .process(DeleteMemberBudget {
@@ -353,7 +353,7 @@ impl Processor<Allowance> for SpendService {
     type Output = AllowanceView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Allowance", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: Allowance) -> Result<AllowanceView, Error> {
         let (budget_micro_usd, _) = self.budget(input.member).await?;
         let spent_nano_usd = self.spent(input.member, month_start(now())).await?;

@@ -9,6 +9,7 @@
 
 use base::Error;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use connection::entities::db::application::ApplicationId;
 use connection::entities::db::oidc_client::{ClientType, ConsentPolicy};
@@ -47,7 +48,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{CheckOrder, prove};
 
 const IDENTITY_ADMIN_ROLE: &str = "00000000-0000-7000-8000-000000000002";

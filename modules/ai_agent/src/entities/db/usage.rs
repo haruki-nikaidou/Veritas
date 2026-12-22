@@ -64,7 +64,7 @@ impl Execute<PgSource> for ListHourlyUsage {
     type Output = Vec<UsageHourlyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListHourlyUsage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             UsageHourlyEntity,
@@ -146,7 +146,7 @@ impl Execute<PgSource> for RecordUsage {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RecordUsage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let column = |field: fn(&CallRow) -> i64| self.calls.iter().map(field).collect::<Vec<_>>();
         let ids: Vec<Uuid> = self.calls.iter().map(|call| call.call_id).collect();
@@ -186,7 +186,7 @@ impl Execute<PgSource> for SumMonthSpend {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SumMonthSpend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_scalar!(
             "sql/sum_month_spend.sql",
@@ -229,7 +229,7 @@ impl Execute<PgSource> for SumUsageByModel {
     type Output = Vec<ModelUsageRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SumUsageByModel", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ModelUsageRow,
@@ -270,7 +270,7 @@ impl Execute<PgSource> for ListMemberSpend {
     type Output = Vec<MemberSpendRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListMemberSpend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!("sql/list_member_spend.sql", self.from)
             .fetch_all(conn)
@@ -301,7 +301,7 @@ impl Execute<PgSource> for DeleteUsageReceiptsBefore {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteUsageReceiptsBefore", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "ai_agent"."usage_receipt" WHERE "recorded_at" < $1"#,

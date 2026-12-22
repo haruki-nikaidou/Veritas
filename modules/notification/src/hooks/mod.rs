@@ -51,7 +51,7 @@
 //! impl EventHandler<ExampleHappened> for ExampleHook {
 //!     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 //!
-//!     #[tracing::instrument(skip_all, err)]
+//!     #[tracing::instrument(name = "Hook:ExampleHappened", skip_all, err)]
 //!     async fn handle(&self, run: &[ExampleHappened]) -> Result<(), HandleError> {
 //!         for event in run {
 //!             self.redis
@@ -79,7 +79,7 @@
 //!     type Output = ();
 //!     type Error = crate::Error;
 //!
-//!     #[tracing::instrument(skip_all, err)]
+//!     #[tracing::instrument(name = "Cron:ExampleCleanup", skip_all, err)]
 //!     async fn process(&self, tick: CronTick) -> Result<(), Self::Error> {
 //!         // Read "now" from `tick.fired_at`, so tests control time.
 //!         Ok(())

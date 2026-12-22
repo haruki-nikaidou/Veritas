@@ -21,6 +21,7 @@ use auth::services::sign_in::{
 };
 use auth::utils::method::SignInMethod;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use kanau::processor::Processor;
 use membership::services::member::MemberId;
@@ -36,7 +37,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 struct Env {
     pool: PgPool,

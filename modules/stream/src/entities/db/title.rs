@@ -46,7 +46,7 @@ impl Execute<PgSource> for InsertTitle {
     type Output = TitleEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertTitle", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TitleEntity,
@@ -74,7 +74,7 @@ impl Execute<PgSource> for FindTitle {
     type Output = Option<TitleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindTitle", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TitleEntity,
@@ -99,7 +99,7 @@ impl Execute<PgSource> for ListTitles {
     type Output = Vec<TitleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListTitles", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TitleEntity,
@@ -126,7 +126,7 @@ impl Execute<PgSource> for RenameTitle {
     type Output = Option<TitleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RenameTitle", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TitleEntity,
@@ -155,7 +155,7 @@ impl Execute<PgSource> for DeleteTitle {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteTitle", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "stream"."title" WHERE "id" = $1"#,

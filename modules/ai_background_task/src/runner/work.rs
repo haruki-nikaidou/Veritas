@@ -4,7 +4,9 @@ use super::argv::{self, Program};
 use super::uplink::{Runtime, find_program};
 use super::{bdinfo, sandbox};
 use crate::model::job::{BdinfoJob, Job};
-use crate::model::{Failure, MAX_LOG_TAIL_BYTES, MAX_PROGRESS_CHARS, REPORT_EVERY, is_input_name};
+use crate::model::{
+    Failure, MAX_LOG_TAIL_BYTES, MAX_PROGRESS_CHARS, REPORT_EVERY, Tool, is_input_name,
+};
 use app_protobuf::ai_background_task::api as pb;
 use object_store::path::Path as BucketPath;
 use pb::finish_task_request::Outcome;
@@ -17,6 +19,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::task::AbortHandle;
 use tokio_util::sync::CancellationToken;
 use tonic::Code;
+use tracing::Instrument;
 
 /// The most of each of the tool's streams kept in `out/`.
 const MAX_STREAM_LOG_BYTES: u64 = 8 * 1024 * 1024;
@@ -144,9 +147,47 @@ impl Stops<'_> {
     }
 }
 
+/// The name of the tool `task` runs, for its span.
+fn tool_name(task: &pb::Task) -> &'static str {
+    use pb::job::Job as Wire;
+    let tool = match task.job.as_ref().and_then(|job| job.job.as_ref()) {
+        Some(Wire::Ffmpeg(_)) => Tool::Ffmpeg,
+        Some(Wire::Ffprobe(_)) => Tool::Ffprobe,
+        Some(Wire::Mkvmerge(_)) => Tool::Mkvmerge,
+        Some(Wire::Mkvextract(_)) => Tool::Mkvextract,
+        Some(Wire::Bdinfo(_)) => Tool::Bdinfo,
+        None => return "unknown",
+    };
+    tool.as_str()
+}
+
+/// How a task ended, for its span.
+fn outcome_name(outcome: &Outcome) -> &'static str {
+    match outcome {
+        Outcome::Succeeded(()) => "succeeded",
+        Outcome::Cancelled(()) => "cancelled",
+        Outcome::Failed(failed) => pb::Failure::try_from(failed.failure)
+            .ok()
+            .and_then(|failure| Failure::try_from(failure).ok())
+            .map_or("failed", Failure::as_str),
+    }
+}
+
 /// Run `task` to its end and tell the server, unless the lease is lost or
 /// the runner stops first (then the lease expires and the task is
 /// requeued).
+///
+/// The task is a trace of its own: the row it was queued in carries none.
+#[tracing::instrument(
+    name = "Task",
+    parent = None,
+    skip_all,
+    fields(
+        otel.name = %format_args!("Task:{}", tool_name(&task)),
+        task = %task.id,
+        outcome = tracing::field::Empty,
+    )
+)]
 pub(crate) async fn run_task(runtime: &Runtime, mut task: pb::Task, shutdown: &CancellationToken) {
     // The ID names a directory: only what a UUID is made of.
     if task.id.is_empty()
@@ -163,14 +204,17 @@ pub(crate) async fn run_task(runtime: &Runtime, mut task: pb::Task, shutdown: &C
     let _remove = RemoveOnDrop(dir.clone());
     let shared = Arc::new(Shared::default());
     let (cancelled, lost) = (CancellationToken::new(), CancellationToken::new());
-    let reporter = tokio::spawn(report(
-        runtime.client.clone(),
-        task.id.clone(),
-        task.lease_id.clone(),
-        shared.clone(),
-        cancelled.clone(),
-        lost.clone(),
-    ));
+    let reporter = tokio::spawn(
+        report(
+            runtime.client.clone(),
+            task.id.clone(),
+            task.lease_id.clone(),
+            shared.clone(),
+            cancelled.clone(),
+            lost.clone(),
+        )
+        .in_current_span(),
+    );
     let reporter = AbortOnDrop(reporter.abort_handle());
     let stops = Stops {
         cancelled: &cancelled,
@@ -182,10 +226,12 @@ pub(crate) async fn run_task(runtime: &Runtime, mut task: pb::Task, shutdown: &C
         Ok(()) => Outcome::Succeeded(()),
         Err(Stopped::Finish(outcome)) => outcome,
         Err(Stopped::Drop) => {
+            tracing::Span::current().record("outcome", "dropped");
             tracing::info!(task = %task.id, "dropped a task");
             return;
         }
     };
+    tracing::Span::current().record("outcome", outcome_name(&outcome));
     drop(reporter);
     finish(runtime, &task, outcome, shared.log_tail()).await;
 }

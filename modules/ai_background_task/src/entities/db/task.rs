@@ -209,7 +209,7 @@ impl Execute<PgSource> for InsertTask {
     type Output = TaskEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertTask", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,
@@ -253,7 +253,7 @@ impl Execute<PgSource> for FindTask {
     type Output = Option<TaskEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindTask", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,
@@ -288,7 +288,7 @@ impl Execute<PgSource> for FindTaskById {
     type Output = Option<TaskEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindTaskById", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,
@@ -323,7 +323,7 @@ impl Execute<PgSource> for ListTasks {
     type Output = Vec<TaskEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListTasks", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,
@@ -375,7 +375,7 @@ impl Execute<PgSource> for ClaimTask {
     type Output = Option<ClaimedTask>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ClaimTask", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ClaimedTask,
@@ -419,7 +419,7 @@ impl Execute<PgSource> for ReportTask {
     type Output = Option<ReportedTask>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ReportTask", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ReportedTask,
@@ -456,7 +456,7 @@ impl Execute<PgSource> for SetTaskOutputs {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetTaskOutputs", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "ai_background_task"."task" SET "outputs" = $3
@@ -494,7 +494,7 @@ impl Execute<PgSource> for EndTask {
     type Output = Option<TaskEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:EndTask", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,
@@ -539,7 +539,7 @@ impl Execute<PgSource> for CancelQueuedTask {
     type Output = Option<TaskEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:CancelQueuedTask", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,
@@ -577,7 +577,7 @@ impl Execute<PgSource> for RequestCancel {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RequestCancel", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "ai_background_task"."task" SET "cancel_requested" = true
@@ -608,7 +608,7 @@ impl Execute<PgSource> for ListExpiredTasks {
     type Output = Vec<TaskEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListExpiredTasks", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,
@@ -647,7 +647,7 @@ impl Execute<PgSource> for RequeueTask {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RequeueTask", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "ai_background_task"."task" SET "state" = 'queued', "lease_id" = NULL, "lease_expires_at" = NULL, "progress" = '', "outputs" = '[]'
@@ -676,7 +676,7 @@ impl Execute<PgSource> for ListActiveByLabel {
     type Output = Vec<TaskEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListActiveByLabel", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TaskEntity,

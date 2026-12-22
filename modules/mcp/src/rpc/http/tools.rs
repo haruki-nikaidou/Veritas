@@ -142,15 +142,17 @@ impl ServerHandler for ToolsetServer {
             .with_instructions(INSTRUCTIONS)
     }
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "mcp:list_tools", skip_all, fields(identity = tracing::field::Empty))]
     async fn list_tools(
         &self,
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         reject_cursor(request.as_ref())?;
+        let caller = caller(&context)?;
+        telemetry::record_identity(caller.subject());
         let tools = self
-            .permitted(&caller(&context)?)
+            .permitted(&caller)
             .await
             .map_err(|error| ErrorData::internal_error(error.to_string(), None))?;
         let result = ListToolsResult::with_all_items(tools);
@@ -173,13 +175,25 @@ impl ServerHandler for ToolsetServer {
 
     /// The operation's rule is proven before it runs, so a tool the list
     /// left out answers `permission denied`.
-    #[tracing::instrument(skip_all, fields(tool = %request.name))]
+    // The name is client input, so only one that is a tool's names the span.
+    #[tracing::instrument(
+        name = "mcp:call_tool",
+        skip_all,
+        fields(
+            otel.name = %format_args!(
+                "mcp:{}",
+                self.entry(&request.name).map_or("unknown", |entry| entry.tool.name.as_ref())
+            ),
+            identity = tracing::field::Empty,
+        )
+    )]
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let caller = caller(&context)?;
+        telemetry::record_identity(caller.subject());
         let entry = self
             .entry(&request.name)
             .ok_or_else(|| ErrorData::invalid_params("tool not found", None))?;

@@ -23,7 +23,7 @@ impl Processor<CronTick> for FailLostCopies {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:FailLostCopies", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let Some(before) = tick.fired_at.checked_sub(LOST_AFTER) else {
             return Ok(());

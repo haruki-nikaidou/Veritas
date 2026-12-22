@@ -42,6 +42,7 @@ use crate::utils::webhook::{
 };
 use anyhow::anyhow;
 use base::Error;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use client::{Attempt, WebhookClient};
 use kanau::processor::Processor;
@@ -54,12 +55,12 @@ use std::sync::Arc;
 use std::time::Duration;
 use time::PrimitiveDateTime;
 use tokio::task::JoinSet;
+use tracing::Instrument;
 use type_safe_data::encryption::Key256;
 use url::Url;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use zeroize::Zeroizing;
 
 /// The caller may read the endpoints and their logs:
@@ -379,8 +380,11 @@ impl Processor<ListWebhookEventTypes> for WebhookService {
     type Output = &'static [&'static str];
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListWebhookEventTypes) -> Result<&'static [&'static str], Error> {
+    #[tracing::instrument(name = "Service:ListWebhookEventTypes", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(
+        &self,
+        input: ListWebhookEventTypes,
+    ) -> Result<&'static [&'static str], Error> {
         Ok(EVENT_TYPES)
     }
 }
@@ -389,8 +393,8 @@ impl Processor<ListWebhookEndpoints> for WebhookService {
     type Output = Vec<EndpointView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListWebhookEndpoints) -> Result<Vec<EndpointView>, Error> {
+    #[tracing::instrument(name = "Service:ListWebhookEndpoints", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListWebhookEndpoints) -> Result<Vec<EndpointView>, Error> {
         let rows = self.db.process(ListEndpointRows).await?;
         Ok(rows.into_iter().map(EndpointView::from).collect())
     }
@@ -400,7 +404,7 @@ impl Processor<GetWebhookEndpoint> for WebhookService {
     type Output = EndpointView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetWebhookEndpoint", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetWebhookEndpoint) -> Result<EndpointView, Error> {
         Ok(self.find(input.id).await?.into())
     }
@@ -410,7 +414,7 @@ impl Processor<CreateWebhookEndpoint> for WebhookService {
     type Output = CreatedEndpoint;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateWebhookEndpoint", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateWebhookEndpoint) -> Result<CreatedEndpoint, Error> {
         let url = self.checked_url(&input.url).await?;
         let event_types = event_types(input.event_types)?;
@@ -438,7 +442,7 @@ impl Processor<UpdateWebhookEndpoint> for WebhookService {
     type Output = EndpointView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateWebhookEndpoint", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateWebhookEndpoint) -> Result<EndpointView, Error> {
         let url = self.checked_url(&input.url).await?;
         let event_types = event_types(input.event_types)?;
@@ -469,7 +473,7 @@ impl Processor<DeleteWebhookEndpoint> for WebhookService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteWebhookEndpoint", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteWebhookEndpoint) -> Result<(), Error> {
         match self.db.process(DeleteEndpointRow { id: input.id }).await? {
             0 => Err(Error::NotFound),
@@ -482,7 +486,7 @@ impl Processor<RotateWebhookSecret> for WebhookService {
     type Output = Zeroizing<String>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RotateWebhookSecret", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RotateWebhookSecret) -> Result<Zeroizing<String>, Error> {
         let (secret, encrypted) = self.new_secret(input.id)?;
         let changed = self
@@ -504,7 +508,7 @@ impl Processor<SendTestWebhook> for WebhookService {
     type Output = WebhookDeliveryEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SendTestWebhook", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SendTestWebhook) -> Result<WebhookDeliveryEntity, Error> {
         let endpoint = self.find(input.id).await?;
         let key = endpoint_key(self.key()?, endpoint.id, &endpoint.secret_encrypted).ok_or_else(
@@ -559,7 +563,7 @@ impl Processor<ListWebhookDeliveries> for WebhookService {
     type Output = Page<WebhookDeliveryEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListWebhookDeliveries", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: ListWebhookDeliveries,
@@ -583,7 +587,7 @@ impl Processor<EnqueueWebhookEvent> for WebhookService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:EnqueueWebhookEvent", skip_all, err)]
     async fn process(&self, input: EnqueueWebhookEvent) -> Result<u64, Error> {
         let now = now_utc()?;
         let event_id = Uuid::now_v7();
@@ -603,7 +607,7 @@ impl Processor<DispatchDueWebhooks> for WebhookService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DispatchDueWebhooks", skip_all, err)]
     async fn process(&self, input: DispatchDueWebhooks) -> Result<u64, Error> {
         let now = input.now;
         let key = self.secret_key.clone().ok_or_else(|| {
@@ -654,7 +658,7 @@ impl Processor<DispatchDueWebhooks> for WebhookService {
                 continue;
             };
             let client = self.client.clone();
-            sending.spawn(async move {
+            let delivery = async move {
                 let attempt = client
                     .send(
                         &url,
@@ -665,7 +669,8 @@ impl Processor<DispatchDueWebhooks> for WebhookService {
                     )
                     .await;
                 (sent, attempt)
-            });
+            };
+            sending.spawn(delivery.in_current_span());
         }
         while let Some(joined) = sending.join_next().await {
             match joined {
@@ -694,7 +699,7 @@ impl Processor<DeleteOldWebhookDeliveries> for WebhookService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteOldWebhookDeliveries", skip_all, err)]
     async fn process(&self, input: DeleteOldWebhookDeliveries) -> Result<u64, Error> {
         let config = self.load_config().await?;
         let age =

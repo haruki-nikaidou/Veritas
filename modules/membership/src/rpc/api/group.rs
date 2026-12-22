@@ -68,7 +68,7 @@ impl GroupRpc {
 
 #[tonic::async_trait]
 impl GroupApi for GroupRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.CreateGroup", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_group(
         &self,
         request: Request<pb::CreateGroupRequest>,
@@ -92,7 +92,7 @@ impl GroupApi for GroupRpc {
         Ok(Response::new(convert::group(group)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.GetGroup", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_group(
         &self,
         request: Request<pb::GroupIdRequest>,
@@ -104,7 +104,7 @@ impl GroupApi for GroupRpc {
         Ok(Response::new(convert::group(group)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.ListGroups", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_groups(
         &self,
         request: Request<pb::ListGroupsRequest>,
@@ -130,7 +130,7 @@ impl GroupApi for GroupRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.UpdateGroup", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_group(
         &self,
         request: Request<pb::UpdateGroupRequest>,
@@ -164,7 +164,7 @@ impl GroupApi for GroupRpc {
         Ok(Response::new(convert::group(group)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.MoveGroup", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn move_group(
         &self,
         request: Request<pb::MoveGroupRequest>,
@@ -179,7 +179,7 @@ impl GroupApi for GroupRpc {
         Ok(Response::new(convert::group(group)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.DeleteGroup", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_group(
         &self,
         request: Request<pb::GroupIdRequest>,
@@ -191,7 +191,7 @@ impl GroupApi for GroupRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.ListGroupMembers", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_group_members(
         &self,
         request: Request<pb::ListGroupMembersRequest>,
@@ -212,7 +212,7 @@ impl GroupApi for GroupRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.AddGroupMember", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn add_group_member(
         &self,
         request: Request<pb::GroupMemberRequest>,
@@ -229,7 +229,7 @@ impl GroupApi for GroupRpc {
         Ok(Response::new(convert::membership(membership)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.SetGroupMembershipWindow", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_group_membership_window(
         &self,
         request: Request<pb::GroupMemberRequest>,
@@ -246,7 +246,7 @@ impl GroupApi for GroupRpc {
         Ok(Response::new(convert::membership(membership)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.RemoveGroupMember", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn remove_group_member(
         &self,
         request: Request<pb::RemoveGroupMemberRequest>,
@@ -259,7 +259,7 @@ impl GroupApi for GroupRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.ListSubjectGroups", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_subject_groups(
         &self,
         request: Request<pb::ListSubjectGroupsRequest>,
@@ -283,7 +283,7 @@ impl GroupApi for GroupRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:GroupService.FindGroupCandidate", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn find_group_candidate(
         &self,
         request: Request<pb::FindGroupCandidateRequest>,

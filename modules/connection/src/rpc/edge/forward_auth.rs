@@ -32,7 +32,7 @@ fn step(step: Step) -> pb::ForwardAuthStep {
 
 #[tonic::async_trait]
 impl ForwardAuthApi for ForwardAuthEdgeRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ForwardAuthService.BeginForwardAuth", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn begin_forward_auth(
         &self,
         request: Request<pb::BeginForwardAuthRequest>,

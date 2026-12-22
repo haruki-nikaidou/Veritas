@@ -105,7 +105,7 @@ impl Execute<PgSource> for SubjectOrganizationPermissions {
     type Output = Vec<OrganizationPermissionRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectOrganizationPermissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             OrganizationPermissionRow,
@@ -147,7 +147,7 @@ impl Execute<PgSource> for SubjectGroupPermissions {
     type Output = Vec<GroupPermissionRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectGroupPermissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             GroupPermissionRow,
@@ -185,7 +185,7 @@ impl Execute<PgSource> for SubjectAuthzNextBoundary {
     type Output = Option<PrimitiveDateTime>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectAuthzNextBoundary", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query_file!(
             "sql/subject_authz_next_boundary.sql",
@@ -224,7 +224,7 @@ impl Execute<PgSource> for InsertOrganizationGrant {
     type Output = OrganizationRoleGrantEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertOrganizationGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             OrganizationRoleGrantEntity,
@@ -268,7 +268,7 @@ impl Execute<PgSource> for FindOrganizationGrant {
     type Output = Option<OrganizationRoleGrantEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindOrganizationGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             OrganizationRoleGrantEntity,
@@ -309,7 +309,7 @@ impl Execute<PgSource> for SetOrganizationGrantWindow {
     type Output = Option<OrganizationRoleGrantEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetOrganizationGrantWindow", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             OrganizationRoleGrantEntity,
@@ -343,7 +343,7 @@ impl Execute<PgSource> for DeleteOrganizationGrant {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteOrganizationGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."organization_role_grant" WHERE "id" = $1"#,
@@ -369,7 +369,7 @@ impl Execute<PgSource> for OrganizationGrantsOfRole {
     type Output = Vec<OrganizationRoleGrantEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:OrganizationGrantsOfRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             OrganizationRoleGrantEntity,
@@ -406,7 +406,7 @@ impl Execute<PgSource> for ListOrganizationGrants {
     type Output = Vec<OrganizationRoleGrantEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListOrganizationGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             OrganizationRoleGrantEntity,
@@ -461,7 +461,7 @@ impl Execute<PgSource> for InsertGroupGrant {
     type Output = GroupRoleGrantEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertGroupGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupRoleGrantEntity,
@@ -500,7 +500,7 @@ impl Execute<PgSource> for FindGroupGrant {
     type Output = Option<GroupRoleGrantEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindGroupGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupRoleGrantEntity,
@@ -538,7 +538,7 @@ impl Execute<PgSource> for SetGroupGrantWindow {
     type Output = Option<GroupRoleGrantEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetGroupGrantWindow", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupRoleGrantEntity,
@@ -570,7 +570,7 @@ impl Execute<PgSource> for DeleteGroupGrant {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteGroupGrant", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."group_role_grant" WHERE "id" = $1"#,
@@ -596,7 +596,7 @@ impl Execute<PgSource> for GroupGrantsOfRole {
     type Output = Vec<GroupGrantRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:GroupGrantsOfRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             GroupGrantRow,
@@ -656,7 +656,7 @@ impl Execute<PgSource> for ListGroupGrants {
     type Output = Vec<NamedGroupGrantRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListGroupGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             NamedGroupGrantRow,
@@ -714,7 +714,7 @@ impl Execute<PgSource> for ListSubjectOrganizationGrants {
     type Output = Vec<NamedOrganizationGrantRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListSubjectOrganizationGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             NamedOrganizationGrantRow,
@@ -751,7 +751,7 @@ impl Execute<PgSource> for SubjectHoldsAnyRole {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectHoldsAnyRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let roles: Vec<Uuid> = self.roles.into_iter().map(|role| role.0).collect();
         sqlx::query_file_scalar!(
@@ -789,7 +789,7 @@ impl Execute<PgSource> for SubjectRoles {
     type Output = Vec<RoleId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectRoles", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_scalar!("sql/subject_roles.sql", self.subject as SubjectId, self.now,)
             .fetch_all(conn)
@@ -822,7 +822,7 @@ impl Execute<PgSource> for OrganizationPermissionHolders {
     type Output = Vec<MemberId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:OrganizationPermissionHolders", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_scalar!(
             "sql/organization_permission_holders.sql",

@@ -107,13 +107,17 @@ impl Processor<BrowserSession> for InteractionService {
     type Output = Option<Caller>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:BrowserSession", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: BrowserSession) -> Result<Option<Caller>, Error> {
         let Some(bearer) = input.session_token else {
             return Ok(None);
         };
         match self.authenticator.process(Authenticate { bearer }).await {
-            Ok(caller) => Ok(member_of(&caller).is_some().then_some(caller)),
+            Ok(caller) if member_of(&caller).is_some() => {
+                telemetry::record_identity(caller.subject());
+                Ok(Some(caller))
+            }
+            Ok(_) => Ok(None),
             Err(AuthenticateError::Rejected(_)) => Ok(None),
             Err(AuthenticateError::Internal(error)) => Err(error),
         }
@@ -124,7 +128,7 @@ impl Processor<Admit> for InteractionService {
     type Output = Admission;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Admit", skip_all, err, fields(identity = input.caller.as_ref().map(|caller| tracing::field::display(caller.subject()))))]
     async fn process(&self, input: Admit) -> Result<Admission, Error> {
         let Some((caller, facts)) = input.caller.and_then(|caller| {
             let facts = SessionFacts {

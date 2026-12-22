@@ -38,7 +38,9 @@ use crate::utils::{recovery_code, totp};
 use anyhow::anyhow;
 use base::Error;
 use base::config::SiteMetadataConfig;
+use base::entities::db::transact;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::events::audit::{AuditAction, AuditRecord};
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -50,11 +52,8 @@ use std::net::IpAddr;
 use std::time::SystemTime;
 use time::PrimitiveDateTime;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{
-    Either, Transaction, Tx, TxEnd, TxFlow, TxOutput, TxState,
-};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxOutput, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
-use wakuwaku::iggy::Publisher;
 
 /// Enrols TOTP authenticators, keeps recovery codes, and checks both in the
 /// sign-in flow.
@@ -329,11 +328,7 @@ impl TotpService {
     }
 
     async fn replace(&self, replacement: Replacement) -> Result<(), Error> {
-        match self
-            .db
-            .process(Transaction(ReplaceFlow::Start(replacement)))
-            .await?
-        {
+        match transact(&self.db, ReplaceFlow::Start(replacement)).await? {
             TxOutput::Committed(()) => Ok(()),
             TxOutput::RolledBack(error) => Err(error),
         }
@@ -364,10 +359,12 @@ impl TotpService {
             Some(member) => self.verify_totp(member, &input.code).await?,
             None => Outcome::Failed,
         };
-        Ok(self
+        let reported = self
             .sign_in
             .process(ReportFactor { attempt, outcome })
-            .await?)
+            .await?;
+        reported.record_identity(outcome);
+        Ok(reported)
     }
 
     /// Check `code` against `member`'s authenticator, and record the step it
@@ -428,10 +425,12 @@ impl TotpService {
             }
             _ => Outcome::Failed,
         };
-        Ok(self
+        let reported = self
             .sign_in
             .process(ReportFactor { attempt, outcome })
-            .await?)
+            .await?;
+        reported.record_identity(outcome);
+        Ok(reported)
     }
 }
 
@@ -529,7 +528,7 @@ impl Processor<StartTotpEnrolment> for TotpService {
     type Error = TotpError;
 
     // No `err` here or below: `logged` reports refusals at `debug`.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:StartTotpEnrolment", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: StartTotpEnrolment) -> Result<TotpEnrolment, TotpError> {
         logged(self.start_enrolment(input).await)
     }
@@ -539,7 +538,7 @@ impl Processor<ConfirmTotpEnrolment> for TotpService {
     type Output = Vec<String>;
     type Error = TotpError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:ConfirmTotpEnrolment", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ConfirmTotpEnrolment) -> Result<Vec<String>, TotpError> {
         logged(self.confirm_enrolment(input).await)
     }
@@ -549,7 +548,7 @@ impl Processor<RemoveTotp> for TotpService {
     type Output = ();
     type Error = TotpError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RemoveTotp", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RemoveTotp) -> Result<(), TotpError> {
         let action = input.guard.subject();
         let member_id = action.object.0;
@@ -566,7 +565,7 @@ impl Processor<RegenerateRecoveryCodes> for TotpService {
     type Output = Vec<String>;
     type Error = TotpError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RegenerateRecoveryCodes", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RegenerateRecoveryCodes) -> Result<Vec<String>, TotpError> {
         logged(self.regenerate(input).await)
     }
@@ -576,7 +575,7 @@ impl Processor<FindSecondFactors> for TotpService {
     type Output = SecondFactors;
     type Error = TotpError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:FindSecondFactors", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: FindSecondFactors) -> Result<SecondFactors, TotpError> {
         logged(self.find(input).await)
     }
@@ -586,7 +585,7 @@ impl Processor<CheckTotp> for TotpService {
     type Output = Reported;
     type Error = TotpError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:CheckTotp", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: CheckTotp) -> Result<Reported, TotpError> {
         logged(self.check_totp(input).await)
     }
@@ -596,7 +595,7 @@ impl Processor<CheckRecoveryCode> for TotpService {
     type Output = Reported;
     type Error = TotpError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:CheckRecoveryCode", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: CheckRecoveryCode) -> Result<Reported, TotpError> {
         logged(self.check_recovery_code(input).await)
     }

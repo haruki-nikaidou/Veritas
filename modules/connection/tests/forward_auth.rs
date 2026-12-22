@@ -12,6 +12,7 @@ use auth::services::session::{CreateSession, EndCallerSession, SessionService};
 use base::Error;
 use base::config::SiteMetadataConfig;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use connection::entities::db::application::ApplicationId;
 use connection::entities::redis::forward_auth::{DECISIONS, ProxyIdentity};
@@ -37,7 +38,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 const HOST: &str = "app.localhost:8080";
 const TARGET: &str = "http://app.localhost:8080/dashboard?tab=1";

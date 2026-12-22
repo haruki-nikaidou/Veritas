@@ -13,6 +13,7 @@
 static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
 
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use membership::services::authz_cache::membership_db;
@@ -26,7 +27,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 const ROOT_ROLE: &str = "00000000-0000-7000-8000-000000000001";
 

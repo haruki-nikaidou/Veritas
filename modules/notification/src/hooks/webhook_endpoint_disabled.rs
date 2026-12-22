@@ -40,7 +40,7 @@ impl<S: ChannelSet<WebhookEndpointDisabled>> EventHandler<WebhookEndpointDisable
 {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:WebhookEndpointDisabledEvent", skip_all, err)]
     async fn handle(&self, run: &[WebhookEndpointDisabledEvent]) -> Result<(), HandleError> {
         for event in run {
             let recipients: Vec<Subject> = self

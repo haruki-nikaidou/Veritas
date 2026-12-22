@@ -51,7 +51,7 @@ impl Execute<PgSource> for InsertInboxItem {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertInboxItem", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query_file!(
             "sql/insert_inbox_item.sql",
@@ -86,7 +86,7 @@ impl Execute<PgSource> for ListInboxItems {
     type Output = Vec<InboxItemEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListInboxItems", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             InboxItemEntity,
@@ -128,7 +128,7 @@ impl Execute<PgSource> for CountUnreadInboxItems {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:CountUnreadInboxItems", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"
@@ -158,7 +158,7 @@ impl Execute<PgSource> for MarkInboxItemRead {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkInboxItemRead", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"
@@ -189,7 +189,7 @@ impl Execute<PgSource> for MarkAllInboxItemsRead {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkAllInboxItemsRead", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"
@@ -219,7 +219,7 @@ impl Execute<PgSource> for DeleteInboxItemsBefore {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteInboxItemsBefore", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "notification"."inbox_item" WHERE "created_at" < $1"#,

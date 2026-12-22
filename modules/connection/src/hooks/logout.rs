@@ -29,7 +29,12 @@ impl ServiceCreation for BackChannelLogoutHook {
 impl EventHandler<SessionRevoked> for BackChannelLogoutHook {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(
+        name = "Hook:SessionRevoked",
+        skip_all,
+        err,
+        fields(identity = run.first().map(|event| tracing::field::display(rebac::Subject::Member(event.member_id))))
+    )]
     async fn handle(&self, run: &[SessionRevoked]) -> Result<(), HandleError> {
         for event in run {
             self.logout

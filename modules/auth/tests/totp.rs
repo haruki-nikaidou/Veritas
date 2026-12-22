@@ -25,6 +25,7 @@ use auth::services::{OwnGuard, SteppedUpGuard};
 use auth::utils::recovery_code;
 use base::Error;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use kanau::processor::Processor;
 use membership::services::access::MemberObject;
@@ -41,7 +42,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{CheckOrder, prove};
 
 struct Env {

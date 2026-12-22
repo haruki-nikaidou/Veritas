@@ -55,7 +55,7 @@ impl Processor<AddSubtitle> for LibraryService {
     type Output = SubtitleEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:AddSubtitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: AddSubtitle) -> Result<SubtitleEntity, Error> {
         if input.data.len() > MAX_SUBTITLE_BYTES {
             return Err(Error::TooLarge);
@@ -112,7 +112,7 @@ impl Processor<DeleteSubtitle> for LibraryService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteSubtitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteSubtitle) -> Result<(), Error> {
         self.db
             .process(FindSubtitle { id: input.id })

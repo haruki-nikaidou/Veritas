@@ -43,7 +43,7 @@ impl SamlCertificateRpc {
 
 #[tonic::async_trait]
 impl SamlCertificateApi for SamlCertificateRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SamlCertificateService.ListSamlCertificates", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_saml_certificates(
         &self,
         request: Request<pb::ListSamlCertificatesRequest>,
@@ -67,7 +67,7 @@ impl SamlCertificateApi for SamlCertificateRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SamlCertificateService.StartSamlCertificateRotation", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_saml_certificate_rotation(
         &self,
         request: Request<pb::StartSamlCertificateRotationRequest>,
@@ -81,7 +81,7 @@ impl SamlCertificateApi for SamlCertificateRpc {
         Ok(Response::new(convert::saml_certificate(certificate)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SamlCertificateService.ActivateSamlCertificate", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn activate_saml_certificate(
         &self,
         request: Request<pb::ActivateSamlCertificateRequest>,
@@ -96,7 +96,7 @@ impl SamlCertificateApi for SamlCertificateRpc {
         Ok(Response::new(convert::saml_certificate(certificate)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SamlCertificateService.CancelSamlCertificateRotation", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn cancel_saml_certificate_rotation(
         &self,
         request: Request<pb::CancelSamlCertificateRotationRequest>,

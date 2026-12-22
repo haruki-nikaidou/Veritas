@@ -11,12 +11,12 @@ use crate::entities::db::token::{
 use crate::services::try_run;
 use crate::utils::token::TokenHash;
 use base::Error;
-use kanau::processor::Processor;
+use base::entities::db::transact;
 use membership::services::authz_cache::committed;
 use sqlx::Postgres;
 use time::PrimitiveDateTime;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
 
 tx_effect! {
@@ -39,10 +39,7 @@ pub(super) struct Issue {
 /// signed in through its session. A session that ended meanwhile fails with
 /// the `token_grant_session` foreign key violation.
 pub(super) async fn issue(db: &Db<PgSource, ReadWrite>, issue: Issue) -> Result<(), Error> {
-    committed(
-        db.process(Transaction(IssueTokensFlow::Start(Box::new(issue))))
-            .await,
-    )
+    committed(transact(db, IssueTokensFlow::Start(Box::new(issue))).await)
 }
 
 enum IssueTokensFlow {
@@ -132,10 +129,7 @@ pub(super) async fn rotate(
     db: &Db<PgSource, ReadWrite>,
     rotation: Rotation,
 ) -> Result<RotationOutcome, Error> {
-    committed(
-        db.process(Transaction(RotateRefreshTokenFlow::Start(rotation)))
-            .await,
-    )
+    committed(transact(db, RotateRefreshTokenFlow::Start(rotation)).await)
 }
 
 enum RotateRefreshTokenFlow {

@@ -30,7 +30,7 @@ impl PlaybackRpc {
 
 #[tonic::async_trait]
 impl PlaybackApi for PlaybackRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PlaybackService.GetPlayback", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_playback(
         &self,
         request: Request<pb::GetPlaybackRequest>,
@@ -55,7 +55,7 @@ impl PlaybackApi for PlaybackRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PlaybackService.GetMasterPlaylist", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_master_playlist(
         &self,
         request: Request<pb::GetMasterPlaylistRequest>,
@@ -75,7 +75,7 @@ impl PlaybackApi for PlaybackRpc {
         Ok(Response::new(pb::Playlist { text }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PlaybackService.GetMediaPlaylist", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_media_playlist(
         &self,
         request: Request<pb::GetMediaPlaylistRequest>,
@@ -95,7 +95,7 @@ impl PlaybackApi for PlaybackRpc {
         Ok(Response::new(pb::Playlist { text }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PlaybackService.GetSubtitle", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_subtitle(
         &self,
         request: Request<pb::GetSubtitleRequest>,

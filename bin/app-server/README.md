@@ -44,6 +44,7 @@ Every setting is a flag or an environment variable (`app-server --help`).
 | `HEALTH_LISTEN` | `0.0.0.0:8080` | HTTP probes, served in every mode. |
 | `SHUTDOWN_TIMEOUT_SECS` | `30` | Time the workers get to drain after SIGTERM. |
 | `LOG_FORMAT` | `text` | `text` or `json`; the filter is `RUST_LOG` (default `info`). |
+| `OTEL_ENABLED` | `false` | `true` sends traces to an OpenTelemetry collector; see [Tracing](../../docs/tracing.md). |
 | `MAILER_SECRET_KEY` | unset | The key of every secret stored encrypted: 32 bytes in standard base64. Read by `mailer` for the SMTP credentials and by `auth` for the upstream providers' client secrets; without it, neither can be stored or used. |
 
 `app-server` neither migrates the database nor creates the Iggy stream and
@@ -132,7 +133,7 @@ cookie, so its host need not be the web origin's. See
   HTTP and MCP servers and `shutdown()` the consumer and cron runtimes,
   bounded by
   `SHUTDOWN_TIMEOUT_SECS`.
-- Set up logging (`src/observability.rs`) and health checks
+- Set up logging and tracing (`lib/telemetry`) and health checks
   (`src/health_check.rs`).
 
 ## Adding a module

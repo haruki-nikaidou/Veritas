@@ -54,7 +54,7 @@ impl Processor<AuthenticateAccessToken> for TokenService {
     type Error = AccessTokenError;
 
     // No `err`: rejections are expected.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:AuthenticateAccessToken", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(
         &self,
         input: AuthenticateAccessToken,
@@ -105,6 +105,7 @@ impl Processor<AuthenticateAccessToken> for TokenService {
                 return Err(AccessTokenError::Internal(error));
             }
         };
+        telemetry::record_identity(caller.subject());
         Ok(AccessTokenCaller {
             caller,
             application: grant.application_id,

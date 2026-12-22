@@ -20,11 +20,12 @@
 //! sequence and ends. On the first error it ends with
 //! `TxEnd::Rollback { output: error.into(), report: AuthzReport::default() }`;
 //! `Commit` carries the operation's output. The service runs it with
-//! `committed(self.db.process(Transaction(XFlow::Start(..))).await)`.
+//! `committed(transact(&self.db, XFlow::Start(..)).await)`.
 //!
 //! ```ignore
 //! use sqlx::Postgres;
-//! use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+//! use base::entities::db::transact;
+//! use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 //! use wakuwaku::entity::tx_effect;
 //!
 //! enum MoveFlow {
@@ -81,7 +82,7 @@
 //!     }
 //! }
 //!
-//! let subjects = committed(db.process(Transaction(MoveFlow::Start(group))).await)?;
+//! let subjects = committed(transact(db, MoveFlow::Start(group)).await)?;
 //! ```
 //!
 //! The unit tests hold this flow, so it keeps compiling.
@@ -146,7 +147,7 @@ impl Processor<TxFinalState<AuthzReport>> for InvalidateAuthz {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:InvalidateAuthz", skip_all, err)]
     async fn process(&self, state: TxFinalState<AuthzReport>) -> Result<(), Error> {
         let report = match state {
             TxFinalState::Committed(report) | TxFinalState::CommitUnknown(report) => report,
@@ -219,8 +220,9 @@ mod tests {
     use crate::entities::db::group::{GroupEntity, SubjectsInSubtree};
     use crate::entities::db::group_membership::GroupMembershipEntity;
     use crate::entities::db::lock::{AdvisoryXactLock, GROUP_TREE_LOCK};
+    use base::entities::db::transact;
     use sqlx::Postgres;
-    use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxState};
+    use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxState};
     use wakuwaku::entity::tx_effect;
 
     enum MoveFlow {
@@ -279,6 +281,6 @@ mod tests {
 
     #[allow(dead_code)]
     async fn run_move(db: &MembershipDb, group: GroupId) -> Result<Vec<SubjectId>, Error> {
-        committed(db.process(Transaction(MoveFlow::Start(group))).await)
+        committed(transact(db, MoveFlow::Start(group)).await)
     }
 }

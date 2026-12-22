@@ -9,7 +9,7 @@
 //! [`Complete`] is one model call without tools on the same terms.
 
 use crate::config::AgentConfig;
-use crate::error::Error;
+use crate::error::{Error, provider_failure};
 use crate::events::usage::{CallUsage, UsageRecorded};
 use crate::services::gateway::{
     EnabledModel, EnabledModels, ModelGateway, ResolveModel, ResolvedModel,
@@ -23,20 +23,21 @@ use crate::utils::period::hour_start_unix;
 use crate::utils::preamble::{Preamble, Slot};
 use ai_toolset::{Approver, Toolsets};
 use automation_script::{FileSystem, Globals, HostObject, api_index};
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use rig::AgentBuilder;
 use rig::agent::{MultiTurnStreamItem, StreamingResult};
 use rig::completion::message::ToolResult;
-use rig::completion::{Message, PromptError, Usage};
+use rig::completion::{FinishReason, Message, PromptError, Usage};
 use rig::error::ErrorKind;
 use rig::streaming::{Item, StreamEvent};
 use std::sync::Arc;
 use time::OffsetDateTime;
 use tokio_stream::StreamExt;
+use tracing::{Instrument, Span};
 use uuid::Uuid;
-use wakuwaku::iggy::Publisher;
 
 /// Runs agents and meters them.
 #[derive(Clone)]
@@ -106,6 +107,17 @@ pub enum FailureReason {
     Internal,
 }
 
+impl FailureReason {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::BudgetExhausted => "budget_exhausted",
+            Self::Provider => "provider",
+            Self::MaxTurns => "max_turns",
+            Self::Internal => "internal",
+        }
+    }
+}
+
 /// What a run did, as it happens. A run ends with exactly one
 /// [`Finished`](Self::Finished) or [`Failed`](Self::Failed).
 ///
@@ -156,6 +168,9 @@ pub enum RunEvent {
 /// A run in progress, metered against its member's budget. It makes
 /// progress only while [`next`](Self::next) is awaited; dropping it
 /// cancels the run.
+///
+/// The run has a span of its own, `LLM:Run`, a child of the span it was
+/// started in; its model calls (`LLM:Completion`) and scripts are inside.
 pub struct MeteredRun {
     stream: StreamingResult,
     publisher: Publisher,
@@ -179,6 +194,12 @@ pub struct MeteredRun {
     queued: Option<RunEvent>,
     /// Set after the terminal event.
     done: bool,
+    /// `LLM:Run`.
+    span: Span,
+    /// `LLM:Completion` of the model call in progress.
+    call: Span,
+    /// The next poll of the stream calls the model.
+    calls_next: bool,
 }
 
 impl MeteredRun {
@@ -191,14 +212,27 @@ impl MeteredRun {
             Some(event) => event,
             None => self.advance().await,
         };
-        if matches!(event, RunEvent::Finished { .. } | RunEvent::Failed { .. }) {
+        let outcome = match &event {
+            RunEvent::Finished { .. } => Some("finished"),
+            RunEvent::Failed { reason } => Some(reason.as_str()),
+            _ => None,
+        };
+        if let Some(outcome) = outcome {
             self.done = true;
+            self.call = Span::none();
+            self.span.record("outcome", outcome);
         }
         Some(event)
     }
 
     async fn advance(&mut self) -> RunEvent {
-        while let Some(item) = self.stream.next().await {
+        loop {
+            if std::mem::take(&mut self.calls_next) {
+                self.call = self.completion_span();
+            }
+            let Some(item) = self.stream.next().await else {
+                break;
+            };
             let item = match item {
                 Ok(item) => item,
                 Err(PromptError::MaxTurns { chat_history, .. }) => {
@@ -222,7 +256,10 @@ impl MeteredRun {
                     return self.commit(rest);
                 }
                 Err(error) => {
-                    tracing::warn!(%error, "a run failed");
+                    let failure = failure_text(&error);
+                    self.call.record("error", failure.as_str());
+                    self.span
+                        .in_scope(|| tracing::warn!(error = failure, "a run failed"));
                     return RunEvent::Failed {
                         reason: failure_of(&error),
                     };
@@ -244,12 +281,16 @@ impl MeteredRun {
                 };
             }
             if let MultiTurnStreamItem::CompletionCall(call) = &item {
-                if let Some(event) = self.meter(&call.usage).await {
+                self.end_call(&call.usage, call.finish_reason.as_ref());
+                let span = self.span.clone();
+                if let Some(event) = self.meter(&call.usage).instrument(span).await {
                     return event;
                 }
                 continue;
             }
             let settled = self.batches.fold(&item);
+            self.calls_next =
+                settled.is_some() || matches!(item, MultiTurnStreamItem::ModelTurnRetried { .. });
             let event = event_of(item);
             if let Some(messages) = settled {
                 let committed = self.commit(messages.into());
@@ -275,6 +316,34 @@ impl MeteredRun {
     fn commit(&mut self, messages: Vec<Message>) -> RunEvent {
         self.committed = self.committed.saturating_add(messages.len());
         RunEvent::Committed(messages)
+    }
+
+    /// The span of a model call that starts now.
+    fn completion_span(&self) -> Span {
+        tracing::info_span!(
+            parent: &self.span,
+            "LLM:Completion",
+            gen_ai.provider.name = %self.model.provider,
+            gen_ai.request.model = %self.model.model,
+            gen_ai.usage.input_tokens = tracing::field::Empty,
+            gen_ai.usage.output_tokens = tracing::field::Empty,
+            gen_ai.response.finish_reasons = tracing::field::Empty,
+            error = tracing::field::Empty,
+        )
+    }
+
+    /// End the span of the model call that counted `usage`.
+    fn end_call(&mut self, usage: &Usage, finish: Option<&FinishReason>) {
+        let call = std::mem::replace(&mut self.call, Span::none());
+        let tokens = Tokens::from_usage(usage);
+        call.record("gen_ai.usage.input_tokens", tokens.input);
+        call.record("gen_ai.usage.output_tokens", tokens.output);
+        if let Some(finish) = finish {
+            call.record(
+                "gen_ai.response.finish_reasons",
+                tracing::field::debug(finish),
+            );
+        }
     }
 
     /// Count one model call: publish its usage, add its cost, and note
@@ -399,6 +468,27 @@ fn failure_of(error: &PromptError) -> FailureReason {
     }
 }
 
+/// What is logged of `error`: never what the member or the model wrote.
+fn failure_text(error: &PromptError) -> String {
+    match error {
+        PromptError::Provider(error) => provider_failure(&error.report()),
+        PromptError::Report(report) => provider_failure(report),
+        PromptError::UnknownToolCall { .. } => "the model called an unknown tool".to_owned(),
+        _ => "the agent stopped".to_owned(),
+    }
+}
+
+/// The span of a run of `member` on `model`.
+fn run_span(member: MemberId, model: &ResolvedModel) -> Span {
+    tracing::info_span!(
+        "LLM:Run",
+        identity = %rebac::Subject::Member(member.0),
+        gen_ai.provider.name = %model.provider,
+        gen_ai.request.model = %model.model,
+        outcome = tracing::field::Empty,
+    )
+}
+
 /// What a run of `member` may spend, on which model.
 struct Metering {
     config: AgentConfig,
@@ -431,13 +521,14 @@ impl AgentService {
         })
     }
 
-    /// `stream` of `member`, metered as `metering` says.
+    /// `stream` of `member`, running in `span`, metered as `metering` says.
     fn metered(
         &self,
         member: MemberId,
         metering: Metering,
         history_len: usize,
         stream: StreamingResult,
+        span: Span,
     ) -> MeteredRun {
         MeteredRun {
             stream,
@@ -453,6 +544,9 @@ impl AgentService {
             committed: 0,
             queued: None,
             done: false,
+            span,
+            call: Span::none(),
+            calls_next: true,
         }
     }
 }
@@ -469,7 +563,7 @@ impl Processor<StartRun> for AgentService {
     type Output = MeteredRun;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:StartRun", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: StartRun) -> Result<MeteredRun, Error> {
         let member = member_of(&input.guard)?;
         let caller = input.guard.subject().caller.clone();
@@ -521,12 +615,16 @@ impl Processor<StartRun> for AgentService {
             builder = builder.tool(RunScript::new(globals));
         }
         let history_len = input.history.len();
-        let stream = builder
-            .build()
-            .prompt(input.prompt)
-            .history(input.history)
-            .stream();
-        Ok(self.metered(member, metering, history_len, stream))
+        let span = run_span(member, &metering.model);
+        // The stream runs in the span it is built in.
+        let stream = span.in_scope(|| {
+            builder
+                .build()
+                .prompt(input.prompt)
+                .history(input.history)
+                .stream()
+        });
+        Ok(self.metered(member, metering, history_len, stream, span))
     }
 }
 
@@ -547,8 +645,8 @@ impl Processor<UsableModels> for AgentService {
     type Output = UsableModelsView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: UsableModels) -> Result<UsableModelsView, Error> {
+    #[tracing::instrument(name = "Service:UsableModels", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: UsableModels) -> Result<UsableModelsView, Error> {
         let config = self
             .config
             .process(LoadConfig::<AgentConfig>::new())
@@ -577,7 +675,7 @@ impl Processor<Complete> for AgentService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Complete", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: Complete) -> Result<String, Error> {
         let metering = self.metering(input.member, input.model).await?;
         let mut builder = AgentBuilder::new(metering.model.handle.clone())
@@ -591,8 +689,9 @@ impl Processor<Complete> for AgentService {
         {
             builder = builder.reasoning(reasoning);
         }
-        let stream = builder.build().prompt(Message::user(input.prompt)).stream();
-        let mut run = self.metered(input.member, metering, 0, stream);
+        let span = run_span(input.member, &metering.model);
+        let stream = span.in_scope(|| builder.build().prompt(Message::user(input.prompt)).stream());
+        let mut run = self.metered(input.member, metering, 0, stream, span);
         while let Some(event) = run.next().await {
             match event {
                 RunEvent::Finished { output, .. } => return Ok(output),

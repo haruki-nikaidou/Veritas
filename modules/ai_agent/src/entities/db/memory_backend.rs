@@ -36,7 +36,7 @@ impl Execute<PgSource> for FindMemoryBackend {
     type Output = Option<MemoryBackendEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindMemoryBackend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemoryBackendEntity,
@@ -69,7 +69,7 @@ impl Execute<PgSource> for UpsertMemoryBackend {
     type Output = MemoryBackendEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertMemoryBackend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         if self.keep_key {
             sqlx::query_as!(
@@ -120,7 +120,7 @@ impl Execute<PgSource> for DeleteMemoryBackend {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteMemoryBackend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(r#"DELETE FROM "ai_agent"."memory_backend""#)
             .execute(conn)

@@ -7,6 +7,7 @@
 use crate::entities::db::bucket::{BucketEntity, FindBucket, SECRET_KEY_ASSOCIATED_DATA};
 use crate::error::{self, Error};
 use anyhow::anyhow;
+use bytes::Bytes;
 use kanau::processor::Processor;
 use object_store::path::Path;
 use object_store::signer::Signer;
@@ -140,7 +141,20 @@ pub(crate) fn subtitle_path(subtitle: Uuid) -> Path {
     Path::from_iter(["subtitles".to_owned(), format!("{subtitle}.vtt")])
 }
 
+/// The bytes of the object `path`.
+#[tracing::instrument(name = "Bucket:ReadObject", skip_all, err)]
+pub(crate) async fn read_object(store: &dyn ObjectStore, path: &Path) -> Result<Bytes, Error> {
+    store
+        .get(path)
+        .await
+        .map_err(error::backend)?
+        .bytes()
+        .await
+        .map_err(error::backend)
+}
+
 /// Delete `path`; one that is gone already is fine.
+#[tracing::instrument(name = "Bucket:DeleteObject", skip_all, err)]
 pub(crate) async fn delete_object(store: &dyn ObjectStore, path: &Path) -> Result<(), Error> {
     match store.delete(path).await {
         Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
@@ -149,6 +163,7 @@ pub(crate) async fn delete_object(store: &dyn ObjectStore, path: &Path) -> Resul
 }
 
 /// Delete every HLS file of submission `submission`.
+#[tracing::instrument(name = "Bucket:DeleteMedia", skip_all, err, fields(submission = %submission))]
 pub(crate) async fn delete_media(store: &dyn ObjectStore, submission: Uuid) -> Result<(), Error> {
     let prefix = Path::from_iter(["media".to_owned(), submission.to_string()]);
     let mut listed = store.list(Some(&prefix));

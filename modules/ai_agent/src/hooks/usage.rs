@@ -56,9 +56,10 @@ impl EventHandler<UsageRecorded> for RecordUsageHandler {
     // The consumer folds a key's run into one event.
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:UsageRecorded", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[UsageRecorded]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(rebac::Subject::Member(event.member_id));
             let Some(hour) = from_unix(event.hour_unix) else {
                 tracing::error!(
                     hour = event.hour_unix,
@@ -105,7 +106,7 @@ impl Processor<CronTick> for DeleteOldUsageReceipts {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:DeleteOldUsageReceipts", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let Some(before) = tick
             .fired_at

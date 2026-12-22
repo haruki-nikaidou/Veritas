@@ -46,7 +46,7 @@ impl Execute<PgSource> for InsertWorkNotice {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertWorkNotice", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"INSERT INTO "home_agent"."work_notice" ("id", "session_id", "sign_in", "text")
@@ -76,7 +76,7 @@ impl Execute<PgSource> for ListWaitingNotices {
     type Output = Vec<WorkNoticeEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListWaitingNotices", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             WorkNoticeEntity,
@@ -109,7 +109,7 @@ impl Execute<PgSource> for TakeWaitingNotices {
     type Output = Vec<WorkNoticeEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:TakeWaitingNotices", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let mut taken = sqlx::query_as!(
             WorkNoticeEntity,

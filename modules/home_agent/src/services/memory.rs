@@ -46,6 +46,7 @@ impl MemoryBank {
     /// already there, and embed it when an embedding model is set (a
     /// failure leaves it without). `InvalidInput` for a key not 1 to 120
     /// characters, content not 1 to 2000, or a new key past 2000 records.
+    #[tracing::instrument(name = "Service:MemoryBank.save", skip_all, fields(identity = %rebac::Subject::Member(member.0)))]
     pub async fn save(
         &self,
         member: MemberId,
@@ -124,6 +125,7 @@ impl MemoryBank {
     /// `member`'s records that bear on `query`, only `kind` when set, at
     /// most `limit` (1 to 20): the nearest by meaning first when an
     /// embedding model is set, then those sharing the most words.
+    #[tracing::instrument(name = "Service:MemoryBank.search", skip_all, err, fields(identity = %rebac::Subject::Member(member.0)))]
     pub async fn search(
         &self,
         member: MemberId,
@@ -240,7 +242,7 @@ impl Processor<ListMemories> for MemoryBank {
     type Output = Vec<MemoryEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListMemories", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListMemories) -> Result<Vec<MemoryEntity>, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         self.list(member, input.kind).await
@@ -260,7 +262,7 @@ impl Processor<SaveMemory> for MemoryBank {
     type Output = MemoryEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SaveMemory", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SaveMemory) -> Result<MemoryEntity, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         self.save(member, input.kind, &input.key, &input.content, input.pinned)
@@ -278,7 +280,7 @@ impl Processor<DeleteMemory> for MemoryBank {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteMemory", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteMemory) -> Result<bool, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         Ok(self

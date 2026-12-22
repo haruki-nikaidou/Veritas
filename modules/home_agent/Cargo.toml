@@ -20,6 +20,7 @@ membership = { path = "../membership" }
 notification = { path = "../notification" }
 rebac = { path = "../../lib/rebac" }
 service_storage = { path = "../service_storage" }
+telemetry = { path = "../../lib/telemetry" }
 type_safe_data = { path = "../../lib/type_safe_data" }
 
 # Framework

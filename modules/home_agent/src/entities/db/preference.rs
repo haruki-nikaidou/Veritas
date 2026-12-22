@@ -38,7 +38,7 @@ impl Execute<PgSource> for FindPreference {
     type Output = Option<PreferenceEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindPreference", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PreferenceEntity,
@@ -71,7 +71,7 @@ impl Execute<PgSource> for UpsertPreference {
     type Output = PreferenceEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertPreference", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             PreferenceEntity,

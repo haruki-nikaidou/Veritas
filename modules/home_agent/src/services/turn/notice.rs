@@ -23,7 +23,7 @@ impl Processor<DeliverNotices> for TurnService {
     type Output = Option<TurnId>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeliverNotices", skip_all, err, fields(identity = tracing::field::Empty, session = %input.session.0))]
     async fn process(&self, input: DeliverNotices) -> Result<Option<TurnId>, Error> {
         let waiting = self.notices.waiting(input.session).await?;
         let Some(newest) = waiting.last() else {
@@ -36,6 +36,7 @@ impl Processor<DeliverNotices> for TurnService {
         else {
             return Ok(None);
         };
+        telemetry::record_identity(rebac::Subject::Member(session.member_id.0));
         let Some(lock) = self
             .redis
             .process(TURN_LOCK.try_lock(session.id.0.as_bytes()))

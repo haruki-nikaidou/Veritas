@@ -74,7 +74,7 @@ impl Processor<ResolveModel> for ModelGateway {
     type Output = ResolvedModel;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ResolveModel", skip_all, err)]
     async fn process(&self, input: ResolveModel) -> Result<ResolvedModel, Error> {
         let (db, secret_key) = match &self.source {
             Source::Fixed(model) => return Ok(model.clone()),
@@ -141,7 +141,7 @@ impl Processor<EnabledModels> for ModelGateway {
     type Output = Vec<EnabledModel>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:EnabledModels", skip_all, err)]
     async fn process(&self, _: EnabledModels) -> Result<Vec<EnabledModel>, Error> {
         let Source::Database { db, .. } = &self.source else {
             return Ok(Vec::new());

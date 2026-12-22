@@ -76,7 +76,7 @@ impl Processor<Classify> for SourceService {
     type Output = Classified;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Classify", skip_all, err)]
     async fn process(&self, input: Classify) -> Result<Classified, Error> {
         let sources = self
             .config
@@ -99,8 +99,8 @@ impl Processor<GetSources> for SourceService {
     type Output = Vec<String>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetSources) -> Result<Vec<String>, Error> {
+    #[tracing::instrument(name = "Service:GetSources", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetSources) -> Result<Vec<String>, Error> {
         let sources = self
             .config
             .process(LoadConfig::<SourcesConfig>::new())
@@ -154,7 +154,7 @@ impl Processor<SetSources> for SourceService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetSources", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetSources) -> Result<(), Error> {
         self.updater
             .process(UpdateConfig {

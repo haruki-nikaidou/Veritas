@@ -10,11 +10,10 @@ use crate::entities::db::title::{FindTitle, TitleEntity};
 use crate::error::{self, Error};
 use crate::model::{Chapter, Track, TrackKind, parse_track_file, track_file};
 use crate::services::BaseGuard;
-use crate::services::bucket::{PlatformBucket, media_path, subtitle_path};
+use crate::services::bucket::{PlatformBucket, media_path, read_object, subtitle_path};
 use crate::services::library::EpisodeView;
 use crate::utils::playlist;
 use kanau::processor::Processor;
-use object_store::ObjectStoreExt;
 use std::time::Duration;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
@@ -84,7 +83,7 @@ impl Processor<GetPlayback> for PlaybackService {
     type Output = Playback;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetPlayback", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetPlayback) -> Result<Playback, Error> {
         let (episode, ready) = self.ready(input.episode).await?;
         let title = self
@@ -124,7 +123,7 @@ impl Processor<MasterPlaylist> for PlaybackService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:MasterPlaylist", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: MasterPlaylist) -> Result<String, Error> {
         let (_, ready) = self.ready(input.episode).await?;
         let video = tracks_of(&ready, TrackKind::Video)
@@ -149,7 +148,7 @@ impl Processor<MediaPlaylist> for PlaybackService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:MediaPlaylist", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: MediaPlaylist) -> Result<String, Error> {
         let (kind, position) = parse_track_file(&input.track).ok_or(base::Error::NotFound)?;
         let (_, ready) = self.ready(input.episode).await?;
@@ -162,14 +161,11 @@ impl Processor<MediaPlaylist> for PlaybackService {
         }
         let file = track_file(kind, position);
         let platform = self.bucket.platform().await?;
-        let text = platform
-            .store
-            .get(&media_path(ready.id, &format!("{file}.m3u8")))
-            .await
-            .map_err(error::backend)?
-            .bytes()
-            .await
-            .map_err(error::backend)?;
+        let text = read_object(
+            platform.store.as_ref(),
+            &media_path(ready.id, &format!("{file}.m3u8")),
+        )
+        .await?;
         let url = bucket_client::signed_get_url(
             platform.signer.as_ref(),
             &media_path(ready.id, &format!("{file}.m4s")),
@@ -191,20 +187,14 @@ impl Processor<SubtitleText> for PlaybackService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SubtitleText", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SubtitleText) -> Result<String, Error> {
         self.db
             .process(FindSubtitle { id: input.id })
             .await?
             .ok_or(base::Error::NotFound)?;
         let store = self.bucket.platform().await?.store;
-        let text = store
-            .get(&subtitle_path(input.id))
-            .await
-            .map_err(error::backend)?
-            .bytes()
-            .await
-            .map_err(error::backend)?;
+        let text = read_object(store.as_ref(), &subtitle_path(input.id)).await?;
         Ok(String::from_utf8_lossy(&text).into_owned())
     }
 }

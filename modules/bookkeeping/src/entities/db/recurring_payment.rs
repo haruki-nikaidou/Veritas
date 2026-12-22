@@ -137,7 +137,7 @@ impl Execute<PgSource> for InsertRecurringPayment {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertRecurringPayment", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let fields = self.fields;
         sqlx::query!(
@@ -189,7 +189,7 @@ impl Execute<PgSource> for UpdateRecurringPayment {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateRecurringPayment", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let fields = self.fields;
         let updated = sqlx::query!(
@@ -240,7 +240,7 @@ impl Execute<PgSource> for DeleteRecurringPayment {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteRecurringPayment", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let deleted = sqlx::query!(
             r#"DELETE FROM "bookkeeping"."recurring_payment" WHERE "id" = $1"#,
@@ -269,7 +269,7 @@ impl Execute<PgSource> for AdvanceRecurringPayment {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AdvanceRecurringPayment", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let advanced = sqlx::query!(
             r#"
@@ -302,7 +302,7 @@ impl Execute<PgSource> for ListDueAutoPayments {
     type Output = Vec<RecurringPaymentEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListDueAutoPayments", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             RecurringPaymentEntity,
@@ -343,7 +343,7 @@ impl Execute<PgSource> for FindRecurringPayment {
     type Output = Option<RecurringPaymentRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindRecurringPayment", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             RecurringPaymentRow,
@@ -378,7 +378,7 @@ impl Execute<PgSource> for ListRecurringPayments {
     type Output = Vec<RecurringPaymentRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListRecurringPayments", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             RecurringPaymentRow,
@@ -417,7 +417,7 @@ impl Execute<PgSource> for RecordOccurrence {
     type Output = Option<TransactionId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RecordOccurrence", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_scalar!(
             "sql/record_occurrence.sql",

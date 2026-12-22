@@ -14,6 +14,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, ConfigUpdater, UpdateConfig};
 use connection::config::WebhookConfig;
 use connection::entities::db::webhook_delivery::{
@@ -51,7 +52,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{CheckOrder, prove};
 
 const IDENTITY_ADMIN_ROLE: &str = "00000000-0000-7000-8000-000000000002";

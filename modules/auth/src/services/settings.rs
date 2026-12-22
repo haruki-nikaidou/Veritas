@@ -134,8 +134,8 @@ impl Processor<GetSignInSettings> for SignInSettingsService {
     type Output = SignInSettings;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetSignInSettings) -> Result<SignInSettings, Error> {
+    #[tracing::instrument(name = "Service:GetSignInSettings", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetSignInSettings) -> Result<SignInSettings, Error> {
         Ok(SignInSettings {
             policy: self.policy().await?,
             session: self.session().await?,
@@ -148,7 +148,7 @@ impl Processor<UpdateSignInPolicy> for SignInSettingsService {
     type Output = SignInSettings;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateSignInPolicy", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateSignInPolicy) -> Result<SignInSettings, Error> {
         let policy = input.policy;
         if !valid_policy(&policy) {
@@ -191,7 +191,7 @@ impl Processor<UpdateSessionLifetimes> for SignInSettingsService {
     type Output = SignInSettings;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateSessionLifetimes", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateSessionLifetimes) -> Result<SignInSettings, Error> {
         let session = input.session;
         if !valid_lifetimes(&session) {

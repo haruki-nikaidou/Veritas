@@ -48,7 +48,9 @@ use crate::services::window::Window;
 use crate::utils::time::unix_ms;
 use anyhow::anyhow;
 use base::Error;
+use base::entities::db::transact;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::rpc::resource_exhausted;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -59,9 +61,8 @@ use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::ReadWrite;
 use wakuwaku::entity::redis::collection::token_bucket_limiter::Admission;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
-use wakuwaku::iggy::Publisher;
 
 pub use crate::entities::db::join_request::JoinRequestState;
 
@@ -348,7 +349,7 @@ impl Processor<ListJoinableGroups> for JoinRequestService {
     type Output = Page<GroupView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListJoinableGroups", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListJoinableGroups) -> Result<Page<GroupView>, Error> {
         let rows = self
             .db
@@ -365,7 +366,7 @@ impl Processor<SubmitJoinRequest> for JoinRequestService {
     type Output = JoinRequestView;
     type Error = JoinRequestError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SubmitJoinRequest", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SubmitJoinRequest) -> Result<JoinRequestView, JoinRequestError> {
         self.submit(input).await
     }
@@ -375,7 +376,7 @@ impl Processor<ListMemberJoinRequests> for JoinRequestService {
     type Output = Page<JoinRequestView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListMemberJoinRequests", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListMemberJoinRequests) -> Result<Page<JoinRequestView>, Error> {
         let rows = self
             .db
@@ -393,7 +394,7 @@ impl Processor<ListGroupJoinRequests> for JoinRequestService {
     type Output = Page<JoinRequestView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListGroupJoinRequests", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListGroupJoinRequests) -> Result<Page<JoinRequestView>, Error> {
         let rows = self
             .db
@@ -412,7 +413,7 @@ impl Processor<ApproveJoinRequest> for JoinRequestService {
     type Output = JoinRequestView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ApproveJoinRequest", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ApproveJoinRequest) -> Result<JoinRequestView, Error> {
         let now = now_utc()?;
         input.window.validate(now)?;
@@ -441,11 +442,7 @@ impl Processor<ApproveJoinRequest> for JoinRequestService {
             held,
             now,
         };
-        let (id, added) = committed(
-            self.db
-                .process(Transaction(ApproveFlow::Start(approval)))
-                .await,
-        )?;
+        let (id, added) = committed(transact(&self.db, ApproveFlow::Start(approval)).await)?;
         let request = self.find(id).await?;
         if added {
             self.publisher
@@ -466,7 +463,7 @@ impl Processor<RejectJoinRequest> for JoinRequestService {
     type Output = JoinRequestView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RejectJoinRequest", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RejectJoinRequest) -> Result<JoinRequestView, Error> {
         let action = input.guard.subject();
         let id = self

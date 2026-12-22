@@ -95,6 +95,8 @@ impl McpHttp {
     }
 }
 
+/// Named after the first of its two routes.
+#[tracing::instrument(name = "restful:/.well-known/oauth-protected-resource", skip_all)]
 async fn metadata(State(access): State<McpAccessService>) -> Response {
     match access.process(DescribeResource).await {
         Ok(json) => (
@@ -118,6 +120,7 @@ fn header_text(headers: &HeaderMap, name: HeaderName) -> Option<String> {
 }
 
 /// Admit the request and hand the tools its caller, or answer why not.
+#[tracing::instrument(name = "restful:/mcp", skip_all, fields(identity = tracing::field::Empty))]
 async fn admit(
     State(access): State<McpAccessService>,
     mut request: Request,
@@ -131,6 +134,7 @@ async fn admit(
         .await;
     match admitted {
         Ok(caller) => {
+            telemetry::record_identity(caller.subject());
             // The tools get the request's headers: not the credential.
             request.headers_mut().remove(header::AUTHORIZATION);
             request.extensions_mut().insert(caller);

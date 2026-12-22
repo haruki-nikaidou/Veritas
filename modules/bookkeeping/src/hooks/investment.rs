@@ -25,7 +25,7 @@ impl Processor<CronTick> for RecordDuePayouts {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:RecordDuePayouts", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let today = OffsetDateTime::from(tick.fired_at).date();
         let recorded = self.investments.process(RecordDue { today }).await?;

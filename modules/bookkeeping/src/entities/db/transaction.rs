@@ -121,7 +121,7 @@ impl Execute<PgSource> for InsertTransaction {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertTransaction", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let fields = self.fields;
         sqlx::query!(
@@ -169,7 +169,7 @@ impl Execute<PgSource> for UpdateTransaction {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateTransaction", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let fields = self.fields;
         let updated = sqlx::query!(
@@ -217,7 +217,7 @@ impl Execute<PgSource> for DeleteTransaction {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteTransaction", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let deleted = sqlx::query!(
             r#"DELETE FROM "bookkeeping"."transaction" WHERE "id" = $1"#,
@@ -243,7 +243,7 @@ impl Execute<PgSource> for FindTransaction {
     type Output = Option<TransactionRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindTransaction", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             TransactionRow,
@@ -289,7 +289,7 @@ impl Execute<PgSource> for ListTransactions {
     type Output = Vec<TransactionRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListTransactions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let (after_day, after_id) = self.after.unzip();
         sqlx::query_file_as!(
@@ -342,7 +342,7 @@ impl Execute<PgSource> for SumByMonthCategory {
     type Output = Vec<MonthCategorySum>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SumByMonthCategory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             MonthCategorySum,

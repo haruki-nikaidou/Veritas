@@ -40,7 +40,7 @@ impl WebhookRpc {
 
 #[tonic::async_trait]
 impl WebhookApi for WebhookRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.ListWebhookEventTypes", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_webhook_event_types(
         &self,
         request: Request<pb::ListWebhookEventTypesRequest>,
@@ -56,7 +56,7 @@ impl WebhookApi for WebhookRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.ListWebhookEndpoints", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_webhook_endpoints(
         &self,
         request: Request<pb::ListWebhookEndpointsRequest>,
@@ -75,7 +75,7 @@ impl WebhookApi for WebhookRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.GetWebhookEndpoint", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_webhook_endpoint(
         &self,
         request: Request<pb::GetWebhookEndpointRequest>,
@@ -90,7 +90,7 @@ impl WebhookApi for WebhookRpc {
         Ok(Response::new(convert::webhook_endpoint(endpoint)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.CreateWebhookEndpoint", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_webhook_endpoint(
         &self,
         request: Request<pb::CreateWebhookEndpointRequest>,
@@ -112,7 +112,7 @@ impl WebhookApi for WebhookRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.UpdateWebhookEndpoint", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_webhook_endpoint(
         &self,
         request: Request<pb::UpdateWebhookEndpointRequest>,
@@ -134,7 +134,7 @@ impl WebhookApi for WebhookRpc {
         Ok(Response::new(convert::webhook_endpoint(endpoint)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.DeleteWebhookEndpoint", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_webhook_endpoint(
         &self,
         request: Request<pb::DeleteWebhookEndpointRequest>,
@@ -148,7 +148,7 @@ impl WebhookApi for WebhookRpc {
         Ok(Response::new(pb::DeleteWebhookEndpointResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.RotateWebhookSecret", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn rotate_webhook_secret(
         &self,
         request: Request<pb::RotateWebhookSecretRequest>,
@@ -165,7 +165,7 @@ impl WebhookApi for WebhookRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.SendTestWebhook", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn send_test_webhook(
         &self,
         request: Request<pb::SendTestWebhookRequest>,
@@ -177,7 +177,7 @@ impl WebhookApi for WebhookRpc {
         Ok(Response::new(convert::webhook_delivery(delivery)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:WebhookService.ListWebhookDeliveries", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_webhook_deliveries(
         &self,
         request: Request<pb::ListWebhookDeliveriesRequest>,

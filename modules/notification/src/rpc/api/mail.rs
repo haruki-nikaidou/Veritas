@@ -40,7 +40,7 @@ impl MailRpc {
 
 #[tonic::async_trait]
 impl MailApi for MailRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MailService.GetMailSettings", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_mail_settings(
         &self,
         request: Request<pb::GetMailSettingsRequest>,
@@ -51,7 +51,7 @@ impl MailApi for MailRpc {
         Ok(Response::new(convert::mail_settings(settings)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MailService.UpdateMailSettings", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_mail_settings(
         &self,
         request: Request<pb::UpdateMailSettingsRequest>,
@@ -71,7 +71,7 @@ impl MailApi for MailRpc {
         Ok(Response::new(convert::mail_settings(settings)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MailService.ListMailSenders", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_mail_senders(
         &self,
         request: Request<pb::ListMailSendersRequest>,
@@ -84,7 +84,7 @@ impl MailApi for MailRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MailService.CreateMailSender", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_mail_sender(
         &self,
         request: Request<pb::CreateMailSenderRequest>,
@@ -113,7 +113,7 @@ impl MailApi for MailRpc {
         Ok(Response::new(convert::mail_sender(sender)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MailService.UpdateMailSender", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_mail_sender(
         &self,
         request: Request<pb::UpdateMailSenderRequest>,
@@ -141,7 +141,7 @@ impl MailApi for MailRpc {
         Ok(Response::new(convert::mail_sender(sender)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MailService.SetMailSenderEnabled", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_mail_sender_enabled(
         &self,
         request: Request<pb::SetMailSenderEnabledRequest>,
@@ -157,7 +157,7 @@ impl MailApi for MailRpc {
         Ok(Response::new(convert::mail_sender(sender)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MailService.SetMailSenderLogin", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_mail_sender_login(
         &self,
         request: Request<pb::SetMailSenderLoginRequest>,
@@ -174,7 +174,7 @@ impl MailApi for MailRpc {
         Ok(Response::new(convert::mail_sender(sender)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MailService.SendTestEmail", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn send_test_email(
         &self,
         request: Request<pb::SendTestEmailRequest>,

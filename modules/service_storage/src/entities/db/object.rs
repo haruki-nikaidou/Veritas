@@ -49,7 +49,7 @@ impl Execute<PgSource> for ReserveObject {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ReserveObject", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query_file!(
             "sql/reserve_object.sql",
@@ -85,7 +85,7 @@ impl Execute<PgSource> for ConfirmObject {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ConfirmObject", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "service_storage"."object" SET "stored_at" = $4
@@ -117,7 +117,7 @@ impl Execute<PgSource> for ReleaseObject {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ReleaseObject", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query_file!(
             "sql/release_object.sql",
@@ -147,7 +147,7 @@ impl Execute<PgSource> for FindObject {
     type Output = Option<ObjectEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindObject", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ObjectEntity,
@@ -183,7 +183,7 @@ impl Execute<PgSource> for ListObjects {
     type Output = Vec<ObjectEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListObjects", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!(
             "sql/list_objects.sql",
@@ -226,7 +226,7 @@ impl Execute<PgSource> for ListStaleUploads {
     type Output = Vec<ObjectEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListStaleUploads", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ObjectEntity,
@@ -264,7 +264,7 @@ impl Execute<PgSource> for RenewReservations {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RenewReservations", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query_file!(
             "sql/renew_reservations.sql",

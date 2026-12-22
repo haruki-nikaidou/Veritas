@@ -18,6 +18,7 @@ Every setting is a flag or an environment variable (`torrent-agent --help`).
 | `QBITTORRENT_URL` | `http://127.0.0.1:8080` | qBittorrent's Web UI. It must bypass authentication for clients on localhost. |
 | `POLL_INTERVAL_MS` | `1000` | Time between two polls of qBittorrent. Values under 250 are raised to 250. |
 | `LOG_FORMAT` | `text` | `text` or `json`; the filter is `RUST_LOG` (default `info`). |
+| `OTEL_ENABLED` | `false` | `true` sends traces to an OpenTelemetry collector; see [Tracing](../../docs/tracing.md). |
 | `STORAGE_ENDPOINT` | unset | The storage bucket's S3 endpoint, `http://` or `https://`. Without the endpoint, bucket and both keys, every copy fails and the rest works as before. |
 | `STORAGE_REGION` | `us-east-1` | The bucket's region. |
 | `STORAGE_BUCKET` | unset | The bucket `service_storage` uses. |

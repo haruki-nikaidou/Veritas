@@ -31,7 +31,7 @@ impl AccountRpc {
 
 #[tonic::async_trait]
 impl AccountApi for AccountRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AccountService.ListAccounts", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_accounts(
         &self,
         request: Request<pb::ListAccountsRequest>,
@@ -51,7 +51,7 @@ impl AccountApi for AccountRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AccountService.GetAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_account(
         &self,
         request: Request<pb::GetAccountRequest>,
@@ -63,7 +63,7 @@ impl AccountApi for AccountRpc {
         Ok(Response::new(account(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AccountService.CreateAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_account(
         &self,
         request: Request<pb::CreateAccountRequest>,
@@ -90,7 +90,7 @@ impl AccountApi for AccountRpc {
         Ok(Response::new(account(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AccountService.UpdateAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_account(
         &self,
         request: Request<pb::UpdateAccountRequest>,
@@ -117,7 +117,7 @@ impl AccountApi for AccountRpc {
         Ok(Response::new(account(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AccountService.DeleteAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_account(
         &self,
         request: Request<pb::DeleteAccountRequest>,

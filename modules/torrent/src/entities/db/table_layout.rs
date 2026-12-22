@@ -36,7 +36,7 @@ impl Execute<PgSource> for GetTableLayout {
     type Output = Option<TableLayoutEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:GetTableLayout", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TableLayoutEntity,
@@ -69,7 +69,7 @@ impl Execute<PgSource> for UpsertTableLayout {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertTableLayout", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"

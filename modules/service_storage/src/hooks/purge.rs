@@ -10,6 +10,7 @@ use membership::entities::db::member::MemberId;
 use membership::events::member::MemberPurged;
 use std::num::NonZeroUsize;
 use tokio_stream::StreamExt;
+use tracing::Instrument;
 use wakuwaku::ServiceCreation;
 use wakuwaku::iggy::EventHandler;
 use wakuwaku::iggy::error::HandleError;
@@ -39,19 +40,24 @@ impl PurgeMemberObjects {
             .list(Some(&member_prefix(member)))
             .map(|meta| meta.map(|meta| meta.location));
         let mut deleted = store.delete_stream(Box::pin(locations));
-        while let Some(done) = deleted.next().await {
-            done.map_err(error::backend)?;
+        async {
+            while let Some(done) = deleted.next().await {
+                done.map_err(error::backend)?;
+            }
+            Ok(())
         }
-        Ok(())
+        .instrument(tracing::info_span!("Bucket:delete"))
+        .await
     }
 }
 
 impl EventHandler<MemberPurged> for PurgeMemberObjects {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:MemberPurged", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[MemberPurged]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(rebac::Subject::Member(event.member_id));
             self.purge(MemberId(event.member_id)).await?;
         }
         Ok(())

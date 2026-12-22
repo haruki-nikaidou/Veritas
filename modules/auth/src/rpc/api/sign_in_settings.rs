@@ -41,7 +41,7 @@ impl SignInSettingsRpc {
 
 #[tonic::async_trait]
 impl SettingsApi for SignInSettingsRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInSettingsService.GetSignInSettings", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_sign_in_settings(
         &self,
         request: Request<pb::GetSignInSettingsRequest>,
@@ -52,7 +52,7 @@ impl SettingsApi for SignInSettingsRpc {
         Ok(Response::new(convert::sign_in_settings(settings)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInSettingsService.UpdateSignInPolicy", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_sign_in_policy(
         &self,
         request: Request<pb::UpdateSignInPolicyRequest>,
@@ -67,7 +67,7 @@ impl SettingsApi for SignInSettingsRpc {
         Ok(Response::new(convert::sign_in_settings(settings)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SignInSettingsService.UpdateSessionLifetimes", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_session_lifetimes(
         &self,
         request: Request<pb::UpdateSessionLifetimesRequest>,

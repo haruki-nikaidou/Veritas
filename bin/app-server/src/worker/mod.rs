@@ -88,6 +88,7 @@ use home_agent::services::web::WebService;
 use home_agent::utils::net::{fetch_client, search_client};
 // The worker module above shadows the crate's name in this file.
 use ::mcp::services::access::McpAccessService;
+use base::events::Publisher;
 use mailer::services::delivery::MailDeliveryService;
 use mailer::services::mailer::MailerService;
 use mailer::services::manage::MailerManageService;
@@ -139,7 +140,6 @@ use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 /// The workers a process runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

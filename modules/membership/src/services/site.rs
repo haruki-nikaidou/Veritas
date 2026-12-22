@@ -44,8 +44,8 @@ impl Processor<GetSiteSettings> for SiteSettingsService {
     type Output = SiteMetadataConfig;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetSiteSettings) -> Result<SiteMetadataConfig, Error> {
+    #[tracing::instrument(name = "Service:GetSiteSettings", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetSiteSettings) -> Result<SiteMetadataConfig, Error> {
         self.config
             .process(LoadConfig::<SiteMetadataConfig>::new())
             .await
@@ -56,7 +56,7 @@ impl Processor<UpdateSiteSettings> for SiteSettingsService {
     type Output = SiteMetadataConfig;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateSiteSettings", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateSiteSettings) -> Result<SiteMetadataConfig, Error> {
         let stored = self
             .config

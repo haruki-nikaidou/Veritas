@@ -17,6 +17,7 @@ use auth::services::sign_in::{
 };
 use auth::utils::method::SignInMethod;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, ConfigUpdater, UpdateConfig};
 use kanau::processor::Processor;
 use membership::services::query::MembershipQueryService;
@@ -29,7 +30,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 async fn services(pool: &PgPool) -> (SignInService, ConfigUpdater) {
     let connection = redis::Client::open(

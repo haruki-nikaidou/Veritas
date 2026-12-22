@@ -34,7 +34,7 @@ impl Execute<PgSource> for CountRecoveryCodes {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:CountRecoveryCodes", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM "auth"."recovery_code" WHERE "member_id" = $1"#,
@@ -61,7 +61,7 @@ impl Execute<PgSource> for UseRecoveryCode {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UseRecoveryCode", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "auth"."recovery_code" WHERE "member_id" = $1 AND "code_hash" = $2"#,
@@ -88,7 +88,7 @@ impl Execute<PgSource> for DeleteRecoveryCodesOfMember {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteRecoveryCodesOfMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"DELETE FROM "auth"."recovery_code" WHERE "member_id" = $1"#,
@@ -118,7 +118,7 @@ impl Execute<PgSource> for InsertRecoveryCodes {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertRecoveryCodes", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file!(
             "sql/insert_recovery_codes.sql",

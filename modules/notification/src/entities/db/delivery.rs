@@ -180,7 +180,7 @@ impl Execute<PgSource> for InsertDelivery {
     type Output = DeliveryEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertDelivery", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let created = sqlx::query_file_as!(
             DeliveryEntity,
@@ -240,7 +240,7 @@ impl Execute<PgSource> for StoreDeliveryMessage {
     type Output = StoredMessage;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:StoreDeliveryMessage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"
@@ -271,7 +271,7 @@ impl Execute<PgSource> for FinishDelivery {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FinishDelivery", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"
@@ -305,7 +305,7 @@ impl Execute<PgSource> for DeleteDeliveryMessagesBefore {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteDeliveryMessagesBefore", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"

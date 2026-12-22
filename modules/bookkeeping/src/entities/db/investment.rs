@@ -96,7 +96,7 @@ impl Execute<PgSource> for ListInvestments {
     type Output = Vec<InvestmentEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListInvestments", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             InvestmentEntity,
@@ -129,7 +129,7 @@ impl Execute<PgSource> for InsertInvestment {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertInvestment", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let terms = self.terms;
         sqlx::query!(
@@ -173,7 +173,7 @@ impl Execute<PgSource> for UpdateInvestmentTerms {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateInvestmentTerms", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let terms = self.terms;
         let updated = sqlx::query!(
@@ -217,7 +217,7 @@ impl Execute<PgSource> for SetNotice {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetNotice", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let updated = sqlx::query!(
             r#"
@@ -251,7 +251,7 @@ impl Execute<PgSource> for LockDuePayout {
     type Output = Option<InvestmentEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockDuePayout", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             InvestmentEntity,
@@ -287,7 +287,7 @@ impl Execute<PgSource> for CloseInvestment {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:CloseInvestment", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"UPDATE "bookkeeping"."investment" SET "closed_on" = $2 WHERE "account_id" = $1"#,
@@ -317,7 +317,7 @@ impl Execute<PgSource> for ListDueAutoPayouts {
     type Output = Vec<InvestmentEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListDueAutoPayouts", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             InvestmentEntity,

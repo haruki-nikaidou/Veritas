@@ -80,6 +80,7 @@ use crate::utils::token::{self, ENROLMENT_LINK_PREFIX, FLOW_PREFIX, TokenHash};
 use base::Error;
 use base::config::{SiteMetadataConfig, WebOrigin};
 use base::entities::redis::{RedisDb, address_name};
+use base::events::Publisher;
 use base::events::audit::AuditRecord;
 use base::rpc::resource_exhausted;
 use base::services::config::{ConfigLoader, LoadConfig};
@@ -103,7 +104,6 @@ use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::ReadWrite;
 use wakuwaku::entity::redis::collection::token_bucket_limiter::Admission;
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::Proven;
 
 /// The longest identifier accepted, in bytes: any email address fits.
@@ -429,6 +429,16 @@ pub enum Reported {
     Rejected,
 }
 
+impl Reported {
+    /// Record the member `outcome` verified as the identity of the current
+    /// span, if the flow accepted it.
+    pub(crate) fn record_identity(&self, outcome: Outcome) {
+        if let (Self::Accepted(_), Outcome::Verified(member)) = (self, outcome) {
+            telemetry::record_identity(Subject::Member(member.0));
+        }
+    }
+}
+
 /// Finish a flow whose step is [`Step::Complete`]. The flow is used up.
 pub struct CompleteSignIn {
     pub flow: String,
@@ -611,6 +621,18 @@ fn attempt_key(state: &FlowState) -> Option<AttemptKey> {
         .or(state.member_id.map(AttemptKey::Member))
 }
 
+/// Who `state`'s flow works for, once proven: by a method that counts, the
+/// session a step-up began in, or the invitation an enrolment began with. A
+/// member only named by a typed identifier may be someone else.
+fn identity(state: &FlowState) -> Option<Subject> {
+    let proven = !state.satisfied.is_empty() || state.step_up_session.is_some();
+    state
+        .member_id
+        .filter(|_| proven)
+        .or(state.enrolment.as_ref().map(|enrolment| enrolment.member))
+        .map(Subject::Member)
+}
+
 /// Logs a refusal at `debug` and a failure at `error`: refusals are
 /// expected, and frequent under attack.
 fn logged<T>(result: Result<T, SignInError>) -> Result<T, SignInError> {
@@ -635,11 +657,18 @@ impl SignInService {
             .await
     }
 
+    /// The flow stored as `flow`. Its [`identity`] becomes the current
+    /// span's.
     async fn flow(&self, flow: &TokenHash) -> Result<FlowState, SignInError> {
-        self.redis
+        let state = self
+            .redis
             .process(FLOWS.get(flow))
             .await?
-            .ok_or(SignInError::FlowNotFound)
+            .ok_or(SignInError::FlowNotFound)?;
+        if let Some(identity) = identity(&state) {
+            telemetry::record_identity(identity);
+        }
+        Ok(state)
     }
 
     /// Whether `member` holds a role `policy` asks a second factor of.
@@ -883,6 +912,7 @@ impl SignInService {
         if recipient.state != RecipientState::Member(MemberState::Invited) {
             return Err(Error::InvalidInput.into());
         }
+        telemetry::record_identity(Subject::Member(member.0));
         let names = self
             .membership
             .process(FindMemberNames { member })
@@ -1208,6 +1238,10 @@ impl SignInService {
             self.failed(key, state.member_id, ip, context).await?;
             return Ok(Reported::Rejected);
         }
+        // Otherwise `flow` recorded it.
+        if identity(&state).is_none() {
+            telemetry::record_identity(Subject::Member(verified.0));
+        }
         let name = method::name(method.auth_method());
         if !state.satisfied.iter().any(|counted| counted == name) {
             state.satisfied.push(name.to_owned());
@@ -1318,7 +1352,7 @@ impl Processor<StartSignIn> for SignInService {
     type Error = SignInError;
 
     // No `err` here or below: `logged` reports refusals at `debug`.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:StartSignIn", skip_all)]
     async fn process(&self, input: StartSignIn) -> Result<Started, SignInError> {
         logged(self.start_sign_in(input).await)
     }
@@ -1328,7 +1362,7 @@ impl Processor<StartStepUp> for SignInService {
     type Output = Started;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:StartStepUp", skip_all, fields(identity = %input.caller.subject()))]
     async fn process(&self, input: StartStepUp) -> Result<Started, SignInError> {
         logged(self.start_step_up(input).await)
     }
@@ -1338,7 +1372,7 @@ impl Processor<FindStep> for SignInService {
     type Output = Step;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:FindStep", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: FindStep) -> Result<Step, SignInError> {
         logged(self.find_step(input).await)
     }
@@ -1348,7 +1382,7 @@ impl Processor<BeginAttempt> for SignInService {
     type Output = Attempt;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:BeginAttempt", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: BeginAttempt) -> Result<Attempt, SignInError> {
         logged(self.begin_attempt(input).await)
     }
@@ -1358,7 +1392,7 @@ impl Processor<ResumeAttempt> for SignInService {
     type Output = Attempt;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:ResumeAttempt", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: ResumeAttempt) -> Result<Attempt, SignInError> {
         logged(self.resume_attempt(input).await)
     }
@@ -1368,7 +1402,7 @@ impl Processor<ReportFactor> for SignInService {
     type Output = Reported;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:ReportFactor", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: ReportFactor) -> Result<Reported, SignInError> {
         logged(self.report_factor(input).await)
     }
@@ -1378,7 +1412,7 @@ impl Processor<CompleteSignIn> for SignInService {
     type Output = Completed;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:CompleteSignIn", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: CompleteSignIn) -> Result<Completed, SignInError> {
         logged(self.complete(input).await)
     }
@@ -1388,7 +1422,7 @@ impl Processor<PrepareEmailCode> for SignInService {
     type Output = EmailCodeTarget;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:PrepareEmailCode", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: PrepareEmailCode) -> Result<EmailCodeTarget, SignInError> {
         logged(self.prepare_email_code(input).await)
     }
@@ -1398,7 +1432,7 @@ impl Processor<TakeOverFlow> for SignInService {
     type Output = TakenOver;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:TakeOverFlow", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: TakeOverFlow) -> Result<TakenOver, SignInError> {
         logged(self.take_over(input).await)
     }
@@ -1408,7 +1442,7 @@ impl Processor<StartEnrolment> for SignInService {
     type Output = StartedEnrolment;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:StartEnrolment", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: StartEnrolment) -> Result<StartedEnrolment, SignInError> {
         logged(self.start_enrolment(input).await)
     }
@@ -1418,7 +1452,7 @@ impl Processor<StartEnrolmentFromLink> for SignInService {
     type Output = StartedEnrolment;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:StartEnrolmentFromLink", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(
         &self,
         input: StartEnrolmentFromLink,
@@ -1431,7 +1465,7 @@ impl Processor<IssueEnrolmentLink> for SignInService {
     type Output = IssuedEnrolmentLink;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:IssueEnrolmentLink", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: IssueEnrolmentLink) -> Result<IssuedEnrolmentLink, Error> {
         self.issue_enrolment_link(input).await
     }
@@ -1441,7 +1475,7 @@ impl Processor<IssueAdministratorEnrolmentLink> for SignInService {
     type Output = IssuedEnrolmentLink;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:IssueAdministratorEnrolmentLink", skip_all, err)]
     async fn process(
         &self,
         input: IssueAdministratorEnrolmentLink,
@@ -1454,7 +1488,7 @@ impl Processor<FindEnrolment> for SignInService {
     type Output = EnrolmentView;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:FindEnrolment", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: FindEnrolment) -> Result<EnrolmentView, SignInError> {
         logged(self.find_enrolment(input).await)
     }
@@ -1464,7 +1498,7 @@ impl Processor<NameEnrolment> for SignInService {
     type Output = EnrolmentView;
     type Error = SignInError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:NameEnrolment", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: NameEnrolment) -> Result<EnrolmentView, SignInError> {
         logged(self.name_enrolment(input).await)
     }

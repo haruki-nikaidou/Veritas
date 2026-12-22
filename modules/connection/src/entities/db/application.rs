@@ -70,7 +70,7 @@ impl Execute<PgSource> for InsertApplication {
     type Output = ApplicationEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertApplication", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ApplicationEntity,
@@ -108,7 +108,7 @@ impl Execute<PgSource> for FindApplication {
     type Output = Option<ApplicationEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindApplication", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ApplicationEntity,
@@ -138,7 +138,7 @@ impl Execute<PgSource> for ListApplications {
     type Output = Vec<ApplicationEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListApplications", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ApplicationEntity,
@@ -173,7 +173,7 @@ impl Execute<PgSource> for UpdateApplication {
     type Output = Option<ApplicationEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateApplication", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ApplicationEntity,
@@ -211,7 +211,7 @@ impl Execute<PgSource> for DeleteApplication {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteApplication", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "connection"."application" WHERE "id" = $1"#,

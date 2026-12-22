@@ -28,7 +28,7 @@ impl StatisticsRpc {
 
 #[tonic::async_trait]
 impl StatisticsApi for StatisticsRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:StatisticsService.GetStatistics", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_statistics(
         &self,
         request: Request<pb::GetStatisticsRequest>,

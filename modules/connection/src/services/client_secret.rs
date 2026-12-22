@@ -17,6 +17,8 @@ use crate::services::application::WriteApplicationsGuard;
 use crate::services::{bail, now_utc, try_run};
 use crate::utils::token::{self, CLIENT_SECRET_PREFIX, MAX_TOKEN_LEN, TokenHash};
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use kanau::processor::Processor;
 use membership::services::authz_cache::committed;
 use sqlx::Postgres;
@@ -24,9 +26,8 @@ use std::time::Duration;
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
-use wakuwaku::iggy::Publisher;
 
 /// The longest overlap of a rotation.
 const MAX_OVERLAP: Duration = Duration::from_secs(7 * 24 * 3600);
@@ -177,7 +178,7 @@ impl Processor<RotateClientSecret> for ClientSecretService {
     type Output = IssuedClientSecret;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RotateClientSecret", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RotateClientSecret) -> Result<IssuedClientSecret, Error> {
         if input.overlap > MAX_OVERLAP {
             return Err(Error::InvalidInput);
@@ -185,14 +186,16 @@ impl Processor<RotateClientSecret> for ClientSecretService {
         let overlap = time::Duration::try_from(input.overlap).map_err(|_| Error::InvalidInput)?;
         let value = token::generate(CLIENT_SECRET_PREFIX);
         let secret = committed(
-            self.db
-                .process(Transaction(RotateClientSecretFlow::Start(Rotation {
+            transact(
+                &self.db,
+                RotateClientSecretFlow::Start(Rotation {
                     application: input.application,
                     now: now_utc()?,
                     overlap,
                     new_hash: token::hash(&value),
-                })))
-                .await,
+                }),
+            )
+            .await,
         )?;
         self.publisher
             .publish(ClientSecretRotated {
@@ -208,7 +211,7 @@ impl Processor<VerifyClientSecret> for ClientSecretService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:VerifyClientSecret", skip_all, err)]
     async fn process(&self, input: VerifyClientSecret) -> Result<bool, Error> {
         if input.value.len() > MAX_TOKEN_LEN {
             return Ok(false);

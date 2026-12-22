@@ -11,6 +11,7 @@ ai_toolset = { path = "../../lib/ai_toolset" }
 base = { path = "../base" }
 connection = { path = "../connection" }
 rebac = { path = "../../lib/rebac" }
+telemetry = { path = "../../lib/telemetry" }
 
 # Framework
 wakuwaku = { workspace = true }

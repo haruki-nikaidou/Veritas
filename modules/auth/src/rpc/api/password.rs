@@ -32,7 +32,7 @@ impl PasswordRpc {
 
 #[tonic::async_trait]
 impl PasswordApi for PasswordRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasswordService.SetPassword", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_password(
         &self,
         request: Request<pb::SetPasswordRequest>,
@@ -52,7 +52,7 @@ impl PasswordApi for PasswordRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PasswordService.GetPassword", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_password(
         &self,
         request: Request<pb::GetPasswordRequest>,

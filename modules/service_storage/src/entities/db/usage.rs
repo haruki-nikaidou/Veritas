@@ -31,7 +31,7 @@ impl Execute<PgSource> for FindMemberUsage {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindMemberUsage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let bytes = sqlx::query_scalar!(
             r#"SELECT "bytes" FROM "service_storage"."member_usage" WHERE "member_id" = $1"#,
@@ -65,7 +65,7 @@ impl Execute<PgSource> for ListMemberUsage {
     type Output = Vec<MemberUsageRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListMemberUsage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!("sql/list_member_usage.sql")
             .fetch_all(conn)
@@ -103,7 +103,7 @@ impl Execute<PgSource> for SumUsageByScope {
     type Output = Vec<ScopeUsageRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SumUsageByScope", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ScopeUsageRow,

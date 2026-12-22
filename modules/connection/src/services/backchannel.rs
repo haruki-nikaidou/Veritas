@@ -63,6 +63,7 @@ impl BackChannelClient {
     }
 
     /// Post `logout_token` to `uri` as a form.
+    #[tracing::instrument(name = "HTTP:BackChannelClient.deliver", skip_all)]
     async fn deliver(&self, uri: &str, logout_token: &str) -> Delivery {
         let body = Serializer::new(String::new())
             .append_pair("logout_token", logout_token)
@@ -80,7 +81,8 @@ impl BackChannelClient {
                 Delivery::Failed(format!("the server answered {}", response.status()))
             }
             Ok(response) => Delivery::Refused(response.status().as_u16()),
-            Err(error) => Delivery::Failed(error.to_string()),
+            // The reason is logged, and the URL may hold a secret.
+            Err(error) => Delivery::Failed(error.without_url().to_string()),
         }
     }
 }
@@ -145,7 +147,7 @@ impl Processor<SendBackChannelLogout> for BackChannelLogoutService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SendBackChannelLogout", skip_all, err, fields(identity = %rebac::Subject::Member(input.member_id)))]
     async fn process(&self, input: SendBackChannelLogout) -> Result<(), Error> {
         let session_id = input.session_id;
         let targets = self.db.process(SessionLogoutTargets { session_id }).await?;

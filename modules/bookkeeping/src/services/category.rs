@@ -39,8 +39,8 @@ impl Processor<ListCategories> for CategoryService {
     type Output = Vec<CategoryEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListCategories) -> Result<Vec<CategoryEntity>, Error> {
+    #[tracing::instrument(name = "Service:ListCategories", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListCategories) -> Result<Vec<CategoryEntity>, Error> {
         Ok(self.db.process(ListRows).await?)
     }
 }
@@ -60,7 +60,7 @@ impl Processor<CreateCategory> for CategoryService {
     type Output = CategoryEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateCategory", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateCategory) -> Result<CategoryEntity, Error> {
         let (name, icon) = name_and_icon(&input.name, &input.icon)?;
         let id = CategoryId::generate();
@@ -103,7 +103,7 @@ impl Processor<UpdateCategory> for CategoryService {
     type Output = CategoryEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateCategory", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateCategory) -> Result<CategoryEntity, Error> {
         let (name, icon) = name_and_icon(&input.name, &input.icon)?;
         self.db
@@ -130,7 +130,7 @@ impl Processor<DeleteCategory> for CategoryService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteCategory", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteCategory) -> Result<(), Error> {
         let deleted = self
             .db

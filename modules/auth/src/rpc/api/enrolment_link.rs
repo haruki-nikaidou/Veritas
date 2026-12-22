@@ -27,7 +27,7 @@ impl EnrolmentLinkRpc {
 
 #[tonic::async_trait]
 impl EnrolmentLinkApi for EnrolmentLinkRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:EnrolmentLinkService.IssueEnrolmentLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn issue_enrolment_link(
         &self,
         request: Request<pb::IssueEnrolmentLinkRequest>,

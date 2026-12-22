@@ -37,7 +37,7 @@ impl<S: Clone> ServiceCreation for NotifyEmailCodeIssued<S> {
 impl<S: ChannelSet<EmailCode>> EventHandler<EmailCodeIssued> for NotifyEmailCodeIssued<S> {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:EmailCodeIssued", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[EmailCodeIssued]) -> Result<(), HandleError> {
         let now = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -45,6 +45,7 @@ impl<S: ChannelSet<EmailCode>> EventHandler<EmailCodeIssued> for NotifyEmailCode
                 i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
             });
         for event in run.iter().filter(|event| event.expires_at_unix_ms > now) {
+            telemetry::record_identity(Subject::Member(event.member_id));
             let address = event
                 .address
                 .clone()

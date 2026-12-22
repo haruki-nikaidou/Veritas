@@ -56,8 +56,10 @@ use crate::services::window::Window;
 use crate::utils::time::utc;
 use anyhow::anyhow;
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use kanau::processor::Processor;
-use rebac::{Organization, Subject};
+use rebac::{Caller, Organization, Subject};
 use sqlx::Postgres;
 use std::collections::{BTreeSet, HashMap};
 use std::convert::Infallible;
@@ -65,9 +67,8 @@ use std::time::SystemTime;
 use time::PrimitiveDateTime;
 use unicode_normalization::is_nfc;
 use uuid::Uuid;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{DeniedReason, Proven, PureVerifier, ValidateError};
 
 /// Roles, permissions and grants.
@@ -473,6 +474,15 @@ pub enum GroupGrantsGuard {
     Organization(ReadRolesGuard),
 }
 
+impl GroupGrantsGuard {
+    fn caller(&self) -> &Caller {
+        match self {
+            Self::Group(guard) => &guard.subject().caller,
+            Self::Organization(guard) => &guard.subject().caller,
+        }
+    }
+}
+
 /// One page of group grants, newest first, optionally only of `subject`.
 pub struct ListGroupGrants {
     pub guard: GroupGrantsGuard,
@@ -506,8 +516,8 @@ impl Processor<ListPermissions> for RoleService {
     type Output = Vec<PermissionView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListPermissions) -> Result<Vec<PermissionView>, Error> {
+    #[tracing::instrument(name = "Service:ListPermissions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListPermissions) -> Result<Vec<PermissionView>, Error> {
         let rows = self.db.process(ListPermissionRows).await?;
         Ok(rows
             .into_iter()
@@ -525,8 +535,8 @@ impl Processor<ListRoles> for RoleService {
     type Output = Vec<RoleView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListRoles) -> Result<Vec<RoleView>, Error> {
+    #[tracing::instrument(name = "Service:ListRoles", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListRoles) -> Result<Vec<RoleView>, Error> {
         self.roles_where(|_| true).await
     }
 }
@@ -535,8 +545,8 @@ impl Processor<ListGrantableGroupRoles> for RoleService {
     type Output = Vec<RoleView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListGrantableGroupRoles) -> Result<Vec<RoleView>, Error> {
+    #[tracing::instrument(name = "Service:ListGrantableGroupRoles", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListGrantableGroupRoles) -> Result<Vec<RoleView>, Error> {
         self.roles_where(|role| role.scope == Scope::Group).await
     }
 }
@@ -545,7 +555,7 @@ impl Processor<GetRole> for RoleService {
     type Output = RoleView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetRole", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetRole) -> Result<RoleView, Error> {
         let role = self.role(input.role).await?;
         let permissions = self.role_permissions(input.role).await?;
@@ -557,7 +567,7 @@ impl Processor<CreateRole> for RoleService {
     type Output = RoleView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateRole", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateRole) -> Result<RoleView, Error> {
         self.transact(CreateRoleOp {
             id: RoleId::generate(),
@@ -574,7 +584,7 @@ impl Processor<UpdateRole> for RoleService {
     type Output = RoleView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateRole", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateRole) -> Result<RoleView, Error> {
         let role = self.role(input.role).await?;
         if role.kind != RoleKind::Custom {
@@ -597,7 +607,7 @@ impl Processor<DeleteRole> for RoleService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteRole", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteRole) -> Result<(), Error> {
         let role = self.role(input.role).await?;
         if role.kind != RoleKind::Custom {
@@ -613,7 +623,7 @@ impl Processor<GrantOrganizationRole> for RoleService {
     type Output = OrganizationGrantView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GrantOrganizationRole", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GrantOrganizationRole) -> Result<OrganizationGrantView, Error> {
         let (now, now_utc) = now()?;
         let action = input.guard.subject();
@@ -665,7 +675,7 @@ impl Processor<SetOrganizationGrantWindow> for RoleService {
     type Output = OrganizationGrantView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetOrganizationGrantWindow", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: SetOrganizationGrantWindow,
@@ -704,7 +714,7 @@ impl Processor<RevokeOrganizationRole> for RoleService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeOrganizationRole", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RevokeOrganizationRole) -> Result<(), Error> {
         let (now, _) = now()?;
         let action = input.guard.subject();
@@ -733,7 +743,7 @@ impl Processor<GrantGroupRole> for RoleService {
     type Output = GroupGrantView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GrantGroupRole", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GrantGroupRole) -> Result<GroupGrantView, Error> {
         let (now, now_utc) = now()?;
         let action = input.guard.subject();
@@ -775,7 +785,7 @@ impl Processor<SetGroupGrantWindow> for RoleService {
     type Output = GroupGrantView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetGroupGrantWindow", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetGroupGrantWindow) -> Result<GroupGrantView, Error> {
         let (now, now_utc) = now()?;
         let action = input.guard.subject();
@@ -811,7 +821,7 @@ impl Processor<RevokeGroupRole> for RoleService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeGroupRole", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RevokeGroupRole) -> Result<(), Error> {
         let object = input.guard.subject().object;
         let grant = self
@@ -836,7 +846,7 @@ impl Processor<ListOrganizationGrants> for RoleService {
     type Output = Page<OrganizationGrantView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListOrganizationGrants", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: ListOrganizationGrants,
@@ -873,7 +883,7 @@ impl Processor<ListGroupGrants> for RoleService {
     type Output = Page<GroupGrantView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListGroupGrants", skip_all, err, fields(identity = %input.guard.caller().subject()))]
     async fn process(&self, input: ListGroupGrants) -> Result<Page<GroupGrantView>, Error> {
         let group = match &input.guard {
             GroupGrantsGuard::Group(guard) => Some(guard.subject().object.0),
@@ -896,7 +906,7 @@ impl Processor<GetEffectivePermissions> for RoleService {
     type Output = EffectivePermissionsView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetEffectivePermissions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: GetEffectivePermissions,
@@ -911,7 +921,7 @@ impl Processor<ListSubjectGrants> for RoleService {
     type Output = SubjectGrantsView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListSubjectGrants", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListSubjectGrants) -> Result<SubjectGrantsView, Error> {
         let SubjectObject(subject) = input.guard.subject().object;
         let id = subject_id(subject);
@@ -1032,7 +1042,7 @@ impl RoleService {
     /// Run `op` as one transaction, dropping the caches it reports after the
     /// commit.
     async fn transact<O: RoleOp>(&self, op: O) -> Result<O::Output, Error> {
-        committed(self.db.process(Transaction(RoleFlow::Start(op))).await)
+        committed(transact(&self.db, RoleFlow::Start(op)).await)
     }
 }
 

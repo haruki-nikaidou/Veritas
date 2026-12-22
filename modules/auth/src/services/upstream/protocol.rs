@@ -260,6 +260,8 @@ impl ProviderClient {
     }
 
     /// Send `request`; its JSON body, if the answer is a success.
+    // No `err`: the callers log a failure, or expect it.
+    #[tracing::instrument(name = "HTTP:ProviderClient.read", skip_all, fields(what = what))]
     async fn read<T: DeserializeOwned>(
         &self,
         request: reqwest::RequestBuilder,

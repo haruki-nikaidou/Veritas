@@ -105,7 +105,7 @@ impl Execute<PgSource> for InsertSession {
     type Output = SessionEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSession", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SessionEntity,
@@ -148,7 +148,7 @@ impl Execute<PgSource> for FindSessionByTokenHash {
     type Output = Option<SessionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSessionByTokenHash", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SessionEntity,
@@ -181,7 +181,7 @@ impl Execute<PgSource> for FindSession {
     type Output = Option<SessionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSession", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SessionEntity,
@@ -215,7 +215,7 @@ impl Execute<PgSource> for TouchSession {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:TouchSession", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"UPDATE "auth"."session" SET "last_seen_at" = $2 WHERE "id" = $1"#,
@@ -247,7 +247,7 @@ impl Execute<PgSource> for Reauthenticate {
     type Output = Option<TokenHash>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:Reauthenticate", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query!(
             r#"
@@ -280,7 +280,7 @@ impl Execute<PgSource> for ListSessionsOfMember {
     type Output = Vec<SessionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListSessionsOfMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SessionEntity,
@@ -316,7 +316,7 @@ impl Execute<PgSource> for DeleteSession {
     type Output = Option<TokenHash>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteSession", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query!(
             r#"
@@ -346,7 +346,7 @@ impl Execute<PgSource> for DeleteSessionsOfMember {
     type Output = Vec<DeletedSession>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteSessionsOfMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             DeletedSession,
@@ -377,7 +377,7 @@ impl Execute<PgSource> for DeleteOtherSessionsOfMember {
     type Output = Vec<DeletedSession>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteOtherSessionsOfMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             DeletedSession,
@@ -410,7 +410,7 @@ impl Execute<PgSource> for DeleteExpiredSessions {
     type Output = Vec<DeletedSession>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteExpiredSessions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             DeletedSession,

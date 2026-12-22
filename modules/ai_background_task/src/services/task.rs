@@ -166,7 +166,7 @@ impl Processor<QueueTask> for TaskService {
     type Output = TaskEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:QueueTask", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0), task = tracing::field::Empty))]
     async fn process(&self, input: QueueTask) -> Result<TaskEntity, Error> {
         let QueueTask {
             member,
@@ -208,9 +208,11 @@ impl Processor<QueueTask> for TaskService {
         if !present.is_empty() {
             return Err(Error::OutputNotEmpty);
         }
+        let id = Uuid::now_v7();
+        tracing::Span::current().record("task", tracing::field::display(id));
         self.db
             .process(InsertTask {
-                id: Uuid::now_v7(),
+                id,
                 member,
                 job,
                 inputs: redeemed,
@@ -237,7 +239,7 @@ impl Processor<GetTask> for TaskService {
     type Output = TaskEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetTask", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0), task = %input.id))]
     async fn process(&self, input: GetTask) -> Result<TaskEntity, Error> {
         Ok(self
             .db
@@ -259,7 +261,7 @@ impl Processor<ListTasks> for TaskService {
     type Output = Vec<TaskEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListTasks", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: ListTasks) -> Result<Vec<TaskEntity>, Error> {
         Ok(self
             .db
@@ -282,7 +284,7 @@ impl Processor<CancelTask> for TaskService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CancelTask", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0), task = %input.id))]
     async fn process(&self, input: CancelTask) -> Result<bool, Error> {
         let CancelTask { member, id } = input;
         let cancelled = self
@@ -312,7 +314,7 @@ impl Processor<CancelLabelled> for TaskService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CancelLabelled", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: CancelLabelled) -> Result<(), Error> {
         let member = input.member;
         let tasks = self
@@ -340,7 +342,7 @@ impl Processor<RunnerOnline> for TaskService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RunnerOnline", skip_all, err)]
     async fn process(&self, _: RunnerOnline) -> Result<bool, Error> {
         Ok(self
             .redis

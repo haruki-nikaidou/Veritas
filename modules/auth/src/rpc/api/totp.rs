@@ -32,7 +32,7 @@ impl TotpRpc {
 
 #[tonic::async_trait]
 impl TotpApi for TotpRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TotpService.StartTotpEnrolment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn start_totp_enrolment(
         &self,
         request: Request<pb::StartTotpEnrolmentRequest>,
@@ -47,7 +47,7 @@ impl TotpApi for TotpRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TotpService.ConfirmTotpEnrolment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn confirm_totp_enrolment(
         &self,
         request: Request<pb::ConfirmTotpEnrolmentRequest>,
@@ -67,7 +67,7 @@ impl TotpApi for TotpRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TotpService.DeleteTotp", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_totp(
         &self,
         request: Request<pb::DeleteTotpRequest>,
@@ -79,7 +79,7 @@ impl TotpApi for TotpRpc {
         Ok(Response::new(pb::DeleteTotpResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TotpService.RegenerateRecoveryCodes", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn regenerate_recovery_codes(
         &self,
         request: Request<pb::RegenerateRecoveryCodesRequest>,
@@ -93,7 +93,7 @@ impl TotpApi for TotpRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TotpService.GetSecondFactors", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_second_factors(
         &self,
         request: Request<pb::GetSecondFactorsRequest>,

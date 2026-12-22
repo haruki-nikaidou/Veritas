@@ -7,6 +7,7 @@ use app_protobuf::membership::edge::invitation_service_server::InvitationService
 use base::rpc::convert::timestamp;
 use base::rpc::edge::client;
 use kanau::processor::Processor;
+use rebac::Subject;
 use std::net::IpAddr;
 use tonic::{Request, Response, Status};
 
@@ -32,7 +33,7 @@ fn client_ip<T>(request: &Request<T>) -> Result<IpAddr, Status> {
 
 #[tonic::async_trait]
 impl InvitationEdgeApi for InvitationEdgeRpc {
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "grpc:InvitationService.InspectInvitation", skip_all, fields(identity = tracing::field::Empty))]
     async fn inspect_invitation(
         &self,
         request: Request<pb::InspectInvitationRequest>,
@@ -55,7 +56,7 @@ impl InvitationEdgeApi for InvitationEdgeRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "grpc:InvitationService.RedeemInvitation", skip_all, fields(identity = tracing::field::Empty))]
     async fn redeem_invitation(
         &self,
         request: Request<pb::RedeemInvitationRequest>,
@@ -68,6 +69,7 @@ impl InvitationEdgeApi for InvitationEdgeRpc {
                 ip,
             })
             .await?;
+        telemetry::record_identity(Subject::Member(redeemed.member.0));
         Ok(Response::new(pb::RedeemInvitationResponse {
             member_id: redeemed.member.0.to_string(),
             username: redeemed.username,

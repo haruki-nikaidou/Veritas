@@ -34,9 +34,10 @@ impl QueueWorkNotice {
 impl EventHandler<WorkEnded> for QueueWorkNotice {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:WorkEnded", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[WorkEnded]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(rebac::Subject::Member(event.member_id));
             let Some((session, turn)) = parse_label(&event.label) else {
                 continue;
             };

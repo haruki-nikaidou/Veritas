@@ -26,6 +26,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 use tokio_stream::Stream;
+use tracing::Instrument;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
@@ -281,6 +282,12 @@ impl SubmissionService {
     /// Receive a browser upload of `submission`, begun with
     /// [`BeginUpload`], from `chunks`; the queued submission. A stream
     /// error, or more or fewer bytes than declared, fails it.
+    #[tracing::instrument(
+        name = "Service:SubmissionService.receive_upload",
+        skip_all,
+        err,
+        fields(submission = %submission.id, identity = tracing::field::Empty)
+    )]
     pub async fn receive_upload<S>(
         &self,
         submission: &SubmissionEntity,
@@ -289,6 +296,9 @@ impl SubmissionService {
     where
         S: Stream<Item = Result<Bytes, std::io::Error>> + Unpin + Send,
     {
+        if let Some(member) = submission.member_id {
+            telemetry::record_identity(rebac::Subject::Member(member.0));
+        }
         let received = Arc::new(AtomicU64::new(0));
         let counter = received.clone();
         let path = incoming_path(submission.id);
@@ -329,7 +339,7 @@ impl Processor<Submit> for SubmissionService {
     type Output = SubmissionEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Submit", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: Submit) -> Result<SubmissionEntity, Error> {
         let member = member_of(&input.guard)?;
         let platform = self.bucket.platform().await?;
@@ -368,7 +378,13 @@ impl Processor<Submit> for SubmissionService {
             .await?;
         let service = self.clone();
         let started = submission.clone();
-        tokio::spawn(async move {
+        // The rest of this submission's receiving, which outlives the call.
+        let span = telemetry::detached(tracing::info_span!(
+            parent: None,
+            "Service:ReceiveGranted",
+            submission = %started.id,
+        ));
+        let receiving = async move {
             let received = Arc::new(AtomicU64::new(0));
             let counter = received.clone();
             let copy = async {
@@ -388,7 +404,8 @@ impl Processor<Submit> for SubmissionService {
             if let Err(error) = service.receive(&started, received, copy).await {
                 tracing::warn!(%error, submission = %started.id, "a granted file was not received");
             }
-        });
+        };
+        tokio::spawn(receiving.instrument(span));
         Ok(submission)
     }
 }
@@ -408,7 +425,7 @@ impl Processor<BeginUpload> for SubmissionService {
     type Output = SubmissionEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:BeginUpload", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: BeginUpload) -> Result<SubmissionEntity, Error> {
         let member = member_of(&input.guard)?;
         if input.size_bytes == 0 {
@@ -439,7 +456,7 @@ impl Processor<GetSubmission> for SubmissionService {
     type Output = SubmissionRow;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetSubmission", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetSubmission) -> Result<SubmissionRow, Error> {
         self.find_row(input.id).await
     }
@@ -454,8 +471,8 @@ impl Processor<ListSubmissions> for SubmissionService {
     type Output = (Vec<SubmissionRow>, bool);
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListSubmissions) -> Result<Self::Output, Error> {
+    #[tracing::instrument(name = "Service:ListSubmissions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListSubmissions) -> Result<Self::Output, Error> {
         let rows = self
             .db
             .process(ListSubmissionRows { limit: LIST_LIMIT })
@@ -475,7 +492,7 @@ impl Processor<DismissSubmission> for SubmissionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DismissSubmission", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DismissSubmission) -> Result<(), Error> {
         for state in [SubmissionState::Refused, SubmissionState::Failed] {
             if self
@@ -500,7 +517,7 @@ impl Processor<AgentOnline> for SubmissionService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:AgentOnline", skip_all, err)]
     async fn process(&self, _: AgentOnline) -> Result<bool, Error> {
         Ok(self
             .redis
@@ -521,7 +538,7 @@ impl Processor<EndLostReceives> for SubmissionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:EndLostReceives", skip_all, err)]
     async fn process(&self, input: EndLostReceives) -> Result<(), Error> {
         let lost = self
             .db

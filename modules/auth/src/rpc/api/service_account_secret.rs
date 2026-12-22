@@ -48,7 +48,7 @@ type WriteGuard = Allowed<WriteServiceAccountSecrets, ServiceAccountObject>;
 
 #[tonic::async_trait]
 impl SecretApi for ServiceAccountSecretRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountSecretService.CreateServiceAccountSecret", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_service_account_secret(
         &self,
         request: Request<pb::CreateServiceAccountSecretRequest>,
@@ -70,7 +70,7 @@ impl SecretApi for ServiceAccountSecretRpc {
         Ok(Response::new(issued(secret)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountSecretService.ListServiceAccountSecrets", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_service_account_secrets(
         &self,
         request: Request<pb::ListServiceAccountSecretsRequest>,
@@ -84,7 +84,7 @@ impl SecretApi for ServiceAccountSecretRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountSecretService.RotateServiceAccountSecret", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn rotate_service_account_secret(
         &self,
         request: Request<pb::RotateServiceAccountSecretRequest>,
@@ -107,7 +107,7 @@ impl SecretApi for ServiceAccountSecretRpc {
         Ok(Response::new(issued(rotated)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountSecretService.RevokeServiceAccountSecret", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_service_account_secret(
         &self,
         request: Request<pb::RevokeServiceAccountSecretRequest>,

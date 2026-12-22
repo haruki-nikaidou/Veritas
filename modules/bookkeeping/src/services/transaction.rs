@@ -254,7 +254,7 @@ impl Processor<ListTransactions> for TransactionService {
     type Output = (Vec<TransactionView>, Option<Cursor>);
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListTransactions", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(
         &self,
         input: ListTransactions,
@@ -304,7 +304,7 @@ impl Processor<GetTransaction> for TransactionService {
     type Output = TransactionView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetTransaction", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: GetTransaction) -> Result<TransactionView, Error> {
         self.view(&input.reach, input.id).await
     }
@@ -323,7 +323,7 @@ impl Processor<CreateTransaction> for TransactionService {
     type Output = TransactionView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateTransaction", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: CreateTransaction) -> Result<TransactionView, Error> {
         let reach = input.reach;
         let (owner_id, fields) = self.fields(&reach, input.input, None).await?;
@@ -353,7 +353,7 @@ impl Processor<UpdateTransaction> for TransactionService {
     type Output = TransactionView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateTransaction", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: UpdateTransaction) -> Result<TransactionView, Error> {
         let reach = input.reach;
         let row = self
@@ -389,7 +389,7 @@ impl Processor<DeleteTransaction> for TransactionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteTransaction", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: DeleteTransaction) -> Result<(), Error> {
         let row = self
             .db

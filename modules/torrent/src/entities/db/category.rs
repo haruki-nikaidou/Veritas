@@ -42,7 +42,7 @@ impl Execute<PgSource> for ListCategories {
     type Output = Vec<CategoryEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListCategories", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             CategoryEntity,
@@ -71,7 +71,7 @@ impl Execute<PgSource> for InsertCategory {
     type Output = CategoryEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertCategory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             CategoryEntity,
@@ -103,7 +103,7 @@ impl Execute<PgSource> for RenameCategory {
     type Output = Option<CategoryEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RenameCategory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             CategoryEntity,
@@ -135,7 +135,7 @@ impl Execute<PgSource> for DeleteCategory {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteCategory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let deleted = sqlx::query!(
             r#"DELETE FROM "torrent"."category" WHERE "id" = $1"#,

@@ -26,6 +26,7 @@ use membership::entities::db::member::MemberId;
 use object_store::ObjectStoreExt;
 use std::marker::PhantomData;
 use time::PrimitiveDateTime;
+use tracing::Instrument;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 
@@ -168,7 +169,7 @@ impl<S: Scope> Processor<PutObject> for Storage<S> {
     type Output = ObjectView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:PutObject", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: PutObject) -> Result<ObjectView, Error> {
         let PutObject { member, key, body } = input;
         let size_bytes =
@@ -186,7 +187,11 @@ impl<S: Scope> Processor<PutObject> for Storage<S> {
         )
         .await?;
         let path = object_path(member, S::NAME, &key);
-        if let Err(upload) = store.put(&path, body.into()).await {
+        let put = store
+            .put(&path, body.into())
+            .instrument(tracing::info_span!("Bucket:put"))
+            .await;
+        if let Err(upload) = put {
             if let Err(release) = self.release(member, &key).await {
                 tracing::error!(error = %release, "a failed upload stays charged");
             }
@@ -205,7 +210,10 @@ impl<S: Scope> Processor<PutObject> for Storage<S> {
         if !confirmed {
             // Nothing charges the object any longer: the member was purged,
             // the key was deleted, or the stale-upload job took it.
-            let _ = store.delete(&path).await;
+            let _ = store
+                .delete(&path)
+                .instrument(tracing::info_span!("Bucket:delete"))
+                .await;
             return Err(Error::Backend(
                 "the upload outlived its reservation".to_owned(),
             ));
@@ -228,18 +236,16 @@ impl<S: Scope> Processor<GetObject> for Storage<S> {
     type Output = Option<Bytes>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetObject", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: GetObject) -> Result<Option<Bytes>, Error> {
         if self.find(input.member, &input.key).await?.is_none() {
             return Ok(None);
         }
         let store = self.bucket.store().await?;
         // The table says it exists: a missing object is the bucket's fault.
-        let body = store
-            .get(&object_path(input.member, S::NAME, &input.key))
-            .await
-            .map_err(error::backend)?
-            .bytes()
+        let path = object_path(input.member, S::NAME, &input.key);
+        let body = async { store.get(&path).await?.bytes().await }
+            .instrument(tracing::info_span!("Bucket:get"))
             .await
             .map_err(error::backend)?;
         Ok(Some(body))
@@ -256,7 +262,7 @@ impl<S: Scope> Processor<StatObject> for Storage<S> {
     type Output = Option<ObjectView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:StatObject", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: StatObject) -> Result<Option<ObjectView>, Error> {
         self.find(input.member, &input.key).await
     }
@@ -276,7 +282,7 @@ impl<S: Scope> Processor<ListObjects> for Storage<S> {
     type Output = Vec<ObjectView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListObjects", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: ListObjects) -> Result<Vec<ObjectView>, Error> {
         if !is_key_prefix(&input.prefix) {
             return Err(base::Error::InvalidInput.into());
@@ -306,13 +312,14 @@ impl<S: Scope> Processor<DeleteObject> for Storage<S> {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteObject", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: DeleteObject) -> Result<bool, Error> {
         let store = self.bucket.store().await?;
         // The bucket first: a failure in between leaves a row whose retry
         // converges, never an uncharged object nobody can find.
         match store
             .delete(&object_path(input.member, S::NAME, &input.key))
+            .instrument(tracing::info_span!("Bucket:delete"))
             .await
         {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => {}

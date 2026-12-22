@@ -4,11 +4,11 @@
 //! dependencies are and which workers to run. Settings an operator changes at
 //! run time are module configuration in the database (`base::ModuleConfig`).
 
-use crate::observability::LogFormat;
 use crate::worker::Mode;
 use clap::Parser;
 use std::net::SocketAddr;
 use std::time::Duration;
+use telemetry::setup::TelemetryArgs;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -101,9 +101,8 @@ pub struct Settings {
     #[arg(long, env = "SHUTDOWN_TIMEOUT_SECS", default_value_t = 30)]
     pub shutdown_timeout_secs: u64,
 
-    /// Log line format. The filter comes from `RUST_LOG` (default `info`).
-    #[arg(long, env = "LOG_FORMAT", value_enum, default_value_t = LogFormat::Text)]
-    pub log_format: LogFormat,
+    #[command(flatten)]
+    pub telemetry: TelemetryArgs,
 }
 
 impl Settings {

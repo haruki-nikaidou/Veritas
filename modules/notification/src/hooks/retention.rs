@@ -33,7 +33,7 @@ impl Processor<CronTick> for DeleteOldDeliveryMessages {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:DeleteOldDeliveryMessages", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let config = self
             .config

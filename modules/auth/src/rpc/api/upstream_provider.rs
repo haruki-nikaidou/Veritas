@@ -75,7 +75,7 @@ fn provider_id(text: &str) -> Result<UpstreamProviderId, Error> {
 
 #[tonic::async_trait]
 impl ProviderApi for UpstreamProviderRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamProviderService.CreateUpstreamProvider", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_upstream_provider(
         &self,
         request: Request<pb::CreateUpstreamProviderRequest>,
@@ -102,7 +102,7 @@ impl ProviderApi for UpstreamProviderRpc {
         Ok(Response::new(convert::upstream_provider(created)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamProviderService.ListUpstreamProviders", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_upstream_providers(
         &self,
         request: Request<pb::ListUpstreamProvidersRequest>,
@@ -118,7 +118,7 @@ impl ProviderApi for UpstreamProviderRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamProviderService.UpdateUpstreamProvider", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_upstream_provider(
         &self,
         request: Request<pb::UpdateUpstreamProviderRequest>,
@@ -148,7 +148,7 @@ impl ProviderApi for UpstreamProviderRpc {
         Ok(Response::new(convert::upstream_provider(updated)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamProviderService.DeleteUpstreamProvider", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_upstream_provider(
         &self,
         request: Request<pb::DeleteUpstreamProviderRequest>,

@@ -190,7 +190,7 @@ fn part(part: Part) -> pb::Part {
 
 #[tonic::async_trait]
 impl SessionApi for SessionRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.GetOptions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_options(
         &self,
         request: Request<pb::GetOptionsRequest>,
@@ -227,7 +227,7 @@ impl SessionApi for SessionRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.UpdatePreferences", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_preferences(
         &self,
         request: Request<pb::Preferences>,
@@ -247,7 +247,7 @@ impl SessionApi for SessionRpc {
         Ok(Response::new(preferences(updated)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.ListSessions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_sessions(
         &self,
         request: Request<pb::ListSessionsRequest>,
@@ -259,7 +259,7 @@ impl SessionApi for SessionRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.CreateSession", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_session(
         &self,
         request: Request<pb::CreateSessionRequest>,
@@ -279,7 +279,7 @@ impl SessionApi for SessionRpc {
         Ok(Response::new(session(created)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.GetSession", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_session(
         &self,
         request: Request<pb::GetSessionRequest>,
@@ -310,7 +310,7 @@ impl SessionApi for SessionRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.UpdateSession", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_session(
         &self,
         request: Request<pb::UpdateSessionRequest>,
@@ -332,7 +332,7 @@ impl SessionApi for SessionRpc {
         Ok(Response::new(session(updated)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.RegenerateTitle", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn regenerate_title(
         &self,
         request: Request<pb::RegenerateTitleRequest>,
@@ -343,7 +343,7 @@ impl SessionApi for SessionRpc {
         Ok(Response::new(session(titled)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.DeleteSession", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_session(
         &self,
         request: Request<pb::DeleteSessionRequest>,
@@ -354,7 +354,7 @@ impl SessionApi for SessionRpc {
         Ok(Response::new(pb::DeleteSessionResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.GetSessionActivity", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_session_activity(
         &self,
         request: Request<pb::GetSessionActivityRequest>,

@@ -9,6 +9,7 @@
 use app_protobuf::membership::api as pb;
 use app_protobuf::membership::api::member_service_server::MemberService as _;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use membership::permissions::PERMISSIONS;
 use membership::rpc::api::MemberRpc;
@@ -25,7 +26,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 const IDENTITY_ADMIN_ROLE: &str = "00000000-0000-7000-8000-000000000002";
 const GROUP_MAINTAINER_ROLE: &str = "00000000-0000-7000-8000-000000000003";

@@ -65,7 +65,7 @@ impl Processor<ActivateEnrolment> for EnrolmentService {
     type Output = Activation;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ActivateEnrolment", skip_all, err, fields(identity = %Subject::Member(input.enrolment.member)))]
     async fn process(&self, input: ActivateEnrolment) -> Result<Activation, Error> {
         let enrolment = input.enrolment;
         let member = MemberId(enrolment.member);

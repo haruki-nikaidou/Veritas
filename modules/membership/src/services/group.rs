@@ -51,16 +51,15 @@ use crate::services::window::Window;
 use crate::utils::text::{ValidDisplayName, ValidGroupDescription, ValidUsername};
 use crate::utils::time::utc;
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use kanau::processor::Processor;
 use rebac::{Caller, Organization, Subject};
 use sqlx::Postgres;
 use std::time::SystemTime;
 use time::PrimitiveDateTime;
-use wakuwaku::entity::sqlx::transaction::{
-    Either, Transaction, Tx, TxEffect, TxEnd, TxFlow, TxState,
-};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEffect, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::Proven;
 
 /// The caller may change the group: `membership.groups.write`, or
@@ -104,6 +103,13 @@ pub enum ReadParentGuard {
 }
 
 impl ReadParentGuard {
+    fn caller(&self) -> &Caller {
+        match self {
+            Self::TopLevel(guard) => &guard.subject().caller,
+            Self::Under(guard) => &guard.subject().caller,
+        }
+    }
+
     fn parent(&self) -> Option<GroupId> {
         match self {
             Self::TopLevel(_) => None,
@@ -355,7 +361,7 @@ impl Processor<CreateGroup> for GroupService {
     type Output = GroupView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateGroup", skip_all, err, fields(identity = %input.parent.caller().subject()))]
     async fn process(&self, input: CreateGroup) -> Result<GroupView, Error> {
         let op = CreateOp {
             id: GroupId::generate(),
@@ -364,7 +370,7 @@ impl Processor<CreateGroup> for GroupService {
             description: input.description.subject().clone(),
             parent: input.parent.parent(),
         };
-        let group = committed(self.db.process(Transaction(OpFlow::Start(op))).await)?;
+        let group = committed(transact(&self.db, OpFlow::Start(op)).await)?;
         self.publisher
             .publish(GroupCreated {
                 group_id: group.id.0,
@@ -379,7 +385,7 @@ impl Processor<UpdateGroup> for GroupService {
     type Output = GroupView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateGroup", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateGroup) -> Result<GroupView, Error> {
         let group = input.guard.subject().object.0;
         let updated = self
@@ -408,7 +414,7 @@ impl Processor<MoveGroup> for GroupService {
     type Output = GroupView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:MoveGroup", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: MoveGroup) -> Result<GroupView, Error> {
         same_caller(&input.guard.subject().caller, input.to.caller())?;
         let op = MoveOp {
@@ -416,7 +422,7 @@ impl Processor<MoveGroup> for GroupService {
             to: input.to.parent(),
             now: now()?,
         };
-        let (group, from) = committed(self.db.process(Transaction(OpFlow::Start(op))).await)?;
+        let (group, from) = committed(transact(&self.db, OpFlow::Start(op)).await)?;
         self.publisher
             .publish(GroupMoved {
                 group_id: group.id.0,
@@ -432,14 +438,10 @@ impl Processor<DeleteGroup> for GroupService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteGroup", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteGroup) -> Result<(), Error> {
         let group = input.guard.subject().object.0;
-        committed(
-            self.db
-                .process(Transaction(OpFlow::Start(DeleteOp { group })))
-                .await,
-        )?;
+        committed(transact(&self.db, OpFlow::Start(DeleteOp { group })).await)?;
         self.publisher
             .publish(GroupDeleted { group_id: group.0 })
             .await?;
@@ -451,7 +453,7 @@ impl Processor<GetGroup> for GroupService {
     type Output = GroupView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetGroup", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetGroup) -> Result<GroupView, Error> {
         let group = input.guard.subject().object.0;
         let group = self
@@ -467,7 +469,7 @@ impl Processor<ListGroups> for GroupService {
     type Output = Page<GroupView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListGroups", skip_all, err, fields(identity = %input.parent.caller().subject()))]
     async fn process(&self, input: ListGroups) -> Result<Page<GroupView>, Error> {
         let rows = self
             .db
@@ -485,7 +487,7 @@ impl Processor<ListGroupMembers> for GroupService {
     type Output = Page<GroupMembershipView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListGroupMembers", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListGroupMembers) -> Result<Page<GroupMembershipView>, Error> {
         self.memberships_page(input.guard.subject().object.0, input.page)
             .await
@@ -496,7 +498,7 @@ impl Processor<ListFellowMembers> for GroupService {
     type Output = Page<GroupMembershipView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListFellowMembers", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListFellowMembers) -> Result<Page<GroupMembershipView>, Error> {
         self.memberships_page(input.guard.subject().object.0, input.page)
             .await
@@ -507,7 +509,7 @@ impl Processor<AddGroupMember> for GroupService {
     type Output = GroupMembershipView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:AddGroupMember", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: AddGroupMember) -> Result<GroupMembershipView, Error> {
         let now_at = SystemTime::now();
         let now = utc(now_at).ok_or_else(time_out_of_range)?;
@@ -528,7 +530,7 @@ impl Processor<AddGroupMember> for GroupService {
             held,
             now,
         };
-        let membership = committed(self.db.process(Transaction(OpFlow::Start(op))).await)?;
+        let membership = committed(transact(&self.db, OpFlow::Start(op)).await)?;
         self.publisher
             .publish(GroupMemberAdded {
                 group_id: group.0,
@@ -545,7 +547,7 @@ impl Processor<SetGroupMembershipWindow> for GroupService {
     type Output = GroupMembershipView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetGroupMembershipWindow", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetGroupMembershipWindow) -> Result<GroupMembershipView, Error> {
         input.window.validate(now()?)?;
         let GroupSubjectObject { group, subject } = input.guard.subject().object;
@@ -554,7 +556,7 @@ impl Processor<SetGroupMembershipWindow> for GroupService {
             subject: subject_id(subject),
             window: input.window,
         };
-        let membership = committed(self.db.process(Transaction(OpFlow::Start(op))).await)?;
+        let membership = committed(transact(&self.db, OpFlow::Start(op)).await)?;
         self.publisher
             .publish(GroupMembershipChanged {
                 group_id: group.0,
@@ -571,14 +573,14 @@ impl Processor<RemoveGroupMember> for GroupService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RemoveGroupMember", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RemoveGroupMember) -> Result<(), Error> {
         let GroupSubjectObject { group, subject } = input.guard.subject().object;
         let op = RemoveMemberOp {
             group,
             subject: subject_id(subject),
         };
-        let grants = committed(self.db.process(Transaction(OpFlow::Start(op))).await)?;
+        let grants = committed(transact(&self.db, OpFlow::Start(op)).await)?;
         let event_subject = EventSubject::from(subject);
         self.publisher
             .publish_batch(grants.into_iter().map(|grant| GrantRemoved {
@@ -606,7 +608,7 @@ impl Processor<ListSubjectGroups> for GroupService {
     type Output = SubjectGroupsView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListSubjectGroups", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListSubjectGroups) -> Result<SubjectGroupsView, Error> {
         let subject = input.guard.subject().object.0;
         let id = subject_id(subject);
@@ -635,7 +637,7 @@ impl Processor<FindGroupCandidate> for GroupService {
     type Output = ActiveMemberNames;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindGroupCandidate", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: FindGroupCandidate) -> Result<ActiveMemberNames, Error> {
         self.db
             .process(FindActiveMemberByUsername {

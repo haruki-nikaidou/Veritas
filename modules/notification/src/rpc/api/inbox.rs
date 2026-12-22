@@ -37,7 +37,7 @@ impl InboxRpc {
 
 #[tonic::async_trait]
 impl InboxApi for InboxRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InboxService.ListInboxItems", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_inbox_items(
         &self,
         request: Request<pb::ListInboxItemsRequest>,
@@ -52,7 +52,7 @@ impl InboxApi for InboxRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InboxService.CountUnreadInboxItems", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn count_unread_inbox_items(
         &self,
         request: Request<pb::CountUnreadInboxItemsRequest>,
@@ -64,7 +64,7 @@ impl InboxApi for InboxRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InboxService.MarkInboxItemRead", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn mark_inbox_item_read(
         &self,
         request: Request<pb::MarkInboxItemReadRequest>,
@@ -75,7 +75,7 @@ impl InboxApi for InboxRpc {
         Ok(Response::new(pb::MarkInboxItemReadResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InboxService.MarkAllInboxItemsRead", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn mark_all_inbox_items_read(
         &self,
         request: Request<pb::MarkAllInboxItemsReadRequest>,

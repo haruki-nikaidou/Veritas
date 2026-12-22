@@ -36,7 +36,7 @@ impl IntakeRpc {
 
 #[tonic::async_trait]
 impl IntakeApi for IntakeRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:IntakeService.UploadVideo", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn upload_video(
         &self,
         request: Request<Streaming<pb::UploadVideoRequest>>,
@@ -81,7 +81,7 @@ impl IntakeApi for IntakeRpc {
         Ok(Response::new(submission(queued)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:IntakeService.ListSubmissions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_submissions(
         &self,
         request: Request<pb::ListSubmissionsRequest>,
@@ -95,7 +95,7 @@ impl IntakeApi for IntakeRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:IntakeService.DismissSubmission", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn dismiss_submission(
         &self,
         request: Request<pb::DismissSubmissionRequest>,

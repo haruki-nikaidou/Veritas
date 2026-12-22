@@ -62,7 +62,7 @@ impl Processor<ListAuditLog> for AuditService {
     type Output = Page<AuditRecordEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListAuditLog", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListAuditLog) -> Result<Page<AuditRecordEntity>, Error> {
         self.list(input.filter, &input.page).await
     }
@@ -72,7 +72,7 @@ impl Processor<ListOwnActivity> for AuditService {
     type Output = Page<AuditRecordEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListOwnActivity", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListOwnActivity) -> Result<Page<AuditRecordEntity>, Error> {
         let filter = AuditFilter {
             subject: Some(input.guard.subject().object.0.id()),

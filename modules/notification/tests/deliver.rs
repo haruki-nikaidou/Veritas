@@ -14,6 +14,7 @@
 use askama::Template;
 use auth::events::sign_in::IdentifierLocked;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use kanau::processor::Processor;
 use mailer::services::mailer::MailerService;
@@ -40,7 +41,7 @@ use wakuwaku::deps::iggy::prelude::IggyClient;
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::{EventHandler, Publisher};
+use wakuwaku::iggy::EventHandler;
 
 /// One occurrence per `id`.
 struct Ping {

@@ -120,7 +120,7 @@ impl Processor<GetUsageSummary> for QuotaService {
     type Output = UsageSummary;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetUsageSummary", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetUsageSummary) -> Result<UsageSummary, Error> {
         let member = input.guard.subject().object.0;
         let (limit_bytes, limit_overridden) = self.limit(member).await?;
@@ -155,8 +155,8 @@ impl Processor<GetDefaultLimit> for QuotaService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetDefaultLimit) -> Result<u64, Error> {
+    #[tracing::instrument(name = "Service:GetDefaultLimit", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetDefaultLimit) -> Result<u64, Error> {
         self.default_limit().await
     }
 }
@@ -171,7 +171,7 @@ impl Processor<SetDefaultLimit> for QuotaService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetDefaultLimit", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetDefaultLimit) -> Result<u64, Error> {
         column(input.limit_bytes)?;
         self.updater
@@ -207,8 +207,8 @@ impl Processor<ListMemberUsage> for QuotaService {
     type Output = Vec<MemberUsageView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListMemberUsage) -> Result<Vec<MemberUsageView>, Error> {
+    #[tracing::instrument(name = "Service:ListMemberUsage", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListMemberUsage) -> Result<Vec<MemberUsageView>, Error> {
         let rows = self.db.process(ListMemberUsageRows).await?;
         let default = self.default_limit().await?;
         let mut members = Vec::with_capacity(rows.len());
@@ -252,7 +252,7 @@ impl Processor<SetMemberLimit> for QuotaService {
     type Output = MemberUsageView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetMemberLimit", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetMemberLimit) -> Result<MemberUsageView, Error> {
         let limit_bytes = column(input.limit_bytes)?;
         let member = match input.member {
@@ -290,7 +290,7 @@ impl Processor<ClearMemberLimit> for QuotaService {
     type Output = MemberUsageView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ClearMemberLimit", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ClearMemberLimit) -> Result<MemberUsageView, Error> {
         self.db
             .process(DeleteMemberQuota {
@@ -318,7 +318,7 @@ impl Processor<Allowance> for QuotaService {
     type Output = AllowanceView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Allowance", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: Allowance) -> Result<AllowanceView, Error> {
         let (limit_bytes, _) = self.limit(input.member).await?;
         let used_bytes = self.used(input.member).await?;

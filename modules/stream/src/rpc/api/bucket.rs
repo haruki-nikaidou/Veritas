@@ -37,7 +37,7 @@ fn bucket(view: BucketView) -> pb::Bucket {
 
 #[tonic::async_trait]
 impl BucketApi for BucketRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:BucketService.GetBucket", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_bucket(
         &self,
         request: Request<pb::GetBucketRequest>,
@@ -48,7 +48,7 @@ impl BucketApi for BucketRpc {
         Ok(Response::new(bucket(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:BucketService.SetBucket", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_bucket(
         &self,
         request: Request<pb::SetBucketRequest>,

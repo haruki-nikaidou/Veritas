@@ -64,8 +64,8 @@ impl Processor<GetAgentSettings> for SettingsService {
     type Output = AgentConfig;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetAgentSettings) -> Result<AgentConfig, Error> {
+    #[tracing::instrument(name = "Service:GetAgentSettings", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetAgentSettings) -> Result<AgentConfig, Error> {
         Ok(self
             .config
             .process(LoadConfig::<AgentConfig>::new())
@@ -88,7 +88,7 @@ impl Processor<UpdateAgentSettings> for SettingsService {
     type Output = AgentConfig;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateAgentSettings", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateAgentSettings) -> Result<AgentConfig, Error> {
         let value = input.value;
         let valid = value.system_prompt.chars().count() <= MAX_SYSTEM_PROMPT_CHARS
@@ -173,8 +173,8 @@ impl Processor<GetMemoryBackend> for SettingsService {
     type Output = MemoryBackendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetMemoryBackend) -> Result<MemoryBackendView, Error> {
+    #[tracing::instrument(name = "Service:GetMemoryBackend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetMemoryBackend) -> Result<MemoryBackendView, Error> {
         Ok(self.db.process(FindMemoryBackend).await?.into())
     }
 }
@@ -202,7 +202,7 @@ impl Processor<SetMemoryBackend> for SettingsService {
     type Output = MemoryBackendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetMemoryBackend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetMemoryBackend) -> Result<MemoryBackendView, Error> {
         if !matches!(input.base_url.scheme(), "http" | "https")
             || !is_bank_prefix(&input.bank_prefix)
@@ -253,8 +253,8 @@ impl Processor<DeleteMemoryBackend> for SettingsService {
     type Output = MemoryBackendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: DeleteMemoryBackend) -> Result<MemoryBackendView, Error> {
+    #[tracing::instrument(name = "Service:DeleteMemoryBackend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: DeleteMemoryBackend) -> Result<MemoryBackendView, Error> {
         self.db.process(DeleteBackendRow).await?;
         Ok(MemoryBackendView::default())
     }

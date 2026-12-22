@@ -32,7 +32,7 @@ impl QbittorrentRpc {
 
 #[tonic::async_trait]
 impl QbittorrentApi for QbittorrentRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:QbittorrentService.GetPreferences", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_preferences(
         &self,
         request: Request<pb::GetPreferencesRequest>,
@@ -45,7 +45,7 @@ impl QbittorrentApi for QbittorrentRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:QbittorrentService.SetPreferences", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_preferences(
         &self,
         request: Request<pb::SetPreferencesRequest>,

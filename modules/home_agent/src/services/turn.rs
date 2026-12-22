@@ -57,6 +57,7 @@ use ai_agent::services::run::{AgentService, Complete, FailureReason, MeteredRun,
 use ai_background_task::services::task::TaskService;
 use automation_script::HostObject;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
@@ -67,6 +68,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 use time::OffsetDateTime;
+use tracing::Instrument;
 use transcript::{Segment, history_of, notice_row, row_of, stopped_rows};
 use uuid::Uuid;
 use wakuwaku::entity::Db;
@@ -75,7 +77,6 @@ use wakuwaku::entity::redis::collection::lock::{Lock, LockToken};
 use wakuwaku::entity::redis::dynamic::stream_buffer::StreamBufferSubscription;
 use wakuwaku::entity::redis::watch_hub::WatchHub;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::iggy::Publisher;
 
 const MAX_TEXT_CHARS: usize = 32_000;
 const MAX_ATTACHMENTS: usize = 10;
@@ -351,7 +352,15 @@ impl TurnService {
     /// The run of a started turn, boxed: a turn that ends may start the next
     /// one ([`DeliverNotices`]), so its type cannot contain itself.
     fn drive(self, start: Start) -> Pin<Box<dyn Future<Output = ()> + Send>> {
-        Box::pin(self.run(start))
+        let span = telemetry::detached(tracing::info_span!(
+            parent: None,
+            "Service:TurnService.drive",
+            identity = %rebac::Subject::Member(start.member.0),
+            session = %start.session.id.0,
+            turn = %start.turn.0,
+            outcome = tracing::field::Empty,
+        ));
+        Box::pin(self.run(start).instrument(span))
     }
 
     /// Run the turn to its end, keep what it did, and close it. After a
@@ -378,6 +387,12 @@ impl TurnService {
                 (Ending::Failed(failure_of(&error)), Progress::default())
             }
         };
+        let outcome = match &ending {
+            Ending::Finished { .. } => "finished",
+            Ending::Failed(reason) => reason.as_str(),
+            Ending::Cancelled => "cancelled",
+        };
+        tracing::Span::current().record("outcome", outcome);
         self.record(
             member, &session, turn, &key, &origin, &ending, progress, &ops,
         )
@@ -772,7 +787,7 @@ impl Processor<SendMessage> for TurnService {
     type Output = TurnId;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SendMessage", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SendMessage) -> Result<TurnId, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let text = input.text.trim();
@@ -843,7 +858,7 @@ impl Processor<DecideApproval> for TurnService {
     type Output = TurnId;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DecideApproval", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DecideApproval) -> Result<TurnId, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let session = self.find(member, input.session).await?;
@@ -905,7 +920,7 @@ impl Processor<CancelTurn> for TurnService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CancelTurn", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CancelTurn) -> Result<(), Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let session = self.find(member, input.session).await?;
@@ -947,7 +962,7 @@ impl Processor<SubscribeTurn> for TurnService {
     type Output = TurnSubscription;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SubscribeTurn", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SubscribeTurn) -> Result<TurnSubscription, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let session = self.find(member, input.session).await?;

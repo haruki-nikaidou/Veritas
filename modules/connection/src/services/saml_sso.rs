@@ -401,7 +401,7 @@ impl Processor<BeginSso> for SamlSsoService {
     type Output = SamlStep;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:BeginSso", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: BeginSso) -> Result<SamlStep, Error> {
         let context = SamlContext::load(&self.config).await?;
         let refused = |page| Ok(SamlStep::Redirect(context.error_page(page)));
@@ -441,6 +441,9 @@ impl Processor<BeginSso> for SamlSsoService {
                 session_token: input.session_token,
             })
             .await?;
+        if let Some(caller) = &caller {
+            telemetry::record_identity(caller.subject());
+        }
         Ok(match self.advance(&context, request, caller).await? {
             Outcome::Page(next) => SamlStep::Redirect(next.location),
             Outcome::Deliver(delivery) => SamlStep::Deliver(delivery),
@@ -452,7 +455,7 @@ impl Processor<ContinueSso> for SamlSsoService {
     type Output = Next;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ContinueSso", skip_all, err, fields(identity = input.caller.as_ref().map(|caller| tracing::field::display(caller.subject()))))]
     async fn process(&self, input: ContinueSso) -> Result<Next, Error> {
         self.resume(&input.request, Resume::Continue(input.caller))
             .await
@@ -463,7 +466,7 @@ impl Processor<DescribeSso> for SamlSsoService {
     type Output = AuthorizationDescription;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DescribeSso", skip_all, err)]
     async fn process(&self, input: DescribeSso) -> Result<AuthorizationDescription, Error> {
         let (_, state) = self.waiting(&input.request).await?;
         let id = ApplicationId(state.application_id);
@@ -486,7 +489,7 @@ impl Processor<CancelSso> for SamlSsoService {
     type Output = Next;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CancelSso", skip_all, err)]
     async fn process(&self, input: CancelSso) -> Result<Next, Error> {
         self.resume(&input.request, Resume::Cancel).await
     }
@@ -496,7 +499,7 @@ impl Processor<TakeDelivery> for SamlSsoService {
     type Output = SamlStep;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:TakeDelivery", skip_all, err)]
     async fn process(&self, input: TakeDelivery) -> Result<SamlStep, Error> {
         let found = if input.id.len() > MAX_TOKEN_LEN {
             None

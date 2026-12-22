@@ -21,7 +21,7 @@ impl SiteRpc {
 
 #[tonic::async_trait]
 impl SiteService for SiteRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SiteService.GetSiteMetadata", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_site_metadata(
         &self,
         _: Request<pb::GetSiteMetadataRequest>,

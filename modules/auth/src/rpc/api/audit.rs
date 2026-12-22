@@ -29,7 +29,7 @@ impl AuditRpc {
 
 #[tonic::async_trait]
 impl AuditApi for AuditRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AuditService.ListAuditRecords", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_audit_records(
         &self,
         request: Request<pb::ListAuditRecordsRequest>,
@@ -62,7 +62,7 @@ impl AuditApi for AuditRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AuditService.ListOwnActivity", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_own_activity(
         &self,
         request: Request<pb::ListOwnActivityRequest>,

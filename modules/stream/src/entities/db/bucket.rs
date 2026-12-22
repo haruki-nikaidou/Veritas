@@ -43,7 +43,7 @@ impl Execute<PgSource> for FindBucket {
     type Output = Option<BucketEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindBucket", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             BucketEntity,
@@ -78,7 +78,7 @@ impl Execute<PgSource> for UpsertBucket {
     type Output = BucketEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertBucket", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             BucketEntity,

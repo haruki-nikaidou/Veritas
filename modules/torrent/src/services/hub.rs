@@ -3,6 +3,10 @@
 //!
 //! It lives in the process that holds the agent's stream. Nothing here is
 //! guarded: the services calling it hold the guard.
+//!
+//! Only the link's life and [`Dispatch`], which waits for the agent, have
+//! spans. The rest is a moment under a lock: [`Apply`] at every poll of the
+//! agent, [`Resolve`] to end a [`Dispatch`], and the reads.
 
 use crate::error::Error;
 use crate::model::{
@@ -109,6 +113,7 @@ impl Processor<Attach> for AgentHub {
     type Output = Attached;
     type Error = Error;
 
+    #[tracing::instrument(name = "Service:AgentHub.Attach", skip_all, err)]
     async fn process(&self, input: Attach) -> Result<Attached, Error> {
         let (commands, receiver) = mpsc::channel(COMMAND_QUEUE);
         let link = LinkId(self.next_id());
@@ -239,6 +244,7 @@ impl Processor<Detach> for AgentHub {
     type Output = ();
     type Error = Error;
 
+    #[tracing::instrument(name = "Service:AgentHub.Detach", skip_all, err)]
     async fn process(&self, input: Detach) -> Result<(), Error> {
         let mut state = self.inner.write();
         if state.is_current(input.link) {
@@ -275,6 +281,9 @@ impl Processor<Dispatch> for AgentHub {
     type Output = CommandOutcome;
     type Error = Error;
 
+    // No `err`: the operation that asked logs the same failure, and a refusal
+    // of qBittorrent is an answer.
+    #[tracing::instrument(name = "Service:Dispatch", skip_all)]
     async fn process(&self, input: Dispatch) -> Result<CommandOutcome, Error> {
         let id = self.next_id();
         let (waiter, answer) = oneshot::channel();

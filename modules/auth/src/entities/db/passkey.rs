@@ -57,7 +57,7 @@ impl Execute<PgSource> for InsertPasskey {
     type Output = PasskeyEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertPasskey", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PasskeyEntity,
@@ -100,7 +100,7 @@ impl Execute<PgSource> for FindPasskeyByCredentialId {
     type Output = Option<PasskeyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindPasskeyByCredentialId", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PasskeyEntity,
@@ -133,7 +133,7 @@ impl Execute<PgSource> for ListPasskeysOfMember {
     type Output = Vec<PasskeyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListPasskeysOfMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PasskeyEntity,
@@ -176,7 +176,7 @@ impl Execute<PgSource> for RecordPasskeyUse {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RecordPasskeyUse", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let recorded = sqlx::query_file!(
             "sql/record_passkey_use.sql",
@@ -210,7 +210,7 @@ impl Execute<PgSource> for SetPasskeyName {
     type Output = Option<PasskeyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetPasskeyName", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PasskeyEntity,
@@ -246,7 +246,7 @@ impl Execute<PgSource> for LockPasskeysOfMember {
     type Output = Vec<Uuid>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockPasskeysOfMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query!(
             r#"SELECT "id" FROM "auth"."passkey" WHERE "member_id" = $1 FOR UPDATE"#,
@@ -272,7 +272,7 @@ impl Execute<PgSource> for DeletePasskey {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeletePasskey", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(r#"DELETE FROM "auth"."passkey" WHERE "id" = $1"#, self.id)
             .execute(conn)

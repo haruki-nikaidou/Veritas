@@ -34,7 +34,7 @@ fn table_layout(layout: TableLayout) -> pb::TableLayout {
 
 #[tonic::async_trait]
 impl LayoutApi for LayoutRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LayoutService.GetTableLayout", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_table_layout(
         &self,
         request: Request<pb::GetTableLayoutRequest>,
@@ -47,7 +47,7 @@ impl LayoutApi for LayoutRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LayoutService.SetTableLayout", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_table_layout(
         &self,
         request: Request<pb::SetTableLayoutRequest>,

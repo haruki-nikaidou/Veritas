@@ -59,7 +59,7 @@ fn payment_input(input: Option<pb::RecurringPaymentInput>) -> Result<PaymentInpu
 
 #[tonic::async_trait]
 impl RecurringApi for RecurringRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RecurringService.ListRecurringPayments", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_recurring_payments(
         &self,
         request: Request<pb::ListRecurringPaymentsRequest>,
@@ -75,7 +75,7 @@ impl RecurringApi for RecurringRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RecurringService.ListUpcomingPayments", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_upcoming_payments(
         &self,
         request: Request<pb::ListUpcomingPaymentsRequest>,
@@ -92,7 +92,7 @@ impl RecurringApi for RecurringRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RecurringService.CreateRecurringPayment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_recurring_payment(
         &self,
         request: Request<pb::CreateRecurringPaymentRequest>,
@@ -107,7 +107,7 @@ impl RecurringApi for RecurringRpc {
         Ok(Response::new(recurring(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RecurringService.UpdateRecurringPayment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_recurring_payment(
         &self,
         request: Request<pb::UpdateRecurringPaymentRequest>,
@@ -124,7 +124,7 @@ impl RecurringApi for RecurringRpc {
         Ok(Response::new(recurring(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RecurringService.DeleteRecurringPayment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_recurring_payment(
         &self,
         request: Request<pb::DeleteRecurringPaymentRequest>,
@@ -138,7 +138,7 @@ impl RecurringApi for RecurringRpc {
         Ok(Response::new(pb::DeleteRecurringPaymentResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RecurringService.RecordPayment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn record_payment(
         &self,
         request: Request<pb::RecordPaymentRequest>,
@@ -162,7 +162,7 @@ impl RecurringApi for RecurringRpc {
         Ok(Response::new(transaction(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RecurringService.SkipPayment", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn skip_payment(
         &self,
         request: Request<pb::SkipPaymentRequest>,

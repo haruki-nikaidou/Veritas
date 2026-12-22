@@ -72,7 +72,7 @@ impl Processor<ListInstitutions> for InstitutionService {
     type Output = Vec<InstitutionView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListInstitutions", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: ListInstitutions) -> Result<Vec<InstitutionView>, Error> {
         let rows = self
             .db
@@ -98,7 +98,7 @@ impl Processor<CreateInstitution> for InstitutionService {
     type Output = InstitutionView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateInstitution", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: CreateInstitution) -> Result<InstitutionView, Error> {
         let name = text::bounded(&input.name, 1, 64)?;
         let owner_id = owner_of(&input.reach, &self.directory, input.owner).await?;
@@ -127,7 +127,7 @@ impl Processor<UpdateInstitution> for InstitutionService {
     type Output = InstitutionView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateInstitution", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: UpdateInstitution) -> Result<InstitutionView, Error> {
         let name = text::bounded(&input.name, 1, 64)?;
         self.check(&input.reach, input.id).await?;
@@ -154,7 +154,7 @@ impl Processor<DeleteInstitution> for InstitutionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteInstitution", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: DeleteInstitution) -> Result<(), Error> {
         self.check(&input.reach, input.id).await?;
         let deleted = self

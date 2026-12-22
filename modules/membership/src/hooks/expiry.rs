@@ -33,16 +33,17 @@ use crate::events::{EventSubject, RemovalReason};
 use crate::services::authz_cache::{AuthzReport, MembershipDb, committed, rollback};
 use crate::utils::time::{unix_ms, utc};
 use base::Error;
+use base::entities::db::transact;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use sqlx::Postgres;
 use std::time::Duration;
 use time::PrimitiveDateTime;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::{CronJob, CronJobInterval, CronTick};
 
 /// The lock name of [`ExpireWindows`].
@@ -71,7 +72,7 @@ impl ExpireWindows {
 
     /// Delete what expired at `now`, then announce it.
     async fn expire(&self, now: PrimitiveDateTime) -> Result<(), Error> {
-        let expired = committed(self.db.process(Transaction(ExpireFlow::Start(now))).await)?;
+        let expired = committed(transact(&self.db, ExpireFlow::Start(now)).await)?;
         if expired.is_empty() {
             return Ok(());
         }
@@ -102,7 +103,7 @@ impl Processor<CronTick> for ExpireWindows {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:ExpireWindows", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let Some(now) = utc(tick.fired_at) else {
             return Ok(());
@@ -375,7 +376,7 @@ impl Processor<CronTick> for AnnounceExpiringWindows {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:AnnounceExpiringWindows", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let config = self
             .config

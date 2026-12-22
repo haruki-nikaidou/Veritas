@@ -37,9 +37,10 @@ impl<S: ChannelSet<MembershipExpiring>> EventHandler<MembershipExpiringEvent>
 {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:MembershipExpiringEvent", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[MembershipExpiringEvent]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(Subject::from(event.subject));
             let EventSubject::Member(member_id) = event.subject else {
                 continue;
             };

@@ -150,7 +150,7 @@ impl Execute<PgSource> for ListMembers {
     type Output = Vec<MemberEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListMembers", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             MemberEntity,
@@ -184,7 +184,7 @@ impl Execute<PgSource> for InsertMember {
     type Output = MemberEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberEntity,
@@ -221,7 +221,7 @@ impl Execute<PgSource> for FindMember {
     type Output = Option<MemberEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberEntity,
@@ -256,7 +256,7 @@ impl Execute<PgSource> for LockMember {
     type Output = Option<MemberEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberEntity,
@@ -294,7 +294,7 @@ impl Execute<PgSource> for SetMemberState {
     type Output = MemberEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetMemberState", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberEntity,
@@ -336,7 +336,7 @@ impl Execute<PgSource> for ActivateInvitedMember {
     type Output = Option<MemberEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ActivateInvitedMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberEntity,
@@ -385,7 +385,7 @@ impl Execute<PgSource> for SetMemberProfile {
     type Output = Option<MemberEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetMemberProfile", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             MemberEntity,
@@ -423,7 +423,7 @@ impl Execute<PgSource> for SetMemberUsername {
     type Output = Option<MemberEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetMemberUsername", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberEntity,
@@ -459,7 +459,7 @@ impl Execute<PgSource> for MemberRootGrants {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MemberRootGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query!(
             r#"
@@ -495,7 +495,7 @@ impl Execute<PgSource> for FindActiveMemberByIdentifier {
     type Output = Option<MemberId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindActiveMemberByIdentifier", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_scalar!("sql/find_active_member_by_identifier.sql", self.identifier,)
             .fetch_optional(conn)
@@ -527,7 +527,7 @@ impl Execute<PgSource> for FindActiveMemberByUsername {
     type Output = Option<ActiveMemberNames>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindActiveMemberByUsername", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ActiveMemberNames,

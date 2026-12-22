@@ -37,6 +37,8 @@ use crate::utils::text::{ValidDisplayName, ValidLocale, ValidUsername};
 use crate::utils::time::{unix_ms, utc};
 use anyhow::anyhow;
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use rebac::Organization;
@@ -45,9 +47,8 @@ use std::collections::HashMap;
 use std::time::SystemTime;
 use time::{Date, PrimitiveDateTime};
 use type_safe_data::mail::EmailAddress;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::Proven;
 
 pub use crate::entities::db::contact_address::ContactAddressId;
@@ -342,7 +343,7 @@ impl Processor<CreateMember> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateMember", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateMember) -> Result<MemberView, Error> {
         let id = MemberId::generate();
         let draft = input.draft;
@@ -353,11 +354,7 @@ impl Processor<CreateMember> for MemberService {
             locale: draft.locale.map(|locale| locale.subject().clone()),
             email: draft.email,
         };
-        let view = committed(
-            self.db
-                .process(Transaction(CreateMemberFlow::Start(new)))
-                .await,
-        )?;
+        let view = committed(transact(&self.db, CreateMemberFlow::Start(new)).await)?;
         self.publisher
             .publish(MemberCreated {
                 member_id: id.0,
@@ -495,7 +492,7 @@ impl Processor<ActivateMember> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ActivateMember", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: ActivateMember) -> Result<MemberView, Error> {
         let activation = Activation {
             id: input.member,
@@ -503,11 +500,7 @@ impl Processor<ActivateMember> for MemberService {
             display_name: input.display_name.map(|name| name.subject().clone()),
             at: now_utc()?,
         };
-        committed(
-            self.db
-                .process(Transaction(ActivateMemberFlow::Start(activation)))
-                .await,
-        )?;
+        committed(transact(&self.db, ActivateMemberFlow::Start(activation)).await)?;
         self.publisher
             .publish(MemberActivated {
                 member_id: input.member.0,
@@ -528,7 +521,7 @@ impl Processor<GetMember> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetMember", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetMember) -> Result<MemberView, Error> {
         self.view(target(&input.guard)).await
     }
@@ -549,7 +542,7 @@ impl Processor<ListMembers> for MemberService {
     type Output = Page<MemberView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListMembers", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListMembers) -> Result<Page<MemberView>, Error> {
         let rows = self
             .db
@@ -596,7 +589,7 @@ impl Processor<UpdateMemberProfile> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateMemberProfile", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateMemberProfile) -> Result<MemberView, Error> {
         let id = target(&input.guard);
         let at = now_utc()?;
@@ -641,7 +634,7 @@ impl Processor<ChangeMemberUsername> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ChangeMemberUsername", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ChangeMemberUsername) -> Result<MemberView, Error> {
         let id = target(&input.guard);
         let updated = self
@@ -779,11 +772,7 @@ impl MemberService {
             transition,
             at: now_utc()?,
         };
-        let member = committed(
-            self.db
-                .process(Transaction(MemberStateFlow::Start(change)))
-                .await,
-        )?;
+        let member = committed(transact(&self.db, MemberStateFlow::Start(change)).await)?;
         let member_id = id.0;
         match transition {
             Transition::Suspend => {
@@ -829,7 +818,7 @@ impl Processor<SuspendMember> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SuspendMember", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SuspendMember) -> Result<MemberView, Error> {
         self.transition(target(&input.guard), Transition::Suspend)
             .await
@@ -846,7 +835,7 @@ impl Processor<ReinstateMember> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ReinstateMember", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ReinstateMember) -> Result<MemberView, Error> {
         self.transition(target(&input.guard), Transition::Reinstate)
             .await
@@ -865,7 +854,7 @@ impl Processor<DeleteMember> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteMember", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteMember) -> Result<MemberView, Error> {
         self.transition(target(&input.guard), Transition::Delete)
             .await
@@ -882,7 +871,7 @@ impl Processor<RestoreMember> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RestoreMember", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RestoreMember) -> Result<MemberView, Error> {
         self.transition(target(&input.guard), Transition::Restore)
             .await
@@ -905,7 +894,7 @@ impl Processor<AddContactAddress> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:AddContactAddress", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: AddContactAddress) -> Result<MemberView, Error> {
         if input.verified && !via_permission(&input.guard) {
             return Err(Error::PermissionsDenied);
@@ -939,7 +928,7 @@ impl Processor<RemoveContactAddress> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RemoveContactAddress", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RemoveContactAddress) -> Result<MemberView, Error> {
         let id = target(&input.guard);
         let removed = self
@@ -1014,14 +1003,10 @@ impl Processor<SetPrimaryContactAddress> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetPrimaryContactAddress", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetPrimaryContactAddress) -> Result<MemberView, Error> {
         let id = target(&input.guard);
-        committed(
-            self.db
-                .process(Transaction(SetPrimaryFlow::Start(id, input.address)))
-                .await,
-        )?;
+        committed(transact(&self.db, SetPrimaryFlow::Start(id, input.address)).await)?;
         self.updated(id).await
     }
 }
@@ -1100,14 +1085,10 @@ impl Processor<SetNotificationContactAddress> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetNotificationContactAddress", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetNotificationContactAddress) -> Result<MemberView, Error> {
         let id = target(&input.guard);
-        committed(
-            self.db
-                .process(Transaction(SetNotificationFlow::Start(id, input.address)))
-                .await,
-        )?;
+        committed(transact(&self.db, SetNotificationFlow::Start(id, input.address)).await)?;
         self.updated(id).await
     }
 }
@@ -1125,7 +1106,7 @@ impl Processor<MarkContactAddressVerified> for MemberService {
     type Output = MemberView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:MarkContactAddressVerified", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: MarkContactAddressVerified) -> Result<MemberView, Error> {
         let marked = self
             .db

@@ -1,5 +1,6 @@
 //! `app.auth.edge.EmailCodeSignInService`.
 
+use super::identify;
 use super::sign_in::{client_ip, reported, step};
 use crate::services::email_code::{
     CheckEmailCode, ConfirmSignInLink, EmailCodeService, LinkConfirmed, LinkOpened, OpenSignInLink,
@@ -28,11 +29,12 @@ impl EmailCodeSignInRpc {
 
 #[tonic::async_trait]
 impl EmailCodeSignInApi for EmailCodeSignInRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:EmailCodeSignInService.RequestEmailCode", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn request_email_code(
         &self,
         request: Request<pb::RequestEmailCodeRequest>,
     ) -> Result<Response<pb::RequestEmailCodeResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let expires_at = self
             .codes
@@ -46,11 +48,12 @@ impl EmailCodeSignInApi for EmailCodeSignInRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:EmailCodeSignInService.CheckEmailCode", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn check_email_code(
         &self,
         request: Request<pb::CheckEmailCodeRequest>,
     ) -> Result<Response<pb::CheckEmailCodeResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let user_agent = client(&request)?.user_agent.clone();
         let request = request.into_inner();
@@ -67,11 +70,12 @@ impl EmailCodeSignInApi for EmailCodeSignInRpc {
         Ok(Response::new(pb::CheckEmailCodeResponse { accepted, step }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:EmailCodeSignInService.OpenMagicLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn open_magic_link(
         &self,
         request: Request<pb::OpenMagicLinkRequest>,
     ) -> Result<Response<pb::OpenMagicLinkResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let user_agent = client(&request)?.user_agent.clone();
         let request = request.into_inner();
@@ -101,11 +105,12 @@ impl EmailCodeSignInApi for EmailCodeSignInRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:EmailCodeSignInService.ConfirmMagicLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn confirm_magic_link(
         &self,
         request: Request<pb::ConfirmMagicLinkRequest>,
     ) -> Result<Response<pb::ConfirmMagicLinkResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let user_agent = client(&request)?.user_agent.clone();
         let LinkConfirmed { flow, reported: r } = self

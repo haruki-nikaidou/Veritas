@@ -64,7 +64,7 @@ impl Execute<PgSource> for InsertSigningKey {
     type Output = Option<SigningKeyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSigningKey", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let activated_at = (self.state == SigningKeyState::Active).then_some(self.now);
         sqlx::query_as!(
@@ -104,7 +104,7 @@ impl Execute<PgSource> for FindSigningKeyInState {
     type Output = Option<SigningKeyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSigningKeyInState", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SigningKeyEntity,
@@ -135,7 +135,7 @@ impl Execute<PgSource> for UnretiredSigningKeys {
     type Output = Vec<SigningKeyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UnretiredSigningKeys", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SigningKeyEntity,
@@ -165,7 +165,7 @@ impl Execute<PgSource> for AllSigningKeys {
     type Output = Vec<SigningKeyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AllSigningKeys", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SigningKeyEntity,
@@ -198,7 +198,7 @@ impl Execute<PgSource> for StartRetiring {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:StartRetiring", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -230,7 +230,7 @@ impl Execute<PgSource> for Activate {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:Activate", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -262,7 +262,7 @@ impl Execute<PgSource> for FinishRetiring {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FinishRetiring", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"

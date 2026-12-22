@@ -16,25 +16,22 @@ use crate::entities::db::transaction::{
 use crate::error::Error;
 use crate::services::{bail, committed, try_run};
 use crate::utils::interest::simple_interest;
-use kanau::processor::Processor;
+use base::entities::db::transact;
 use membership::entities::db::member::MemberId;
 use sqlx::Postgres;
 use time::{Date, PrimitiveDateTime};
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
 
 /// Store `opening`: all of it, or nothing.
 pub(super) async fn open(db: &Db<PgSource, ReadWrite>, opening: Opening) -> Result<(), Error> {
-    committed(
-        db.process(Transaction(OpenFlow::Start(Box::new(opening))))
-            .await,
-    )
+    committed(transact(db, OpenFlow::Start(Box::new(opening))).await)
 }
 
 /// Record `payout`: all of it, or nothing.
 pub(super) async fn pay_out(db: &Db<PgSource, ReadWrite>, payout: Payout) -> Result<(), Error> {
-    committed(db.process(Transaction(PayoutFlow::Start(payout))).await)
+    committed(transact(db, PayoutFlow::Start(payout)).await)
 }
 
 /// What opening an investment stores.

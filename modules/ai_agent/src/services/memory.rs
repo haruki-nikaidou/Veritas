@@ -14,6 +14,7 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
+use tracing::Instrument;
 use type_safe_data::encryption::Key256;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
@@ -114,7 +115,7 @@ impl Processor<Recall> for MemoryService {
     type Output = Vec<String>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Recall", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: Recall) -> Result<Vec<String>, Error> {
         let Some(backend) = self.db.process(FindMemoryBackend).await? else {
             return Ok(Vec::new());
@@ -127,6 +128,7 @@ impl Processor<Recall> for MemoryService {
                 max_tokens: RECALL_MAX_TOKENS,
             })
             .send()
+            .instrument(tracing::info_span!("HTTP:Hindsight.recall"))
             .await
             .map_err(unavailable)?;
         // A bank nothing was kept in yet does not exist.
@@ -154,7 +156,7 @@ impl Processor<Configured> for MemoryService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Configured", skip_all, err)]
     async fn process(&self, _: Configured) -> Result<bool, Error> {
         Ok(self.db.process(FindMemoryBackend).await?.is_some())
     }
@@ -190,7 +192,7 @@ impl Processor<Retain> for MemoryService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Retain", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: Retain) -> Result<(), Error> {
         let Some(backend) = self.db.process(FindMemoryBackend).await? else {
             return Ok(());
@@ -205,6 +207,7 @@ impl Processor<Retain> for MemoryService {
                 asynchronous: true,
             })
             .send()
+            .instrument(tracing::info_span!("HTTP:Hindsight.retain"))
             .await
             .and_then(reqwest::Response::error_for_status)
             .map_err(unavailable)?;

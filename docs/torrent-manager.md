@@ -76,6 +76,7 @@ manage-tool search provision
 | `QBITTORRENT_URL` | `http://127.0.0.1:8080` | qBittorrent's Web UI |
 | `POLL_INTERVAL_MS` | `1000` | time between two polls of qBittorrent; at least 250 |
 | `LOG_FORMAT` | `text` | `text` or `json`; the filter is `RUST_LOG` (default `info`) |
+| `OTEL_ENABLED` | `false` | `true` sends traces to an OpenTelemetry collector; see [Tracing](tracing.md) |
 | `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_PATH_STYLE`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | unset (region `us-east-1`, path-style `true`) | the storage bucket, for [copies](#copying-files-into-storage); without them every copy fails |
 
 The agent reconnects by itself, waiting from one second up to thirty between

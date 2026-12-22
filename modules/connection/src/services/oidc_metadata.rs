@@ -160,7 +160,7 @@ impl Processor<RenderJwks> for OidcMetadataService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RenderJwks", skip_all, err)]
     async fn process(&self, _: RenderJwks) -> Result<String, Error> {
         cached_document(&self.redis, JWKS_DOCUMENT, async {
             let keys = self.keys.process(PublishedSigningKeys).await?;
@@ -174,7 +174,7 @@ impl Processor<RenderDiscovery> for OidcMetadataService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RenderDiscovery", skip_all, err)]
     async fn process(&self, _: RenderDiscovery) -> Result<String, Error> {
         cached_document(&self.redis, DISCOVERY_DOCUMENT, async {
             let config = self
@@ -191,7 +191,7 @@ impl Processor<GetIssuer> for OidcMetadataService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetIssuer", skip_all, err)]
     async fn process(&self, _: GetIssuer) -> Result<String, Error> {
         let config = self
             .config

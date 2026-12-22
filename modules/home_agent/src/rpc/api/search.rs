@@ -43,7 +43,7 @@ fn backend(view: SearchBackendView) -> pb::SearchBackend {
 
 #[tonic::async_trait]
 impl SearchApi for SearchRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SearchService.GetSearchBackend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_search_backend(
         &self,
         request: Request<pb::GetSearchBackendRequest>,
@@ -54,7 +54,7 @@ impl SearchApi for SearchRpc {
         Ok(Response::new(backend(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SearchService.SetSearchBackend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_search_backend(
         &self,
         request: Request<pb::SetSearchBackendRequest>,
@@ -85,7 +85,7 @@ impl SearchApi for SearchRpc {
         Ok(Response::new(backend(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SearchService.DeleteSearchBackend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_search_backend(
         &self,
         request: Request<pb::DeleteSearchBackendRequest>,

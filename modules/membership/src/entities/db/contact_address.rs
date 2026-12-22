@@ -55,7 +55,7 @@ impl Execute<PgSource> for ListContactAddresses {
     type Output = Vec<ContactAddressEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListContactAddresses", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let members: Vec<Uuid> = self.members.into_iter().map(|id| id.0).collect();
         sqlx::query_as!(
@@ -97,7 +97,7 @@ impl Execute<PgSource> for InsertContactAddress {
     type Output = ContactAddressEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertContactAddress", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ContactAddressEntity,
@@ -128,7 +128,7 @@ impl Execute<PgSource> for DeleteContactAddress {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteContactAddress", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -158,7 +158,7 @@ impl Execute<PgSource> for ClearPrimaryContactAddress {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ClearPrimaryContactAddress", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -190,7 +190,7 @@ impl Execute<PgSource> for MarkPrimaryContactAddress {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkPrimaryContactAddress", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -223,7 +223,7 @@ impl Execute<PgSource> for SetContactAddressVerified {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetContactAddressVerified", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -253,7 +253,7 @@ impl Execute<PgSource> for ClearNotificationContactAddress {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ClearNotificationContactAddress", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -286,7 +286,7 @@ impl Execute<PgSource> for MarkNotificationContactAddress {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkNotificationContactAddress", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"

@@ -111,7 +111,7 @@ impl Execute<PgSource> for SubjectIsActive {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectIsActive", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query_file!(
             "sql/subject_is_active.sql",
@@ -140,7 +140,7 @@ impl Execute<PgSource> for InsertSubject {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSubject", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"INSERT INTO "membership"."subject" ("id", "kind") VALUES ($1, $2)"#,
@@ -168,7 +168,7 @@ impl Execute<PgSource> for DeleteSubject {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteSubject", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."subject" WHERE "id" = $1"#,

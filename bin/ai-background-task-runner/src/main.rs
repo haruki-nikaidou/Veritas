@@ -17,15 +17,12 @@
 
 use ai_background_task::runner::RunnerConfig;
 use bucket_client::BucketArgs;
-use clap::{Parser, ValueEnum};
+use clap::Parser;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
+use telemetry::setup::TelemetryArgs;
 use tokio_util::sync::CancellationToken;
-use tracing::level_filters::LevelFilter;
-use tracing_subscriber::EnvFilter;
-use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::util::SubscriberInitExt;
 use url::Url;
 
 /// The server is not asked more often than this.
@@ -62,26 +59,29 @@ struct Cli {
     )]
     sandbox_ro_bind: Vec<PathBuf>,
 
-    /// Log line format. The filter comes from `RUST_LOG` (default `info`).
-    #[arg(long, env = "LOG_FORMAT", value_enum, default_value_t = LogFormat::Text)]
-    log_format: LogFormat,
-}
-
-/// How a log line is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum LogFormat {
-    /// Human-readable lines.
-    Text,
-    /// One JSON object per line, for log collectors.
-    Json,
+    #[command(flatten)]
+    telemetry: TelemetryArgs,
 }
 
 fn main() -> ExitCode {
     let args = Cli::parse();
-    if let Err(error) = init_logging(args.log_format) {
-        eprintln!("ai-background-task-runner: setting up logging: {error:#}");
-        return ExitCode::FAILURE;
-    }
+    let runtime = match tokio::runtime::Runtime::new() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("ai-background-task-runner: starting the runtime: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    // The exporter's connection runs on the runtime.
+    let entered = runtime.enter();
+    let telemetry = match telemetry::setup::init("ai-background-task-runner", &args.telemetry) {
+        Ok(telemetry) => telemetry,
+        Err(error) => {
+            eprintln!("ai-background-task-runner: setting up logging: {error:#}");
+            return ExitCode::FAILURE;
+        }
+    };
+    drop(entered);
     let Some(bucket) = args.bucket.settings() else {
         eprintln!("ai-background-task-runner: the storage bucket is not set");
         return ExitCode::from(2);
@@ -93,14 +93,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let runtime = match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime,
-        Err(error) => {
-            eprintln!("ai-background-task-runner: starting the runtime: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
-    runtime.block_on(async {
+    let code = runtime.block_on(async {
         let shutdown = CancellationToken::new();
         tokio::spawn(cancel_on_signal(shutdown.clone()));
         let config = RunnerConfig {
@@ -121,22 +114,9 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
-    })
-}
-
-/// Install the global subscriber. Fails if `RUST_LOG` is not a valid filter.
-fn init_logging(format: LogFormat) -> anyhow::Result<()> {
-    let filter = EnvFilter::builder()
-        .with_default_directive(LevelFilter::INFO.into())
-        .from_env()?;
-    let registry = tracing_subscriber::registry().with(filter);
-    match format {
-        LogFormat::Text => registry.with(tracing_subscriber::fmt::layer()).try_init()?,
-        LogFormat::Json => registry
-            .with(tracing_subscriber::fmt::layer().json())
-            .try_init()?,
-    }
-    Ok(())
+    });
+    telemetry.shutdown();
+    code
 }
 
 /// Cancel `shutdown` on SIGTERM or Ctrl-C.

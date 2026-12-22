@@ -23,7 +23,7 @@ impl Processor<CronTick> for ExpireTokenGrantsJob {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:ExpireTokenGrantsJob", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let Some(now) = utc(tick.fired_at) else {
             return Ok(());

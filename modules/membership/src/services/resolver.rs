@@ -71,7 +71,7 @@ impl PermissionResolver {
     /// What `subject` may do at `now`: the cached value while it is fresh,
     /// else loaded from the database and cached. An unknown subject is
     /// inactive.
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:PermissionResolver.authz", skip_all, err, fields(subject = %subject))]
     pub async fn authz(&self, subject: Subject, now: SystemTime) -> Result<SubjectAuthz, Error> {
         let id = subject_id(subject);
         let now_utc = utc(now).ok_or_else(|| Error::Io(anyhow::anyhow!("time out of range")))?;
@@ -150,7 +150,7 @@ impl PermissionResolver {
 
     /// `group` itself, then each parent up to its top-level group; `None`
     /// when the group doesn't exist.
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:PermissionResolver.ancestors", skip_all, err)]
     pub async fn ancestors(&self, group: GroupId) -> Result<Option<Vec<Uuid>>, Error> {
         if let Some(GroupAncestors(ancestors)) =
             self.redis.process(GROUP_ANCESTORS.get(&group)).await?
@@ -175,7 +175,7 @@ impl PermissionResolver {
 
     /// The rule of `resource`: the cached value, else loaded from the
     /// database and cached. `None` when it has none.
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:PermissionResolver.access_rule", skip_all, err)]
     pub async fn access_rule(
         &self,
         resource: &ResourceKey,
@@ -219,7 +219,7 @@ impl PermissionResolver {
     /// What `subject`'s access depends on at `now`: the cached value while
     /// it is fresh, else loaded from the database and cached. An unknown
     /// subject is inactive.
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:PermissionResolver.access", skip_all, err, fields(subject = %subject))]
     pub async fn access(&self, subject: Subject, now: SystemTime) -> Result<SubjectAccess, Error> {
         let id = subject_id(subject);
         let now_utc = utc(now).ok_or_else(|| Error::Io(anyhow::anyhow!("time out of range")))?;

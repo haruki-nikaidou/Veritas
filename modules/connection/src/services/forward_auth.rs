@@ -252,6 +252,7 @@ impl ForwardAuthService {
             return Ok(GrantCheck::Invalid);
         }
         let member = MemberId(grant.member_id);
+        telemetry::record_identity(Subject::Member(grant.member_id));
         let decision = self
             .access
             .process(CheckAccess {
@@ -317,6 +318,7 @@ impl ForwardAuthService {
                 grant: None,
             });
         }
+        telemetry::record_identity(Subject::Member(redeemed.member_id));
         let grant = token::generate(PROXY_GRANT_PREFIX);
         self.redis
             .process(GRANTS.put(
@@ -341,7 +343,7 @@ impl Processor<Verify> for ForwardAuthService {
     type Error = Error;
 
     /// `InvalidInput` when the forwarded values don't make a URL.
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Verify", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: Verify) -> Result<Verdict, Error> {
         let requested =
             requested_url(&input.proto, &input.host, &input.uri).ok_or(Error::InvalidInput)?;
@@ -356,6 +358,7 @@ impl Processor<Verify> for ForwardAuthService {
             if let Some(decision) = self.redis.process(DECISIONS.get(&hash)).await?
                 && decision.host == requested.host
             {
+                telemetry::record_identity(Subject::Member(decision.identity.member_id));
                 return Ok(Verdict::Allow(decision.identity));
             }
             match self.check_grant(&hash, &requested.host).await? {
@@ -386,7 +389,7 @@ impl Processor<BeginForwardAuth> for ForwardAuthService {
     type Output = Step;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:BeginForwardAuth", skip_all, err, fields(identity = input.caller.as_ref().map(|caller| tracing::field::display(caller.subject()))))]
     async fn process(&self, input: BeginForwardAuth) -> Result<Step, Error> {
         if !token::is_shaped(&input.state, PROXY_STATE_PREFIX) {
             return Err(Error::InvalidInput);

@@ -25,7 +25,7 @@ impl Execute<PgSource> for AdvisoryXactLock {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AdvisoryXactLock", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file!("sql/advisory_xact_lock.sql", self.0)
             .fetch_one(conn)

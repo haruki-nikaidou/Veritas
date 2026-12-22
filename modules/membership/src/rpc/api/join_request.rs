@@ -53,7 +53,7 @@ fn requests(page: Page<JoinRequestView>) -> pb::ListJoinRequestsResponse {
 
 #[tonic::async_trait]
 impl JoinRequestApi for JoinRequestRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:JoinRequestService.ListJoinableGroups", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_joinable_groups(
         &self,
         request: Request<pb::ListJoinableGroupsRequest>,
@@ -72,7 +72,7 @@ impl JoinRequestApi for JoinRequestRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:JoinRequestService.SubmitJoinRequest", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn submit_join_request(
         &self,
         request: Request<pb::SubmitJoinRequestRequest>,
@@ -87,7 +87,7 @@ impl JoinRequestApi for JoinRequestRpc {
         Ok(Response::new(convert::join_request(submitted)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:JoinRequestService.ListMemberJoinRequests", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_member_join_requests(
         &self,
         request: Request<pb::ListMemberJoinRequestsRequest>,
@@ -109,7 +109,7 @@ impl JoinRequestApi for JoinRequestRpc {
         Ok(Response::new(requests(page)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:JoinRequestService.ListGroupJoinRequests", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_group_join_requests(
         &self,
         request: Request<pb::ListGroupJoinRequestsRequest>,
@@ -127,7 +127,7 @@ impl JoinRequestApi for JoinRequestRpc {
         Ok(Response::new(requests(page)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:JoinRequestService.ApproveJoinRequest", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn approve_join_request(
         &self,
         request: Request<pb::ApproveJoinRequestRequest>,
@@ -147,7 +147,7 @@ impl JoinRequestApi for JoinRequestRpc {
         Ok(Response::new(convert::join_request(approved)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:JoinRequestService.RejectJoinRequest", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn reject_join_request(
         &self,
         request: Request<pb::RejectJoinRequestRequest>,

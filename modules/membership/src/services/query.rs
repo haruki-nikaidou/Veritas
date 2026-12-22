@@ -99,7 +99,7 @@ impl Processor<FindRecipient> for MembershipQueryService {
     type Output = Option<Recipient>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindRecipient", skip_all, err, fields(identity = %input.subject))]
     async fn process(&self, input: FindRecipient) -> Result<Option<Recipient>, Error> {
         match input.subject {
             Subject::Member(id) => {
@@ -151,7 +151,7 @@ impl Processor<FindSignInMember> for MembershipQueryService {
     type Output = Option<MemberId>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindSignInMember", skip_all, err)]
     async fn process(&self, input: FindSignInMember) -> Result<Option<MemberId>, Error> {
         Ok(self
             .db
@@ -174,7 +174,7 @@ impl Processor<FindContactAddress> for MembershipQueryService {
     type Output = Option<ContactAddressView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindContactAddress", skip_all, err)]
     async fn process(
         &self,
         input: FindContactAddress,
@@ -209,7 +209,7 @@ impl Processor<FindMemberNames> for MembershipQueryService {
     type Output = Option<MemberNames>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindMemberNames", skip_all, err)]
     async fn process(&self, input: FindMemberNames) -> Result<Option<MemberNames>, Error> {
         let member = self.db.process(FindMember { id: input.member }).await?;
         Ok(member.map(|member| MemberNames {
@@ -263,7 +263,7 @@ impl Processor<FindClaimSubject> for MembershipQueryService {
     type Output = Option<ClaimSubject>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindClaimSubject", skip_all, err, fields(identity = %Subject::Member(input.member.0)))]
     async fn process(&self, input: FindClaimSubject) -> Result<Option<ClaimSubject>, Error> {
         let id = input.member;
         let Some(member) = self.db.process(FindMember { id }).await? else {
@@ -334,7 +334,7 @@ impl Processor<HoldsAnyRole> for MembershipQueryService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:HoldsAnyRole", skip_all, err, fields(identity = %input.subject))]
     async fn process(&self, input: HoldsAnyRole) -> Result<bool, Error> {
         if input.roles.is_empty() {
             return Ok(false);
@@ -361,7 +361,7 @@ impl Processor<RolesExist> for MembershipQueryService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RolesExist", skip_all, err)]
     async fn process(&self, input: RolesExist) -> Result<bool, Error> {
         let mut wanted = input.roles;
         wanted.sort_unstable_by_key(|id| id.0);
@@ -391,7 +391,7 @@ impl Processor<FindJoinRequestApprovers> for MembershipQueryService {
     type Output = Vec<MemberId>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindJoinRequestApprovers", skip_all, err)]
     async fn process(&self, input: FindJoinRequestApprovers) -> Result<Vec<MemberId>, Error> {
         let now = utc(input.now).ok_or_else(|| Error::Io(anyhow!("time out of range")))?;
         Ok(self
@@ -420,7 +420,7 @@ impl Processor<FindOrganizationPermissionHolders> for MembershipQueryService {
     type Output = Vec<MemberId>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindOrganizationPermissionHolders", skip_all, err)]
     async fn process(
         &self,
         input: FindOrganizationPermissionHolders,

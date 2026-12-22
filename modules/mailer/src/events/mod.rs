@@ -2,7 +2,7 @@
 //!
 //! Put the events this module publishes or consumes here. Events are how
 //! modules communicate asynchronously without depending on each other's
-//! internals: one module publishes with `wakuwaku::iggy::Publisher`, others
+//! internals: one module publishes with `base::events::Publisher`, others
 //! react from their [`hooks`](crate::hooks).
 //!
 //! An event is described by two traits from `wakuwaku::iggy`:

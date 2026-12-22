@@ -25,7 +25,9 @@ use crate::utils::time::{unix_ms, utc};
 use crate::utils::token::{self, SERVICE_SECRET_PREFIX, TokenHash};
 use anyhow::anyhow;
 use base::Error;
+use base::entities::db::transact;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::events::audit::AuditRecord;
 use kanau::processor::Processor;
 use membership::entities::db::service_account::ServiceAccountId;
@@ -37,9 +39,8 @@ use std::time::SystemTime;
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::Proven;
 
 /// Issues, rotates, lists, revokes and verifies service-account secrets.
@@ -187,7 +188,7 @@ impl Processor<CreateSecret> for ServiceAccountSecretService {
     type Output = IssuedSecret;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateSecret", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateSecret) -> Result<IssuedSecret, Error> {
         let now = now_utc()?;
         check_expiry(input.expires_at, now)?;
@@ -226,7 +227,7 @@ impl Processor<ListSecrets> for ServiceAccountSecretService {
     type Output = Vec<SecretView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListSecrets", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListSecrets) -> Result<Vec<SecretView>, Error> {
         let rows = self
             .db
@@ -348,7 +349,7 @@ impl Processor<RotateSecret> for ServiceAccountSecretService {
     type Output = IssuedSecret;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RotateSecret", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RotateSecret) -> Result<IssuedSecret, Error> {
         let now = now_utc()?;
         check_expiry(input.expires_at, now)?;
@@ -357,16 +358,18 @@ impl Processor<RotateSecret> for ServiceAccountSecretService {
         let action = input.guard.subject();
         let service_account = action.object.0;
         let rotated = committed(
-            self.db
-                .process(Transaction(RotateFlow::Start(Rotation {
+            transact(
+                &self.db,
+                RotateFlow::Start(Rotation {
                     service_account,
                     old: input.secret,
                     now,
                     overlap,
                     new_hash: token::hash(&value),
                     expires_at: input.expires_at,
-                })))
-                .await,
+                }),
+            )
+            .await,
         )?;
         self.forget(&rotated.old_hash, input.secret).await;
         AuditRecord::new(SERVICE_ACCOUNT_SECRET_ROTATED)
@@ -387,7 +390,7 @@ impl Processor<RevokeSecret> for ServiceAccountSecretService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeSecret", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RevokeSecret) -> Result<(), Error> {
         let action = input.guard.subject();
         let service_account = action.object.0;
@@ -414,7 +417,7 @@ impl Processor<VerifySecret> for ServiceAccountSecretService {
     type Output = Option<VerifiedSecret>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:VerifySecret", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: VerifySecret) -> Result<Option<VerifiedSecret>, Error> {
         let hash = token::hash(&input.value);
         let now = now_utc()?;
@@ -425,9 +428,11 @@ impl Processor<VerifySecret> for ServiceAccountSecretService {
             {
                 return Ok(None);
             }
+            let service_account = ServiceAccountId(cached.service_account_id);
+            telemetry::record_identity(Subject::ServiceAccount(service_account.0));
             return Ok(Some(VerifiedSecret {
                 id: cached.secret_id,
-                service_account: ServiceAccountId(cached.service_account_id),
+                service_account,
             }));
         }
         let Some(row) = self
@@ -440,6 +445,7 @@ impl Processor<VerifySecret> for ServiceAccountSecretService {
         if row.expires_at.is_some_and(|expires_at| expires_at <= now) {
             return Ok(None);
         }
+        telemetry::record_identity(Subject::ServiceAccount(row.service_account_id.0));
         self.db
             .process(TouchSecret {
                 id: row.id,

@@ -10,14 +10,17 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Form, Json};
 use kanau::processor::Processor;
-use serde_json::json;
+use serde_json::{Value, json};
+use uuid::Uuid;
 
+#[tracing::instrument(name = "restful:/userinfo", skip_all, fields(identity = tracing::field::Empty))]
 pub(super) async fn userinfo_get(State(http): State<OidcHttp>, headers: HeaderMap) -> Response {
     userinfo(&http, &headers, Vec::new()).await
 }
 
 /// A POST may carry the token in the header or, as `access_token`, in its
 /// form body (RFC 6750 §2.2), not both.
+#[tracing::instrument(name = "restful:/userinfo", skip_all, fields(identity = tracing::field::Empty))]
 pub(super) async fn userinfo_post(
     State(http): State<OidcHttp>,
     headers: HeaderMap,
@@ -36,7 +39,14 @@ async fn userinfo(http: &OidcHttp, headers: &HeaderMap, params: Vec<(String, Str
         })
         .await;
     no_store(match answered {
-        Ok(claims) => Json(claims).into_response(),
+        Ok(claims) => {
+            // `sub` is the member's ID.
+            let member = claims.get("sub").and_then(Value::as_str);
+            if let Some(member) = member.and_then(|sub| Uuid::parse_str(sub).ok()) {
+                telemetry::record_identity(rebac::Subject::Member(member));
+            }
+            Json(claims).into_response()
+        }
         Err(error) => error_response(&error),
     })
 }

@@ -8,6 +8,7 @@ use crate::utils::time::utc;
 use kanau::processor::Processor;
 use object_store::ObjectStoreExt;
 use std::time::{Duration, SystemTime};
+use tracing::Instrument;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 use wakuwaku::{CronJob, CronJobInterval, CronTick};
@@ -35,7 +36,7 @@ impl Processor<CronTick> for ReleaseStaleUploads {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:ReleaseStaleUploads", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let Some(before) = tick
             .fired_at
@@ -63,6 +64,7 @@ impl Processor<CronTick> for ReleaseStaleUploads {
             let key = ObjectKey::trusted(row.key);
             match store
                 .delete(&object_path(row.member_id, &row.scope, &key))
+                .instrument(tracing::info_span!("Bucket:delete"))
                 .await
             {
                 Ok(()) | Err(object_store::Error::NotFound { .. }) => {}

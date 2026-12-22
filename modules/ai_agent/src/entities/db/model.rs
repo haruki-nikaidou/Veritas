@@ -62,7 +62,7 @@ impl Execute<PgSource> for ListModels {
     type Output = Vec<ModelEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListModels", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ModelEntity,
@@ -91,7 +91,7 @@ impl Execute<PgSource> for FindModel {
     type Output = Option<ModelEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindModel", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ModelEntity,
@@ -127,7 +127,7 @@ impl Execute<PgSource> for InsertModel {
     type Output = ModelEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertModel", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ModelEntity,
@@ -173,7 +173,7 @@ impl Execute<PgSource> for UpdateModel {
     type Output = Option<ModelEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateModel", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ModelEntity,
@@ -212,7 +212,7 @@ impl Execute<PgSource> for DeleteModel {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteModel", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(r#"DELETE FROM "ai_agent"."model" WHERE "id" = $1"#, self.id)
             .execute(conn)

@@ -177,6 +177,12 @@ impl FilesService {
 
     /// Delete every file of `member`'s session `session`, and the
     /// directories made there.
+    #[tracing::instrument(
+        name = "Service:FilesService.purge_session",
+        skip_all,
+        err,
+        fields(identity = %rebac::Subject::Member(member.0), session = %session.0)
+    )]
     pub async fn purge_session(&self, member: MemberId, session: SessionId) -> Result<(), Error> {
         purge(&self.session, member, format!("{}/", session.0)).await?;
         purge(
@@ -223,6 +229,11 @@ impl FilesService {
     /// call does not cover. Only `/session` and `/home` can be granted; a
     /// read grant names a file or a directory that exists, a write grant a
     /// directory below a mount.
+    #[tracing::instrument(
+        name = "Service:FilesService.grant",
+        skip_all,
+        fields(identity = %rebac::Subject::Member(origin.member.0), session = %origin.session.0)
+    )]
     pub async fn grant(
         &self,
         origin: &GrantOrigin,
@@ -276,6 +287,11 @@ impl FilesService {
     /// Copy file `from` to `to` inside the bucket, for files too large to
     /// read; a file already at `to` is replaced. A skill file cannot be
     /// that large.
+    #[tracing::instrument(
+        name = "Service:FilesService.copy_large",
+        skip_all,
+        fields(identity = %rebac::Subject::Member(member.0), session = %session.0)
+    )]
     pub async fn copy_large(
         &self,
         member: MemberId,
@@ -375,7 +391,7 @@ impl Processor<ListFiles> for FilesService {
     type Output = Vec<Entry>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListFiles", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListFiles) -> Result<Vec<Entry>, Error> {
         let vfs = self.reach(&input.guard, input.session).await?;
         Ok(vfs.list(&input.path).await?)
@@ -393,7 +409,7 @@ impl Processor<ReadFile> for FilesService {
     type Output = Bytes;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ReadFile", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ReadFile) -> Result<Bytes, Error> {
         let vfs = self.reach(&input.guard, input.session).await?;
         Ok(vfs.read(&input.path).await?)
@@ -412,7 +428,7 @@ impl Processor<WriteFile> for FilesService {
     type Output = Entry;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:WriteFile", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: WriteFile) -> Result<Entry, Error> {
         let vfs = self.reach(&input.guard, input.session).await?;
         Ok(vfs.write(&input.path, input.body).await?)
@@ -430,7 +446,7 @@ impl Processor<DeleteFile> for FilesService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteFile", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteFile) -> Result<bool, Error> {
         let vfs = self.reach(&input.guard, input.session).await?;
         Ok(vfs.remove(&input.path).await?)
@@ -450,7 +466,7 @@ impl Processor<UploadFile> for FilesService {
     type Output = Entry;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UploadFile", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UploadFile) -> Result<Entry, Error> {
         let vfs = self.reach(&input.guard, Some(input.session)).await?;
         let path = format!("/session/uploads/{}", safe_name(&input.filename));

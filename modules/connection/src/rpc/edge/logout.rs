@@ -20,7 +20,7 @@ impl LogoutEdgeRpc {
 
 #[tonic::async_trait]
 impl LogoutApi for LogoutEdgeRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LogoutService.DescribeLogout", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn describe_logout(
         &self,
         request: Request<pb::DescribeLogoutRequest>,
@@ -39,7 +39,7 @@ impl LogoutApi for LogoutEdgeRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LogoutService.AnswerLogout", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn answer_logout(
         &self,
         request: Request<pb::AnswerLogoutRequest>,

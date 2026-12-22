@@ -135,7 +135,7 @@ impl Processor<BeginSamlLogout> for SamlLogoutService {
     type Output = SamlStep;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:BeginSamlLogout", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: BeginSamlLogout) -> Result<SamlStep, Error> {
         let context = SamlContext::load(&self.config).await?;
         let refused = |page| Ok(SamlStep::Redirect(context.error_page(page)));
@@ -181,6 +181,7 @@ impl Processor<BeginSamlLogout> for SamlLogoutService {
         let Some(caller) = caller else {
             return Ok(SamlStep::Deliver(response));
         };
+        telemetry::record_identity(caller.subject());
         if self
             .names_caller(&provider, name_id.as_deref(), &caller)
             .await?

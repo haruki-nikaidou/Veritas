@@ -60,7 +60,7 @@ impl<T: ModuleConfig> Execute<PgSource> for FindModuleConfig<T> {
     type Output = T;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindModuleConfig", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let key = T::full_config_key();
         let stored = sqlx::query_scalar!(
@@ -91,7 +91,7 @@ impl<T: ModuleConfig> Execute<PgSource> for UpsertModuleConfig<T> {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertModuleConfig", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let key = T::full_config_key();
         sqlx::query_file!(
@@ -133,7 +133,7 @@ impl<T: ModuleConfig> Execute<PgSource> for InsertDefaultModuleConfig<T> {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertDefaultModuleConfig", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let key = T::full_config_key();
         let value = T::default();

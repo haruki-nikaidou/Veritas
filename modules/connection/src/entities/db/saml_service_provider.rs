@@ -68,7 +68,7 @@ impl Execute<PgSource> for InsertSamlServiceProvider {
     type Output = SamlServiceProviderEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSamlServiceProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let provider = self.provider;
         sqlx::query_as!(
@@ -110,7 +110,7 @@ impl Execute<PgSource> for FindSamlServiceProvider {
     type Output = Option<SamlServiceProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSamlServiceProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlServiceProviderEntity,
@@ -143,7 +143,7 @@ impl Execute<PgSource> for FindSamlServiceProviderByEntityId {
     type Output = Option<SamlServiceProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSamlServiceProviderByEntityId", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlServiceProviderEntity,
@@ -177,7 +177,7 @@ impl Execute<PgSource> for SamlServiceProvidersOf {
     type Output = Vec<SamlServiceProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SamlServiceProvidersOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlServiceProviderEntity,
@@ -218,7 +218,7 @@ impl Execute<PgSource> for UpdateSamlServiceProvider {
     type Output = Option<SamlServiceProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateSamlServiceProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlServiceProviderEntity,

@@ -70,6 +70,7 @@ impl SamlHttp {
     }
 }
 
+#[tracing::instrument(name = "restful:/saml/metadata", skip_all)]
 async fn metadata(State(http): State<SamlHttp>) -> Response {
     match http.metadata.process(RenderSamlMetadata).await {
         Ok(xml) => (
@@ -178,6 +179,7 @@ async fn sso(http: &SamlHttp, input: SamlInput, headers: &HeaderMap) -> Response
     )
 }
 
+#[tracing::instrument(name = "restful:/saml/sso", skip_all)]
 async fn sso_redirect(
     State(http): State<SamlHttp>,
     RawQuery(query): RawQuery,
@@ -187,6 +189,7 @@ async fn sso_redirect(
     sso(&http, SamlInput::Redirect { query }, &headers).await
 }
 
+#[tracing::instrument(name = "restful:/saml/sso", skip_all)]
 async fn sso_post(
     State(http): State<SamlHttp>,
     headers: HeaderMap,
@@ -206,6 +209,7 @@ async fn slo(http: &SamlHttp, input: SamlInput, headers: &HeaderMap) -> Response
     )
 }
 
+#[tracing::instrument(name = "restful:/saml/slo", skip_all)]
 async fn slo_redirect(
     State(http): State<SamlHttp>,
     RawQuery(query): RawQuery,
@@ -215,6 +219,7 @@ async fn slo_redirect(
     slo(&http, SamlInput::Redirect { query }, &headers).await
 }
 
+#[tracing::instrument(name = "restful:/saml/slo", skip_all)]
 async fn slo_post(
     State(http): State<SamlHttp>,
     headers: HeaderMap,
@@ -229,6 +234,7 @@ struct DeliverParams {
     id: String,
 }
 
+#[tracing::instrument(name = "restful:/saml/deliver", skip_all)]
 async fn deliver(State(http): State<SamlHttp>, Query(params): Query<DeliverParams>) -> Response {
     respond(http.sso.process(TakeDelivery { id: params.id }).await)
 }

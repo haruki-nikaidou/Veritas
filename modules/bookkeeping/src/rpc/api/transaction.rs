@@ -55,7 +55,7 @@ fn new_transaction(input: Option<pb::TransactionInput>) -> Result<NewTransaction
 
 #[tonic::async_trait]
 impl TransactionApi for TransactionRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TransactionService.ListTransactions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_transactions(
         &self,
         request: Request<pb::ListTransactionsRequest>,
@@ -87,7 +87,7 @@ impl TransactionApi for TransactionRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TransactionService.GetTransaction", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_transaction(
         &self,
         request: Request<pb::GetTransactionRequest>,
@@ -102,7 +102,7 @@ impl TransactionApi for TransactionRpc {
         Ok(Response::new(transaction(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TransactionService.CreateTransaction", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_transaction(
         &self,
         request: Request<pb::CreateTransactionRequest>,
@@ -117,7 +117,7 @@ impl TransactionApi for TransactionRpc {
         Ok(Response::new(transaction(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TransactionService.UpdateTransaction", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_transaction(
         &self,
         request: Request<pb::UpdateTransactionRequest>,
@@ -134,7 +134,7 @@ impl TransactionApi for TransactionRpc {
         Ok(Response::new(transaction(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TransactionService.DeleteTransaction", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_transaction(
         &self,
         request: Request<pb::DeleteTransactionRequest>,

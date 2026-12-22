@@ -22,6 +22,7 @@ use crate::utils::key::ObjectKey;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use object_store::ObjectStoreExt;
+use tracing::Instrument;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 
@@ -109,7 +110,11 @@ impl TransferService {
     /// then forget it; whether its row existed.
     async fn delete(&self, member: MemberId, scope: &str, key: &ObjectKey) -> Result<bool, Error> {
         let store = self.bucket.store().await?;
-        match store.delete(&object_path(member, scope, key)).await {
+        match store
+            .delete(&object_path(member, scope, key))
+            .instrument(tracing::info_span!("Bucket:delete"))
+            .await
+        {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => {}
             Err(other) => return Err(error::backend(other)),
         }
@@ -137,7 +142,7 @@ impl Processor<ReserveUpload> for TransferService {
     type Output = Reservation;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ReserveUpload", skip_all, err, fields(identity = %rebac::Subject::Member(input.location.member.0)))]
     async fn process(&self, input: ReserveUpload) -> Result<Reservation, Error> {
         let ReserveUpload {
             location,
@@ -175,7 +180,7 @@ impl Processor<ConfirmUpload> for TransferService {
     type Output = ObjectView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ConfirmUpload", skip_all, err, fields(identity = %rebac::Subject::Member(input.location.member.0)))]
     async fn process(&self, input: ConfirmUpload) -> Result<ObjectView, Error> {
         let ConfirmUpload { location, rel } = input;
         let key = location.key(&rel)?;
@@ -194,7 +199,11 @@ impl Processor<ConfirmUpload> for TransferService {
         }
         let store = self.bucket.store().await?;
         let path = object_path(member, &location.scope, &key);
-        let complete = match store.head(&path).await {
+        let head = store
+            .head(&path)
+            .instrument(tracing::info_span!("Bucket:head"))
+            .await;
+        let complete = match head {
             Ok(meta) => meta.size == size_bytes,
             Err(object_store::Error::NotFound { .. }) => false,
             Err(other) => return Err(error::backend(other)),
@@ -236,7 +245,7 @@ impl Processor<RenewUploads> for TransferService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RenewUploads", skip_all, err, fields(identity = %rebac::Subject::Member(input.location.member.0)))]
     async fn process(&self, input: RenewUploads) -> Result<u64, Error> {
         let Location {
             member,
@@ -269,7 +278,7 @@ impl Processor<ReleaseUpload> for TransferService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ReleaseUpload", skip_all, err, fields(identity = %rebac::Subject::Member(input.location.member.0)))]
     async fn process(&self, input: ReleaseUpload) -> Result<bool, Error> {
         let key = input.location.key(&input.rel)?;
         self.delete(input.location.member, &input.location.scope, &key)
@@ -288,7 +297,7 @@ impl Processor<LocateObjects> for TransferService {
     type Output = Vec<Located>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:LocateObjects", skip_all, err, fields(identity = %rebac::Subject::Member(input.location.member.0)))]
     async fn process(&self, input: LocateObjects) -> Result<Vec<Located>, Error> {
         let location = input.location;
         let member = location.member;
@@ -365,7 +374,7 @@ impl Processor<CopyObject> for TransferService {
     type Output = ObjectView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CopyObject", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: CopyObject) -> Result<ObjectView, Error> {
         let CopyObject {
             member,
@@ -399,6 +408,7 @@ impl Processor<CopyObject> for TransferService {
                 &object_path(member, from_scope, &from),
                 &object_path(member, to_scope, &to),
             )
+            .instrument(tracing::info_span!("Bucket:copy"))
             .await;
         if let Err(copy) = copied {
             if let Err(release) = self.delete(member, to_scope, &to).await {
@@ -417,7 +427,10 @@ impl Processor<CopyObject> for TransferService {
             })
             .await?;
         if !confirmed {
-            let _ = store.delete(&object_path(member, to_scope, &to)).await;
+            let _ = store
+                .delete(&object_path(member, to_scope, &to))
+                .instrument(tracing::info_span!("Bucket:delete"))
+                .await;
             return Err(Error::Backend(
                 "the copy outlived its reservation".to_owned(),
             ));
@@ -445,7 +458,7 @@ impl Processor<SendObject> for TransferService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SendObject", skip_all, err, fields(identity = %rebac::Subject::Member(input.location.member.0)))]
     async fn process(&self, input: SendObject) -> Result<u64, Error> {
         let SendObject {
             location,
@@ -466,6 +479,7 @@ impl Processor<SendObject> for TransferService {
             .store()
             .await?
             .get(&object_path(location.member, &location.scope, &key))
+            .instrument(tracing::info_span!("Bucket:get"))
             .await
             .map_err(error::backend)?
             .into_stream();

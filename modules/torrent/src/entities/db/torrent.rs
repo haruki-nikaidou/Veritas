@@ -59,7 +59,7 @@ impl Execute<PgSource> for UpsertTorrents {
     type Output = Vec<InfoHash>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertTorrents", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         if self.rows.is_empty() {
             return Ok(Vec::new());
@@ -85,7 +85,7 @@ impl Execute<PgSource> for DeleteTorrents {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteTorrents", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let deleted = sqlx::query!(
             r#"DELETE FROM "torrent"."torrent" WHERE "info_hash" = ANY($1)"#,
@@ -109,7 +109,7 @@ impl Execute<PgSource> for ListTorrentMetadata {
     type Output = Vec<TorrentEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListTorrentMetadata", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             TorrentEntity,
@@ -144,7 +144,7 @@ impl Execute<PgSource> for UpdateTorrentMetadata {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateTorrentMetadata", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let updated = sqlx::query!(
             r#"
@@ -176,7 +176,7 @@ impl Execute<PgSource> for TorrentsOfCategory {
     type Output = Vec<InfoHash>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:TorrentsOfCategory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"
@@ -205,7 +205,7 @@ impl Execute<PgSource> for LoadTorrentDocuments {
     type Output = Vec<TorrentDocumentRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LoadTorrentDocuments", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             TorrentDocumentRow,
@@ -233,7 +233,7 @@ impl Execute<PgSource> for PageTorrentDocuments {
     type Output = Vec<TorrentDocumentRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:PageTorrentDocuments", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             TorrentDocumentRow,

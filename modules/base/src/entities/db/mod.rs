@@ -46,7 +46,7 @@
 //!     type Output = Option<ExampleRow>;
 //!     type Error = sqlx::Error;
 //!
-//!     #[tracing::instrument(skip_all, err)]
+//!     #[tracing::instrument(name = "SQL:FindExampleById", skip_all, err)]
 //!     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
 //!         sqlx::query_as!(
 //!             ExampleRow,
@@ -61,3 +61,6 @@
 
 pub mod audit_record;
 pub mod config;
+mod transact;
+
+pub use transact::transact;

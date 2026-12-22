@@ -46,7 +46,7 @@ impl Execute<PgSource> for InsertInvitationEdge {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertInvitationEdge", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"
@@ -79,7 +79,7 @@ impl Execute<PgSource> for DeleteInvitationEdge {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteInvitationEdge", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."invitation_tree" WHERE "invitee" = $1"#,
@@ -122,7 +122,7 @@ impl Execute<PgSource> for ListInvitationTreePage {
     type Output = Vec<InvitationEdgeRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListInvitationTreePage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             InvitationEdgeRow,

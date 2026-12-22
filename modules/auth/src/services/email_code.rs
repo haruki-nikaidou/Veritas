@@ -57,6 +57,7 @@ use anyhow::anyhow;
 use base::Error;
 use base::config::SiteMetadataConfig;
 use base::entities::redis::{RedisDb, address_name};
+use base::events::Publisher;
 use base::events::audit::AuditRecord;
 use base::rpc::resource_exhausted;
 use base::services::config::{ConfigLoader, LoadConfig};
@@ -68,10 +69,10 @@ use rebac::{Caller, Subject};
 use std::net::IpAddr;
 use std::time::{Duration, SystemTime};
 use time::PrimitiveDateTime;
+use tracing::Instrument;
 use uuid::Uuid;
 use wakuwaku::entity::ReadWrite;
 use wakuwaku::entity::redis::collection::token_bucket_limiter::{Admission, TokenBucket};
-use wakuwaku::iggy::Publisher;
 
 /// The most bytes of a typed code checked; a code with spaces fits.
 const MAX_TYPED_CODE: usize = 64;
@@ -303,11 +304,18 @@ impl EmailCodeService {
     /// logged; the visitor asks again.
     fn announce(&self, event: EmailCodeIssued) {
         let publisher = self.publisher.clone();
-        tokio::spawn(async move {
-            if let Err(error) = publisher.publish(event).await {
-                tracing::error!(%error, "could not publish a sign-in code");
+        let span = telemetry::detached(tracing::info_span!(
+            parent: None,
+            "Service:EmailCodeService.announce"
+        ));
+        tokio::spawn(
+            async move {
+                if let Err(error) = publisher.publish(event).await {
+                    tracing::error!(%error, "could not publish a sign-in code");
+                }
             }
-        });
+            .instrument(span),
+        );
     }
 
     async fn request_sign_in(
@@ -327,6 +335,10 @@ impl EmailCodeService {
             .sign_in
             .process(PrepareEmailCode { flow: input.flow })
             .await?;
+        // Anyone else is only named by the identifier typed.
+        if step_up && let Some(member) = member {
+            telemetry::record_identity(Subject::Member(member.0));
+        }
         self.take(
             request_bucket(limits.max_requests, limits.request_window_secs),
             &key,
@@ -394,10 +406,12 @@ impl EmailCodeService {
             }
             None => Outcome::Failed,
         };
-        Ok(self
+        let reported = self
             .sign_in
             .process(ReportFactor { attempt, outcome })
-            .await?)
+            .await?;
+        reported.record_identity(outcome);
+        Ok(reported)
     }
 
     /// Check `typed` against `flow`'s `pending` code, which the flow's
@@ -508,11 +522,12 @@ impl EmailCodeService {
             })
             .await?;
         let outcome = self.verified(flow, &pending, attempt.member()).await?;
-        Ok(LinkOpened::Reported(
-            self.sign_in
-                .process(ReportFactor { attempt, outcome })
-                .await?,
-        ))
+        let reported = self
+            .sign_in
+            .process(ReportFactor { attempt, outcome })
+            .await?;
+        reported.record_identity(outcome);
+        Ok(LinkOpened::Reported(reported))
     }
 
     async fn confirm_link(
@@ -538,6 +553,7 @@ impl EmailCodeService {
             .sign_in
             .process(ReportFactor { attempt, outcome })
             .await?;
+        reported.record_identity(outcome);
         Ok(LinkConfirmed {
             flow: moved,
             reported,
@@ -709,7 +725,7 @@ impl Processor<RequestSignInCode> for EmailCodeService {
     type Error = EmailCodeError;
 
     // No `err` here or below: `logged` reports refusals at `debug`.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RequestSignInCode", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: RequestSignInCode) -> Result<PrimitiveDateTime, EmailCodeError> {
         logged(self.request_sign_in(input).await)
     }
@@ -719,7 +735,7 @@ impl Processor<CheckEmailCode> for EmailCodeService {
     type Output = Reported;
     type Error = EmailCodeError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:CheckEmailCode", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: CheckEmailCode) -> Result<Reported, EmailCodeError> {
         logged(self.check(input).await)
     }
@@ -729,7 +745,7 @@ impl Processor<OpenSignInLink> for EmailCodeService {
     type Output = LinkOpened;
     type Error = EmailCodeError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:OpenSignInLink", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: OpenSignInLink) -> Result<LinkOpened, EmailCodeError> {
         logged(self.open_link(input).await)
     }
@@ -739,7 +755,7 @@ impl Processor<ConfirmSignInLink> for EmailCodeService {
     type Output = LinkConfirmed;
     type Error = EmailCodeError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:ConfirmSignInLink", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: ConfirmSignInLink) -> Result<LinkConfirmed, EmailCodeError> {
         logged(self.confirm_link(input).await)
     }
@@ -749,7 +765,7 @@ impl Processor<RequestContactVerification> for EmailCodeService {
     type Output = PrimitiveDateTime;
     type Error = EmailCodeError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RequestContactVerification", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: RequestContactVerification,
@@ -762,7 +778,7 @@ impl Processor<VerifyContactAddress> for EmailCodeService {
     type Output = ();
     type Error = EmailCodeError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:VerifyContactAddress", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: VerifyContactAddress) -> Result<(), EmailCodeError> {
         logged(self.verify_contact(input).await)
     }
@@ -772,7 +788,7 @@ impl Processor<VerifyContactLink> for EmailCodeService {
     type Output = ContactAddressId;
     type Error = EmailCodeError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:VerifyContactLink", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: VerifyContactLink) -> Result<ContactAddressId, EmailCodeError> {
         logged(self.verify_contact_link(input).await)
     }

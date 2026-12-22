@@ -132,7 +132,7 @@ where
     type Output = bool;
     type Error = RedisError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Redis:ClaimCode", skip_all, err)]
     async fn execute(self, conn: &mut C) -> Result<bool, RedisError> {
         redis::cmd("SET")
             .arg(spent_code_key(&self.hash))
@@ -162,7 +162,7 @@ where
     type Output = Option<Uuid>;
     type Error = RedisError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Redis:FindSpentCode", skip_all, err)]
     async fn execute(self, conn: &mut C) -> Result<Option<Uuid>, RedisError> {
         let grant: Option<String> = redis::cmd("GET")
             .arg(spent_code_key(&self.hash))

@@ -40,7 +40,7 @@ fn code(text: &str) -> Result<CurrencyCode, base::Error> {
 
 #[tonic::async_trait]
 impl CurrencyApi for CurrencyRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CurrencyService.ListCurrencies", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_currencies(
         &self,
         request: Request<pb::ListCurrenciesRequest>,
@@ -53,7 +53,7 @@ impl CurrencyApi for CurrencyRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CurrencyService.CreateCurrency", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_currency(
         &self,
         request: Request<pb::CreateCurrencyRequest>,
@@ -81,7 +81,7 @@ impl CurrencyApi for CurrencyRpc {
         Ok(Response::new(currency(row)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CurrencyService.SetCurrencyRate", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_currency_rate(
         &self,
         request: Request<pb::SetCurrencyRateRequest>,
@@ -97,7 +97,7 @@ impl CurrencyApi for CurrencyRpc {
         Ok(Response::new(currency(row)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CurrencyService.SetBaseCurrency", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_base_currency(
         &self,
         request: Request<pb::SetBaseCurrencyRequest>,
@@ -114,7 +114,7 @@ impl CurrencyApi for CurrencyRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:CurrencyService.DeleteCurrency", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_currency(
         &self,
         request: Request<pb::DeleteCurrencyRequest>,

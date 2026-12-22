@@ -34,7 +34,7 @@ impl Execute<PgSource> for FindPassword {
     type Output = Option<PasswordEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindPassword", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PasswordEntity,
@@ -68,7 +68,7 @@ impl Execute<PgSource> for SetPassword {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetPassword", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file!(
             "sql/set_password.sql",
@@ -96,7 +96,7 @@ impl Execute<PgSource> for DeletePassword {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeletePassword", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"DELETE FROM "auth"."password" WHERE "member_id" = $1"#,
@@ -127,7 +127,7 @@ impl Execute<PgSource> for RehashPassword {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RehashPassword", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"UPDATE "auth"."password" SET "hash" = $3 WHERE "member_id" = $1 AND "hash" = $2"#,

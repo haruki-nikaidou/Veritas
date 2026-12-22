@@ -2,14 +2,15 @@
 //! on the member's budget.
 
 use crate::config::{AgentConfig, EmbeddingConfig};
-use crate::entities::db::provider::{FindProvider, ProviderId};
-use crate::error::Error;
+use crate::entities::db::provider::{FindProvider, ProviderEntity, ProviderId};
+use crate::error::{Error, provider_failure};
 use crate::events::usage::{CallUsage, UsageRecorded};
 use crate::services::provider::provider_config;
 use crate::services::spend::{Allowance, SpendService};
 use crate::services::{now, provider_api_key};
 use crate::utils::cost::within_budget;
 use crate::utils::period::hour_start_unix;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
@@ -20,7 +21,6 @@ use type_safe_data::encryption::Key256;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly};
-use wakuwaku::iggy::Publisher;
 
 /// The most texts one call embeds.
 const MAX_TEXTS: usize = 16;
@@ -84,7 +84,7 @@ impl Processor<Embed> for EmbeddingService {
     type Output = Option<Embedded>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Embed", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: Embed) -> Result<Option<Embedded>, Error> {
         if input.texts.is_empty() || input.texts.len() > MAX_TEXTS {
             return Err(base::Error::InvalidInput.into());
@@ -147,34 +147,60 @@ impl EmbeddingService {
             .await?
             .ok_or_else(|| Error::Provider("the embedding model's provider is gone".into()))?;
         let api_key = provider_api_key(self.secret_key.as_deref(), &provider)?;
-        let dimensions = embedding
-            .dimensions
-            .and_then(|dimensions| usize::try_from(dimensions).ok());
-        let model = embedding.model.clone();
-        let response = match provider_config(&provider, api_key) {
-            Some(ProviderConfig::OpenAi(config)) => {
-                config
-                    .client()
-                    .embedding(model, dimensions)
-                    .call(texts)
-                    .await
-            }
-            Some(ProviderConfig::Gemini(config)) => {
-                config
-                    .client()
-                    .embedding(model, dimensions)
-                    .call(texts)
-                    .await
-            }
-            _ => {
-                return Err(Error::Provider(
-                    "the provider has no embedding models".into(),
-                ));
-            }
-        };
-        let response = response.map_err(|error| Error::Provider(error.to_string()))?;
+        let response = request(&provider, api_key, embedding, texts).await?;
         Ok((provider.vendor, response))
     }
+}
+
+/// `texts` embedded with `embedding`'s model by `provider`, whose key is
+/// `api_key`.
+#[tracing::instrument(
+    name = "LLM:Embedding",
+    skip_all,
+    err,
+    fields(
+        gen_ai.provider.name = %provider.vendor,
+        gen_ai.request.model = %embedding.model,
+        gen_ai.usage.input_tokens = tracing::field::Empty,
+        texts = texts.len(),
+    )
+)]
+async fn request(
+    provider: &ProviderEntity,
+    api_key: String,
+    embedding: &EmbeddingConfig,
+    texts: Vec<String>,
+) -> Result<EmbeddingResponse, Error> {
+    let dimensions = embedding
+        .dimensions
+        .and_then(|dimensions| usize::try_from(dimensions).ok());
+    let model = embedding.model.clone();
+    let response = match provider_config(provider, api_key) {
+        Some(ProviderConfig::OpenAi(config)) => {
+            config
+                .client()
+                .embedding(model, dimensions)
+                .call(texts)
+                .await
+        }
+        Some(ProviderConfig::Gemini(config)) => {
+            config
+                .client()
+                .embedding(model, dimensions)
+                .call(texts)
+                .await
+        }
+        _ => {
+            return Err(Error::Provider(
+                "the provider has no embedding models".into(),
+            ));
+        }
+    };
+    let response = response.map_err(|error| Error::Provider(provider_failure(&error.report())))?;
+    if let Some(tokens) = response.usage.input_tokens {
+        tracing::Span::current().record("gen_ai.usage.input_tokens", tokens);
+    }
+    Ok(response)
 }
 
 /// The reference of the vectors `embedding` writes.

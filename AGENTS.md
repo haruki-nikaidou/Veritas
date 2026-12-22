@@ -30,6 +30,7 @@ bin/              # Rust binaries: wiring only, no business logic
 conformance/      # the OpenID conformance suite against Airi, run by hand
 docs/             # the book (mdBook): running, building on, and developing Veritas
 lib/
+  telemetry/      # span names, the trace carried between processes, the OpenTelemetry exporter
   ai_toolset/     # the contract for what modules offer AI: toolsets, operations, the permission gate
   app_protobuf/   # generated gRPC/protobuf types + shared conversions (Rust)
   automation_script/ # sandboxed JavaScript (boa) over host objects; the AI agent's script tool

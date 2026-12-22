@@ -76,8 +76,8 @@ impl Processor<GetBackend> for BackendService {
     type Output = BackendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetBackend) -> Result<BackendView, Error> {
+    #[tracing::instrument(name = "Service:GetBackend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetBackend) -> Result<BackendView, Error> {
         Ok(self.db.process(FindBackend).await?.into())
     }
 }
@@ -110,7 +110,7 @@ impl Processor<SetBackend> for BackendService {
     type Output = BackendView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetBackend", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetBackend) -> Result<BackendView, Error> {
         if !matches!(input.endpoint.scheme(), "http" | "https") {
             return Err(base::Error::InvalidInput.into());

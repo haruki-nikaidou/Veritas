@@ -32,7 +32,7 @@ impl Processor<GetActivity> for SessionService {
     type Output = Activity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetActivity", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetActivity) -> Result<Activity, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let session = self

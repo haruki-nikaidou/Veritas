@@ -113,7 +113,7 @@ impl Execute<PgSource> for ListServiceAccounts {
     type Output = Vec<ServiceAccountEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListServiceAccounts", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ServiceAccountEntity,
@@ -146,7 +146,7 @@ impl Execute<PgSource> for InsertServiceAccount {
     type Output = ServiceAccountEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertServiceAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountEntity,
@@ -180,7 +180,7 @@ impl Execute<PgSource> for FindServiceAccount {
     type Output = Option<ServiceAccountEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindServiceAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountEntity,
@@ -214,7 +214,7 @@ impl Execute<PgSource> for LockServiceAccount {
     type Output = Option<ServiceAccountEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockServiceAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountEntity,
@@ -252,7 +252,7 @@ impl Execute<PgSource> for SetServiceAccountState {
     type Output = ServiceAccountEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetServiceAccountState", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountEntity,
@@ -291,7 +291,7 @@ impl Execute<PgSource> for SetServiceAccountDisplayName {
     type Output = Option<ServiceAccountEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetServiceAccountDisplayName", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountEntity,
@@ -330,7 +330,7 @@ impl Execute<PgSource> for SetServiceAccountUsername {
     type Output = Option<ServiceAccountEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetServiceAccountUsername", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountEntity,

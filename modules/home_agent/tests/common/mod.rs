@@ -15,6 +15,7 @@ static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
 pub mod env;
 
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use home_agent::entities::db::session::{InsertSession, SessionEntity, SessionId};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
@@ -29,7 +30,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 const ROOT_ROLE: &str = "00000000-0000-7000-8000-000000000001";
 

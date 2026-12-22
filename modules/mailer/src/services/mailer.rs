@@ -19,12 +19,12 @@ use crate::entities::db::send_box::{InsertMail, InsertMailOutcome};
 use crate::entities::db::sender::{FindSmtpSenderByName, SmtpSenderId};
 use crate::events::outbound::EmailQueued;
 use base::Error;
+use base::events::Publisher;
 use kanau::processor::Processor;
 use time::PrimitiveDateTime;
 use type_safe_data::mail::EmailAddress;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{
     CheckOrder, DeniedReason, Predicate, Proven, ValidateContext, ValidateError,
 };
@@ -71,7 +71,7 @@ impl ActiveSender {
 impl Predicate<String> for ActiveSender {
     type Ctx = MailerService;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ActiveSender", skip_all, err)]
     async fn check(
         name: &String,
         ctx: &MailerService,
@@ -129,7 +129,7 @@ impl Processor<SendEmail> for MailerService {
     type Output = AcceptedMail;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SendEmail", skip_all, err)]
     async fn process(&self, input: SendEmail) -> Result<AcceptedMail, Error> {
         let outcome = self
             .db

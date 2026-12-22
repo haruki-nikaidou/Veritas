@@ -6,6 +6,9 @@
 //! A topic's partitions are split between the consumer replicas
 //! (`CONSUMER_SHARD` of `CONSUMER_SHARDS`), so each partition is consumed by
 //! exactly one replica and its offsets are stored under one consumer name.
+//!
+//! An event arrives as [`Traced`], and [`Continue`] runs its handler in the
+//! trace it was published in.
 
 use super::{Channels, Services};
 use crate::dependencies::Dependencies;
@@ -19,9 +22,10 @@ use auth::events::session::SessionRevoked;
 use auth::events::sign_in::IdentifierLocked;
 use auth::hooks::member_lifecycle::MemberLifecycleHook;
 use auth::services::session::SessionService;
+use base::events::Traced;
 use base::events::audit::AuditRecorded;
 use base::hooks::audit::AuditLogger;
-use base::hooks::{Both, Ignore};
+use base::hooks::{Both, Continue, Ignore};
 use connection::events::webhook::WebhookEndpointDisabled;
 use connection::hooks::logout::BackChannelLogoutHook;
 use connection::hooks::webhook::WebhookFanOut;
@@ -32,6 +36,7 @@ use home_agent::hooks::work::QueueWorkNotice;
 use home_agent::services::files::FilesService;
 use home_agent::services::notice::NoticeService;
 use home_agent::services::turn::TurnService;
+use mailer::events::outbound::EmailQueued;
 use mailer::hooks::delivery::DeliverQueuedMail;
 use membership::events::grant::{GrantAdded, GrantChanged, GrantExpiring, GrantRemoved};
 use membership::events::group::{
@@ -75,7 +80,7 @@ pub async fn start(
     if let Some(config) = topics.config::<AuditRecorded>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<AuditLogger, AuditRecorded, _>()
+            .iggy_consumer::<Continue<AuditLogger>, Traced<AuditRecorded>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -85,20 +90,17 @@ pub async fn start(
     if let Some(config) = topics.config::<UsageRecorded>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<RecordUsageHandler, UsageRecorded, _>()
+            .iggy_consumer::<Continue<RecordUsageHandler>, Traced<UsageRecorded>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
     }
 
     // mailer
-    if let Some(config) = topics
-        .config::<mailer::events::outbound::EmailQueued>()
-        .await?
-    {
+    if let Some(config) = topics.config::<EmailQueued>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<DeliverQueuedMail, _, _>()
+            .iggy_consumer::<Continue<DeliverQueuedMail>, Traced<EmailQueued>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -113,28 +115,28 @@ pub async fn start(
     if let Some(config) = topics.config::<MemberSuspended>().await? {
         let (_, runtime) = services
             .clone()
-            .compose_iggy_consumer::<_, MemberSuspended>(|s| {
-                Arc::new(Both(
+            .compose_iggy_consumer::<_, Traced<MemberSuspended>>(|s| {
+                Arc::new(Continue(Both(
                     MemberLifecycleHook::create_service(s.provide::<SessionService, _>().clone()),
                     WebhookFanOut::create_service(s.provide::<WebhookService, _>().clone()),
-                ))
+                )))
             })
-            .compose_iggy_consumer::<_, MemberDeleted>(|s| {
-                Arc::new(Both(
+            .compose_iggy_consumer::<_, Traced<MemberDeleted>>(|s| {
+                Arc::new(Continue(Both(
                     MemberLifecycleHook::create_service(s.provide::<SessionService, _>().clone()),
                     WebhookFanOut::create_service(s.provide::<WebhookService, _>().clone()),
-                ))
+                )))
             })
-            .iggy_consumer::<WebhookFanOut, MemberCreated, _>()
-            .iggy_consumer::<WebhookFanOut, MemberActivated, _>()
-            .iggy_consumer::<WebhookFanOut, MemberUpdated, _>()
-            .iggy_consumer::<WebhookFanOut, MemberReinstated, _>()
-            .iggy_consumer::<WebhookFanOut, MemberRestored, _>()
-            .compose_iggy_consumer::<_, MemberPurged>(|s| {
-                Arc::new(Both(
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<MemberCreated>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<MemberActivated>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<MemberUpdated>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<MemberReinstated>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<MemberRestored>, _>()
+            .compose_iggy_consumer::<_, Traced<MemberPurged>>(|s| {
+                Arc::new(Continue(Both(
                     PurgeMemberObjects::create_service(s.provide::<Bucket, _>().clone()),
                     WebhookFanOut::create_service(s.provide::<WebhookService, _>().clone()),
-                ))
+                )))
             })
             .start(deps.iggy.clone(), config)
             .await?;
@@ -146,7 +148,7 @@ pub async fn start(
     if let Some(config) = topics.config::<InvitationIssued>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<NotifyInvitationIssued<Channels>, InvitationIssued, _>()
+            .iggy_consumer::<Continue<NotifyInvitationIssued<Channels>>, Traced<InvitationIssued>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -159,21 +161,21 @@ pub async fn start(
     if let Some(config) = topics.config::<MembershipExpiring>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<NotifyMembershipExpiring<Channels>, MembershipExpiring, _>()
-            .iggy_consumer::<NotifyJoinRequestDecided<Channels>, JoinRequestDecided, _>()
-            .compose_iggy_consumer::<_, JoinRequestSubmitted>(|s| {
-                Arc::new(NotifyJoinRequestSubmitted::new(
+            .iggy_consumer::<Continue<NotifyMembershipExpiring<Channels>>, Traced<MembershipExpiring>, _>()
+            .iggy_consumer::<Continue<NotifyJoinRequestDecided<Channels>>, Traced<JoinRequestDecided>, _>()
+            .compose_iggy_consumer::<_, Traced<JoinRequestSubmitted>>(|s| {
+                Arc::new(Continue(NotifyJoinRequestSubmitted::new(
                     s.provide::<NotificationService<Channels>, _>().clone(),
                     s.provide::<MembershipQueryService, _>().clone(),
-                ))
+                )))
             })
-            .compose_iggy_consumer::<_, GroupCreated>(|_| Arc::new(Ignore))
-            .compose_iggy_consumer::<_, GroupUpdated>(|_| Arc::new(Ignore))
-            .compose_iggy_consumer::<_, GroupMoved>(|_| Arc::new(Ignore))
-            .compose_iggy_consumer::<_, GroupDeleted>(|_| Arc::new(Ignore))
-            .iggy_consumer::<WebhookFanOut, GroupMemberAdded, _>()
-            .iggy_consumer::<WebhookFanOut, GroupMembershipChanged, _>()
-            .iggy_consumer::<WebhookFanOut, GroupMemberRemoved, _>()
+            .compose_iggy_consumer::<_, Traced<GroupCreated>>(|_| Arc::new(Ignore))
+            .compose_iggy_consumer::<_, Traced<GroupUpdated>>(|_| Arc::new(Ignore))
+            .compose_iggy_consumer::<_, Traced<GroupMoved>>(|_| Arc::new(Ignore))
+            .compose_iggy_consumer::<_, Traced<GroupDeleted>>(|_| Arc::new(Ignore))
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<GroupMemberAdded>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<GroupMembershipChanged>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<GroupMemberRemoved>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -185,10 +187,10 @@ pub async fn start(
     if let Some(config) = topics.config::<GrantExpiring>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<NotifyGrantExpiring<Channels>, GrantExpiring, _>()
-            .iggy_consumer::<WebhookFanOut, GrantAdded, _>()
-            .iggy_consumer::<WebhookFanOut, GrantChanged, _>()
-            .iggy_consumer::<WebhookFanOut, GrantRemoved, _>()
+            .iggy_consumer::<Continue<NotifyGrantExpiring<Channels>>, Traced<GrantExpiring>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<GrantAdded>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<GrantChanged>, _>()
+            .iggy_consumer::<Continue<WebhookFanOut>, Traced<GrantRemoved>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -199,7 +201,7 @@ pub async fn start(
     if let Some(config) = topics.config::<IdentifierLocked>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<NotifySignInLocked<Channels>, IdentifierLocked, _>()
+            .iggy_consumer::<Continue<NotifySignInLocked<Channels>>, Traced<IdentifierLocked>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -209,7 +211,8 @@ pub async fn start(
     if let Some(config) = topics.config::<PasswordChanged>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<NotifyPasswordChanged<Channels>, PasswordChanged, _>()
+            .iggy_consumer::<Continue<NotifyPasswordChanged<Channels>>, Traced<PasswordChanged>, _>(
+            )
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -219,7 +222,8 @@ pub async fn start(
     if let Some(config) = topics.config::<EmailCodeIssued>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<NotifyEmailCodeIssued<Channels>, EmailCodeIssued, _>()
+            .iggy_consumer::<Continue<NotifyEmailCodeIssued<Channels>>, Traced<EmailCodeIssued>, _>(
+            )
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -230,7 +234,7 @@ pub async fn start(
     if let Some(config) = topics.config::<SessionRevoked>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<BackChannelLogoutHook, SessionRevoked, _>()
+            .iggy_consumer::<Continue<BackChannelLogoutHook>, Traced<SessionRevoked>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);
@@ -241,11 +245,11 @@ pub async fn start(
     if let Some(config) = topics.config::<WebhookEndpointDisabled>().await? {
         let (_, runtime) = services
             .clone()
-            .compose_iggy_consumer::<_, WebhookEndpointDisabled>(|s| {
-                Arc::new(NotifyWebhookEndpointDisabled::new(
+            .compose_iggy_consumer::<_, Traced<WebhookEndpointDisabled>>(|s| {
+                Arc::new(Continue(NotifyWebhookEndpointDisabled::new(
                     s.provide::<NotificationService<Channels>, _>().clone(),
                     s.provide::<MembershipQueryService, _>().clone(),
-                ))
+                )))
             })
             .start(deps.iggy.clone(), config)
             .await?;
@@ -257,12 +261,12 @@ pub async fn start(
     if let Some(config) = topics.config::<WorkEnded>().await? {
         let (_, runtime) = services
             .clone()
-            .compose_iggy_consumer::<_, WorkEnded>(|s| {
-                Arc::new(QueueWorkNotice::new(
+            .compose_iggy_consumer::<_, Traced<WorkEnded>>(|s| {
+                Arc::new(Continue(QueueWorkNotice::new(
                     s.provide::<NoticeService, _>().clone(),
                     s.provide::<TurnService, _>().clone(),
                     s.provide::<FilesService, _>().clone(),
-                ))
+                )))
             })
             .start(deps.iggy.clone(), config)
             .await?;
@@ -274,7 +278,7 @@ pub async fn start(
     if let Some(config) = topics.config::<UnattendedTurnEnded>().await? {
         let (_, runtime) = services
             .clone()
-            .iggy_consumer::<NotifyUnattendedTurn<Channels>, UnattendedTurnEnded, _>()
+            .iggy_consumer::<Continue<NotifyUnattendedTurn<Channels>>, Traced<UnattendedTurnEnded>, _>()
             .start(deps.iggy.clone(), config)
             .await?;
         runtimes.push(runtime);

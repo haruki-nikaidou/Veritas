@@ -19,6 +19,7 @@ use tokio::io::AsyncReadExt;
 use tokio::task::AbortHandle;
 use tokio_util::sync::CancellationToken;
 use tonic::Code;
+use tracing::Instrument;
 
 /// How many times a finish is sent before it is given up.
 const FINISH_ATTEMPTS: u32 = 5;
@@ -172,6 +173,7 @@ async fn read_head(file: &Path) -> std::io::Result<Vec<u8>> {
 }
 
 /// Run `program` to its end; killed when the future is dropped.
+#[tracing::instrument(name = "Service:RunTool", skip_all, fields(program))]
 async fn run_tool(
     program: &'static str,
     arguments: impl IntoIterator<Item = OsString>,
@@ -286,6 +288,12 @@ impl Stops<'_> {
 /// Package `work` and tell the server how it ended, unless the lease is
 /// lost or the agent stops first (then the lease expires and the
 /// submission is requeued).
+#[tracing::instrument(
+    name = "Service:PackageWork",
+    parent = None,
+    skip_all,
+    fields(submission = %work.submission_id)
+)]
 pub(crate) async fn package_work(runtime: &Runtime, work: pb::Work, shutdown: &CancellationToken) {
     // The ID names a directory: only what a UUID is made of.
     if work.submission_id.is_empty()
@@ -302,13 +310,16 @@ pub(crate) async fn package_work(runtime: &Runtime, work: pb::Work, shutdown: &C
     let _remove = RemoveOnDrop(dir.clone());
     let shared = Arc::new(Shared::default());
     let lost = CancellationToken::new();
-    let reporter = tokio::spawn(report(
-        runtime.client.clone(),
-        work.submission_id.clone(),
-        work.lease_id.clone(),
-        shared.clone(),
-        lost.clone(),
-    ));
+    let reporter = tokio::spawn(
+        report(
+            runtime.client.clone(),
+            work.submission_id.clone(),
+            work.lease_id.clone(),
+            shared.clone(),
+            lost.clone(),
+        )
+        .in_current_span(),
+    );
     let reporter = AbortOnDrop(reporter.abort_handle());
     let stops = Stops {
         lost: &lost,
@@ -449,6 +460,7 @@ fn outputs_of(out: &Path) -> std::io::Result<Option<Vec<OutputFile>>> {
 }
 
 /// Upload every file of `out` to `<output_prefix><file name>`.
+#[tracing::instrument(name = "Bucket:StoreOutputs", skip_all)]
 async fn store(
     runtime: &Runtime,
     work: &pb::Work,

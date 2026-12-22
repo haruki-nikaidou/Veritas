@@ -14,6 +14,10 @@
 //! Like services, a hook is a struct that owns its dependencies and implements
 //! `wakuwaku::ServiceCreation`, so `app-server` can build it from its
 //! `ServiceBuilder` (`.iggy_consumer::<Hook, _, _>()`, `.cron_job::<Job, _>()`).
+//! Handlers are registered for the event as published,
+//! `.iggy_consumer::<Continue<Hook>, Traced<Event>, _>()`: [`Continue`] runs them
+//! in the publisher's trace.
+//!
 //! A hook that needs several dependencies skips `ServiceCreation` and is built
 //! with `.compose_iggy_consumer(..)` / `.compose_cron_job(..)` instead.
 //!
@@ -50,7 +54,7 @@
 //! impl EventHandler<ExampleHappened> for ExampleHook {
 //!     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 //!
-//!     #[tracing::instrument(skip_all, err)]
+//!     #[tracing::instrument(name = "Hook:ExampleHappened", skip_all, err)]
 //!     async fn handle(&self, run: &[ExampleHappened]) -> Result<(), HandleError> {
 //!         for event in run {
 //!             self.redis
@@ -78,7 +82,7 @@
 //!     type Output = ();
 //!     type Error = crate::Error;
 //!
-//!     #[tracing::instrument(skip_all, err)]
+//!     #[tracing::instrument(name = "Cron:ExampleCleanup", skip_all, err)]
 //!     async fn process(&self, tick: CronTick) -> Result<(), Self::Error> {
 //!         // Read "now" from `tick.fired_at`, so tests control time.
 //!         Ok(())
@@ -92,9 +96,14 @@
 
 pub mod audit;
 
+use crate::events::Traced;
 use std::num::NonZeroUsize;
+use telemetry::{SpanName, TraceContext};
+use tracing::Instrument;
+use wakuwaku::ServiceCreation;
 use wakuwaku::iggy::error::HandleError;
-use wakuwaku::iggy::{Event, EventHandler};
+use wakuwaku::iggy::partition::algebra::Algebra;
+use wakuwaku::iggy::{Event, EventBody, EventHandler};
 
 /// The handler for events nobody reacts to.
 ///
@@ -109,6 +118,53 @@ impl<E: Event> EventHandler<E> for Ignore {
 
     fn handle(&self, _: &[E::Target]) -> impl Future<Output = Result<(), HandleError>> + Send {
         std::future::ready(Ok(()))
+    }
+}
+
+/// Runs the handler `H` of the event `T` in the trace the event was published
+/// in: `app-server` registers `Continue<H>` for `Traced<T>`.
+///
+/// A run of several events goes on with the trace of the first and links
+/// the others.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Continue<H>(pub H);
+
+impl<H: ServiceCreation> ServiceCreation for Continue<H> {
+    type Dep = H::Dep;
+
+    fn create_service(dep: H::Dep) -> Self {
+        Self(H::create_service(dep))
+    }
+}
+
+impl<T, H> EventHandler<Traced<T>> for Continue<H>
+where
+    T: EventBody + Event<Target = T> + Clone + Send + Sync,
+    T::Algebra: Algebra<Traced<T>>,
+    H: EventHandler<T>,
+{
+    const MAX_BATCH: NonZeroUsize = H::MAX_BATCH;
+
+    async fn handle(&self, run: &[Traced<T>]) -> Result<(), HandleError> {
+        let span = tracing::info_span!(
+            "Consume",
+            otel.name = %SpanName::<T>::new("Consume:"),
+            otel.kind = "consumer",
+            events = run.len(),
+        );
+        TraceContext::follow(&span, run.iter().filter_map(|traced| traced.trace));
+        async {
+            match run {
+                [one] => self.0.handle(std::slice::from_ref(&one.event)).await,
+                // A handler takes its events side by side.
+                many => {
+                    let events: Vec<T> = many.iter().map(|traced| traced.event.clone()).collect();
+                    self.0.handle(&events).await
+                }
+            }
+        }
+        .instrument(span)
+        .await
     }
 }
 

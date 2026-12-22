@@ -40,7 +40,7 @@ type WriteGuard = Allowed<WriteServiceAccounts, ServiceAccountObject>;
 
 #[tonic::async_trait]
 impl ServiceAccountApi for ServiceAccountRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.CreateServiceAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_service_account(
         &self,
         request: Request<pb::CreateServiceAccountRequest>,
@@ -66,7 +66,7 @@ impl ServiceAccountApi for ServiceAccountRpc {
         Ok(Response::new(convert::service_account(account)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.GetServiceAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_service_account(
         &self,
         request: Request<pb::ServiceAccountIdRequest>,
@@ -78,7 +78,7 @@ impl ServiceAccountApi for ServiceAccountRpc {
         Ok(Response::new(convert::service_account(account)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.ListServiceAccounts", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_service_accounts(
         &self,
         request: Request<pb::ListServiceAccountsRequest>,
@@ -114,7 +114,7 @@ impl ServiceAccountApi for ServiceAccountRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.UpdateServiceAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_service_account(
         &self,
         request: Request<pb::UpdateServiceAccountRequest>,
@@ -135,7 +135,7 @@ impl ServiceAccountApi for ServiceAccountRpc {
         Ok(Response::new(convert::service_account(account)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.ChangeServiceAccountUsername", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn change_service_account_username(
         &self,
         request: Request<pb::ChangeServiceAccountUsernameRequest>,
@@ -153,7 +153,7 @@ impl ServiceAccountApi for ServiceAccountRpc {
         Ok(Response::new(convert::service_account(account)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.SuspendServiceAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn suspend_service_account(
         &self,
         request: Request<pb::ServiceAccountIdRequest>,
@@ -169,7 +169,7 @@ impl ServiceAccountApi for ServiceAccountRpc {
         Ok(Response::new(convert::service_account(account)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.ReinstateServiceAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn reinstate_service_account(
         &self,
         request: Request<pb::ServiceAccountIdRequest>,
@@ -185,7 +185,7 @@ impl ServiceAccountApi for ServiceAccountRpc {
         Ok(Response::new(convert::service_account(account)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.DeleteServiceAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_service_account(
         &self,
         request: Request<pb::ServiceAccountIdRequest>,
@@ -201,7 +201,7 @@ impl ServiceAccountApi for ServiceAccountRpc {
         Ok(Response::new(convert::service_account(account)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ServiceAccountService.RestoreServiceAccount", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn restore_service_account(
         &self,
         request: Request<pb::ServiceAccountIdRequest>,

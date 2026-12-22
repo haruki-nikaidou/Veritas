@@ -37,7 +37,7 @@ impl Processor<Attach> for AgentLinkService {
     type Output = Attached;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Attach", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: Attach) -> Result<Attached, Error> {
         let attached = self.hub.process(hub::Attach { hello: input.hello }).await?;
         tracing::info!(link = ?attached.link, "torrent agent connected");
@@ -60,7 +60,9 @@ impl Processor<Receive> for AgentLinkService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    // `debug`: the agent sends its state every second for days. What a message
+    // sets off has spans of its own; a failure is logged whatever the level.
+    #[tracing::instrument(name = "Service:Receive", level = "debug", skip_all, err)]
     async fn process(&self, input: Receive) -> Result<(), Error> {
         let link = input.link;
         match input.message {
@@ -68,7 +70,9 @@ impl Processor<Receive> for AgentLinkService {
                 let change = self.hub.process(hub::Apply { link, update }).await?;
                 // The live state is in: a catalog that cannot be written now
                 // catches up on the next full update, so the link stays up.
-                if let Err(error) = self.catalog.process(SyncCatalog { change }).await {
+                if change != hub::CatalogChange::default()
+                    && let Err(error) = self.catalog.process(SyncCatalog { change }).await
+                {
                     tracing::warn!(%error, "torrent catalog not updated");
                 }
                 Ok(())
@@ -117,7 +121,7 @@ impl Processor<Detach> for AgentLinkService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Detach", skip_all, err)]
     async fn process(&self, input: Detach) -> Result<(), Error> {
         self.hub.process(hub::Detach { link: input.link }).await?;
         tracing::info!(link = ?input.link, "torrent agent disconnected");

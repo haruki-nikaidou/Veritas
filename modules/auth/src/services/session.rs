@@ -28,6 +28,7 @@ use crate::utils::token::{self, SESSION_PREFIX};
 use anyhow::anyhow;
 use base::Error;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::events::audit::{AuditRecord, AuditRecorded};
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -41,7 +42,6 @@ use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 /// The most characters of a user agent a session keeps.
 const USER_AGENT_MAX_CHARS: usize = 512;
@@ -337,7 +337,7 @@ impl Processor<CreateSession> for SessionService {
     type Output = CreatedSession;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateSession", skip_all, err, fields(identity = %Subject::Member(input.member.0)))]
     async fn process(&self, input: CreateSession) -> Result<CreatedSession, Error> {
         if input.methods.is_empty() || input.methods.contains(&AuthMethod::ServiceSecret) {
             return Err(Error::InvalidInput);
@@ -380,7 +380,7 @@ impl Processor<ResolveSession> for SessionService {
     type Output = Option<ResolvedSession>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ResolveSession", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: ResolveSession) -> Result<Option<ResolvedSession>, Error> {
         let hash = token::hash(&input.token);
         let now = utc(SystemTime::now()).ok_or_else(out_of_range)?;
@@ -389,6 +389,7 @@ impl Processor<ResolveSession> for SessionService {
                 return Ok(None);
             }
             if let Some(resolved) = from_cache(cached) {
+                telemetry::record_identity(Subject::Member(resolved.member.0));
                 return Ok(Some(resolved));
             }
         }
@@ -404,6 +405,7 @@ impl Processor<ResolveSession> for SessionService {
             // The cleanup job deletes it.
             return Ok(None);
         }
+        telemetry::record_identity(Subject::Member(row.member_id.0));
         self.db
             .process(TouchSession {
                 id: row.id,
@@ -441,7 +443,7 @@ impl Processor<KeepSessionAlive> for SessionService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:KeepSessionAlive", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: KeepSessionAlive) -> Result<bool, Error> {
         let now = utc(SystemTime::now()).ok_or_else(out_of_range)?;
         let Some(row) = self.db.process(FindSession { id: input.id }).await? else {
@@ -455,6 +457,7 @@ impl Processor<KeepSessionAlive> for SessionService {
         ) {
             return Ok(false);
         }
+        telemetry::record_identity(Subject::Member(row.member_id.0));
         self.db
             .process(TouchSession {
                 id: row.id,
@@ -469,7 +472,7 @@ impl Processor<FindLiveSession> for SessionService {
     type Output = Option<ResolvedSession>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindLiveSession", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: FindLiveSession) -> Result<Option<ResolvedSession>, Error> {
         let now = utc(SystemTime::now()).ok_or_else(out_of_range)?;
         let Some(row) = self.db.process(FindSession { id: input.id }).await? else {
@@ -483,6 +486,7 @@ impl Processor<FindLiveSession> for SessionService {
         ) {
             return Ok(None);
         }
+        telemetry::record_identity(Subject::Member(row.member_id.0));
         Ok(Some(ResolvedSession {
             id: row.id,
             member: row.member_id,
@@ -496,7 +500,7 @@ impl Processor<RefreshAuthentication> for SessionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RefreshAuthentication", skip_all, err, fields(identity = %Subject::Member(input.member.0)))]
     async fn process(&self, input: RefreshAuthentication) -> Result<(), Error> {
         if input.methods.is_empty() || input.methods.contains(&AuthMethod::ServiceSecret) {
             return Err(Error::InvalidInput);
@@ -523,7 +527,7 @@ impl Processor<ListSessions> for SessionService {
     type Output = Vec<SessionView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListSessions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListSessions) -> Result<Vec<SessionView>, Error> {
         let member_id = input.guard.subject().object.0;
         let config = self.session_config().await?;
@@ -542,7 +546,7 @@ impl Processor<RevokeSession> for SessionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeSession", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RevokeSession) -> Result<(), Error> {
         let action = input.guard.subject();
         let member_id = action.object.0;
@@ -573,7 +577,7 @@ impl Processor<EndCallerSession> for SessionService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:EndCallerSession", skip_all, err, fields(identity = %input.caller.subject()))]
     async fn process(&self, input: EndCallerSession) -> Result<bool, Error> {
         let Subject::Member(member) = input.caller.subject() else {
             return Err(Error::InvalidInput);
@@ -602,7 +606,7 @@ impl Processor<RevokeOtherSessions> for SessionService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeOtherSessions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RevokeOtherSessions) -> Result<u64, Error> {
         let action = input.guard.subject();
         let deleted = self
@@ -621,7 +625,7 @@ impl Processor<RevokeMemberSessions> for SessionService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeMemberSessions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RevokeMemberSessions) -> Result<u64, Error> {
         let action = input.guard.subject();
         let member_id = action.object.0;
@@ -642,7 +646,7 @@ impl Processor<EndMemberSessions> for SessionService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:EndMemberSessions", skip_all, err, fields(identity = %Subject::Member(input.member.0)))]
     async fn process(&self, input: EndMemberSessions) -> Result<u64, Error> {
         let deleted = match input.except {
             Some(keep) => {
@@ -670,7 +674,7 @@ impl Processor<ExpireSessions> for SessionService {
     type Output = u64;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ExpireSessions", skip_all, err)]
     async fn process(&self, input: ExpireSessions) -> Result<u64, Error> {
         let config = self.session_config().await?;
         let now = utc(input.now).ok_or_else(out_of_range)?;

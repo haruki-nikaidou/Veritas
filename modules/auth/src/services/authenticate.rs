@@ -166,7 +166,8 @@ impl Authenticator {
     }
 }
 
-/// `result`, with a rejection logged at `debug` and a failure at `error`.
+/// `result`, with a rejection logged at `debug` and a failure at `error`;
+/// the caller of a success becomes the current span's identity.
 fn logged(result: Result<Caller, AuthenticateError>) -> Result<Caller, AuthenticateError> {
     match &result {
         Err(AuthenticateError::Rejected(reason)) => {
@@ -175,7 +176,7 @@ fn logged(result: Result<Caller, AuthenticateError>) -> Result<Caller, Authentic
         Err(AuthenticateError::Internal(error)) => {
             tracing::error!(%error, "could not authenticate a credential");
         }
-        Ok(_) => {}
+        Ok(caller) => telemetry::record_identity(caller.subject()),
     }
     result
 }
@@ -185,7 +186,7 @@ impl Processor<Authenticate> for Authenticator {
     type Error = AuthenticateError;
 
     // No `err`: rejections are expected, and logged by `logged` at `debug`.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:Authenticate", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: Authenticate) -> Result<Caller, AuthenticateError> {
         let now = SystemTime::now();
         logged(
@@ -205,7 +206,7 @@ impl Processor<AuthenticateSession> for Authenticator {
     type Error = AuthenticateError;
 
     // No `err`, as above.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:AuthenticateSession", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: AuthenticateSession) -> Result<Caller, AuthenticateError> {
         let now = SystemTime::now();
         logged(

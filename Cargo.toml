@@ -10,6 +10,7 @@ members = [
     "lib/automation_script",
     "lib/bridge",
     "lib/rebac",
+    "lib/telemetry",
     "lib/type_safe_data",
     "modules/ai_agent",
     "modules/ai_background_task",
@@ -168,6 +169,19 @@ x509-parser = "0.18"
 # Tracing
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+# OpenTelemetry, used by `telemetry` only. These four move together. The
+# exporter speaks OTLP over the workspace's tonic; TLS as the agents have it.
+# `internal-logs` is what tells the log that spans could not be sent.
+opentelemetry = { version = "0.33", default-features = false, features = ["trace", "internal-logs"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "internal-logs"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = [
+    "trace",
+    "grpc-tonic",
+    "internal-logs",
+    "tls-aws-lc",
+    "tls-roots",
+] }
+tracing-opentelemetry = { version = "0.34", default-features = false }
 
 # Algorithm
 itertools = "0.15"

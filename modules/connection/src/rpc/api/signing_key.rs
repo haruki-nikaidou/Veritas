@@ -27,7 +27,7 @@ impl SigningKeyRpc {
 
 #[tonic::async_trait]
 impl SigningKeyApi for SigningKeyRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SigningKeyService.ListSigningKeys", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_signing_keys(
         &self,
         request: Request<pb::ListSigningKeysRequest>,
@@ -45,7 +45,7 @@ impl SigningKeyApi for SigningKeyRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SigningKeyService.RotateSigningKey", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn rotate_signing_key(
         &self,
         request: Request<pb::RotateSigningKeyRequest>,

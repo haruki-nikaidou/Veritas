@@ -16,6 +16,7 @@ use serde_json::{Map, Value, json};
 /// The form body of a request.
 pub(super) type Body = Result<Form<Vec<(String, String)>>, FormRejection>;
 
+#[tracing::instrument(name = "restful:/token", skip_all)]
 pub(super) async fn token(
     State(http): State<OidcHttp>,
     headers: HeaderMap,
@@ -38,6 +39,7 @@ pub(super) async fn token(
     })
 }
 
+#[tracing::instrument(name = "restful:/revoke", skip_all)]
 pub(super) async fn revoke(
     State(http): State<OidcHttp>,
     headers: HeaderMap,
@@ -60,6 +62,7 @@ pub(super) async fn revoke(
     })
 }
 
+#[tracing::instrument(name = "restful:/introspect", skip_all)]
 pub(super) async fn introspect(
     State(http): State<OidcHttp>,
     headers: HeaderMap,

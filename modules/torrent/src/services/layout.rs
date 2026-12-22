@@ -97,7 +97,7 @@ impl Processor<GetLayout> for LayoutService {
     type Output = Option<TableLayout>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetLayout", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetLayout) -> Result<Option<TableLayout>, Error> {
         let member_id = member(&input.guard)?;
         let row = self.db.process(GetTableLayout { member_id }).await?;
@@ -118,7 +118,7 @@ impl Processor<SetLayout> for LayoutService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetLayout", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetLayout) -> Result<(), Error> {
         let member_id = member(&input.guard)?;
         let TableLayout { columns, widths } = input.layout;

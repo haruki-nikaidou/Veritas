@@ -47,7 +47,7 @@ impl Execute<PgSource> for ListInstitutions {
     type Output = Vec<InstitutionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListInstitutions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             InstitutionEntity,
@@ -73,7 +73,7 @@ impl Execute<PgSource> for FindInstitution {
     type Output = Option<InstitutionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindInstitution", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             InstitutionEntity,
@@ -104,7 +104,7 @@ impl Execute<PgSource> for InsertInstitution {
     type Output = InstitutionEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertInstitution", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             InstitutionEntity,
@@ -137,7 +137,7 @@ impl Execute<PgSource> for RenameInstitution {
     type Output = Option<InstitutionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RenameInstitution", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             InstitutionEntity,
@@ -170,7 +170,7 @@ impl Execute<PgSource> for DeleteInstitution {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteInstitution", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let deleted = sqlx::query_file!("sql/delete_institution.sql", self.id as InstitutionId)
             .execute(conn)

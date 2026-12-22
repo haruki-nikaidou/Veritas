@@ -98,7 +98,7 @@ fn created(created: CreatedInvitation) -> pb::CreateInvitationResponse {
 
 #[tonic::async_trait]
 impl InvitationApi for InvitationRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvitationService.CreateInvitation", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_invitation(
         &self,
         request: Request<pb::CreateInvitationRequest>,
@@ -160,7 +160,7 @@ impl InvitationApi for InvitationRpc {
         Ok(Response::new(created(invitation)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvitationService.ListInvitations", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_invitations(
         &self,
         request: Request<pb::ListInvitationsRequest>,
@@ -181,7 +181,7 @@ impl InvitationApi for InvitationRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvitationService.RevokeInvitation", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_invitation(
         &self,
         request: Request<pb::RevokeInvitationRequest>,
@@ -197,7 +197,7 @@ impl InvitationApi for InvitationRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InvitationService.ListInvitationTree", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_invitation_tree(
         &self,
         request: Request<pb::ListInvitationTreeRequest>,

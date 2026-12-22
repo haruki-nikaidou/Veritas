@@ -9,6 +9,7 @@
 
 use base::Error;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use kanau::processor::Processor;
 use membership::entities::db::group::GroupId;
 use membership::entities::db::member::FindActiveMemberByUsername;
@@ -31,7 +32,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{CheckOrder, prove};
 
 const IDENTITY_ADMIN: &str = "00000000-0000-7000-8000-000000000002";

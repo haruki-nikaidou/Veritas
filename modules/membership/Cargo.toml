@@ -11,6 +11,7 @@ ai_toolset = { path = "../../lib/ai_toolset" }
 app_protobuf = { path = "../../lib/app_protobuf" }
 base = { path = "../base" }
 rebac = { path = "../../lib/rebac" }
+telemetry = { path = "../../lib/telemetry" }
 type_safe_data = { path = "../../lib/type_safe_data" }
 
 # Framework

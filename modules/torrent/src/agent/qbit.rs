@@ -74,6 +74,7 @@ impl Processor<Poll> for QbitClient {
     type Output = SyncData;
     type Error = PollError;
 
+    // No span: this runs at every poll, for as long as the agent does.
     async fn process(&self, Poll { rid }: Poll) -> Result<SyncData, PollError> {
         let mut url = self.base.join("api/v2/sync/maindata")?;
         url.set_query(Some(&format!("rid={rid}")));
@@ -86,6 +87,7 @@ impl Processor<Version> for QbitClient {
     type Output = String;
     type Error = qbit_rs::Error;
 
+    // No span: a part of a poll.
     async fn process(&self, Version: Version) -> Result<String, qbit_rs::Error> {
         self.qbit.get_version().await
     }
@@ -96,6 +98,7 @@ impl Processor<Command> for QbitClient {
     type Error = Infallible;
 
     /// Never fails: what goes wrong is the outcome, in qBittorrent's words.
+    #[tracing::instrument(name = "HTTP:QbitClient.Command", skip_all)]
     async fn process(&self, command: Command) -> Result<CommandOutcome, Infallible> {
         Ok(self
             .execute(command)

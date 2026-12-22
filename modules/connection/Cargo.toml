@@ -13,6 +13,7 @@ auth = { path = "../auth" }
 base = { path = "../base" }
 membership = { path = "../membership" }
 rebac = { path = "../../lib/rebac" }
+telemetry = { path = "../../lib/telemetry" }
 type_safe_data = { path = "../../lib/type_safe_data" }
 
 # Framework

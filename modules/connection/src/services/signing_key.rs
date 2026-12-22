@@ -19,6 +19,7 @@ use crate::services::{bail, now_utc, try_run};
 use crate::utils::signing_key::{Jwk, generate_rsa_key, public_jwk};
 use anyhow::anyhow;
 use base::Error;
+use base::entities::db::transact;
 use base::entities::redis::RedisDb;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -29,7 +30,7 @@ use sqlx::Postgres;
 use time::{Duration, PrimitiveDateTime};
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
 
 /// A step of a rotation that is due.
@@ -212,6 +213,7 @@ impl SigningKeyService {
 
     /// Insert a fresh key in `state` at `now`; `None` if a key in that
     /// state exists already.
+    #[tracing::instrument(name = "Service:SigningKeyService.create", skip_all, err)]
     async fn create(
         &self,
         state: SigningKeyState,
@@ -267,7 +269,7 @@ impl Processor<PublishedSigningKeys> for SigningKeyService {
     type Output = Vec<Jwk>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:PublishedSigningKeys", skip_all, err)]
     async fn process(&self, _: PublishedSigningKeys) -> Result<Vec<Jwk>, Error> {
         self.ensure_active().await?;
         let mut keys = self.db.process(UnretiredSigningKeys).await?;
@@ -284,7 +286,7 @@ impl Processor<ActiveSigningKey> for SigningKeyService {
     type Output = SigningKeyMaterial;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ActiveSigningKey", skip_all, err)]
     async fn process(&self, _: ActiveSigningKey) -> Result<SigningKeyMaterial, Error> {
         let key = self.ensure_active().await?;
         let private_key = key
@@ -301,7 +303,7 @@ impl Processor<VerificationKeys> for SigningKeyService {
     type Output = Vec<SigningKeyMaterial>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:VerificationKeys", skip_all, err)]
     async fn process(&self, _: VerificationKeys) -> Result<Vec<SigningKeyMaterial>, Error> {
         let keys = self.db.process(UnretiredSigningKeys).await?;
         Ok(keys
@@ -399,7 +401,7 @@ impl Processor<RotateSigningKeys> for SigningKeyService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RotateSigningKeys", skip_all, err)]
     async fn process(&self, input: RotateSigningKeys) -> Result<bool, Error> {
         let now = input.now;
         let connection = self
@@ -432,14 +434,16 @@ impl Processor<RotateSigningKeys> for SigningKeyService {
                         .checked_add(seconds(u64::from(connection.max_token_lifetime_secs)))
                         .ok_or(Error::InvalidInput)?;
                     committed(
-                        self.db
-                            .process(Transaction(PromoteFlow::Start(Promotion {
+                        transact(
+                            &self.db,
+                            PromoteFlow::Start(Promotion {
                                 pending,
                                 active,
                                 now,
                                 retire_at,
-                            })))
-                            .await,
+                            }),
+                        )
+                        .await,
                     )?;
                     changed = true;
                 }
@@ -459,8 +463,8 @@ impl Processor<StartSigningKeyRotation> for SigningKeyService {
     type Output = SigningKeyView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: StartSigningKeyRotation) -> Result<SigningKeyView, Error> {
+    #[tracing::instrument(name = "Service:StartSigningKeyRotation", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: StartSigningKeyRotation) -> Result<SigningKeyView, Error> {
         self.ensure_active().await?;
         let pending = FindSigningKeyInState {
             state: SigningKeyState::Pending,
@@ -487,8 +491,8 @@ impl Processor<ListSigningKeys> for SigningKeyService {
     type Output = Vec<SigningKeyView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListSigningKeys) -> Result<Vec<SigningKeyView>, Error> {
+    #[tracing::instrument(name = "Service:ListSigningKeys", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListSigningKeys) -> Result<Vec<SigningKeyView>, Error> {
         let delay = self.activation_delay().await?;
         Ok(self
             .db

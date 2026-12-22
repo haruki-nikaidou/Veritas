@@ -44,7 +44,7 @@ fn target(
 
 #[tonic::async_trait]
 impl ShareApi for ShareRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ShareService.CreateShareLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_share_link(
         &self,
         request: Request<pb::CreateShareLinkRequest>,
@@ -70,7 +70,7 @@ impl ShareApi for ShareRpc {
         Ok(Response::new(share_link(row)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ShareService.ListShareLinks", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_share_links(
         &self,
         request: Request<pb::ListShareLinksRequest>,
@@ -92,7 +92,7 @@ impl ShareApi for ShareRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ShareService.RevokeShareLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_share_link(
         &self,
         request: Request<pb::RevokeShareLinkRequest>,
@@ -104,7 +104,7 @@ impl ShareApi for ShareRpc {
         Ok(Response::new(pb::RevokeShareLinkResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ShareService.OpenShareLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn open_share_link(
         &self,
         request: Request<pb::OpenShareLinkRequest>,
@@ -128,7 +128,7 @@ impl ShareApi for ShareRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ShareService.ListSharedTransactions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_shared_transactions(
         &self,
         request: Request<pb::ListSharedTransactionsRequest>,

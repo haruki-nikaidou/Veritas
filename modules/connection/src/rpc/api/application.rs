@@ -54,7 +54,7 @@ impl ApplicationRpc {
 
 #[tonic::async_trait]
 impl ApplicationApi for ApplicationRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ApplicationService.CreateApplication", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_application(
         &self,
         request: Request<pb::CreateApplicationRequest>,
@@ -94,7 +94,7 @@ impl ApplicationApi for ApplicationRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ApplicationService.GetApplication", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_application(
         &self,
         request: Request<pb::GetApplicationRequest>,
@@ -109,7 +109,7 @@ impl ApplicationApi for ApplicationRpc {
         Ok(Response::new(convert::application(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ApplicationService.ListApplications", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_applications(
         &self,
         request: Request<pb::ListApplicationsRequest>,
@@ -125,7 +125,7 @@ impl ApplicationApi for ApplicationRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ApplicationService.GetProviderInfo", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_provider_info(
         &self,
         request: Request<pb::GetProviderInfoRequest>,
@@ -136,7 +136,7 @@ impl ApplicationApi for ApplicationRpc {
         Ok(Response::new(convert::provider_info(endpoints)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ApplicationService.UpdateApplication", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_application(
         &self,
         request: Request<pb::UpdateApplicationRequest>,
@@ -169,7 +169,7 @@ impl ApplicationApi for ApplicationRpc {
         Ok(Response::new(convert::application(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ApplicationService.ImportSamlMetadata", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn import_saml_metadata(
         &self,
         request: Request<pb::ImportSamlMetadataRequest>,
@@ -184,7 +184,7 @@ impl ApplicationApi for ApplicationRpc {
         Ok(Response::new(convert::imported_saml(imported)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ApplicationService.DeleteApplication", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_application(
         &self,
         request: Request<pb::DeleteApplicationRequest>,
@@ -198,7 +198,7 @@ impl ApplicationApi for ApplicationRpc {
         Ok(Response::new(pb::DeleteApplicationResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ApplicationService.RotateClientSecret", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn rotate_client_secret(
         &self,
         request: Request<pb::RotateClientSecretRequest>,

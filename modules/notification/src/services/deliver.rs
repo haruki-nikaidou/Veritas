@@ -64,7 +64,19 @@ impl<K: NotificationKind, S: ChannelSet<K>> Processor<Deliver<K>> for Notificati
 
     /// Stops at the first failure; the hook's retry skips the deliveries
     /// that already finished.
-    #[tracing::instrument(skip_all, err, fields(kind = K::KEY))]
+    #[tracing::instrument(
+        name = "Service:Deliver",
+        skip_all,
+        err,
+        fields(
+            kind = K::KEY,
+            // Of several recipients, each channel delivery names its own.
+            identity = match input.recipients.as_slice() {
+                [recipient] => Some(tracing::field::display(*recipient)),
+                _ => None,
+            },
+        )
+    )]
     async fn process(&self, input: Deliver<K>) -> Result<(), Error> {
         let site = self
             .config

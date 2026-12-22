@@ -22,6 +22,7 @@ use boa_engine::{
 };
 use serde_json::Value;
 use tokio::sync::oneshot;
+use tracing::{Instrument, Span};
 
 use crate::convert::{self, Mode};
 use crate::files::FileSystem;
@@ -130,6 +131,8 @@ pub enum SessionError {
 struct Job {
     code: String,
     reply: oneshot::Sender<EvalOutput>,
+    /// The span the input runs in; its host calls are inside.
+    span: Span,
 }
 
 /// A JavaScript REPL: what an input declares stays reachable from the later
@@ -167,15 +170,44 @@ impl ScriptSession {
 
     /// Runs `code` as the next input.
     pub async fn eval(&self, code: String) -> Result<EvalOutput, SessionError> {
+        // An input that times out still runs: its caller's span must not wait
+        // for it.
+        let span = telemetry::detached(tracing::info_span!(
+            parent: None,
+            "Service:ScriptSession.eval",
+            code_bytes = code.len(),
+            outcome = tracing::field::Empty,
+        ));
         let (reply, answer) = oneshot::channel();
-        self.jobs
-            .send(Job { code, reply })
-            .map_err(|_| SessionError::Closed)?;
-        match tokio::time::timeout(self.eval_timeout, answer).await {
-            Ok(Ok(output)) => Ok(output),
-            Ok(Err(_)) => Err(SessionError::Closed),
-            Err(_) => Err(SessionError::Timeout),
-        }
+        let job = Job {
+            code,
+            reply,
+            span: span.clone(),
+        };
+        let answered = match self.jobs.send(job) {
+            Ok(()) => match tokio::time::timeout(self.eval_timeout, answer).await {
+                Ok(Ok(output)) => Ok(output),
+                Ok(Err(_)) => Err(SessionError::Closed),
+                Err(_) => Err(SessionError::Timeout),
+            },
+            Err(_) => Err(SessionError::Closed),
+        };
+        span.record("outcome", outcome(&answered));
+        answered
+    }
+}
+
+/// How an input ended, without what the script threw.
+const fn outcome(answered: &Result<EvalOutput, SessionError>) -> &'static str {
+    match answered {
+        Ok(output) => match output.result {
+            Ok(_) => "ok",
+            Err(ScriptError::Thrown(_)) => "thrown",
+            Err(ScriptError::Limit(_)) => "limit",
+            Err(ScriptError::OutOfMemory) => "out_of_memory",
+        },
+        Err(SessionError::Timeout) => "timeout",
+        Err(SessionError::Closed) => "closed",
     }
 }
 
@@ -192,6 +224,8 @@ struct State {
     host_calls: u32,
     /// A native call found the memory full and stopped the input.
     out_of_memory: bool,
+    /// The running input's span, none between inputs.
+    span: Span,
 }
 
 thread_local! {
@@ -283,15 +317,20 @@ fn run(
             output_bytes: 0,
             host_calls: 0,
             out_of_memory: false,
+            span: Span::none(),
         });
     });
     let Some(mut repl) = Repl::start(&hosts, has_files, &limits) else {
         return;
     };
-    while let Ok(Job { code, reply }) = jobs.recv() {
+    while let Ok(Job { code, reply, span }) = jobs.recv() {
+        with_state(|state| state.span = span);
         let mut output = eval(&mut repl, &code, &limits);
-        // Allocated on the caller's thread.
+        // Allocated on the caller's thread, as the span was.
         memory::release(code);
+        memory::release(with_state(|state| {
+            std::mem::replace(&mut state.span, Span::none())
+        }));
         if let Some(error) = memory_outcome() {
             output.result = Err(error);
         }
@@ -391,15 +430,20 @@ where
             return None;
         }
         state.host_calls = state.host_calls.saturating_add(1);
-        Some((state.runtime.clone(), state.limits.host_call_timeout))
+        Some((
+            state.runtime.clone(),
+            state.limits.host_call_timeout,
+            state.span.clone(),
+        ))
     });
-    let (runtime, timeout) = match admitted {
+    let (runtime, timeout, span) = match admitted {
         Some(Some(admitted)) => admitted,
         Some(None) => return Err(js_error("too many host calls")),
         None => return Err(js_error("no session")),
     };
     let outcome = memory::paused(|| {
-        runtime.block_on(async move { tokio::time::timeout(timeout, call()).await })
+        runtime
+            .block_on(async move { tokio::time::timeout(timeout, call()).await }.instrument(span))
     });
     match outcome {
         Ok(Ok(value)) => Ok(value),

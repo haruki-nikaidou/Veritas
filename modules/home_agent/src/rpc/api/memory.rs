@@ -56,7 +56,7 @@ fn memory(row: MemoryEntity) -> pb::Memory {
 
 #[tonic::async_trait]
 impl MemoryApi for MemoryRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemoryService.ListMemories", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_memories(
         &self,
         request: Request<pb::ListMemoriesRequest>,
@@ -69,7 +69,7 @@ impl MemoryApi for MemoryRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemoryService.SaveMemory", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn save_memory(
         &self,
         request: Request<pb::SaveMemoryRequest>,
@@ -90,7 +90,7 @@ impl MemoryApi for MemoryRpc {
         Ok(Response::new(memory(row)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemoryService.DeleteMemory", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_memory(
         &self,
         request: Request<pb::DeleteMemoryRequest>,

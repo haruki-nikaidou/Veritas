@@ -31,7 +31,7 @@ impl InstitutionRpc {
 
 #[tonic::async_trait]
 impl InstitutionApi for InstitutionRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InstitutionService.ListInstitutions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_institutions(
         &self,
         request: Request<pb::ListInstitutionsRequest>,
@@ -47,7 +47,7 @@ impl InstitutionApi for InstitutionRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InstitutionService.CreateInstitution", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_institution(
         &self,
         request: Request<pb::CreateInstitutionRequest>,
@@ -66,7 +66,7 @@ impl InstitutionApi for InstitutionRpc {
         Ok(Response::new(institution(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InstitutionService.UpdateInstitution", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_institution(
         &self,
         request: Request<pb::UpdateInstitutionRequest>,
@@ -86,7 +86,7 @@ impl InstitutionApi for InstitutionRpc {
         Ok(Response::new(institution(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:InstitutionService.DeleteInstitution", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_institution(
         &self,
         request: Request<pb::DeleteInstitutionRequest>,

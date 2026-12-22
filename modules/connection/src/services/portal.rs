@@ -10,6 +10,8 @@ use crate::entities::db::token::{DeleteTokenGrantsOf, TokenGrantEntity};
 use crate::events::audit::CONSENT_REVOKED;
 use crate::services::{application_resource, try_run};
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use base::events::audit::AuditRecord;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
@@ -20,9 +22,8 @@ use membership::services::resolver::PermissionResolver;
 use rebac::{IsSelf, Subject};
 use sqlx::Postgres;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
-use wakuwaku::iggy::Publisher;
 
 /// The caller is the member it acts on.
 pub type OwnGuard = Guard<MemberObject, IsSelf<PermissionResolver>>;
@@ -71,7 +72,7 @@ impl Processor<ListLaunchableApplications> for PortalService {
     type Output = Vec<ApplicationEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListLaunchableApplications", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: ListLaunchableApplications,
@@ -99,7 +100,7 @@ impl Processor<ListConsents> for PortalService {
     type Output = Vec<ConsentRow>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListConsents", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListConsents) -> Result<Vec<ConsentRow>, Error> {
         let member_id = input.guard.subject().object.0;
         Ok(self.db.process(ConsentsOf { member_id }).await?)
@@ -175,17 +176,19 @@ impl Processor<RevokeConsent> for PortalService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeConsent", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RevokeConsent) -> Result<(), Error> {
         let action = input.guard.subject();
         let member = action.object.0;
         let deleted = committed(
-            self.db
-                .process(Transaction(RevokeConsentFlow::Start(ConsentKey {
+            transact(
+                &self.db,
+                RevokeConsentFlow::Start(ConsentKey {
                     member_id: member,
                     application_id: input.application,
-                })))
-                .await,
+                }),
+            )
+            .await,
         )?;
         if !deleted {
             return Err(Error::NotFound);

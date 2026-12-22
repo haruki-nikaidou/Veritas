@@ -36,7 +36,7 @@ impl Processor<CronTick> for FailStaleMail {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:FailStaleMail", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let config = self
             .config

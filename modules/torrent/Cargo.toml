@@ -14,6 +14,7 @@ server = [
     "dep:membership",
     "dep:rebac",
     "dep:service_storage",
+    "dep:telemetry",
     "dep:wakuwaku",
     "dep:sqlx",
     "dep:serde",
@@ -65,6 +66,7 @@ base = { path = "../base", optional = true }
 membership = { path = "../membership", optional = true }
 rebac = { path = "../../lib/rebac", optional = true }
 service_storage = { path = "../service_storage", optional = true }
+telemetry = { path = "../../lib/telemetry", optional = true }
 wakuwaku = { workspace = true, optional = true }
 sqlx = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

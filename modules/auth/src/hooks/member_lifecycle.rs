@@ -10,6 +10,7 @@ use crate::services::session::{EndMemberSessions, SessionService};
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
 use membership::events::member::{MemberDeleted, MemberSuspended};
+use rebac::Subject;
 use std::num::NonZeroUsize;
 use uuid::Uuid;
 use wakuwaku::ServiceCreation;
@@ -32,6 +33,7 @@ impl ServiceCreation for MemberLifecycleHook {
 
 impl MemberLifecycleHook {
     async fn end(&self, member: Uuid, reason: RevocationReason) -> Result<(), HandleError> {
+        telemetry::record_identity(Subject::Member(member));
         self.sessions
             .process(EndMemberSessions {
                 member: MemberId(member),
@@ -47,7 +49,7 @@ impl MemberLifecycleHook {
 impl EventHandler<MemberSuspended> for MemberLifecycleHook {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:MemberSuspended", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[MemberSuspended]) -> Result<(), HandleError> {
         for event in run {
             self.end(event.member_id, RevocationReason::MemberSuspended)
@@ -60,7 +62,7 @@ impl EventHandler<MemberSuspended> for MemberLifecycleHook {
 impl EventHandler<MemberDeleted> for MemberLifecycleHook {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:MemberDeleted", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[MemberDeleted]) -> Result<(), HandleError> {
         for event in run {
             self.end(event.member_id, RevocationReason::MemberDeleted)

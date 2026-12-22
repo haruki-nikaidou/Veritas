@@ -89,10 +89,12 @@ enum Flavor {
     Nginx,
 }
 
+#[tracing::instrument(name = "restful:/forward-auth/verify", skip_all, fields(identity = tracing::field::Empty))]
 async fn verify(State(http): State<ForwardAuthHttp>, headers: HeaderMap) -> Response {
     answer(&http, &headers, Flavor::Redirect).await
 }
 
+#[tracing::instrument(name = "restful:/forward-auth/nginx", skip_all, fields(identity = tracing::field::Empty))]
 async fn verify_nginx(State(http): State<ForwardAuthHttp>, headers: HeaderMap) -> Response {
     answer(&http, &headers, Flavor::Nginx).await
 }
@@ -221,7 +223,12 @@ async fn answer(http: &ForwardAuthHttp, headers: &HeaderMap, flavor: Flavor) -> 
                 })
                 .await;
             match verdict {
-                Ok(verdict) => respond(verdict, flavor),
+                Ok(verdict) => {
+                    if let Verdict::Allow(identity) = &verdict {
+                        telemetry::record_identity(rebac::Subject::Member(identity.member_id));
+                    }
+                    respond(verdict, flavor)
+                }
                 Err(Error::InvalidInput) => StatusCode::BAD_REQUEST.into_response(),
                 Err(error) => {
                     tracing::error!(%error, "the forward-auth endpoint failed");

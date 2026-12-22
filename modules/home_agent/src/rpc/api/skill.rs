@@ -33,7 +33,7 @@ fn skill(skill: SkillFile) -> pb::Skill {
 
 #[tonic::async_trait]
 impl SkillApi for SkillRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SkillService.ListSkills", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_skills(
         &self,
         request: Request<pb::ListSkillsRequest>,
@@ -52,7 +52,7 @@ impl SkillApi for SkillRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SkillService.GetSkill", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_skill(
         &self,
         request: Request<pb::GetSkillRequest>,
@@ -63,7 +63,7 @@ impl SkillApi for SkillRpc {
         Ok(Response::new(skill(found)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SkillService.SaveSkill", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn save_skill(
         &self,
         request: Request<pb::SaveSkillRequest>,
@@ -87,7 +87,7 @@ impl SkillApi for SkillRpc {
         Ok(Response::new(skill(saved)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SkillService.DeleteSkill", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_skill(
         &self,
         request: Request<pb::DeleteSkillRequest>,

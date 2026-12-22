@@ -30,7 +30,7 @@ impl SiteSettingsRpc {
 
 #[tonic::async_trait]
 impl SiteSettingsApi for SiteSettingsRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SiteSettingsService.GetSiteSettings", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_site_settings(
         &self,
         request: Request<pb::GetSiteSettingsRequest>,
@@ -43,7 +43,7 @@ impl SiteSettingsApi for SiteSettingsRpc {
         Ok(Response::new(convert::site_settings(site)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SiteSettingsService.UpdateSiteSettings", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_site_settings(
         &self,
         request: Request<pb::UpdateSiteSettingsRequest>,

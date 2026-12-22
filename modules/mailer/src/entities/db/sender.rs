@@ -160,7 +160,7 @@ impl Execute<PgSource> for InsertSmtpSender {
     type Output = SmtpSenderEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSmtpSender", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let (username, password) = SmtpCredentials::into_columns(self.credentials);
         sqlx::query_as!(
@@ -207,7 +207,7 @@ impl Execute<PgSource> for FindSmtpSenderById {
     type Output = Option<SmtpSenderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSmtpSenderById", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SmtpSenderEntity,
@@ -242,7 +242,7 @@ impl Execute<PgSource> for FindSmtpSenderByName {
     type Output = Option<SmtpSenderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSmtpSenderByName", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SmtpSenderEntity,
@@ -275,7 +275,7 @@ impl Execute<PgSource> for ListSmtpSenders {
     type Output = Vec<SmtpSenderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListSmtpSenders", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SmtpSenderEntity,
@@ -317,7 +317,7 @@ impl Execute<PgSource> for UpdateSmtpSender {
     type Output = Option<SmtpSenderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateSmtpSender", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SmtpSenderEntity,
@@ -363,7 +363,7 @@ impl Execute<PgSource> for SetSmtpSenderEnabled {
     type Output = Option<SmtpSenderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetSmtpSenderEnabled", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SmtpSenderEntity,
@@ -403,7 +403,7 @@ impl Execute<PgSource> for SetSmtpSenderCredentials {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetSmtpSenderCredentials", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let (username, password) = SmtpCredentials::into_columns(self.credentials);
         let result = sqlx::query!(
@@ -449,7 +449,7 @@ impl Execute<PgSource> for ReplaceSmtpSenderCredentials {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ReplaceSmtpSenderCredentials", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let len = self.rows.len();
         let mut ids = Vec::with_capacity(len);

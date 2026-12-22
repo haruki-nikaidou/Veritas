@@ -136,7 +136,7 @@ impl Execute<PgSource> for InsertUpstreamProvider {
     type Output = UpstreamProviderEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertUpstreamProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             UpstreamProviderEntity,
@@ -188,7 +188,7 @@ impl Execute<PgSource> for UpdateUpstreamProvider {
     type Output = Option<UpstreamProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateUpstreamProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             UpstreamProviderEntity,
@@ -231,7 +231,7 @@ impl Execute<PgSource> for FindUpstreamProvider {
     type Output = Option<UpstreamProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindUpstreamProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             UpstreamProviderEntity,
@@ -263,7 +263,7 @@ impl Execute<PgSource> for ListUpstreamProviders {
     type Output = Vec<UpstreamProviderEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListUpstreamProviders", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             UpstreamProviderEntity,
@@ -297,7 +297,7 @@ impl Execute<PgSource> for DeleteUpstreamProvider {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteUpstreamProvider", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "auth"."upstream_provider" WHERE "id" = $1"#,

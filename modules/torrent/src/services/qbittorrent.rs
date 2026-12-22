@@ -42,8 +42,8 @@ impl Processor<GetPreferences> for QbittorrentService {
     type Output = QbPreferences;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: GetPreferences) -> Result<QbPreferences, Error> {
+    #[tracing::instrument(name = "Service:GetPreferences", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: GetPreferences) -> Result<QbPreferences, Error> {
         let command = Command::GetPreferences;
         match self.hub.process(Dispatch { command }).await? {
             CommandOutcome::Preferences(preferences) => Ok(preferences),
@@ -116,7 +116,7 @@ impl Processor<SetPreferences> for QbittorrentService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetPreferences", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetPreferences) -> Result<(), Error> {
         let command = Command::SetPreferences(input.preferences.0);
         match self.hub.process(Dispatch { command }).await? {

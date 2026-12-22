@@ -27,7 +27,7 @@ impl ServiceCreation for DeliverQueuedMail {
 impl EventHandler<EmailQueued> for DeliverQueuedMail {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:EmailQueued", skip_all, err)]
     async fn handle(&self, run: &[EmailQueued]) -> Result<(), HandleError> {
         for event in run {
             self.service

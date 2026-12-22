@@ -44,7 +44,7 @@ fn member_usage(view: MemberUsageView) -> pb::MemberUsage {
 
 #[tonic::async_trait]
 impl QuotaApi for QuotaRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:QuotaService.GetUsageSummary", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_usage_summary(
         &self,
         request: Request<pb::GetUsageSummaryRequest>,
@@ -74,7 +74,7 @@ impl QuotaApi for QuotaRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:QuotaService.GetDefaultLimit", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_default_limit(
         &self,
         request: Request<pb::GetDefaultLimitRequest>,
@@ -87,7 +87,7 @@ impl QuotaApi for QuotaRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:QuotaService.SetDefaultLimit", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_default_limit(
         &self,
         request: Request<pb::DefaultLimit>,
@@ -104,7 +104,7 @@ impl QuotaApi for QuotaRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:QuotaService.ListMemberUsage", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_member_usage(
         &self,
         request: Request<pb::ListMemberUsageRequest>,
@@ -117,7 +117,7 @@ impl QuotaApi for QuotaRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:QuotaService.SetMemberLimit", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_member_limit(
         &self,
         request: Request<pb::SetMemberLimitRequest>,
@@ -148,7 +148,7 @@ impl QuotaApi for QuotaRpc {
         Ok(Response::new(member_usage(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:QuotaService.ClearMemberLimit", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn clear_member_limit(
         &self,
         request: Request<pb::ClearMemberLimitRequest>,

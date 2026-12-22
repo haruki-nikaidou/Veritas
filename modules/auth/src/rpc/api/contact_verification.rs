@@ -39,7 +39,7 @@ fn address_id(id: &str) -> Result<ContactAddressId, Error> {
 
 #[tonic::async_trait]
 impl ContactVerificationApi for ContactVerificationRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ContactVerificationService.RequestContactVerification", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn request_contact_verification(
         &self,
         request: Request<pb::RequestContactVerificationRequest>,
@@ -57,7 +57,7 @@ impl ContactVerificationApi for ContactVerificationRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ContactVerificationService.VerifyContactAddress", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn verify_contact_address(
         &self,
         request: Request<pb::VerifyContactAddressRequest>,
@@ -77,7 +77,7 @@ impl ContactVerificationApi for ContactVerificationRpc {
         Ok(Response::new(pb::VerifyContactAddressResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:ContactVerificationService.VerifyContactLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn verify_contact_link(
         &self,
         request: Request<pb::VerifyContactLinkRequest>,

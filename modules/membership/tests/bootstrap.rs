@@ -8,6 +8,7 @@
 //! topics provisioned).
 
 use base::Error;
+use base::events::Publisher;
 use base::services::config::ConfigLoader;
 use kanau::processor::Processor;
 use membership::services::authz_cache::membership_db;
@@ -22,7 +23,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::Db;
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::iggy::Publisher;
 
 const ROOT_ROLE: &str = "00000000-0000-7000-8000-000000000001";
 const IDENTITY_ADMIN_ROLE: &str = "00000000-0000-7000-8000-000000000002";

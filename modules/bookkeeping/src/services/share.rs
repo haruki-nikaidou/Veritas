@@ -123,7 +123,7 @@ impl Processor<CreateShareLink> for ShareService {
     type Output = ShareLinkEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateShareLink", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: CreateShareLink) -> Result<ShareLinkEntity, Error> {
         self.reachable(&input.reach, input.target).await?;
         if input.expires_at.is_some_and(|at| at <= now_utc()) {
@@ -157,7 +157,7 @@ impl Processor<ListShareLinks> for ShareService {
     type Output = Vec<ShareLinkEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListShareLinks", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: ListShareLinks) -> Result<Vec<ShareLinkEntity>, Error> {
         self.reachable(&input.reach, input.target).await?;
         Ok(match input.target {
@@ -183,7 +183,7 @@ impl Processor<RevokeShareLink> for ShareService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeShareLink", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: RevokeShareLink) -> Result<(), Error> {
         let link = self
             .db
@@ -210,7 +210,7 @@ impl Processor<OpenShareLink> for ShareService {
     type Output = Shared;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:OpenShareLink", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: OpenShareLink) -> Result<Shared, Error> {
         let link = self.open(input.token).await?;
         match target_of(&link)? {
@@ -268,7 +268,7 @@ impl Processor<ListSharedTransactions> for ShareService {
     type Output = (Vec<TransactionView>, Option<Cursor>);
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListSharedTransactions", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: ListSharedTransactions,

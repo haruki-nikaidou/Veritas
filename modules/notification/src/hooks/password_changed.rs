@@ -34,9 +34,10 @@ impl<S: ChannelSet<PasswordChanged>> EventHandler<PasswordChangedEvent>
 {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:PasswordChangedEvent", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[PasswordChangedEvent]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(Subject::Member(event.member_id));
             let kind = PasswordChanged::new(
                 event.member_id,
                 event.changed_at_unix_ms,

@@ -1,5 +1,6 @@
 //! Who is asking: the authenticated subject behind a request.
 
+use std::fmt::{self, Display, Formatter};
 use std::time::SystemTime;
 use uuid::Uuid;
 
@@ -16,6 +17,16 @@ impl Subject {
     pub const fn id(self) -> Uuid {
         match self {
             Self::Member(id) | Self::ServiceAccount(id) => id,
+        }
+    }
+}
+
+/// `member:<id>` or `service-account:<id>`, as spans and log lines name it.
+impl Display for Subject {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Member(id) => write!(f, "member:{id}"),
+            Self::ServiceAccount(id) => write!(f, "service-account:{id}"),
         }
     }
 }

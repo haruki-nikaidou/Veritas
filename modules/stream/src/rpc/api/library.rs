@@ -34,7 +34,7 @@ impl LibraryRpc {
 
 #[tonic::async_trait]
 impl LibraryApi for LibraryRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.ListTitles", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_titles(
         &self,
         request: Request<pb::ListTitlesRequest>,
@@ -47,7 +47,7 @@ impl LibraryApi for LibraryRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.GetTitle", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_title(
         &self,
         request: Request<pb::GetTitleRequest>,
@@ -62,7 +62,7 @@ impl LibraryApi for LibraryRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.CreateTitle", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_title(
         &self,
         request: Request<pb::CreateTitleRequest>,
@@ -74,7 +74,7 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(title(created)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.RenameTitle", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn rename_title(
         &self,
         request: Request<pb::RenameTitleRequest>,
@@ -94,7 +94,7 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(title(renamed)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.DeleteTitle", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_title(
         &self,
         request: Request<pb::DeleteTitleRequest>,
@@ -106,7 +106,7 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.GetEpisode", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_episode(
         &self,
         request: Request<pb::GetEpisodeRequest>,
@@ -122,7 +122,7 @@ impl LibraryApi for LibraryRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.CreateEpisode", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_episode(
         &self,
         request: Request<pb::CreateEpisodeRequest>,
@@ -143,7 +143,7 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(episode(created)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.UpdateEpisode", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_episode(
         &self,
         request: Request<pb::UpdateEpisodeRequest>,
@@ -164,7 +164,7 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(episode(updated)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.DeleteEpisode", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_episode(
         &self,
         request: Request<pb::DeleteEpisodeRequest>,
@@ -176,7 +176,7 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.RemoveVideo", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn remove_video(
         &self,
         request: Request<pb::RemoveVideoRequest>,
@@ -188,7 +188,7 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.AddSubtitle", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn add_subtitle(
         &self,
         request: Request<pb::AddSubtitleRequest>,
@@ -211,7 +211,7 @@ impl LibraryApi for LibraryRpc {
         Ok(Response::new(subtitle(added)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:LibraryService.DeleteSubtitle", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_subtitle(
         &self,
         request: Request<pb::DeleteSubtitleRequest>,

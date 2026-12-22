@@ -90,7 +90,7 @@ impl Processor<GetTransport> for MailerManageService {
     type Output = TransportView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetTransport", skip_all, err)]
     async fn process(&self, _: GetTransport) -> Result<TransportView, Error> {
         let config = self
             .config
@@ -112,7 +112,12 @@ impl Processor<SetTransportMode> for MailerManageService {
     type Output = TransportView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(
+        name = "Service:SetTransportMode",
+        skip_all,
+        err,
+        fields(identity = input.by.as_ref().map(|by| tracing::field::display(by.subject())))
+    )]
     async fn process(&self, input: SetTransportMode) -> Result<TransportView, Error> {
         let config = self
             .config
@@ -293,7 +298,7 @@ impl Processor<CreateSender> for MailerManageService {
     type Output = SenderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateSender", skip_all, err)]
     async fn process(&self, input: CreateSender) -> Result<SenderView, Error> {
         // The credentials are bound to the ID, so it exists before the row.
         let id = SmtpSenderId::generate();
@@ -333,7 +338,7 @@ impl Processor<UpdateSender> for MailerManageService {
     type Output = SenderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateSender", skip_all, err)]
     async fn process(&self, input: UpdateSender) -> Result<SenderView, Error> {
         let settings = input.settings.subject();
         self.db
@@ -366,7 +371,7 @@ impl Processor<SetSenderEnabled> for MailerManageService {
     type Output = SenderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetSenderEnabled", skip_all, err)]
     async fn process(&self, input: SetSenderEnabled) -> Result<SenderView, Error> {
         self.db
             .process(SetSmtpSenderEnabled {
@@ -391,7 +396,7 @@ impl Processor<SetSenderLogin> for MailerManageService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetSenderLogin", skip_all, err)]
     async fn process(&self, input: SetSenderLogin) -> Result<(), Error> {
         let credentials = match &input.login {
             Some(login) => Some(self.encrypt(input.id, login.subject())?),
@@ -418,7 +423,7 @@ impl Processor<FindSender> for MailerManageService {
     type Output = SenderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindSender", skip_all, err)]
     async fn process(&self, input: FindSender) -> Result<SenderView, Error> {
         self.db
             .process(FindSmtpSenderById { id: input.id })
@@ -436,7 +441,7 @@ impl Processor<ListSenders> for MailerManageService {
     type Output = Vec<SenderView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListSenders", skip_all, err)]
     async fn process(&self, _: ListSenders) -> Result<Vec<SenderView>, Error> {
         self.db
             .process(ListSmtpSenders)
@@ -476,7 +481,7 @@ impl Processor<RotateSecretKey> for MailerManageService {
     type Output = KeyRotation;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RotateSecretKey", skip_all, err)]
     async fn process(&self, input: RotateSecretKey) -> Result<KeyRotation, Error> {
         let mut rows = Vec::new();
         let mut already_rotated: u64 = 0;

@@ -41,7 +41,7 @@ fn own(caller: &Caller) -> Result<MemberId, Error> {
 
 #[tonic::async_trait]
 impl SessionApi for SessionRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.ListSessions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_sessions(
         &self,
         request: Request<pb::ListSessionsRequest>,
@@ -70,7 +70,7 @@ impl SessionApi for SessionRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.RevokeSession", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_session(
         &self,
         request: Request<pb::RevokeSessionRequest>,
@@ -87,7 +87,7 @@ impl SessionApi for SessionRpc {
         Ok(Response::new(pb::RevokeSessionResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.RevokeOtherSessions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_other_sessions(
         &self,
         request: Request<pb::RevokeOtherSessionsRequest>,
@@ -103,7 +103,7 @@ impl SessionApi for SessionRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SessionService.RevokeMemberSessions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_member_sessions(
         &self,
         request: Request<pb::RevokeMemberSessionsRequest>,

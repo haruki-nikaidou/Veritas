@@ -29,7 +29,7 @@ impl Processor<RegenerateTitle> for SessionService {
     type Output = SessionEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RegenerateTitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RegenerateTitle) -> Result<SessionEntity, Error> {
         let member = member_of(&input.guard.subject().caller)?;
         let session = self
@@ -73,9 +73,8 @@ impl Processor<RegenerateTitle> for SessionService {
                 prompt: title::prompt(session.summary.as_deref(), &conversation),
             })
             .await?;
-        let title = title::from_answer(&answer).ok_or_else(|| {
-            base::Error::Io(anyhow::anyhow!("the model answered no title: {answer:?}"))
-        })?;
+        let title = title::from_answer(&answer)
+            .ok_or_else(|| base::Error::Io(anyhow::anyhow!("the model answered no title")))?;
         Ok(self
             .db
             .process(SetTitle {

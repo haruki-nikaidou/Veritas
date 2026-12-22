@@ -503,7 +503,7 @@ impl Processor<BeginAuthorization> for AuthorizationService {
     type Output = Next;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:BeginAuthorization", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: BeginAuthorization) -> Result<Next, Error> {
         let params = parse_params(input.params);
         let context = self.context().await?;
@@ -532,6 +532,9 @@ impl Processor<BeginAuthorization> for AuthorizationService {
                 session_token: input.session_token,
             })
             .await?;
+        if let Some(caller) = &caller {
+            telemetry::record_identity(caller.subject());
+        }
         self.advance(&context, &id, token::hash(&id), request, caller)
             .await
     }
@@ -541,7 +544,7 @@ impl Processor<ContinueAuthorization> for AuthorizationService {
     type Output = Next;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ContinueAuthorization", skip_all, err, fields(identity = input.caller.as_ref().map(|caller| tracing::field::display(caller.subject()))))]
     async fn process(&self, input: ContinueAuthorization) -> Result<Next, Error> {
         let (hash, request) = self.waiting(&input.request).await?;
         let context = self.context().await?;
@@ -554,7 +557,7 @@ impl Processor<DescribeAuthorization> for AuthorizationService {
     type Output = AuthorizationDescription;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DescribeAuthorization", skip_all, err)]
     async fn process(
         &self,
         input: DescribeAuthorization,
@@ -580,7 +583,7 @@ impl Processor<AnswerConsent> for AuthorizationService {
     type Output = Next;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:AnswerConsent", skip_all, err, fields(identity = %input.caller.subject()))]
     async fn process(&self, input: AnswerConsent) -> Result<Next, Error> {
         let (hash, mut request) = self.waiting(&input.request).await?;
         let context = self.context().await?;
@@ -645,7 +648,7 @@ impl Processor<CancelAuthorization> for AuthorizationService {
     type Output = Next;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CancelAuthorization", skip_all, err)]
     async fn process(&self, input: CancelAuthorization) -> Result<Next, Error> {
         let (hash, request) = self.waiting(&input.request).await?;
         let context = self.context().await?;

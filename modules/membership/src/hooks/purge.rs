@@ -32,14 +32,15 @@ use crate::events::service_account::ServiceAccountPurged;
 use crate::services::authz_cache::{AuthzReport, MembershipDb, committed, rollback};
 use crate::utils::time::utc;
 use base::Error;
+use base::entities::db::transact;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use sqlx::Postgres;
 use std::time::Duration;
 use time::PrimitiveDateTime;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
-use wakuwaku::iggy::Publisher;
 use wakuwaku::{CronJob, CronJobInterval, CronTick};
 
 /// Seconds in a day.
@@ -69,7 +70,7 @@ impl Processor<CronTick> for PurgeDeletedSubjects {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:PurgeDeletedSubjects", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let config = self
             .config
@@ -79,11 +80,7 @@ impl Processor<CronTick> for PurgeDeletedSubjects {
         let Some(deleted_before) = tick.fired_at.checked_sub(delay).and_then(utc) else {
             return Ok(());
         };
-        let purged = committed(
-            self.db
-                .process(Transaction(PurgeFlow::Start(deleted_before)))
-                .await,
-        )?;
+        let purged = committed(transact(&self.db, PurgeFlow::Start(deleted_before)).await)?;
         if purged.members.is_empty() && purged.service_accounts.is_empty() {
             return Ok(());
         }
@@ -217,7 +214,7 @@ impl Processor<CronTick> for PurgeUnenrolledMembers {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:PurgeUnenrolledMembers", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let config = self
             .config
@@ -232,14 +229,14 @@ impl Processor<CronTick> for PurgeUnenrolledMembers {
             return Ok(());
         };
         let purged = committed(
-            self.db
-                .process(Transaction(UnenrolledFlow::Start(
-                    DeleteUnenrolledMembers {
-                        created_before,
-                        now,
-                    },
-                )))
-                .await,
+            transact(
+                &self.db,
+                UnenrolledFlow::Start(DeleteUnenrolledMembers {
+                    created_before,
+                    now,
+                }),
+            )
+            .await,
         )?;
         if purged.is_empty() {
             return Ok(());

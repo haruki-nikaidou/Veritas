@@ -20,6 +20,7 @@ use crate::entities::db::sender::{
 use crate::events::delivery::EmailSent;
 use anyhow::anyhow;
 use base::Error;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use itertools::Itertools;
 use kanau::processor::Processor;
@@ -29,11 +30,11 @@ use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use std::sync::Arc;
 use time::{OffsetDateTime, PrimitiveDateTime};
+use tracing::Instrument;
 use type_safe_data::encryption::Key256;
 use type_safe_data::mail::EmailAddress;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 /// Delivers queued messages, or only marks them sent in mocked mode.
 #[derive(Clone)]
@@ -94,7 +95,7 @@ impl Processor<DeliverMail> for MailDeliveryService {
 
     /// Connection failures and 4xx replies fail with a retryable error and
     /// leave the message queued.
-    #[tracing::instrument(skip_all, err, fields(mail_id = input.mail_id.0))]
+    #[tracing::instrument(name = "Service:DeliverMail", skip_all, err, fields(mail_id = input.mail_id.0))]
     async fn process(&self, input: DeliverMail) -> Result<Delivery, Error> {
         let Some(mail) = self
             .db
@@ -169,7 +170,13 @@ impl Processor<DeliverMail> for MailDeliveryService {
         {
             return Ok(Delivery::Skipped);
         }
-        match transport.send(message).await {
+        // The span has no error: a relay's reply may quote the recipient's
+        // address.
+        let sent = transport
+            .send(message)
+            .instrument(tracing::info_span!("SMTP:send"))
+            .await;
+        match sent {
             Ok(_) => self.mark_sent(mail.mail_id).await,
             Err(error) if error.is_permanent() => self.fail(mail.mail_id, error.to_string()).await,
             Err(error) => Err(Error::Io(error.into())),
@@ -202,7 +209,7 @@ impl Processor<TestTransport> for MailDeliveryService {
 
     /// Fails with `NotFound` for an unknown sender, and with `Io` when the
     /// credentials can't be decrypted; the relay's answer is the output.
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:TestTransport", skip_all, err)]
     async fn process(&self, input: TestTransport) -> Result<RelayAnswer, Error> {
         let sender = self
             .db
@@ -213,7 +220,12 @@ impl Processor<TestTransport> for MailDeliveryService {
             .ok_or(Error::NotFound)?;
         let message = test_message(&sender, &input.send_to)
             .map_err(|reason| Error::BusinessPanic(anyhow!(reason)))?;
-        Ok(match self.transport(&sender)?.send(message).await {
+        let sent = self
+            .transport(&sender)?
+            .send(message)
+            .instrument(tracing::info_span!("SMTP:send"))
+            .await;
+        Ok(match sent {
             Ok(response) => RelayAnswer {
                 accepted: true,
                 reply: format!("{} {}", response.code(), response.message().join(" ")),

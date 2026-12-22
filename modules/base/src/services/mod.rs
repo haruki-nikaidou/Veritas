@@ -20,7 +20,7 @@
 //! use kanau::processor::Processor;
 //! use wakuwaku::entity::sqlx::backend::PgSource;
 //! use wakuwaku::entity::{Db, ReadWrite};
-//! use wakuwaku::iggy::Publisher;
+//! use crate::events::Publisher;
 //!
 //! use crate::entities::db::FindExampleById;
 //! use crate::events::ExampleHappened;
@@ -39,7 +39,7 @@
 //!     type Output = ();
 //!     type Error = crate::Error;
 //!
-//!     #[tracing::instrument(skip_all, err)]
+//!     #[tracing::instrument(name = "Service:DoSomething", skip_all, err)]
 //!     async fn process(&self, input: DoSomething) -> Result<(), Self::Error> {
 //!         let row = self
 //!             .db

@@ -83,7 +83,7 @@ impl Execute<PgSource> for EnqueueWebhookDeliveries {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:EnqueueWebhookDeliveries", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query_file!(
             "sql/enqueue_webhook_deliveries.sql",
@@ -120,7 +120,7 @@ impl Execute<PgSource> for ClaimDueWebhookDeliveries {
     type Output = Vec<ClaimedDelivery>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ClaimDueWebhookDeliveries", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ClaimedDelivery,
@@ -159,7 +159,7 @@ impl Execute<PgSource> for RecordWebhookAttempt {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RecordWebhookAttempt", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -199,7 +199,7 @@ impl Execute<PgSource> for FailPendingWebhookDeliveries {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FailPendingWebhookDeliveries", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -242,7 +242,7 @@ impl Execute<PgSource> for InsertWebhookTestDelivery {
     type Output = WebhookDeliveryEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertWebhookTestDelivery", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             WebhookDeliveryEntity,
@@ -289,7 +289,7 @@ impl Execute<PgSource> for ListWebhookDeliveries {
     type Output = Vec<WebhookDeliveryEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListWebhookDeliveries", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             WebhookDeliveryEntity,
@@ -328,7 +328,7 @@ impl Execute<PgSource> for DeleteOldWebhookDeliveries {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteOldWebhookDeliveries", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"

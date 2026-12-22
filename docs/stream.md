@@ -79,6 +79,7 @@ multipart uploads.
 | `WORK_DIR` | the system's temporary directory | where a submission's files are kept while it is packaged; needs room for a file and its tracks |
 | `POLL_INTERVAL_MS` | `2000` | time between two asks while nothing is queued; at least 250 |
 | `LOG_FORMAT` | `text` | `text` or `json`; the filter is `RUST_LOG` (default `info`) |
+| `OTEL_ENABLED` | `false` | `true` sends traces to an OpenTelemetry collector; see [Tracing](tracing.md) |
 
 The queue page says when the agent has not been heard from for 30 seconds;
 submissions wait in *queued* until it is back.

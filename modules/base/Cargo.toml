@@ -10,6 +10,7 @@ license.workspace = true
 ai_toolset = { path = "../../lib/ai_toolset" }
 app_protobuf = { path = "../../lib/app_protobuf" }
 rebac = { path = "../../lib/rebac" }
+telemetry = { path = "../../lib/telemetry" }
 
 # Framework
 wakuwaku = { workspace = true }

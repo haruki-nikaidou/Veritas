@@ -13,6 +13,7 @@
 
 use app_protobuf::torrent::api::agent_service_server::AgentServiceServer;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::rpc::guard;
 use base::services::config::{ConfigLoader, ConfigUpdater};
 use kanau::processor::Processor;
@@ -62,7 +63,6 @@ use wakuwaku::entity::meilisearch::MeiliSource;
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 const ALPHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const BETA: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

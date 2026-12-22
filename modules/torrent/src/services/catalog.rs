@@ -49,6 +49,7 @@ impl CatalogService {
     /// Bring the search documents of `keys` in line with their rows. The
     /// index is a projection: a failure is logged and never fails the
     /// operation that changed PostgreSQL.
+    #[tracing::instrument(name = "Service:CatalogService.reindex", skip_all, fields(torrents = keys.len()))]
     pub(crate) async fn reindex(&self, keys: Vec<InfoHash>) {
         if let Err(error) = self
             .indexer
@@ -117,7 +118,7 @@ impl Processor<SyncCatalog> for CatalogService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SyncCatalog", skip_all, err)]
     async fn process(&self, input: SyncCatalog) -> Result<(), Error> {
         let CatalogChange { seen, removed } = input.change;
         if !seen.is_empty() {
@@ -149,7 +150,7 @@ impl Processor<UpdateMetadata> for CatalogService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateMetadata", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateMetadata) -> Result<(), Error> {
         let Metadata {
             title,
@@ -192,7 +193,7 @@ impl Processor<SearchTorrents> for CatalogService {
     type Output = Vec<InfoHash>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SearchTorrents", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SearchTorrents) -> Result<Vec<InfoHash>, Error> {
         let query = input.query.trim();
         if query.is_empty() {
@@ -229,7 +230,7 @@ impl Processor<ListMetadata> for CatalogService {
     type Output = Vec<TorrentEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListMetadata", skip_all, err)]
     async fn process(&self, _: ListMetadata) -> Result<Vec<TorrentEntity>, Error> {
         Ok(self.db.process(ListTorrentMetadata).await?)
     }

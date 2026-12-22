@@ -30,3 +30,12 @@ pub use password::PasswordSignInRpc;
 pub use sign_in::SignInRpc;
 pub use totp::TotpSignInRpc;
 pub use upstream::UpstreamSignInRpc;
+
+/// Record the caller the web server sent, if any, as the identity of the
+/// current span: a visitor may be signed in already. Handlers whose answer
+/// names the member record that one instead.
+fn identify<T>(request: &tonic::Request<T>) {
+    if let Some(caller) = request.extensions().get::<rebac::Caller>() {
+        telemetry::record_identity(caller.subject());
+    }
+}

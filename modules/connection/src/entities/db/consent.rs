@@ -36,7 +36,7 @@ impl Execute<PgSource> for FindConsent {
     type Output = Option<ConsentEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindConsent", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ConsentEntity,
@@ -74,7 +74,7 @@ impl Execute<PgSource> for UpsertConsent {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertConsent", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"
@@ -120,7 +120,7 @@ impl Execute<PgSource> for ConsentsOf {
     type Output = Vec<ConsentRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ConsentsOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ConsentRow,
@@ -148,7 +148,7 @@ impl Execute<PgSource> for DeleteConsent {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteConsent", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "connection"."consent" WHERE "member_id" = $1 AND "application_id" = $2"#,

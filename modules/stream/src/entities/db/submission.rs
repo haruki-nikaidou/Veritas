@@ -192,7 +192,7 @@ impl Execute<PgSource> for InsertSubmission {
     type Output = SubmissionEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubmissionEntity,
@@ -235,7 +235,7 @@ impl Execute<PgSource> for FindSubmission {
     type Output = Option<SubmissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubmissionEntity,
@@ -270,7 +270,7 @@ impl Execute<PgSource> for FindLiveSubmission {
     type Output = Option<SubmissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindLiveSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubmissionEntity,
@@ -311,7 +311,7 @@ impl Execute<PgSource> for ReportReceiving {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ReportReceiving", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "stream"."submission" SET "received_bytes" = $2, "heartbeat_at" = $3
@@ -342,7 +342,7 @@ impl Execute<PgSource> for QueueSubmission {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:QueueSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "stream"."submission" SET "state" = 'queued', "received_bytes" = $2
@@ -374,7 +374,7 @@ impl Execute<PgSource> for ClaimSubmission {
     type Output = Option<SubmissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ClaimSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             SubmissionEntity,
@@ -406,7 +406,7 @@ impl Execute<PgSource> for ReportSubmission {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ReportSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "stream"."submission" SET "progress" = $3, "lease_expires_at" = $4
@@ -443,7 +443,7 @@ impl Execute<PgSource> for MarkReady {
     type Output = Option<SubmissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkReady", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubmissionEntity,
@@ -493,7 +493,7 @@ impl Execute<PgSource> for EndSubmission {
     type Output = Option<SubmissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:EndSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubmissionEntity,
@@ -538,7 +538,7 @@ impl Execute<PgSource> for RequeueSubmission {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RequeueSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"UPDATE "stream"."submission" SET "state" = 'queued', "lease_id" = NULL,
@@ -570,7 +570,7 @@ impl Execute<PgSource> for ListExpiredSubmissions {
     type Output = Vec<SubmissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListExpiredSubmissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubmissionEntity,
@@ -612,7 +612,7 @@ impl Execute<PgSource> for ListLostReceives {
     type Output = Vec<SubmissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListLostReceives", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubmissionEntity,
@@ -652,7 +652,7 @@ impl Execute<PgSource> for DeleteSubmission {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteSubmission", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "stream"."submission" WHERE "id" = $1 AND "state" = $2"#,
@@ -698,7 +698,7 @@ impl Execute<PgSource> for ListSubmissions {
     type Output = Vec<SubmissionRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListSubmissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(SubmissionRow, "sql/list_submissions.sql", self.limit)
             .fetch_all(conn)
@@ -720,7 +720,7 @@ impl Execute<PgSource> for FindSubmissionRow {
     type Output = Option<SubmissionRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSubmissionRow", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(SubmissionRow, "sql/find_submission_row.sql", self.id)
             .fetch_optional(conn)

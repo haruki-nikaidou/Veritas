@@ -71,6 +71,7 @@ impl NoticeService {
 
     /// Keep `text`, the end of work `work_id` that turn `turn` of `session`
     /// started, with that turn's sign-in.
+    #[tracing::instrument(name = "Service:NoticeService.queue", skip_all, err, fields(work = %work_id, session = %session.0, turn = %turn))]
     pub async fn queue(
         &self,
         work_id: Uuid,
@@ -124,6 +125,7 @@ impl NoticeService {
 
     /// The guard of `member` signed in as `sign_in`, while that sign-in is
     /// live and may use the agent; `None` otherwise.
+    #[tracing::instrument(name = "Service:NoticeService.admit", skip_all, err, fields(identity = %rebac::Subject::Member(member.0)))]
     pub async fn admit(&self, member: MemberId, sign_in: Uuid) -> Result<Option<UseGuard>, Error> {
         let caller = match self
             .authenticator

@@ -30,9 +30,10 @@ impl<S: ChannelSet<JoinRequestDecided>> EventHandler<JoinRequestDecidedEvent>
 {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:JoinRequestDecidedEvent", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[JoinRequestDecidedEvent]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(Subject::Member(event.member_id));
             let kind = JoinRequestDecided {
                 request_id: event.request_id,
                 group_name: event.group_name.clone(),

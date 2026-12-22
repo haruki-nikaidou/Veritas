@@ -80,7 +80,7 @@ impl RoleRpc {
 
 #[tonic::async_trait]
 impl RoleApi for RoleRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.ListPermissions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_permissions(
         &self,
         request: Request<pb::ListPermissionsRequest>,
@@ -93,7 +93,7 @@ impl RoleApi for RoleRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.ListRoles", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_roles(
         &self,
         request: Request<pb::ListRolesRequest>,
@@ -106,7 +106,7 @@ impl RoleApi for RoleRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.GetRole", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_role(
         &self,
         request: Request<pb::RoleIdRequest>,
@@ -118,7 +118,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(convert::role(role)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.CreateRole", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_role(
         &self,
         request: Request<pb::CreateRoleRequest>,
@@ -141,7 +141,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(convert::role(role)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.UpdateRole", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_role(
         &self,
         request: Request<pb::UpdateRoleRequest>,
@@ -164,7 +164,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(convert::role(role)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.DeleteRole", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_role(
         &self,
         request: Request<pb::RoleIdRequest>,
@@ -176,7 +176,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.GrantOrganizationRole", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn grant_organization_role(
         &self,
         request: Request<pb::OrganizationGrantRequest>,
@@ -199,7 +199,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(convert::organization_grant(grant)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.SetOrganizationGrantWindow", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_organization_grant_window(
         &self,
         request: Request<pb::OrganizationGrantRequest>,
@@ -222,7 +222,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(convert::organization_grant(grant)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.RevokeOrganizationRole", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_organization_role(
         &self,
         request: Request<pb::RevokeOrganizationRoleRequest>,
@@ -239,7 +239,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.GrantGroupRole", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn grant_group_role(
         &self,
         request: Request<pb::GroupGrantRequest>,
@@ -262,7 +262,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(convert::group_grant(grant)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.SetGroupGrantWindow", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_group_grant_window(
         &self,
         request: Request<pb::GroupGrantRequest>,
@@ -285,7 +285,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(convert::group_grant(grant)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.RevokeGroupRole", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn revoke_group_role(
         &self,
         request: Request<pb::RevokeGroupRoleRequest>,
@@ -300,7 +300,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(()))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.ListOrganizationGrants", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_organization_grants(
         &self,
         request: Request<pb::ListOrganizationGrantsRequest>,
@@ -331,7 +331,7 @@ impl RoleApi for RoleRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.ListGroupGrants", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_group_grants(
         &self,
         request: Request<pb::ListGroupGrantsRequest>,
@@ -367,7 +367,7 @@ impl RoleApi for RoleRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.GetEffectivePermissions", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_effective_permissions(
         &self,
         request: Request<pb::GetEffectivePermissionsRequest>,
@@ -387,7 +387,7 @@ impl RoleApi for RoleRpc {
         Ok(Response::new(convert::effective_permissions(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.ListSubjectGrants", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_subject_grants(
         &self,
         request: Request<pb::ListSubjectGrantsRequest>,
@@ -411,7 +411,7 @@ impl RoleApi for RoleRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RoleService.ListGrantableGroupRoles", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_grantable_group_roles(
         &self,
         request: Request<pb::ListGrantableGroupRolesRequest>,

@@ -13,12 +13,12 @@ use crate::entities::db::join_request::{DeleteClosedJoinRequests, ExpireJoinRequ
 use crate::events::group::{JoinRequestDecided, JoinRequestOutcome};
 use crate::utils::time::utc;
 use base::Error;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
 use std::time::Duration;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::{CronJob, CronJobInterval, CronTick};
 
 /// Seconds in a day.
@@ -50,7 +50,7 @@ impl Processor<CronTick> for ExpireJoinRequestsJob {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:ExpireJoinRequestsJob", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let Some(now) = utc(tick.fired_at) else {
             return Ok(());

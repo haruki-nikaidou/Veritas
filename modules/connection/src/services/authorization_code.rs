@@ -81,7 +81,7 @@ impl Processor<IssueCode> for AuthorizationCodeService {
     type Output = String;
     type Error = base::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:IssueCode", skip_all, err, fields(identity = %rebac::Subject::Member(input.grant.member_id)))]
     async fn process(&self, input: IssueCode) -> Result<String, base::Error> {
         let code = token::generate(CODE_PREFIX);
         self.redis
@@ -96,7 +96,7 @@ impl Processor<RedeemCode> for AuthorizationCodeService {
     type Error = RedeemError;
 
     // No `err`: invalid and reused codes are expected.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RedeemCode", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: RedeemCode) -> Result<CodeState, RedeemError> {
         if input.code.len() > MAX_TOKEN_LEN {
             return Err(RedeemError::Invalid);
@@ -108,6 +108,7 @@ impl Processor<RedeemCode> for AuthorizationCodeService {
                 None => Err(RedeemError::Invalid),
             };
         };
+        telemetry::record_identity(rebac::Subject::Member(code.member_id));
         let claimed = self
             .redis
             .process(ClaimCode {

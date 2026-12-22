@@ -104,7 +104,7 @@ impl Processor<ListAccounts> for AccountService {
     type Output = Vec<AccountView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListAccounts", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: ListAccounts) -> Result<Vec<AccountView>, Error> {
         let rows = self
             .db
@@ -128,7 +128,7 @@ impl Processor<GetAccount> for AccountService {
     type Output = AccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetAccount", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: GetAccount) -> Result<AccountView, Error> {
         self.view(&input.reach, input.id).await
     }
@@ -155,7 +155,7 @@ impl Processor<CreateAccount> for AccountService {
     type Output = AccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateAccount", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: CreateAccount) -> Result<AccountView, Error> {
         let name = text::bounded(&input.name, 1, 64)?;
         let note = text::bounded(&input.note, 0, 2000)?;
@@ -196,7 +196,7 @@ impl Processor<UpdateAccount> for AccountService {
     type Output = AccountView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateAccount", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: UpdateAccount) -> Result<AccountView, Error> {
         let name = text::bounded(&input.name, 1, 64)?;
         let note = text::bounded(&input.note, 0, 2000)?;
@@ -243,7 +243,7 @@ impl Processor<DeleteAccount> for AccountService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteAccount", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: DeleteAccount) -> Result<(), Error> {
         let account = self
             .db

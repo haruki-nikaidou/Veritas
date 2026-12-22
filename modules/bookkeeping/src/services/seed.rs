@@ -30,7 +30,7 @@ impl Processor<SeedSpendControlRole> for RoleSeedService {
     type Output = SeedOutcome;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SeedSpendControlRole", skip_all, err)]
     async fn process(&self, _: SeedSpendControlRole) -> Result<SeedOutcome, Error> {
         self.db
             .process(EnsureSpendControlRole {

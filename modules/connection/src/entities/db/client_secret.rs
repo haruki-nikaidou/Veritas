@@ -46,7 +46,7 @@ impl Execute<PgSource> for InsertClientSecret {
     type Output = ClientSecretEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertClientSecret", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ClientSecretEntity,
@@ -82,7 +82,7 @@ impl Execute<PgSource> for ClientSecretsOf {
     type Output = Vec<ClientSecretEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ClientSecretsOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ClientSecretEntity,
@@ -115,7 +115,7 @@ impl Execute<PgSource> for FindClientSecretByHash {
     type Output = Option<ClientSecretEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindClientSecretByHash", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ClientSecretEntity,
@@ -148,7 +148,7 @@ impl Execute<PgSource> for DeleteClientSecretsExcept {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteClientSecretsExcept", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"
@@ -179,7 +179,7 @@ impl Execute<PgSource> for SetClientSecretExpiry {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetClientSecretExpiry", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"UPDATE "connection"."oidc_client_secret" SET "expires_at" = $2 WHERE "id" = $1"#,

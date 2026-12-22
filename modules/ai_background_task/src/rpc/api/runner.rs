@@ -72,7 +72,7 @@ fn outcome(outcome: Option<pb::finish_task_request::Outcome>) -> Result<Outcome,
 
 #[tonic::async_trait]
 impl RunnerApi for RunnerRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RunnerService.ClaimTask", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn claim_task(
         &self,
         request: Request<pb::ClaimTaskRequest>,
@@ -91,7 +91,7 @@ impl RunnerApi for RunnerRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RunnerService.ReportProgress", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn report_progress(
         &self,
         request: Request<pb::ReportProgressRequest>,
@@ -113,7 +113,7 @@ impl RunnerApi for RunnerRpc {
         Ok(Response::new(pb::ReportProgressResponse { cancel }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RunnerService.ReserveOutputs", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn reserve_outputs(
         &self,
         request: Request<pb::ReserveOutputsRequest>,
@@ -148,7 +148,7 @@ impl RunnerApi for RunnerRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:RunnerService.FinishTask", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn finish_task(
         &self,
         request: Request<pb::FinishTaskRequest>,

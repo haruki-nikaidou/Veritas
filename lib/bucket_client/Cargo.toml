@@ -17,4 +17,5 @@ bytes = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
 http = { workspace = true }
+tracing = { workspace = true }
 clap = { workspace = true, optional = true }

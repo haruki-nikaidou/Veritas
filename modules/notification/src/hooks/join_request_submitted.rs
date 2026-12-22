@@ -42,9 +42,10 @@ impl<S: ChannelSet<JoinRequestSubmitted>> EventHandler<JoinRequestSubmittedEvent
 {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:JoinRequestSubmittedEvent", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[JoinRequestSubmittedEvent]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(Subject::Member(event.member_id));
             let recipients: Vec<Subject> = self
                 .membership
                 .process(FindJoinRequestApprovers {

@@ -76,7 +76,9 @@ use crate::utils::time::unix_ms;
 use crate::utils::token::{self, MAX_TOKEN_LEN, TokenHash};
 use base::Error;
 use base::config::{RegisterMode, SiteMetadataConfig, WebOrigin};
+use base::entities::db::transact;
 use base::entities::redis::{RedisDb, address_name};
+use base::events::Publisher;
 use base::rpc::resource_exhausted;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -89,9 +91,8 @@ use type_safe_data::mail::EmailAddress;
 use uuid::Uuid;
 use wakuwaku::entity::ReadWrite;
 use wakuwaku::entity::redis::collection::token_bucket_limiter::Admission;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::Proven;
 
 pub use crate::entities::db::invitation::{InvitationId, InvitationKind};
@@ -704,11 +705,14 @@ impl InvitationService {
         self.admit(input.ip).await?;
         let invitation = self.redeemable(&input.token).await?;
         match (invitation.kind, invitation.member_id) {
-            (InvitationKind::Individual, Some(member)) => Ok(Redeemed {
-                member,
-                username: invitation.member_username,
-                display_name: invitation.member_display_name,
-            }),
+            (InvitationKind::Individual, Some(member)) => {
+                telemetry::record_identity(Subject::Member(member.0));
+                Ok(Redeemed {
+                    member,
+                    username: invitation.member_username,
+                    display_name: invitation.member_display_name,
+                })
+            }
             (InvitationKind::Individual, None) => Err(InvitationError::Unavailable),
             (InvitationKind::Public, _) => self.redeem_public(&invitation).await,
         }
@@ -744,17 +748,14 @@ impl InvitationService {
             held,
             now: now_utc()?,
         };
-        match committed(
-            self.db
-                .process(Transaction(RedeemPublicFlow::Start(redemption)))
-                .await,
-        ) {
+        match committed(transact(&self.db, RedeemPublicFlow::Start(redemption)).await) {
             Ok(()) => {}
             Err(Error::NotFound | Error::PermissionsDenied) => {
                 return Err(InvitationError::Unavailable);
             }
             Err(error) => return Err(error.into()),
         }
+        telemetry::record_identity(Subject::Member(member.0));
         self.publisher
             .publish(MemberCreated {
                 member_id: member.0,
@@ -820,11 +821,7 @@ impl InvitationService {
             invitation: id,
             at: now_utc()?,
         };
-        let revoked = committed(
-            self.db
-                .process(Transaction(RevokeFlow::Start(revoke)))
-                .await,
-        )?;
+        let revoked = committed(transact(&self.db, RevokeFlow::Start(revoke)).await)?;
         if let Revoked::Member(member) = revoked {
             self.publisher
                 .publish(MemberPurged {
@@ -840,7 +837,7 @@ impl Processor<CreateIndividualInvitation> for InvitationService {
     type Output = CreatedInvitation;
     type Error = InvitationError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateIndividualInvitation", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: CreateIndividualInvitation,
@@ -869,11 +866,7 @@ impl Processor<CreateIndividualInvitation> for InvitationService {
             email: input.email.clone(),
             expires_at: input.expires_at,
         };
-        let invitation = committed(
-            self.db
-                .process(Transaction(IssueIndividualFlow::Start(new)))
-                .await,
-        )?;
+        let invitation = committed(transact(&self.db, IssueIndividualFlow::Start(new)).await)?;
         self.publisher
             .publish(MemberCreated {
                 member_id: member.0,
@@ -916,7 +909,7 @@ impl Processor<CreatePublicInvitation> for InvitationService {
     type Output = CreatedInvitation;
     type Error = InvitationError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreatePublicInvitation", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: CreatePublicInvitation,
@@ -963,11 +956,7 @@ impl Processor<CreatePublicInvitation> for InvitationService {
             held,
             now,
         };
-        let invitation = committed(
-            self.db
-                .process(Transaction(IssuePublicFlow::Start(new)))
-                .await,
-        )?;
+        let invitation = committed(transact(&self.db, IssuePublicFlow::Start(new)).await)?;
         Ok(CreatedInvitation {
             invitation: InvitationView::created(invitation, creator, now),
             link: invitation_link(&site.web_origin, &token),
@@ -980,7 +969,7 @@ impl Processor<ListInvitations> for InvitationService {
     type Output = Page<InvitationView>;
     type Error = InvitationError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListInvitations", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: ListInvitations,
@@ -1002,7 +991,7 @@ impl Processor<RevokeInvitation> for InvitationService {
     type Output = ();
     type Error = InvitationError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RevokeInvitation", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: RevokeInvitation) -> Result<(), InvitationError> {
         self.revoke(input.invitation).await
     }
@@ -1012,7 +1001,7 @@ impl Processor<ListInvitationTree> for InvitationService {
     type Output = Page<InvitationEdgeView>;
     type Error = InvitationError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListInvitationTree", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: ListInvitationTree,
@@ -1034,7 +1023,7 @@ impl Processor<InspectInvitation> for InvitationService {
     type Output = InvitationPreview;
     type Error = InvitationError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:InspectInvitation", skip_all)]
     async fn process(
         &self,
         input: InspectInvitation,
@@ -1047,7 +1036,7 @@ impl Processor<RedeemInvitation> for InvitationService {
     type Output = Redeemed;
     type Error = InvitationError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:RedeemInvitation", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: RedeemInvitation) -> Result<Redeemed, InvitationError> {
         logged(self.redeem(input).await)
     }

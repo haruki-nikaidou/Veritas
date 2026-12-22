@@ -25,7 +25,7 @@ impl Processor<CronTick> for RequeueExpiredSubmissions {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:RequeueExpiredSubmissions", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         self.submissions
             .process(RequeueExpired {

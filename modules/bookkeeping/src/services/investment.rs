@@ -185,7 +185,7 @@ impl Processor<ListInvestments> for InvestmentService {
     type Output = Vec<InvestmentView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListInvestments", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: ListInvestments) -> Result<Vec<InvestmentView>, Error> {
         let owner = input.reach.viewer();
         let rows = self
@@ -245,7 +245,7 @@ impl Processor<GetInvestment> for InvestmentService {
     type Output = Option<InvestmentView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetInvestment", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: GetInvestment) -> Result<Option<InvestmentView>, Error> {
         let account = self.account(&input.reach, input.account).await?;
         let Some(terms) = self.terms(input.account).await? else {
@@ -287,7 +287,7 @@ impl Processor<CreateInvestment> for InvestmentService {
     type Output = InvestmentView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateInvestment", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: CreateInvestment) -> Result<InvestmentView, Error> {
         let reach = input.reach;
         let name = text::bounded(&input.name, 1, 64)?;
@@ -372,7 +372,7 @@ impl Processor<UpdateInvestment> for InvestmentService {
     type Output = InvestmentView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateInvestment", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: UpdateInvestment) -> Result<InvestmentView, Error> {
         let (stored, account) = self.investment(&input.reach, input.account).await?;
         let pending = stored.payout_on.filter(|_| stored.kind.on_notice());
@@ -416,7 +416,7 @@ impl Processor<GiveNotice> for InvestmentService {
     type Output = InvestmentView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GiveNotice", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: GiveNotice) -> Result<InvestmentView, Error> {
         let (terms, account) = self.investment(&input.reach, input.account).await?;
         if input
@@ -458,7 +458,7 @@ impl Processor<CancelNotice> for InvestmentService {
     type Output = InvestmentView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CancelNotice", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: CancelNotice) -> Result<InvestmentView, Error> {
         self.investment(&input.reach, input.account).await?;
         let cancelled = self
@@ -498,7 +498,7 @@ impl Processor<RecordPayout> for InvestmentService {
     type Output = InvestmentView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RecordPayout", skip_all, err, fields(identity = %input.reach.caller().subject()))]
     async fn process(&self, input: RecordPayout) -> Result<InvestmentView, Error> {
         self.investment(&input.reach, input.account).await?;
         let payout = Payout {
@@ -529,7 +529,7 @@ impl Processor<RecordDue> for InvestmentService {
     type Output = u32;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RecordDue", skip_all, err)]
     async fn process(&self, input: RecordDue) -> Result<u32, Error> {
         let due = self
             .db

@@ -128,10 +128,12 @@ impl OidcHttp {
     }
 }
 
+#[tracing::instrument(name = "restful:/.well-known/openid-configuration", skip_all)]
 async fn discovery(State(http): State<OidcHttp>) -> Response {
     document(http.metadata.process(RenderDiscovery).await)
 }
 
+#[tracing::instrument(name = "restful:/jwks", skip_all)]
 async fn jwks(State(http): State<OidcHttp>) -> Response {
     document(http.metadata.process(RenderJwks).await)
 }
@@ -151,6 +153,7 @@ fn document(rendered: Result<String, Error>) -> Response {
     }
 }
 
+#[tracing::instrument(name = "restful:/authorize", skip_all)]
 async fn authorize_get(
     State(http): State<OidcHttp>,
     RawQuery(query): RawQuery,
@@ -162,6 +165,7 @@ async fn authorize_get(
     authorize(&http, params, &headers).await
 }
 
+#[tracing::instrument(name = "restful:/authorize", skip_all)]
 async fn authorize_post(
     State(http): State<OidcHttp>,
     headers: HeaderMap,

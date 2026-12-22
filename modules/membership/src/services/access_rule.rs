@@ -43,7 +43,7 @@ use sqlx::Postgres;
 use std::time::SystemTime;
 use time::PrimitiveDateTime;
 use uuid::Uuid;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::tx_effect;
 
 /// The caller may read the resource's rule.
@@ -234,7 +234,7 @@ impl Processor<GetAccessRule> for AccessRuleService {
     type Output = AccessRuleView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetAccessRule", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetAccessRule) -> Result<AccessRuleView, Error> {
         let ResourceObject(resource) = &input.guard.subject().object;
         let rule = self
@@ -264,7 +264,7 @@ impl Processor<SetAccessRule> for AccessRuleService {
     type Output = AccessRuleView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetAccessRule", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetAccessRule) -> Result<AccessRuleView, Error> {
         let ResourceObject(resource) = &input.guard.subject().object;
         let mut groups = input.groups;
@@ -307,7 +307,7 @@ impl Processor<CreateAccessRule> for ResourceAccessService {
     type Output = AccessRuleView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateAccessRule", skip_all, err)]
     async fn process(&self, input: CreateAccessRule) -> Result<AccessRuleView, Error> {
         transact(
             &self.db,
@@ -324,7 +324,7 @@ impl Processor<DeleteAccessRule> for ResourceAccessService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteAccessRule", skip_all, err)]
     async fn process(&self, input: DeleteAccessRule) -> Result<(), Error> {
         transact(&self.db, DeleteOp(input.resource)).await
     }
@@ -334,7 +334,7 @@ impl Processor<CheckAccess> for ResourceAccessService {
     type Output = AccessDecision;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CheckAccess", skip_all, err, fields(identity = %Subject::Member(input.member.0)))]
     async fn process(&self, input: CheckAccess) -> Result<AccessDecision, Error> {
         let Some(rule) = self.resolver.access_rule(&input.resource).await? else {
             return Ok(AccessDecision::Deny(DenyReason::UnknownResource));
@@ -351,7 +351,7 @@ impl Processor<CheckServiceAccountAccess> for ResourceAccessService {
     type Output = AccessDecision;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CheckServiceAccountAccess", skip_all, err, fields(identity = %Subject::ServiceAccount(input.service_account.0)))]
     async fn process(&self, input: CheckServiceAccountAccess) -> Result<AccessDecision, Error> {
         let Some(rule) = self.resolver.access_rule(&input.resource).await? else {
             return Ok(AccessDecision::Deny(DenyReason::UnknownResource));
@@ -369,7 +369,7 @@ impl Processor<CheckServiceAccountAccess> for ResourceAccessService {
 
 /// Run `op` as one transaction, dropping the cached rule after the commit.
 async fn transact<O: RuleOp>(db: &MembershipDb, op: O) -> Result<O::Output, Error> {
-    committed(db.process(Transaction(RuleFlow::Start(op))).await)
+    committed(base::entities::db::transact(db, RuleFlow::Start(op)).await)
 }
 
 /// A broken constraint is bad input: a rule that exists, a malformed kind,

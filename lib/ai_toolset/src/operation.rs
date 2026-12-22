@@ -12,7 +12,6 @@ use serde_json::Value;
 use std::any::TypeId;
 use std::marker::PhantomData;
 use std::sync::Arc;
-use tracing::Instrument;
 use wakuwaku::proof::{CheckOrder, Predicate, Proven, ValidateContext, ValidateError, prove};
 
 /// A module's toolset as the module writes it: the state its operations
@@ -246,31 +245,58 @@ impl<T: Toolbox, O: Operation<T>> Erased<T> for Op<O> {
         args: Value,
         approver: &'a dyn Approver,
     ) -> ToolFuture<'a, Value> {
-        let span = tracing::info_span!("ai_operation", toolset = T::NAMESPACE, op = O::NAME);
-        Box::pin(
-            async move {
-                let decoded: O::Args = decode(&args)?;
-                let object = O::Scope::object(caller, &decoded)?;
-                let proof = prove::<_, O::Rule>(
-                    Action::new(caller.clone(), object),
-                    toolbox.ctx(),
-                    CheckOrder::Sequential,
-                )
-                .await
-                .map_err(refused)?;
-                approver
-                    .approve(OpCall {
-                        toolset: T::NAMESPACE,
-                        op: O::NAME,
-                        effect: O::EFFECT,
-                        args: &args,
-                    })
-                    .await?;
-                encode(O::run(toolbox, proof, decoded).await?)
-            }
-            .instrument(span),
-        )
+        Box::pin(dispatch::<T, O>(toolbox, caller, args, approver))
     }
+}
+
+/// Run `O` in its span. A refusal is an answer to the model: the span
+/// carries it, the log doesn't.
+#[tracing::instrument(
+    name = "Tool",
+    skip_all,
+    fields(
+        otel.name = %format_args!("Tool:{}_{}", T::NAMESPACE, O::NAME),
+        identity = %caller.subject(),
+        error = tracing::field::Empty,
+    )
+)]
+async fn dispatch<T: Toolbox, O: Operation<T>>(
+    toolbox: &T,
+    caller: &Caller,
+    args: Value,
+    approver: &dyn Approver,
+) -> Result<Value, ToolError> {
+    let result = prove_and_run::<T, O>(toolbox, caller, args, approver).await;
+    if let Err(error) = &result {
+        tracing::Span::current().record("error", tracing::field::display(error));
+    }
+    result
+}
+
+async fn prove_and_run<T: Toolbox, O: Operation<T>>(
+    toolbox: &T,
+    caller: &Caller,
+    args: Value,
+    approver: &dyn Approver,
+) -> Result<Value, ToolError> {
+    let decoded: O::Args = decode(&args)?;
+    let object = O::Scope::object(caller, &decoded)?;
+    let proof = prove::<_, O::Rule>(
+        Action::new(caller.clone(), object),
+        toolbox.ctx(),
+        CheckOrder::Sequential,
+    )
+    .await
+    .map_err(refused)?;
+    approver
+        .approve(OpCall {
+            toolset: T::NAMESPACE,
+            op: O::NAME,
+            effect: O::EFFECT,
+            args: &args,
+        })
+        .await?;
+    encode(O::run(toolbox, proof, decoded).await?)
 }
 
 /// The only [`Toolset`]: a toolbox and its operations.

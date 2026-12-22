@@ -34,7 +34,7 @@ impl Execute<PgSource> for FindMemberQuota {
     type Output = Option<MemberQuotaEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindMemberQuota", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberQuotaEntity,
@@ -66,7 +66,7 @@ impl Execute<PgSource> for UpsertMemberQuota {
     type Output = MemberQuotaEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertMemberQuota", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemberQuotaEntity,
@@ -99,7 +99,7 @@ impl Execute<PgSource> for DeleteMemberQuota {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteMemberQuota", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "service_storage"."member_quota" WHERE "member_id" = $1"#,

@@ -167,7 +167,7 @@ impl Processor<ChannelDelivery<EmailMessage>> for EmailChannel {
     /// One `SendEmail` per address, all requested at the delivery's
     /// `created_at`, so a retry stores nothing twice in `mailer`. No address:
     /// [`ChannelOutcome::Skipped`].
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ChannelDelivery<EmailMessage>", skip_all, err, fields(identity = %input.subject))]
     async fn process(&self, input: ChannelDelivery<EmailMessage>) -> Result<ChannelOutcome, Error> {
         let message = input.message;
         let addresses = match message.to {

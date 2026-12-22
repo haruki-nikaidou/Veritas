@@ -66,7 +66,7 @@ fn memory_backend(view: MemoryBackendView) -> pb::MemoryBackend {
 
 #[tonic::async_trait]
 impl SettingsApi for SettingsRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SettingsService.GetAgentSettings", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_agent_settings(
         &self,
         request: Request<pb::GetAgentSettingsRequest>,
@@ -77,7 +77,7 @@ impl SettingsApi for SettingsRpc {
         Ok(Response::new(agent_settings(config)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SettingsService.UpdateAgentSettings", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_agent_settings(
         &self,
         request: Request<pb::AgentSettings>,
@@ -103,7 +103,7 @@ impl SettingsApi for SettingsRpc {
         Ok(Response::new(agent_settings(config)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SettingsService.GetMemoryBackend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_memory_backend(
         &self,
         request: Request<pb::GetMemoryBackendRequest>,
@@ -114,7 +114,7 @@ impl SettingsApi for SettingsRpc {
         Ok(Response::new(memory_backend(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SettingsService.SetMemoryBackend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_memory_backend(
         &self,
         request: Request<pb::SetMemoryBackendRequest>,
@@ -135,7 +135,7 @@ impl SettingsApi for SettingsRpc {
         Ok(Response::new(memory_backend(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SettingsService.DeleteMemoryBackend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_memory_backend(
         &self,
         request: Request<pb::DeleteMemoryBackendRequest>,

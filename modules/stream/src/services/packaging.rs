@@ -126,6 +126,7 @@ pub fn packaged_allowed(duration_ms: u64, tracks: &[Track], chapters: &[Chapter]
 impl SubmissionService {
     /// Whether the bucket holds every HLS file of `tracks` for `submission`,
     /// each `.m4s` of its track's size.
+    #[tracing::instrument(name = "Bucket:HeadMedia", skip_all, err, fields(submission = %submission))]
     async fn media_stored(&self, submission: Uuid, tracks: &[Track]) -> Result<bool, Error> {
         let store = self.bucket.platform().await?.store;
         for track in tracks {
@@ -165,7 +166,7 @@ impl Processor<Claim> for SubmissionService {
     type Output = Option<WorkOrder>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Claim", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: Claim) -> Result<Option<WorkOrder>, Error> {
         self.redis
             .process(AGENT_SEEN.put(
@@ -205,7 +206,7 @@ impl Processor<Report> for SubmissionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Report", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: Report) -> Result<(), Error> {
         let reported = self
             .db
@@ -237,7 +238,7 @@ impl Processor<Finish> for SubmissionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Finish", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: Finish) -> Result<(), Error> {
         let Finish {
             submission: id,
@@ -321,7 +322,7 @@ impl Processor<RequeueExpired> for SubmissionService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RequeueExpired", skip_all, err)]
     async fn process(&self, input: RequeueExpired) -> Result<(), Error> {
         let expired = self
             .db

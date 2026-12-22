@@ -17,6 +17,7 @@ use base::Error;
 use kanau::processor::Processor;
 use std::num::NonZeroUsize;
 use std::time::Duration;
+use telemetry::SpanName;
 use wakuwaku::iggy::error::HandleError;
 use wakuwaku::iggy::{Event, EventHandler};
 use wakuwaku::{CronJob, CronJobInterval, CronTick, ServiceCreation};
@@ -41,7 +42,7 @@ where
 {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook", skip_all, err, fields(otel.name = %SpanName::<E::Target>::new("Hook:")))]
     async fn handle(&self, run: &[E::Target]) -> Result<(), HandleError> {
         for event in run {
             self.webhooks
@@ -71,7 +72,7 @@ impl Processor<CronTick> for DispatchWebhooksJob {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:DispatchWebhooksJob", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let Some(now) = utc(tick.fired_at) else {
             return Ok(());
@@ -101,7 +102,7 @@ impl Processor<CronTick> for DeleteOldWebhookDeliveriesJob {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:DeleteOldWebhookDeliveriesJob", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let Some(now) = utc(tick.fired_at) else {
             return Ok(());

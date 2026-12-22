@@ -130,8 +130,8 @@ impl Processor<ListTorrents> for TorrentService {
     type Output = TorrentList;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListTorrents) -> Result<TorrentList, Error> {
+    #[tracing::instrument(name = "Service:ListTorrents", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListTorrents) -> Result<TorrentList, Error> {
         self.list().await
     }
 }
@@ -156,7 +156,7 @@ impl Processor<FindTorrents> for TorrentService {
     type Output = FoundTorrents;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FindTorrents", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: FindTorrents) -> Result<FoundTorrents, Error> {
         let hits = self
             .catalog
@@ -207,7 +207,7 @@ impl Processor<GetDetail> for TorrentService {
     type Output = TorrentDetail;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetDetail", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetDetail) -> Result<TorrentDetail, Error> {
         self.require(&input.info_hash).await?;
         let command = Command::GetDetail(input.info_hash);
@@ -228,7 +228,7 @@ impl Processor<GetPeers> for TorrentService {
     type Output = Vec<Peer>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:GetPeers", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: GetPeers) -> Result<Vec<Peer>, Error> {
         self.require(&input.info_hash).await?;
         let command = Command::GetPeers(input.info_hash);
@@ -253,7 +253,7 @@ impl Processor<AddKnown> for TorrentService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:AddKnown", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: AddKnown) -> Result<(), Error> {
         let url = String::from(Url::from(input.url));
         if url.len() > MAX_URL_BYTES {
@@ -274,7 +274,7 @@ impl Processor<AddArbitrary> for TorrentService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:AddArbitrary", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: AddArbitrary) -> Result<(), Error> {
         let valid = match &input.source {
             TorrentSource::Url(url) => {
@@ -333,7 +333,7 @@ impl Processor<Manage> for TorrentService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Manage", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: Manage) -> Result<(), Error> {
         if !is_valid(&input.action) {
             return Err(base::Error::InvalidInput.into());

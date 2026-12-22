@@ -1,5 +1,6 @@
 //! `app.auth.edge.UpstreamSignInService`.
 
+use super::identify;
 use super::sign_in::client_ip;
 use crate::entities::db::upstream_provider::UpstreamProviderId;
 use crate::rpc::api::convert::{own, upstream_kind_proto};
@@ -43,11 +44,12 @@ fn authorization(authorization: Authorization) -> pb::UpstreamAuthorization {
 
 #[tonic::async_trait]
 impl UpstreamApi for UpstreamSignInRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamSignInService.ListSignInProviders", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_sign_in_providers(
         &self,
         request: Request<pb::ListSignInProvidersRequest>,
     ) -> Result<Response<pb::ListSignInProvidersResponse>, Status> {
+        identify(&request);
         client(&request)?;
         let providers = self.upstream.process(ListSignInProviders).await?;
         Ok(Response::new(pb::ListSignInProvidersResponse {
@@ -62,11 +64,12 @@ impl UpstreamApi for UpstreamSignInRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamSignInService.BeginUpstreamSignIn", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn begin_upstream_sign_in(
         &self,
         request: Request<pb::BeginUpstreamSignInRequest>,
     ) -> Result<Response<pb::UpstreamAuthorization>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let request = request.into_inner();
         let provider = provider_id(&request.provider_id)?;
@@ -82,7 +85,7 @@ impl UpstreamApi for UpstreamSignInRpc {
         Ok(Response::new(authorization(begun)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamSignInService.BeginUpstreamLink", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn begin_upstream_link(
         &self,
         request: Request<pb::BeginUpstreamLinkRequest>,

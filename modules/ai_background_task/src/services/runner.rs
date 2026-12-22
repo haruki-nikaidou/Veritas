@@ -128,7 +128,7 @@ impl Processor<Claim> for TaskService {
     type Output = Option<TaskOrder>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Claim", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), task = tracing::field::Empty))]
     async fn process(&self, input: Claim) -> Result<Option<TaskOrder>, Error> {
         self.redis
             .process(RUNNER_SEEN.put(
@@ -150,6 +150,7 @@ impl Processor<Claim> for TaskService {
         else {
             return Ok(None);
         };
+        tracing::Span::current().record("task", tracing::field::display(task.id));
         let mut inputs = Vec::with_capacity(task.inputs.len());
         for input in task.inputs.iter() {
             let located = self
@@ -204,7 +205,7 @@ impl Processor<Report> for TaskService {
     type Output = bool;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Report", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), task = %input.task))]
     async fn process(&self, input: Report) -> Result<bool, Error> {
         let reported = self
             .db
@@ -248,7 +249,7 @@ impl Processor<ReserveOutputs> for TaskService {
     type Output = Vec<(String, String)>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ReserveOutputs", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), task = %input.task))]
     async fn process(&self, input: ReserveOutputs) -> Result<Vec<(String, String)>, Error> {
         if input.outputs.len() > MAX_OUTPUTS {
             return Err(base::Error::InvalidInput.into());
@@ -327,7 +328,7 @@ impl Processor<Finish> for TaskService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:Finish", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), task = %input.task))]
     async fn process(&self, input: Finish) -> Result<(), Error> {
         let Finish {
             task: id,

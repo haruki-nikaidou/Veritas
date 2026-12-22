@@ -34,9 +34,10 @@ impl<S: Clone> ServiceCreation for NotifyInvitationIssued<S> {
 impl<S: ChannelSet<Invitation>> EventHandler<InvitationIssued> for NotifyInvitationIssued<S> {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:InvitationIssued", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[InvitationIssued]) -> Result<(), HandleError> {
         for event in run {
+            telemetry::record_identity(Subject::Member(event.member_id));
             let address = EmailAddress::new(event.address.clone()).ok_or_else(|| {
                 Error::BusinessPanic(anyhow!("an invitation's address is not an email address"))
             })?;

@@ -42,7 +42,7 @@ type SelfWriteGuard = SelfOr<WriteMembers, MemberObject>;
 
 #[tonic::async_trait]
 impl MemberApi for MemberRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.CreateMember", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn create_member(
         &self,
         request: Request<pb::CreateMemberRequest>,
@@ -70,7 +70,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.GetMember", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_member(
         &self,
         request: Request<pb::GetMemberRequest>,
@@ -84,7 +84,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.GetSelf", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_self(
         &self,
         request: Request<pb::GetSelfRequest>,
@@ -103,7 +103,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.ListMembers", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_members(
         &self,
         request: Request<pb::ListMembersRequest>,
@@ -132,7 +132,7 @@ impl MemberApi for MemberRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.UpdateMemberProfile", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_member_profile(
         &self,
         request: Request<pb::UpdateMemberProfileRequest>,
@@ -175,7 +175,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.ChangeMemberUsername", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn change_member_username(
         &self,
         request: Request<pb::ChangeMemberUsernameRequest>,
@@ -197,7 +197,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.SuspendMember", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn suspend_member(
         &self,
         request: Request<pb::MemberIdRequest>,
@@ -209,7 +209,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.ReinstateMember", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn reinstate_member(
         &self,
         request: Request<pb::MemberIdRequest>,
@@ -221,7 +221,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.DeleteMember", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn delete_member(
         &self,
         request: Request<pb::MemberIdRequest>,
@@ -233,7 +233,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.RestoreMember", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn restore_member(
         &self,
         request: Request<pb::MemberIdRequest>,
@@ -245,7 +245,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.AddContactAddress", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn add_contact_address(
         &self,
         request: Request<pb::AddContactAddressRequest>,
@@ -266,7 +266,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.RemoveContactAddress", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn remove_contact_address(
         &self,
         request: Request<pb::ContactAddressRequest>,
@@ -283,7 +283,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.SetPrimaryContactAddress", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_primary_contact_address(
         &self,
         request: Request<pb::ContactAddressRequest>,
@@ -300,7 +300,7 @@ impl MemberApi for MemberRpc {
         Ok(Response::new(convert::member(member)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:MemberService.SetNotificationContactAddress", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_notification_contact_address(
         &self,
         request: Request<pb::SetNotificationContactAddressRequest>,

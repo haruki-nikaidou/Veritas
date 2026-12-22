@@ -30,7 +30,7 @@ impl Processor<CronTick> for RequeueExpiredTasks {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:RequeueExpiredTasks", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let expired = self
             .tasks

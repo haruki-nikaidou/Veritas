@@ -40,7 +40,7 @@ impl Execute<PgSource> for ListCurrencies {
     type Output = Vec<CurrencyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListCurrencies", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             CurrencyEntity,
@@ -68,7 +68,7 @@ impl Execute<PgSource> for FindCurrency {
     type Output = Option<CurrencyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindCurrency", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             CurrencyEntity,
@@ -98,7 +98,7 @@ impl Execute<PgSource> for LockCurrency {
     type Output = Option<CurrencyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockCurrency", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             CurrencyEntity,
@@ -131,7 +131,7 @@ impl Execute<PgSource> for InsertCurrency {
     type Output = CurrencyEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertCurrency", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             CurrencyEntity,
@@ -163,7 +163,7 @@ impl Execute<PgSource> for UpdateCurrencyRate {
     type Output = Option<CurrencyEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateCurrencyRate", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             CurrencyEntity,
@@ -194,7 +194,7 @@ impl Execute<PgSource> for ClearBaseCurrency {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ClearBaseCurrency", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(r#"UPDATE "bookkeeping"."currency" SET "is_base" = false WHERE "is_base""#)
             .execute(conn)
@@ -221,7 +221,7 @@ impl Execute<PgSource> for RebaseCurrencies {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RebaseCurrencies", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"
@@ -253,7 +253,7 @@ impl Execute<PgSource> for DeleteCurrency {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteCurrency", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let deleted = sqlx::query!(
             r#"DELETE FROM "bookkeeping"."currency" WHERE "code" = $1"#,

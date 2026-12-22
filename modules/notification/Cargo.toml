@@ -14,6 +14,7 @@ connection = { path = "../connection" }
 mailer = { path = "../mailer", features = ["delivery"] }
 membership = { path = "../membership" }
 rebac = { path = "../../lib/rebac" }
+telemetry = { path = "../../lib/telemetry" }
 type_safe_data = { path = "../../lib/type_safe_data" }
 
 # Framework

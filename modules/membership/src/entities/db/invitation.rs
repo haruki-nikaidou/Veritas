@@ -133,7 +133,7 @@ impl Execute<PgSource> for InsertInvitation {
     type Output = InvitationEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertInvitation", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             InvitationEntity,
@@ -176,7 +176,7 @@ impl Execute<PgSource> for FindInvitation {
     type Output = Option<InvitationEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindInvitation", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             InvitationEntity,
@@ -213,7 +213,7 @@ impl Execute<PgSource> for UsePublicInvitation {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UsePublicInvitation", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let used = sqlx::query_file!(
             "sql/use_public_invitation.sql",
@@ -242,7 +242,7 @@ impl Execute<PgSource> for RevokePublicInvitation {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RevokePublicInvitation", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -310,7 +310,7 @@ impl Execute<PgSource> for FindInvitationByToken {
     type Output = Option<RedeemableInvitation>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindInvitationByToken", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             RedeemableInvitation,
@@ -364,7 +364,7 @@ impl Execute<PgSource> for ListInvitationsPage {
     type Output = Vec<InvitationListRow>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListInvitationsPage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             InvitationListRow,

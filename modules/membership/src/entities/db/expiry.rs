@@ -56,7 +56,7 @@ impl Execute<PgSource> for DeleteExpiredGroupRoleGrants {
     type Output = Vec<ExpiredGroupRoleGrant>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteExpiredGroupRoleGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ExpiredGroupRoleGrant,
@@ -97,7 +97,7 @@ impl Execute<PgSource> for DeleteExpiredGroupMemberships {
     type Output = Vec<ExpiredGroupMembership>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteExpiredGroupMemberships", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ExpiredGroupMembership,
@@ -136,7 +136,7 @@ impl Execute<PgSource> for DeleteExpiredOrganizationRoleGrants {
     type Output = Vec<ExpiredOrganizationRoleGrant>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteExpiredOrganizationRoleGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ExpiredOrganizationRoleGrant,
@@ -186,7 +186,7 @@ impl Execute<PgSource> for ExpiringGroupMemberships {
     type Output = Vec<ExpiringGroupMembership>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ExpiringGroupMemberships", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ExpiringGroupMembership,
@@ -214,7 +214,7 @@ impl Execute<PgSource> for MarkGroupMembershipsNoticed {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkGroupMembershipsNoticed", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let groups: Vec<Uuid> = self.memberships.iter().map(|row| row.group_id.0).collect();
         let subjects: Vec<Uuid> = self
@@ -274,7 +274,7 @@ impl Execute<PgSource> for ExpiringOrganizationRoleGrants {
     type Output = Vec<ExpiringOrganizationRoleGrant>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ExpiringOrganizationRoleGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ExpiringOrganizationRoleGrant,
@@ -302,7 +302,7 @@ impl Execute<PgSource> for MarkOrganizationRoleGrantsNoticed {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkOrganizationRoleGrantsNoticed", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let ids: Vec<Uuid> = self.grants.iter().map(|row| row.id).collect();
         let ends: Vec<PrimitiveDateTime> = self.grants.iter().map(|row| row.valid_until).collect();
@@ -357,7 +357,7 @@ impl Execute<PgSource> for ExpiringGroupRoleGrants {
     type Output = Vec<ExpiringGroupRoleGrant>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ExpiringGroupRoleGrants", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             ExpiringGroupRoleGrant,
@@ -385,7 +385,7 @@ impl Execute<PgSource> for MarkGroupRoleGrantsNoticed {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:MarkGroupRoleGrantsNoticed", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let ids: Vec<Uuid> = self.grants.iter().map(|row| row.id).collect();
         let ends: Vec<PrimitiveDateTime> = self.grants.iter().map(|row| row.valid_until).collect();
@@ -429,7 +429,7 @@ impl Execute<PgSource> for PurgeDeletedMembers {
     type Output = Vec<SubjectId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:PurgeDeletedMembers", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!("sql/purge_deleted_members.sql", self.deleted_before)
             .fetch_all(conn)
@@ -465,7 +465,7 @@ impl Execute<PgSource> for PurgeDeletedServiceAccounts {
     type Output = Vec<SubjectId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:PurgeDeletedServiceAccounts", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!(
             "sql/purge_deleted_service_accounts.sql",
@@ -507,7 +507,7 @@ impl Execute<PgSource> for DeleteUnenrolledMembers {
     type Output = Vec<SubjectId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteUnenrolledMembers", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!(
             "sql/delete_unenrolled_members.sql",

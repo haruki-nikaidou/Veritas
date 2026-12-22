@@ -41,6 +41,7 @@ use crate::utils::time::unix_ms;
 use anyhow::anyhow;
 use argon2::Params;
 use base::Error;
+use base::events::Publisher;
 use base::events::audit::AuditRecord;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -53,7 +54,6 @@ use time::PrimitiveDateTime;
 use tokio::sync::Semaphore;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 /// The most bytes of a typed password checked: [`password::MAX_CHARS`]
 /// characters of up to four bytes each. A longer one can't have been set.
@@ -204,6 +204,7 @@ impl PasswordService {
 
     /// Run `work`, which hashes, on a blocking thread once a permit is
     /// free.
+    #[tracing::instrument(name = "Service:PasswordService.hashing", skip_all, err)]
     async fn hashing<T: Send + 'static>(
         &self,
         work: impl FnOnce() -> T + Send + 'static,
@@ -302,10 +303,12 @@ impl PasswordService {
                 Outcome::Failed
             }
         };
-        Ok(self
+        let reported = self
             .sign_in
             .process(ReportFactor { attempt, outcome })
-            .await?)
+            .await?;
+        reported.record_identity(outcome);
+        Ok(reported)
     }
 
     async fn enrol(&self, input: EnrolPassword) -> Result<Reported, PasswordError> {
@@ -325,6 +328,7 @@ impl PasswordService {
             .await?;
         let enrolment = attempt.enrolment().cloned().ok_or(Error::InvalidInput)?;
         let member = MemberId(enrolment.member);
+        telemetry::record_identity(Subject::Member(member.0));
         let params = password::params(&config).map_err(bad_parameters)?;
         let typed = input.password;
         let hash = self
@@ -438,7 +442,7 @@ impl Processor<SetMemberPassword> for PasswordService {
     type Error = PasswordError;
 
     // No `err` here or below: `logged` reports refusals at `debug`.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:SetMemberPassword", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetMemberPassword) -> Result<u64, PasswordError> {
         logged(self.set(input).await)
     }
@@ -448,7 +452,7 @@ impl Processor<FindPasswordChange> for PasswordService {
     type Output = Option<PrimitiveDateTime>;
     type Error = PasswordError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:FindPasswordChange", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(
         &self,
         input: FindPasswordChange,
@@ -463,7 +467,7 @@ impl Processor<CheckPassword> for PasswordService {
     type Output = Reported;
     type Error = PasswordError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:CheckPassword", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: CheckPassword) -> Result<Reported, PasswordError> {
         logged(self.check(input).await)
     }
@@ -473,7 +477,7 @@ impl Processor<EnrolPassword> for PasswordService {
     type Output = Reported;
     type Error = PasswordError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:EnrolPassword", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: EnrolPassword) -> Result<Reported, PasswordError> {
         logged(self.enrol(input).await)
     }

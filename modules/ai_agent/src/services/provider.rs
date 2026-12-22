@@ -14,7 +14,7 @@ use crate::entities::db::provider::{
     ListProviders as ListProviderRows, ProviderEntity, ProviderId,
     UpdateProvider as UpdateProviderRow,
 };
-use crate::error::{Error, name_taken};
+use crate::error::{Error, name_taken, provider_failure};
 use crate::services::{ManageGuard, now_utc, provider_api_key};
 use crate::utils::cost::{Prices, catalog_prices};
 use anyhow::anyhow;
@@ -154,8 +154,8 @@ impl Processor<ListVendors> for ProviderService {
     type Output = Vec<&'static str>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListVendors) -> Result<Vec<&'static str>, Error> {
+    #[tracing::instrument(name = "Service:ListVendors", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListVendors) -> Result<Vec<&'static str>, Error> {
         let vendors: BTreeSet<&'static str> = Vendor::all()
             .filter(Vendor::is_registered)
             .map(|provider| provider.vendor())
@@ -173,8 +173,8 @@ impl Processor<ListProviders> for ProviderService {
     type Output = Vec<ProviderView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListProviders) -> Result<Vec<ProviderView>, Error> {
+    #[tracing::instrument(name = "Service:ListProviders", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListProviders) -> Result<Vec<ProviderView>, Error> {
         let providers = self.db.process(ListProviderRows).await?;
         let mut models = self.db.process(ListModels).await?;
         Ok(providers
@@ -204,7 +204,7 @@ impl Processor<CreateProvider> for ProviderService {
     type Output = ProviderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateProvider", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateProvider) -> Result<ProviderView, Error> {
         let vendor = input.vendor.trim();
         if !is_known_vendor(vendor) {
@@ -241,7 +241,7 @@ impl Processor<UpdateProvider> for ProviderService {
     type Output = ProviderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateProvider", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateProvider) -> Result<ProviderView, Error> {
         let base_url = base_url(input.base_url)?;
         let api_key = match input.api_key.as_deref() {
@@ -280,7 +280,7 @@ impl Processor<DeleteProvider> for ProviderService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteProvider", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteProvider) -> Result<(), Error> {
         if !self.db.process(DeleteProviderRow { id: input.id }).await? {
             return Err(base::Error::NotFound.into());
@@ -305,7 +305,7 @@ impl Processor<CreateModel> for ProviderService {
     type Output = ModelEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateModel", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateModel) -> Result<ModelEntity, Error> {
         let row = InsertModel {
             id: Uuid::now_v7(),
@@ -338,7 +338,7 @@ impl Processor<UpdateModel> for ProviderService {
     type Output = ModelEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateModel", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateModel) -> Result<ModelEntity, Error> {
         let row = UpdateModelRow {
             id: input.id,
@@ -362,7 +362,7 @@ impl Processor<DeleteModel> for ProviderService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteModel", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteModel) -> Result<(), Error> {
         if !self.db.process(DeleteModelRow { id: input.id }).await? {
             return Err(base::Error::NotFound.into());
@@ -398,7 +398,7 @@ impl Processor<ScanModels> for ProviderService {
     type Output = Vec<ModelCandidate>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ScanModels", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ScanModels) -> Result<Vec<ModelCandidate>, Error> {
         self.scan(input.provider).await
     }
@@ -423,7 +423,7 @@ impl Processor<ImportModels> for ProviderService {
     type Output = Vec<ModelEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ImportModels", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ImportModels) -> Result<Vec<ModelEntity>, Error> {
         let wanted: BTreeSet<&str> = input.models.iter().map(String::as_str).collect();
         if wanted.is_empty() {
@@ -503,6 +503,12 @@ pub(crate) fn provider_config(
 
 /// Every model `vendor` lists at `base_url` (`None`: its own API) to the
 /// holder of `api_key`, within [`LIST_MODELS_TIMEOUT`].
+#[tracing::instrument(
+    name = "HTTP:Provider.list_models",
+    skip_all,
+    err,
+    fields(gen_ai.provider.name = vendor.vendor())
+)]
 async fn list_models(
     vendor: Vendor,
     base_url: Option<&str>,
@@ -525,7 +531,7 @@ async fn list_models(
     tokio::time::timeout(LIST_MODELS_TIMEOUT, listing)
         .await
         .map_err(|_| Error::Provider("listing the models timed out".to_owned()))?
-        .map_err(|error| Error::Provider(error.to_string()))
+        .map_err(|error| Error::Provider(provider_failure(&error.report())))
 }
 
 /// The models of `listed` that may call tools, by model ID, with what

@@ -49,7 +49,7 @@ impl TurnService {
         // nor the cancel signal interrupts it half-way through an event.
         // Each event goes with how many operations the turn had called when
         // the run handed it out: the run may be well into its next batch
-        // by the time it is taken.
+        // by the time it is taken. The run brings its own span.
         let (events, mut received) = tokio::sync::mpsc::channel(16);
         let called = ops.clone();
         let pump = tokio::spawn(async move {

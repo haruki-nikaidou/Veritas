@@ -29,7 +29,7 @@ impl PreferenceRpc {
 
 #[tonic::async_trait]
 impl PreferenceApi for PreferenceRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PreferenceService.GetPreferences", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_preferences(
         &self,
         request: Request<pb::GetPreferencesRequest>,
@@ -46,7 +46,7 @@ impl PreferenceApi for PreferenceRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:PreferenceService.SetPreference", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_preference(
         &self,
         request: Request<pb::SetPreferenceRequest>,

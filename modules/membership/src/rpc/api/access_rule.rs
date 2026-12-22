@@ -26,7 +26,7 @@ impl AccessRuleRpc {
 
 #[tonic::async_trait]
 impl AccessRuleApi for AccessRuleRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AccessRuleService.GetAccessRule", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_access_rule(
         &self,
         request: Request<pb::GetAccessRuleRequest>,
@@ -43,7 +43,7 @@ impl AccessRuleApi for AccessRuleRpc {
         Ok(Response::new(convert::access_rule(rule)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AccessRuleService.SetAccessRule", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_access_rule(
         &self,
         request: Request<pb::SetAccessRuleRequest>,

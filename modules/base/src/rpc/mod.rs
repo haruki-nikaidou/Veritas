@@ -51,7 +51,12 @@
 //!
 //! #[tonic::async_trait]
 //! impl app_protobuf::base::api::example_server::Example for ExampleServiceImpl {
-//!     #[tracing::instrument(skip_all, err)]
+//!     #[tracing::instrument(
+//!         name = "grpc:Example.DoSomething",
+//!         skip_all,
+//!         err,
+//!         fields(identity = tracing::field::Empty)
+//!     )]
 //!     async fn do_something(
 //!         &self,
 //!         request: Request<app_protobuf::base::api::DoSomethingRequest>,
@@ -94,12 +99,16 @@ pub fn resource_exhausted(message: &'static str, retry_after: Option<Duration>) 
 
 /// The authenticated caller of `request`, put in its extensions by `auth`'s
 /// `AuthLayer`. `UNAUTHENTICATED` while there is none.
+///
+/// The caller becomes the `identity` of the current span, the handler's.
 pub fn caller<T>(request: &tonic::Request<T>) -> Result<rebac::Caller, tonic::Status> {
-    request
+    let caller = request
         .extensions()
         .get::<rebac::Caller>()
         .cloned()
-        .ok_or_else(|| tonic::Status::unauthenticated("no authenticated caller"))
+        .ok_or_else(|| tonic::Status::unauthenticated("no authenticated caller"))?;
+    telemetry::record_identity(caller.subject());
+    Ok(caller)
 }
 
 /// Prove `P` for `caller` acting on `object` with `resolver`; a denial is

@@ -8,12 +8,13 @@ use crate::entities::db::currency::{
 use crate::error::{Error, foreign_key, name_taken};
 use crate::services::{BaseGuard, ControlGuard, bail, committed, try_run};
 use crate::utils::date::now_utc;
+use base::entities::db::transact;
 use kanau::processor::Processor;
 use rust_decimal::Decimal;
 use sqlx::Postgres;
 use time::PrimitiveDateTime;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
 
 /// Lists and changes the currencies.
@@ -37,8 +38,8 @@ impl Processor<ListCurrencies> for CurrencyService {
     type Output = Vec<CurrencyEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListCurrencies) -> Result<Vec<CurrencyEntity>, Error> {
+    #[tracing::instrument(name = "Service:ListCurrencies", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListCurrencies) -> Result<Vec<CurrencyEntity>, Error> {
         Ok(self.db.process(ListRows).await?)
     }
 }
@@ -57,7 +58,7 @@ impl Processor<CreateCurrency> for CurrencyService {
     type Output = CurrencyEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateCurrency", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateCurrency) -> Result<CurrencyEntity, Error> {
         if input.exponent > 4 {
             return Err(base::Error::InvalidInput.into());
@@ -85,7 +86,7 @@ impl Processor<SetCurrencyRate> for CurrencyService {
     type Output = CurrencyEntity;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetCurrencyRate", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetCurrencyRate) -> Result<CurrencyEntity, Error> {
         let current = self
             .db
@@ -203,15 +204,17 @@ impl Processor<SetBaseCurrency> for CurrencyService {
     type Output = Vec<CurrencyEntity>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:SetBaseCurrency", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: SetBaseCurrency) -> Result<Vec<CurrencyEntity>, Error> {
         committed(
-            self.db
-                .process(Transaction(SetBaseFlow::Start(Rebase {
+            transact(
+                &self.db,
+                SetBaseFlow::Start(Rebase {
                     code: input.code,
                     at: now_utc(),
-                })))
-                .await,
+                }),
+            )
+            .await,
         )
         .map_err(rate_out_of_range)?;
         Ok(self.db.process(ListRows).await?)
@@ -229,7 +232,7 @@ impl Processor<DeleteCurrency> for CurrencyService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteCurrency", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteCurrency) -> Result<(), Error> {
         let currencies = self.db.process(ListRows).await?;
         let Some(currency) = currencies.iter().find(|row| row.code == input.code) else {

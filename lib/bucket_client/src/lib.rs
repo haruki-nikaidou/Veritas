@@ -8,6 +8,9 @@
 //! for the server; a program on another machine (the torrent agent, the
 //! task runner) is given its own key and reads them from its command line
 //! ([`BucketArgs`], feature `cli`).
+//!
+//! Every operation is one span, `Bucket:<operation>`, without `err`: an
+//! error of `object_store` names the object's key, which holds file names.
 
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
@@ -91,6 +94,7 @@ pub enum ProbeError {
 
 /// Write, read back and delete a probe object: whether the bucket can be
 /// used with these settings.
+#[tracing::instrument(name = "Bucket:probe", skip_all)]
 pub async fn probe(store: &dyn ObjectStore) -> Result<(), ProbeError> {
     const PROBE: &[u8] = b"veritas";
     let path = Path::from_iter(["veritas-probe".to_owned(), Uuid::now_v7().to_string()]);
@@ -126,6 +130,7 @@ pub enum TransferError {
 
 /// Upload `file` as the object `to`; the bytes sent. `moved` gets the bytes
 /// moved since its last call.
+#[tracing::instrument(name = "Bucket:put", skip_all)]
 pub async fn upload_file(
     store: &dyn ObjectStore,
     to: &Path,
@@ -181,6 +186,7 @@ async fn write_parts(
 /// Upload the chunks of `stream` as the object `to`, a part at a time; the
 /// bytes sent. `moved` gets the bytes moved since its last call. The first
 /// error of the stream aborts the upload, leaving no object.
+#[tracing::instrument(name = "Bucket:put", skip_all)]
 pub async fn upload_stream<S, E>(
     store: &dyn ObjectStore,
     to: &Path,
@@ -229,6 +235,7 @@ where
 /// Download the object `from` into the new file `file`, creating its parent
 /// directories; the bytes written. A file that is there already is an
 /// error; a partial file is removed.
+#[tracing::instrument(name = "Bucket:get", skip_all)]
 pub async fn download_file(
     store: &dyn ObjectStore,
     from: &Path,

@@ -36,9 +36,14 @@ impl<S: Clone> ServiceCreation for NotifyGrantExpiring<S> {
 impl<S: ChannelSet<GrantExpiring>> EventHandler<GrantExpiringEvent> for NotifyGrantExpiring<S> {
     const MAX_BATCH: NonZeroUsize = NonZeroUsize::MIN;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:GrantExpiringEvent", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn handle(&self, run: &[GrantExpiringEvent]) -> Result<(), HandleError> {
         for event in run {
+            if let GrantHolder::Subject(subject) | GrantHolder::GroupSubject { subject, .. } =
+                event.holder
+            {
+                telemetry::record_identity(Subject::from(subject));
+            }
             let (GrantHolder::Subject(EventSubject::Member(member_id))
             | GrantHolder::GroupSubject {
                 subject: EventSubject::Member(member_id),

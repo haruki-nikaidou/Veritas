@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 # Internal
 torrent = { path = "../../modules/torrent", features = ["agent"] }
+telemetry = { path = "../../lib/telemetry", features = ["setup"] }
 bucket_client = { path = "../../lib/bucket_client", features = ["cli"] }
 
 # Runtime
@@ -18,9 +19,5 @@ tokio-util = { workspace = true }
 clap = { workspace = true }
 url = { workspace = true }
 
-# Errors
-anyhow = { workspace = true }
-
 # Observability
 tracing = { workspace = true }
-tracing-subscriber = { workspace = true }

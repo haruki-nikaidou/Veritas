@@ -64,7 +64,7 @@ impl Execute<PgSource> for InsertSamlAttribute {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSamlAttribute", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let attribute = self.attribute;
         sqlx::query!(
@@ -98,7 +98,7 @@ impl Execute<PgSource> for DeleteSamlAttributesOf {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteSamlAttributesOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"DELETE FROM "connection"."saml_attribute" WHERE "application_id" = $1"#,
@@ -125,7 +125,7 @@ impl Execute<PgSource> for SamlAttributesOf {
     type Output = Vec<SamlAttributeEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SamlAttributesOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlAttributeEntity,

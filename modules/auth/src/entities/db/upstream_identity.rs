@@ -48,7 +48,7 @@ impl Execute<PgSource> for InsertUpstreamIdentity {
     type Output = UpstreamIdentityEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertUpstreamIdentity", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             UpstreamIdentityEntity,
@@ -87,7 +87,7 @@ impl Execute<PgSource> for FindUpstreamIdentity {
     type Output = Option<UpstreamIdentityEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindUpstreamIdentity", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             UpstreamIdentityEntity,
@@ -120,7 +120,7 @@ impl Execute<PgSource> for ListUpstreamIdentitiesOfMember {
     type Output = Vec<UpstreamIdentityEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListUpstreamIdentitiesOfMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             UpstreamIdentityEntity,
@@ -156,7 +156,7 @@ impl Execute<PgSource> for RecordUpstreamIdentityUse {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RecordUpstreamIdentityUse", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"
@@ -189,7 +189,7 @@ impl Execute<PgSource> for LockUpstreamIdentitiesOfMember {
     type Output = Vec<Uuid>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockUpstreamIdentitiesOfMember", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query!(
             r#"SELECT "id" FROM "auth"."upstream_identity" WHERE "member_id" = $1 FOR UPDATE"#,
@@ -215,7 +215,7 @@ impl Execute<PgSource> for DeleteUpstreamIdentity {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteUpstreamIdentity", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"DELETE FROM "auth"."upstream_identity" WHERE "id" = $1"#,

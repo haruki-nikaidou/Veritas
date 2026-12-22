@@ -21,6 +21,7 @@ use crate::utils::saml::self_signed_certificate;
 use crate::utils::signing_key::generate_rsa_key;
 use anyhow::anyhow;
 use base::Error;
+use base::entities::db::transact;
 use base::entities::redis::RedisDb;
 use kanau::processor::Processor;
 use membership::services::access::{Allowed, Guard};
@@ -30,7 +31,7 @@ use sqlx::Postgres;
 use time::PrimitiveDateTime;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{Either, Transaction, Tx, TxEnd, TxFlow, TxState};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
 
 /// The caller may read the certificates.
@@ -140,6 +141,7 @@ impl SamlCertificateService {
 
     /// Insert a fresh certificate in `state` at `now`; `None` if a
     /// certificate in that state exists already.
+    #[tracing::instrument(name = "Service:SamlCertificateService.create", skip_all, err)]
     async fn create(
         &self,
         state: SamlCertificateState,
@@ -204,7 +206,7 @@ impl Processor<PublishedSamlCertificates> for SamlCertificateService {
     type Output = Vec<Vec<u8>>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:PublishedSamlCertificates", skip_all, err)]
     async fn process(&self, _: PublishedSamlCertificates) -> Result<Vec<Vec<u8>>, Error> {
         self.ensure_active().await?;
         let mut certificates = self.db.process(UnretiredSamlCertificates).await?;
@@ -220,7 +222,7 @@ impl Processor<ActiveSamlCredential> for SamlCertificateService {
     type Output = SamlCredential;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ActiveSamlCredential", skip_all, err)]
     async fn process(&self, _: ActiveSamlCredential) -> Result<SamlCredential, Error> {
         let active = self.ensure_active().await?;
         Ok(SamlCredential {
@@ -236,8 +238,11 @@ impl Processor<ListSamlCertificates> for SamlCertificateService {
     type Output = Vec<SamlCertificateView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: ListSamlCertificates) -> Result<Vec<SamlCertificateView>, Error> {
+    #[tracing::instrument(name = "Service:ListSamlCertificates", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(
+        &self,
+        input: ListSamlCertificates,
+    ) -> Result<Vec<SamlCertificateView>, Error> {
         self.ensure_active().await?;
         Ok(self
             .db
@@ -253,8 +258,11 @@ impl Processor<StartSamlCertificateRotation> for SamlCertificateService {
     type Output = SamlCertificateView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _: StartSamlCertificateRotation) -> Result<SamlCertificateView, Error> {
+    #[tracing::instrument(name = "Service:StartSamlCertificateRotation", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(
+        &self,
+        input: StartSamlCertificateRotation,
+    ) -> Result<SamlCertificateView, Error> {
         self.ensure_active().await?;
         let pending = FindSamlCertificateInState {
             state: SamlCertificateState::Pending,
@@ -348,15 +356,17 @@ impl Processor<ActivateSamlCertificate> for SamlCertificateService {
     type Output = SamlCertificateView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ActivateSamlCertificate", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ActivateSamlCertificate) -> Result<SamlCertificateView, Error> {
         let certificate = committed(
-            self.db
-                .process(Transaction(ActivateFlow::Start(Activation {
+            transact(
+                &self.db,
+                ActivateFlow::Start(Activation {
                     id: input.id,
                     now: now_utc()?,
-                })))
-                .await,
+                }),
+            )
+            .await,
         )?;
         self.forget_metadata().await;
         Ok(certificate.into())
@@ -367,7 +377,7 @@ impl Processor<CancelSamlCertificateRotation> for SamlCertificateService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CancelSamlCertificateRotation", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CancelSamlCertificateRotation) -> Result<(), Error> {
         let deleted = self
             .db

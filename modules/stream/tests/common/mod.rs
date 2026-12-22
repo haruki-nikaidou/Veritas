@@ -8,6 +8,7 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, ConfigUpdater};
 use bytes::Bytes;
 use kanau::processor::Processor;
@@ -42,7 +43,6 @@ use wakuwaku::deps::iggy::prelude::{Client, IggyClient};
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 
 pub struct Media;
 

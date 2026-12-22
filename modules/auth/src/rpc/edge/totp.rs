@@ -1,5 +1,6 @@
 //! `app.auth.edge.TotpSignInService`.
 
+use super::identify;
 use super::sign_in::{client_ip, reported};
 use crate::services::totp::{CheckRecoveryCode, CheckTotp, TotpService};
 use app_protobuf::auth::edge as pb;
@@ -23,11 +24,12 @@ impl TotpSignInRpc {
 
 #[tonic::async_trait]
 impl TotpSignInApi for TotpSignInRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TotpSignInService.CheckTotp", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn check_totp(
         &self,
         request: Request<pb::CheckTotpRequest>,
     ) -> Result<Response<pb::CheckTotpResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let user_agent = client(&request)?.user_agent.clone();
         let request = request.into_inner();
@@ -44,11 +46,12 @@ impl TotpSignInApi for TotpSignInRpc {
         Ok(Response::new(pb::CheckTotpResponse { accepted, step }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TotpSignInService.CheckRecoveryCode", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn check_recovery_code(
         &self,
         request: Request<pb::CheckRecoveryCodeRequest>,
     ) -> Result<Response<pb::CheckRecoveryCodeResponse>, Status> {
+        identify(&request);
         let ip = client_ip(&request)?;
         let user_agent = client(&request)?.user_agent.clone();
         let request = request.into_inner();

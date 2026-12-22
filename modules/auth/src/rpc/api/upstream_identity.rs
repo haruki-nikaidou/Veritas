@@ -29,7 +29,7 @@ impl UpstreamIdentityRpc {
 
 #[tonic::async_trait]
 impl IdentityApi for UpstreamIdentityRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamIdentityService.ListUpstreamIdentities", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_upstream_identities(
         &self,
         request: Request<pb::ListUpstreamIdentitiesRequest>,
@@ -49,7 +49,7 @@ impl IdentityApi for UpstreamIdentityRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:UpstreamIdentityService.UnlinkUpstreamIdentity", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn unlink_upstream_identity(
         &self,
         request: Request<pb::UnlinkUpstreamIdentityRequest>,

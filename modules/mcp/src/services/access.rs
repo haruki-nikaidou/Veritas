@@ -122,7 +122,7 @@ impl Processor<AdmitRequest> for McpAccessService {
     type Error = AdmitError;
 
     // No `err`: rejections are expected.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:AdmitRequest", skip_all, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: AdmitRequest) -> Result<Caller, AdmitError> {
         let config = self
             .config
@@ -138,7 +138,9 @@ impl Processor<AdmitRequest> for McpAccessService {
                 authorization: input.authorization,
             })
             .await;
-        admit(&config, origin, token)
+        let caller = admit(&config, origin, token)?;
+        telemetry::record_identity(caller.subject());
+        Ok(caller)
     }
 }
 
@@ -146,7 +148,7 @@ impl Processor<DescribeResource> for McpAccessService {
     type Output = String;
     type Error = base::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DescribeResource", skip_all, err)]
     async fn process(&self, _: DescribeResource) -> Result<String, base::Error> {
         let config = self
             .config

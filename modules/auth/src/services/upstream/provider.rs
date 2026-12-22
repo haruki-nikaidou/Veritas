@@ -25,6 +25,7 @@ use crate::utils::name::ValidCredentialName;
 use crate::utils::upstream::{ValidClientId, ValidClientSecret, ValidIssuer};
 use anyhow::anyhow;
 use base::Error;
+use base::events::Publisher;
 use base::events::audit::AuditRecord;
 use kanau::processor::Processor;
 use membership::services::access::{Allowed, Guard};
@@ -34,7 +35,6 @@ use time::PrimitiveDateTime;
 use type_safe_data::encryption::Key256;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::Proven;
 use zeroize::Zeroizing;
 
@@ -207,7 +207,7 @@ impl Processor<CreateProvider> for UpstreamProviderService {
     type Output = ProviderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:CreateProvider", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: CreateProvider) -> Result<ProviderView, Error> {
         // The secret is bound to the ID, so it exists before the row.
         let id = UpstreamProviderId::generate();
@@ -241,7 +241,7 @@ impl Processor<UpdateProvider> for UpstreamProviderService {
     type Output = ProviderView;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:UpdateProvider", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UpdateProvider) -> Result<ProviderView, Error> {
         let client_secret_changed = input.client_secret.is_some();
         let client_secret = input
@@ -276,8 +276,8 @@ impl Processor<ListProviders> for UpstreamProviderService {
     type Output = Vec<ProviderView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
-    async fn process(&self, _input: ListProviders) -> Result<Vec<ProviderView>, Error> {
+    #[tracing::instrument(name = "Service:ListProviders", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListProviders) -> Result<Vec<ProviderView>, Error> {
         let rows = self.db.process(ListUpstreamProviders).await?;
         Ok(rows.into_iter().map(ProviderView::from).collect())
     }
@@ -287,7 +287,7 @@ impl Processor<DeleteProvider> for UpstreamProviderService {
     type Output = ();
     type Error = UpstreamError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:DeleteProvider", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: DeleteProvider) -> Result<(), UpstreamError> {
         let deleted = self
             .db

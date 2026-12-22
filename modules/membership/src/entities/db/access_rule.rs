@@ -87,7 +87,7 @@ impl Execute<PgSource> for InsertAccessRule {
     type Output = AccessRuleEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertAccessRule", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             AccessRuleEntity,
@@ -122,7 +122,7 @@ impl Execute<PgSource> for FindAccessRule {
     type Output = Option<AccessRuleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindAccessRule", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             AccessRuleEntity,
@@ -158,7 +158,7 @@ impl Execute<PgSource> for SetAccessRuleEveryone {
     type Output = Option<AccessRuleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetAccessRuleEveryone", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             AccessRuleEntity,
@@ -197,7 +197,7 @@ impl Execute<PgSource> for DeleteAccessRule {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteAccessRule", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."access_rule"
@@ -225,7 +225,7 @@ impl Execute<PgSource> for AccessRuleGroups {
     type Output = Vec<GroupId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AccessRuleGroups", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"SELECT "group_id" AS "group_id: GroupId" FROM "membership"."access_rule_group"
@@ -253,7 +253,7 @@ impl Execute<PgSource> for AccessRuleRoles {
     type Output = Vec<RoleId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AccessRuleRoles", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"SELECT "role_id" AS "role_id: RoleId" FROM "membership"."access_rule_role"
@@ -281,7 +281,7 @@ impl Execute<PgSource> for DeleteAccessRuleGroups {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteAccessRuleGroups", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."access_rule_group"
@@ -309,7 +309,7 @@ impl Execute<PgSource> for DeleteAccessRuleRoles {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteAccessRuleRoles", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."access_rule_role"
@@ -340,7 +340,7 @@ impl Execute<PgSource> for InsertAccessRuleGroups {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertAccessRuleGroups", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let groups: Vec<Uuid> = self.groups.into_iter().map(|group| group.0).collect();
         let done = sqlx::query_file!(
@@ -372,7 +372,7 @@ impl Execute<PgSource> for InsertAccessRuleRoles {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertAccessRuleRoles", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let roles: Vec<Uuid> = self.roles.into_iter().map(|role| role.0).collect();
         let done = sqlx::query_file!(

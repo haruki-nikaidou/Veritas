@@ -64,7 +64,7 @@ impl Execute<PgSource> for InsertSamlCertificate {
     type Output = Option<SamlCertificateEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSamlCertificate", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let activated_at = (self.state == SamlCertificateState::Active).then_some(self.now);
         sqlx::query_as!(
@@ -107,7 +107,7 @@ impl Execute<PgSource> for FindSamlCertificateInState {
     type Output = Option<SamlCertificateEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSamlCertificateInState", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlCertificateEntity,
@@ -138,7 +138,7 @@ impl Execute<PgSource> for UnretiredSamlCertificates {
     type Output = Vec<SamlCertificateEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UnretiredSamlCertificates", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlCertificateEntity,
@@ -168,7 +168,7 @@ impl Execute<PgSource> for AllSamlCertificates {
     type Output = Vec<SamlCertificateEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AllSamlCertificates", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlCertificateEntity,
@@ -200,7 +200,7 @@ impl Execute<PgSource> for RetireActiveSamlCertificate {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RetireActiveSamlCertificate", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"
@@ -232,7 +232,7 @@ impl Execute<PgSource> for ActivatePendingSamlCertificate {
     type Output = Option<SamlCertificateEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ActivatePendingSamlCertificate", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SamlCertificateEntity,
@@ -266,7 +266,7 @@ impl Execute<PgSource> for DeletePendingSamlCertificate {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeletePendingSamlCertificate", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"

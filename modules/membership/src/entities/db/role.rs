@@ -155,7 +155,7 @@ impl Execute<PgSource> for RoleHolders {
     type Output = Vec<SubjectId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RoleHolders", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!("sql/role_holders.sql", self.role as RoleId)
             .fetch_all(conn)
@@ -178,7 +178,7 @@ impl Execute<PgSource> for FindRole {
     type Output = Option<RoleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             RoleEntity,
@@ -204,7 +204,7 @@ impl Execute<PgSource> for ListRoles {
     type Output = Vec<RoleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListRoles", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             RoleEntity,
@@ -231,7 +231,7 @@ impl Execute<PgSource> for ExistingRoles {
     type Output = Vec<RoleId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ExistingRoles", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let roles: Vec<Uuid> = self.roles.into_iter().map(|id| id.0).collect();
         sqlx::query_scalar!(
@@ -257,7 +257,7 @@ impl Execute<PgSource> for RoleNames {
     type Output = Vec<String>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:RoleNames", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let roles: Vec<Uuid> = self.roles.into_iter().map(|id| id.0).collect();
         sqlx::query_scalar!(
@@ -281,7 +281,7 @@ impl Execute<PgSource> for AllRolePermissions {
     type Output = Vec<RolePermissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AllRolePermissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             RolePermissionEntity,
@@ -309,7 +309,7 @@ impl Execute<PgSource> for PermissionsOfRole {
     type Output = Vec<PermissionName>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:PermissionsOfRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query!(
             r#"SELECT "permission_name" AS "permission_name: PermissionName"
@@ -341,7 +341,7 @@ impl Execute<PgSource> for InsertCustomRole {
     type Output = RoleEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertCustomRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             RoleEntity,
@@ -378,7 +378,7 @@ impl Execute<PgSource> for UpdateCustomRole {
     type Output = Option<RoleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateCustomRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             RoleEntity,
@@ -417,7 +417,7 @@ impl Execute<PgSource> for DeleteCustomRole {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteCustomRole", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."role" WHERE "id" = $1 AND "kind" = 'custom'"#,
@@ -443,7 +443,7 @@ impl Execute<PgSource> for DeleteRolePermissions {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteRolePermissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."role_permission" WHERE "role_id" = $1"#,
@@ -475,7 +475,7 @@ impl Execute<PgSource> for InsertRolePermissions {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertRolePermissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query_file!(
             "sql/insert_role_permissions.sql",

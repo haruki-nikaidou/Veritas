@@ -187,7 +187,7 @@ impl Processor<RenderSamlMetadata> for SamlMetadataService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RenderSamlMetadata", skip_all, err)]
     async fn process(&self, _: RenderSamlMetadata) -> Result<String, Error> {
         cached_document(&self.redis, SAML_METADATA_DOCUMENT, async {
             let config = self

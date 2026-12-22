@@ -162,7 +162,7 @@ impl Execute<PgSource> for ListPermissions {
     type Output = Vec<PermissionEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListPermissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             PermissionEntity,
@@ -196,7 +196,7 @@ impl Execute<PgSource> for UpsertPermissions {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertPermissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query_file!(
             "sql/upsert_permissions.sql",
@@ -228,7 +228,7 @@ impl Execute<PgSource> for DeleteRescopedRolePermissions {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteRescopedRolePermissions", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query_file!(
             "sql/delete_rescoped_role_permissions.sql",
@@ -256,7 +256,7 @@ impl Execute<PgSource> for DeletePermissionsExcept {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeletePermissionsExcept", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."permission" WHERE "name" <> ALL($1)"#,
@@ -280,7 +280,7 @@ impl Execute<PgSource> for AllSubjectIds {
     type Output = Vec<SubjectId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:AllSubjectIds", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query!(r#"SELECT "id" AS "id: SubjectId" FROM "membership"."subject""#)
             .fetch_all(conn)

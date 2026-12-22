@@ -70,7 +70,7 @@ impl Execute<PgSource> for GroupAncestors {
     type Output = Vec<GroupId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:GroupAncestors", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!("sql/group_ancestors.sql", self.group as GroupId)
             .fetch_all(conn)
@@ -102,7 +102,7 @@ impl Execute<PgSource> for GroupSubtree {
     type Output = Option<Subtree>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:GroupSubtree", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!("sql/group_subtree.sql", self.group as GroupId)
             .fetch_all(conn)
@@ -130,7 +130,7 @@ impl Execute<PgSource> for SubjectsInSubtree {
     type Output = Vec<SubjectId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SubjectsInSubtree", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!("sql/subjects_in_subtree.sql", self.group as GroupId)
             .fetch_all(conn)
@@ -157,7 +157,7 @@ impl Execute<PgSource> for InsertGroup {
     type Output = GroupEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertGroup", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupEntity,
@@ -191,7 +191,7 @@ impl Execute<PgSource> for FindGroup {
     type Output = Option<GroupEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindGroup", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupEntity,
@@ -227,7 +227,7 @@ impl Execute<PgSource> for GroupSlugs {
     type Output = Vec<GroupSlug>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:GroupSlugs", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let groups: Vec<Uuid> = self.groups.into_iter().map(|id| id.0).collect();
         sqlx::query_as!(
@@ -262,7 +262,7 @@ impl Execute<PgSource> for UpdateGroupProfile {
     type Output = Option<GroupEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateGroupProfile", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             GroupEntity,
@@ -298,7 +298,7 @@ impl Execute<PgSource> for SetGroupParent {
     type Output = Option<GroupEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetGroupParent", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             GroupEntity,
@@ -341,7 +341,7 @@ impl Execute<PgSource> for DeleteGroupById {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteGroupById", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "membership"."group" WHERE "id" = $1"#,
@@ -370,7 +370,7 @@ impl Execute<PgSource> for ListGroupsPage {
     type Output = Vec<GroupEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListGroupsPage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             GroupEntity,
@@ -400,7 +400,7 @@ impl Execute<PgSource> for ListJoinableGroupsPage {
     type Output = Vec<GroupEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListJoinableGroupsPage", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             GroupEntity,
@@ -435,7 +435,7 @@ impl Execute<PgSource> for OrganizationPermissionsAboveGroup {
     type Output = Vec<String>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:OrganizationPermissionsAboveGroup", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let rows = sqlx::query_file!(
             "sql/organization_permissions_above_group.sql",

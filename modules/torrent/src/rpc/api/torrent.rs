@@ -79,7 +79,7 @@ fn category_id(id: Option<&str>) -> Result<Option<CategoryId>, Error> {
 
 #[tonic::async_trait]
 impl TorrentApi for TorrentRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TorrentService.ListTorrents", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_torrents(
         &self,
         request: Request<pb::ListTorrentsRequest>,
@@ -96,7 +96,7 @@ impl TorrentApi for TorrentRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TorrentService.GetTorrentDetail", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_torrent_detail(
         &self,
         request: Request<pb::GetTorrentDetailRequest>,
@@ -113,7 +113,7 @@ impl TorrentApi for TorrentRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TorrentService.GetTorrentPeers", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_torrent_peers(
         &self,
         request: Request<pb::GetTorrentPeersRequest>,
@@ -127,7 +127,7 @@ impl TorrentApi for TorrentRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TorrentService.SearchTorrents", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn search_torrents(
         &self,
         request: Request<pb::SearchTorrentsRequest>,
@@ -149,7 +149,7 @@ impl TorrentApi for TorrentRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TorrentService.UpdateTorrentMetadata", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn update_torrent_metadata(
         &self,
         request: Request<pb::UpdateTorrentMetadataRequest>,
@@ -174,7 +174,7 @@ impl TorrentApi for TorrentRpc {
         Ok(Response::new(pb::UpdateTorrentMetadataResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TorrentService.AddTorrent", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn add_torrent(
         &self,
         request: Request<pb::AddTorrentRequest>,
@@ -219,7 +219,7 @@ impl TorrentApi for TorrentRpc {
         Ok(Response::new(pb::AddTorrentResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TorrentService.ManageTorrents", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn manage_torrents(
         &self,
         request: Request<pb::ManageTorrentsRequest>,

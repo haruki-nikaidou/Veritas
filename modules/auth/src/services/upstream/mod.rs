@@ -71,7 +71,9 @@ use crate::utils::upstream::{
 use anyhow::anyhow;
 use base::Error;
 use base::config::SiteMetadataConfig;
+use base::entities::db::transact;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::events::audit::AuditRecord;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -89,11 +91,8 @@ use type_safe_data::mail::EmailAddress;
 use url::Url;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
-use wakuwaku::entity::sqlx::transaction::{
-    Either, Transaction, Tx, TxEnd, TxFlow, TxOutput, TxState,
-};
+use wakuwaku::entity::sqlx::transaction::{Either, Tx, TxEnd, TxFlow, TxOutput, TxState};
 use wakuwaku::entity::{Db, ReadWrite, tx_effect};
-use wakuwaku::iggy::Publisher;
 
 /// Signs in through upstream providers, and links and unlinks accounts.
 #[derive(Clone)]
@@ -713,16 +712,20 @@ impl UpstreamService {
             },
         };
         let outcome = member.map_or(Outcome::Failed, Outcome::Verified);
-        match self
+        let reported = match self
             .sign_in
             .process(ReportFactor { attempt, outcome })
             .await
         {
-            Ok(Reported::Accepted(_)) => Ok(CallbackOutcome::Accepted),
-            Ok(Reported::Rejected) => Ok(CallbackOutcome::Rejected),
-            Err(SignInError::Internal(error)) => Err(error),
-            Err(_) => Ok(CallbackOutcome::Failed),
-        }
+            Ok(reported) => reported,
+            Err(SignInError::Internal(error)) => return Err(error),
+            Err(_) => return Ok(CallbackOutcome::Failed),
+        };
+        reported.record_identity(outcome);
+        Ok(match reported {
+            Reported::Accepted(_) => CallbackOutcome::Accepted,
+            Reported::Rejected => CallbackOutcome::Rejected,
+        })
     }
 
     async fn finish_link(
@@ -732,6 +735,8 @@ impl UpstreamService {
         code: &str,
         member: MemberId,
     ) -> Result<CallbackOutcome, Error> {
+        // The callback's browser is the one the member began the link in.
+        telemetry::record_identity(Subject::Member(member.0));
         let Some(profile) = self.profile(provider, pending, code).await? else {
             return Ok(CallbackOutcome::Failed);
         };
@@ -868,7 +873,7 @@ impl Processor<ListSignInProviders> for UpstreamService {
     type Output = Vec<ProviderSummary>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListSignInProviders", skip_all, err)]
     async fn process(&self, _input: ListSignInProviders) -> Result<Vec<ProviderSummary>, Error> {
         let rows = self.db.process(ListUpstreamProviders).await?;
         Ok(rows
@@ -888,7 +893,7 @@ impl Processor<BeginUpstreamSignIn> for UpstreamService {
     type Error = UpstreamError;
 
     // No `err` here or below: `logged` reports refusals at `debug`.
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:BeginUpstreamSignIn", skip_all)]
     async fn process(&self, input: BeginUpstreamSignIn) -> Result<Authorization, UpstreamError> {
         logged(self.begin_sign_in(input).await)
     }
@@ -898,7 +903,7 @@ impl Processor<BeginUpstreamLink> for UpstreamService {
     type Output = Authorization;
     type Error = UpstreamError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:BeginUpstreamLink", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: BeginUpstreamLink) -> Result<Authorization, UpstreamError> {
         logged(self.begin_link(input).await)
     }
@@ -908,7 +913,7 @@ impl Processor<FinishUpstream> for UpstreamService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:FinishUpstream", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: FinishUpstream) -> Result<String, Error> {
         self.finish(input).await
     }
@@ -918,7 +923,7 @@ impl Processor<ListUpstreamIdentities> for UpstreamService {
     type Output = Vec<IdentityView>;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ListUpstreamIdentities", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: ListUpstreamIdentities) -> Result<Vec<IdentityView>, Error> {
         self.list_identities(input.guard.subject().object.0).await
     }
@@ -928,17 +933,18 @@ impl Processor<UnlinkUpstreamIdentity> for UpstreamService {
     type Output = ();
     type Error = UpstreamError;
 
-    #[tracing::instrument(skip_all)]
+    #[tracing::instrument(name = "Service:UnlinkUpstreamIdentity", skip_all, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: UnlinkUpstreamIdentity) -> Result<(), UpstreamError> {
         let action = input.guard.subject();
         let member = action.object.0;
-        let outcome = self
-            .db
-            .process(Transaction(UnlinkFlow::Start {
+        let outcome = transact(
+            &self.db,
+            UnlinkFlow::Start {
                 member,
                 identity: input.identity,
-            }))
-            .await;
+            },
+        )
+        .await;
         let unlinked = match outcome {
             Ok(TxOutput::Committed(())) => Ok(()),
             Ok(TxOutput::RolledBack(error)) => Err(error),

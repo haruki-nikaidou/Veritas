@@ -35,7 +35,7 @@ impl Execute<PgSource> for InsertProxyHost {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertProxyHost", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"INSERT INTO "connection"."proxy_host" ("host", "application_id") VALUES ($1, $2)"#,
@@ -62,7 +62,7 @@ impl Execute<PgSource> for DeleteProxyHostsOf {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteProxyHostsOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"DELETE FROM "connection"."proxy_host" WHERE "application_id" = $1"#,
@@ -88,7 +88,7 @@ impl Execute<PgSource> for FindProxyHost {
     type Output = Option<ApplicationId>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindProxyHost", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_scalar!(
             r#"
@@ -117,7 +117,7 @@ impl Execute<PgSource> for ProxyHostsOf {
     type Output = Vec<ProxyHostEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ProxyHostsOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ProxyHostEntity,

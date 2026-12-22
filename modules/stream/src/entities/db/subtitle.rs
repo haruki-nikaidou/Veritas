@@ -43,7 +43,7 @@ impl Execute<PgSource> for InsertSubtitle {
     type Output = SubtitleEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSubtitle", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubtitleEntity,
@@ -76,7 +76,7 @@ impl Execute<PgSource> for FindSubtitle {
     type Output = Option<SubtitleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSubtitle", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubtitleEntity,
@@ -104,7 +104,7 @@ impl Execute<PgSource> for ListSubtitles {
     type Output = Vec<SubtitleEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListSubtitles", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SubtitleEntity,
@@ -133,7 +133,7 @@ impl Execute<PgSource> for DeleteSubtitle {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteSubtitle", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "stream"."subtitle" WHERE "id" = $1"#,

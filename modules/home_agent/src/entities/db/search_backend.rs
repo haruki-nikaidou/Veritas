@@ -85,7 +85,7 @@ impl Execute<PgSource> for FindSearchBackend {
     type Output = Option<SearchBackendEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSearchBackend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             SearchBackendEntity,
@@ -118,7 +118,7 @@ impl Execute<PgSource> for UpsertSearchBackend {
     type Output = SearchBackendEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertSearchBackend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         if self.keep_key {
             sqlx::query_as!(
@@ -170,7 +170,7 @@ impl Execute<PgSource> for DeleteSearchBackend {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteSearchBackend", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(r#"DELETE FROM "home_agent"."search_backend""#)
             .execute(conn)

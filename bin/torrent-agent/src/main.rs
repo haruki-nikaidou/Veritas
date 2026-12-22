@@ -13,15 +13,12 @@
 #![warn(clippy::arithmetic_side_effects)]
 
 use bucket_client::BucketArgs;
-use clap::{Parser, ValueEnum};
+use clap::Parser;
 use std::process::ExitCode;
 use std::time::Duration;
+use telemetry::setup::TelemetryArgs;
 use tokio_util::sync::CancellationToken;
 use torrent::agent::{AgentConfig, QbitClient};
-use tracing::level_filters::LevelFilter;
-use tracing_subscriber::EnvFilter;
-use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::util::SubscriberInitExt;
 use url::Url;
 
 /// qBittorrent is not polled more often than this.
@@ -55,28 +52,26 @@ struct Settings {
     #[command(flatten)]
     bucket: BucketArgs,
 
-    /// Log line format. The filter comes from `RUST_LOG` (default `info`).
-    #[arg(long, env = "LOG_FORMAT", value_enum, default_value_t = LogFormat::Text)]
-    log_format: LogFormat,
-}
-
-/// How a log line is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-enum LogFormat {
-    /// Human-readable lines.
-    Text,
-    /// One JSON object per line, for log collectors.
-    Json,
+    #[command(flatten)]
+    telemetry: TelemetryArgs,
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let settings = Settings::parse();
-    if let Err(error) = init_logging(settings.log_format) {
-        eprintln!("torrent-agent: setting up logging: {error:#}");
-        return ExitCode::FAILURE;
-    }
+    let telemetry = match telemetry::setup::init("torrent-agent", &settings.telemetry) {
+        Ok(telemetry) => telemetry,
+        Err(error) => {
+            eprintln!("torrent-agent: setting up logging: {error:#}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let code = run(settings).await;
+    telemetry.shutdown();
+    code
+}
 
+async fn run(settings: Settings) -> ExitCode {
     let shutdown = CancellationToken::new();
     tokio::spawn(cancel_on_signal(shutdown.clone()));
 
@@ -108,21 +103,6 @@ async fn main() -> ExitCode {
     torrent::agent::run(config, qbit, shutdown).await;
     tracing::info!("torrent-agent stopped");
     ExitCode::SUCCESS
-}
-
-/// Install the global subscriber. Fails if `RUST_LOG` is not a valid filter.
-fn init_logging(format: LogFormat) -> anyhow::Result<()> {
-    let filter = EnvFilter::builder()
-        .with_default_directive(LevelFilter::INFO.into())
-        .from_env()?;
-    let registry = tracing_subscriber::registry().with(filter);
-    match format {
-        LogFormat::Text => registry.with(tracing_subscriber::fmt::layer()).try_init()?,
-        LogFormat::Json => registry
-            .with(tracing_subscriber::fmt::layer().json())
-            .try_init()?,
-    }
-    Ok(())
 }
 
 /// Cancel `shutdown` on SIGTERM or Ctrl-C.

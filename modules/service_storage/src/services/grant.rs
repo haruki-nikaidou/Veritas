@@ -23,6 +23,7 @@ use crate::scope::{HomeFiles, Scope, SessionFiles, is_scope_name};
 use crate::services::transfer::Location;
 use crate::utils::key::{ObjectKey, is_object_key};
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use kanau::processor::Processor;
@@ -33,7 +34,6 @@ use std::marker::PhantomData;
 use std::time::SystemTime;
 use uuid::Uuid;
 use wakuwaku::entity::ReadWrite;
-use wakuwaku::iggy::Publisher;
 
 pub use crate::entities::redis::grant::GRANT_TTL;
 
@@ -245,7 +245,7 @@ impl<S: Scope> Processor<IssueGrant<S>> for GrantService {
     type Output = String;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:IssueGrant", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: IssueGrant<S>) -> Result<String, Error> {
         const { assert!(is_scope_name(S::NAME)) };
         if input.label.len() > MAX_LABEL_BYTES
@@ -275,11 +275,15 @@ impl Processor<RedeemGrant> for GrantService {
     type Output = Redeemed;
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:RedeemGrant", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn process(&self, input: RedeemGrant) -> Result<Redeemed, Error> {
         let token = match input.grant {
             Grant::Token(token) => token,
-            Grant::File(file) => return located(file),
+            Grant::File(file) => {
+                let redeemed = located(file)?;
+                telemetry::record_identity(rebac::Subject::Member(redeemed.location.member.0));
+                return Ok(redeemed);
+            }
         };
         if !token.starts_with(GRANT_PREFIX) || token.len() > MAX_TOKEN_LEN {
             return Err(Error::GrantInvalid);
@@ -292,9 +296,11 @@ impl Processor<RedeemGrant> for GrantService {
         if body.write != (input.access == GrantAccess::Write) {
             return Err(Error::GrantInvalid);
         }
+        let member = MemberId(Uuid::from_bytes(body.member));
+        telemetry::record_identity(rebac::Subject::Member(member.0));
         Ok(Redeemed {
             location: Location {
-                member: MemberId(Uuid::from_bytes(body.member)),
+                member,
                 scope: body.scope,
                 base: body.base,
                 directory: body.directory,
@@ -308,7 +314,7 @@ impl Processor<ReportWorkEnded> for GrantService {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Service:ReportWorkEnded", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: ReportWorkEnded) -> Result<(), Error> {
         if input.label.is_empty() {
             return Ok(());

@@ -78,7 +78,7 @@ impl AgentRpc {
 impl AgentApi for AgentRpc {
     type LinkStream = Pin<Box<dyn Stream<Item = Result<pb::ServerMessage, Status>> + Send>>;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AgentService.Link", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn link(
         &self,
         request: Request<Streaming<pb::AgentMessage>>,
@@ -104,6 +104,8 @@ impl AgentApi for AgentRpc {
                 hello: hello.into(),
             })
             .await?;
+        // Not in this call's span: the link lasts for days. What a message
+        // sets off, and the end, are traces of their own.
         tokio::spawn(self.clone().receive(attached.link, inbound));
 
         // Ends when the link is detached or replaced: its sender is dropped.

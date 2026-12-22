@@ -83,7 +83,7 @@ impl Execute<PgSource> for InsertOidcClient {
     type Output = OidcClientEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertOidcClient", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let client = self.client;
         sqlx::query_as!(
@@ -141,7 +141,7 @@ impl Execute<PgSource> for FindOidcClient {
     type Output = Option<OidcClientEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindOidcClient", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             OidcClientEntity,
@@ -178,7 +178,7 @@ impl Execute<PgSource> for OidcClientsOf {
     type Output = Vec<OidcClientEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:OidcClientsOf", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             OidcClientEntity,
@@ -230,7 +230,7 @@ impl Execute<PgSource> for UpdateOidcClient {
     type Output = Option<OidcClientEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpdateOidcClient", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             OidcClientEntity,
@@ -287,7 +287,7 @@ impl Execute<PgSource> for LockOidcClient {
     type Output = Option<OidcClientEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockOidcClient", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             OidcClientEntity,

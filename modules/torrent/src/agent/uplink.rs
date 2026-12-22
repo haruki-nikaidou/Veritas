@@ -24,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 use tonic::metadata::{Ascii, MetadataValue};
 use tonic::transport::{ClientTlsConfig, Endpoint};
 use tonic::{Request, Streaming};
+use tracing::Instrument;
 use url::Url;
 
 /// The wait before the first reconnect; it doubles up to [`BACKOFF_MAX`].
@@ -292,43 +293,57 @@ async fn receive(
 }
 
 /// Carry out the queued commands one at a time, in order, and answer each.
-/// A copy is queued for the copies and answered at once.
 async fn work<Q: Qbittorrent>(
     qbit: &Q,
     copies: &Copies,
     mut queued: mpsc::Receiver<IssuedCommand>,
     up: &mpsc::Sender<pb::AgentMessage>,
 ) {
-    while let Some(IssuedCommand { id, command }) = queued.recv().await {
-        let outcome = match command {
-            Command::Copy(order) => {
-                if copies.queue(order) {
-                    CommandOutcome::Done
-                } else {
-                    CommandOutcome::Error("the agent has too many copies waiting".into())
-                }
-            }
-            command => {
-                // In a task of its own: qbit-rs panics on some answers of
-                // qBittorrent, and that must cost one command, not the
-                // link.
-                let qbit = qbit.clone();
-                let task = tokio::spawn(async move {
-                    let Ok(outcome) = Processor::<Command>::process(&qbit, command).await;
-                    outcome
-                });
-                task.await.unwrap_or_else(|error| {
-                    tracing::error!(id, %error, "the qBittorrent client failed on a command");
-                    CommandOutcome::Error("qBittorrent client failed".into())
-                })
-            }
-        };
+    while let Some(issued) = queued.recv().await {
+        let id = issued.id;
+        let outcome = carry_out(qbit, copies, issued).await;
         if up
             .send(AgentMessage::Result { id, outcome }.into())
             .await
             .is_err()
         {
             return;
+        }
+    }
+}
+
+/// Carry out one command. A copy is queued for the copies and answered at
+/// once.
+#[tracing::instrument(name = "Service:IssuedCommand", parent = None, skip_all, fields(id = issued.id))]
+async fn carry_out<Q: Qbittorrent>(
+    qbit: &Q,
+    copies: &Copies,
+    issued: IssuedCommand,
+) -> CommandOutcome {
+    let IssuedCommand { id, command } = issued;
+    match command {
+        Command::Copy(order) => {
+            if copies.queue(order) {
+                CommandOutcome::Done
+            } else {
+                CommandOutcome::Error("the agent has too many copies waiting".into())
+            }
+        }
+        command => {
+            // In a task of its own: qbit-rs panics on some answers of
+            // qBittorrent, and that must cost one command, not the link.
+            let qbit = qbit.clone();
+            let task = tokio::spawn(
+                async move {
+                    let Ok(outcome) = Processor::<Command>::process(&qbit, command).await;
+                    outcome
+                }
+                .in_current_span(),
+            );
+            task.await.unwrap_or_else(|error| {
+                tracing::error!(id, %error, "the qBittorrent client failed on a command");
+                CommandOutcome::Error("qBittorrent client failed".into())
+            })
         }
     }
 }

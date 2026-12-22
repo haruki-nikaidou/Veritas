@@ -51,7 +51,12 @@
 //!
 //! #[tonic::async_trait]
 //! impl app_protobuf::base::api::example_server::Example for ExampleServiceImpl {
-//!     #[tracing::instrument(skip_all, err)]
+//!     #[tracing::instrument(
+//!         name = "grpc:Example.DoSomething",
+//!         skip_all,
+//!         err,
+//!         fields(identity = tracing::field::Empty)
+//!     )]
 //!     async fn do_something(
 //!         &self,
 //!         request: Request<app_protobuf::base::api::DoSomethingRequest>,

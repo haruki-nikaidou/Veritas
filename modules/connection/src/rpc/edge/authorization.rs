@@ -52,7 +52,7 @@ fn next_step(next: Next) -> pb::NextStep {
 
 #[tonic::async_trait]
 impl AuthorizationApi for AuthorizationEdgeRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AuthorizationService.DescribeAuthorization", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn describe_authorization(
         &self,
         request: Request<pb::DescribeAuthorizationRequest>,
@@ -74,7 +74,7 @@ impl AuthorizationApi for AuthorizationEdgeRpc {
         }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AuthorizationService.ContinueAuthorization", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn continue_authorization(
         &self,
         request: Request<pb::ContinueAuthorizationRequest>,
@@ -91,7 +91,7 @@ impl AuthorizationApi for AuthorizationEdgeRpc {
         Ok(Response::new(next_step(next)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AuthorizationService.AnswerConsent", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn answer_consent(
         &self,
         request: Request<pb::AnswerConsentRequest>,
@@ -109,7 +109,7 @@ impl AuthorizationApi for AuthorizationEdgeRpc {
         Ok(Response::new(next_step(next)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:AuthorizationService.CancelAuthorization", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn cancel_authorization(
         &self,
         request: Request<pb::CancelAuthorizationRequest>,

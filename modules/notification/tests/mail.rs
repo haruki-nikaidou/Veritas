@@ -10,6 +10,7 @@
 
 use base::Error;
 use base::entities::redis::RedisDb;
+use base::events::Publisher;
 use base::services::config::{ConfigLoader, ConfigUpdater};
 use kanau::processor::Processor;
 use mailer::services::delivery::MailDeliveryService;
@@ -36,7 +37,6 @@ use wakuwaku::deps::iggy::prelude::IggyClient;
 use wakuwaku::entity::redis::RedisSource;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-use wakuwaku::iggy::Publisher;
 use wakuwaku::proof::{CheckOrder, prove};
 
 const IDENTITY_ADMIN_ROLE: &str = "00000000-0000-7000-8000-000000000002";

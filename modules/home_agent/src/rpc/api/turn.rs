@@ -121,7 +121,7 @@ async fn forward(
 impl TurnApi for TurnRpc {
     type SubscribeTurnStream = Pin<Box<dyn Stream<Item = Result<pb::TurnEvent, Status>> + Send>>;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TurnService.SendMessage", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn send_message(
         &self,
         request: Request<pb::SendMessageRequest>,
@@ -140,7 +140,7 @@ impl TurnApi for TurnRpc {
         Ok(Response::new(started(turn)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TurnService.DecideApproval", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn decide_approval(
         &self,
         request: Request<pb::DecideApprovalRequest>,
@@ -159,7 +159,7 @@ impl TurnApi for TurnRpc {
         Ok(Response::new(started(turn)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TurnService.CancelTurn", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn cancel_turn(
         &self,
         request: Request<pb::CancelTurnRequest>,
@@ -170,7 +170,7 @@ impl TurnApi for TurnRpc {
         Ok(Response::new(pb::CancelTurnResponse {}))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:TurnService.SubscribeTurn", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn subscribe_turn(
         &self,
         request: Request<pb::SubscribeTurnRequest>,

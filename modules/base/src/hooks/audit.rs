@@ -72,7 +72,7 @@ impl EventHandler<AuditRecorded> for AuditLogger {
         None => NonZeroUsize::MIN,
     };
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Hook:AuditRecorded", skip_all, err)]
     async fn handle(&self, run: &[AuditRecorded]) -> Result<(), HandleError> {
         let mut records = Vec::with_capacity(run.len());
         for event in run {
@@ -112,7 +112,7 @@ impl Processor<CronTick> for DeleteOldAuditRecords {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:DeleteOldAuditRecords", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let config = self
             .config

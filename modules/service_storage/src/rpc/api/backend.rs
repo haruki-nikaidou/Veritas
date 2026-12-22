@@ -38,7 +38,7 @@ fn backend(view: BackendView) -> pb::Backend {
 
 #[tonic::async_trait]
 impl BackendApi for BackendRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:BackendService.GetBackend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_backend(
         &self,
         request: Request<pb::GetBackendRequest>,
@@ -49,7 +49,7 @@ impl BackendApi for BackendRpc {
         Ok(Response::new(backend(view)))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:BackendService.SetBackend", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_backend(
         &self,
         request: Request<pb::SetBackendRequest>,

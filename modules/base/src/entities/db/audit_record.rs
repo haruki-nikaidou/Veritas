@@ -106,7 +106,7 @@ impl Execute<PgSource> for InsertAuditRecords {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertAuditRecords", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let records = self.records;
         let result = sqlx::query_file!(
@@ -181,7 +181,7 @@ impl Execute<PgSource> for ListAuditRecords {
     type Output = Vec<AuditRecordEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListAuditRecords", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let filter = self.filter;
         sqlx::query_file_as!(
@@ -218,7 +218,7 @@ impl Execute<PgSource> for DeleteAuditRecordsBefore {
     type Output = u64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteAuditRecordsBefore", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let result = sqlx::query!(
             r#"DELETE FROM "base"."audit_record" WHERE "occurred_at" < $1"#,

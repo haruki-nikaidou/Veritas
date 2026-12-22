@@ -25,7 +25,7 @@ impl SourceRpc {
 
 #[tonic::async_trait]
 impl SourceApi for SourceRpc {
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SourceService.GetKnownSources", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn get_known_sources(
         &self,
         request: Request<pb::GetKnownSourcesRequest>,
@@ -36,7 +36,7 @@ impl SourceApi for SourceRpc {
         Ok(Response::new(pb::GetKnownSourcesResponse { hosts }))
     }
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "grpc:SourceService.SetKnownSources", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn set_known_sources(
         &self,
         request: Request<pb::SetKnownSourcesRequest>,

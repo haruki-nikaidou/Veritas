@@ -110,7 +110,7 @@ impl Execute<PgSource> for UpsertMemory {
     type Output = MemoryEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:UpsertMemory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             MemoryEntity,
@@ -145,7 +145,7 @@ impl Execute<PgSource> for SetMemoryEmbedding {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetMemoryEmbedding", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file!(
             "sql/set_memory_embedding.sql",
@@ -175,7 +175,7 @@ impl Execute<PgSource> for FindMemory {
     type Output = Option<MemoryEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindMemory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemoryEntity,
@@ -207,7 +207,7 @@ impl Execute<PgSource> for ListMemories {
     type Output = Vec<MemoryEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListMemories", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         match self.kind {
             Some(kind) => {
@@ -257,7 +257,7 @@ impl Execute<PgSource> for ListPinned {
     type Output = Vec<MemoryEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListPinned", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             MemoryEntity,
@@ -287,7 +287,7 @@ impl Execute<PgSource> for CountMemories {
     type Output = i64;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:CountMemories", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query!(
             r#"SELECT count(*) AS "count!" FROM "home_agent"."memory" WHERE "member_id" = $1"#,
@@ -314,7 +314,7 @@ impl Execute<PgSource> for DeleteMemory {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteMemory", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "home_agent"."memory" WHERE "id" = $1 AND "member_id" = $2"#,
@@ -343,7 +343,7 @@ impl Execute<PgSource> for DeleteMemoryByKey {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteMemoryByKey", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let done = sqlx::query!(
             r#"DELETE FROM "home_agent"."memory"
@@ -378,7 +378,7 @@ impl Execute<PgSource> for SearchByVector {
     type Output = Vec<MemoryEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SearchByVector", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             MemoryEntity,
@@ -414,7 +414,7 @@ impl Execute<PgSource> for SearchByWords {
     type Output = Vec<MemoryEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SearchByWords", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_file_as!(
             MemoryEntity,

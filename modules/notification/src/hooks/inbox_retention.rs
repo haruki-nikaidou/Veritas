@@ -32,7 +32,7 @@ impl Processor<CronTick> for DeleteOldInboxItems {
     type Output = ();
     type Error = Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Cron:DeleteOldInboxItems", skip_all, err)]
     async fn process(&self, tick: CronTick) -> Result<(), Error> {
         let config = self
             .config

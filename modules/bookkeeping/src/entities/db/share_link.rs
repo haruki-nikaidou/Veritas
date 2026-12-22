@@ -48,7 +48,7 @@ impl Execute<PgSource> for InsertShareLink {
     type Output = ShareLinkEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertShareLink", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ShareLinkEntity,
@@ -86,7 +86,7 @@ impl Execute<PgSource> for FindShareLink {
     type Output = Option<ShareLinkEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindShareLink", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ShareLinkEntity,
@@ -117,7 +117,7 @@ impl Execute<PgSource> for FindShareLinkByToken {
     type Output = Option<ShareLinkEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindShareLinkByToken", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ShareLinkEntity,
@@ -148,7 +148,7 @@ impl Execute<PgSource> for ListShareLinksOfAccount {
     type Output = Vec<ShareLinkEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListShareLinksOfAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ShareLinkEntity,
@@ -180,7 +180,7 @@ impl Execute<PgSource> for ListShareLinksOfTransaction {
     type Output = Vec<ShareLinkEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListShareLinksOfTransaction", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ShareLinkEntity,
@@ -212,7 +212,7 @@ impl Execute<PgSource> for DeleteShareLink {
     type Output = bool;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteShareLink", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let deleted = sqlx::query!(
             r#"DELETE FROM "bookkeeping"."share_link" WHERE "id" = $1"#,

@@ -48,7 +48,7 @@ impl Execute<PgSource> for InsertSecret {
     type Output = ServiceAccountSecretEntity;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:InsertSecret", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountSecretEntity,
@@ -87,7 +87,7 @@ impl Execute<PgSource> for FindSecretByHash {
     type Output = Option<ServiceAccountSecretEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:FindSecretByHash", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountSecretEntity,
@@ -121,7 +121,7 @@ impl Execute<PgSource> for TouchSecret {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:TouchSecret", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"UPDATE "auth"."service_account_secret" SET "last_used_at" = $2 WHERE "id" = $1"#,
@@ -148,7 +148,7 @@ impl Execute<PgSource> for ListSecretsOfServiceAccount {
     type Output = Vec<ServiceAccountSecretEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:ListSecretsOfServiceAccount", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountSecretEntity,
@@ -184,7 +184,7 @@ impl Execute<PgSource> for DeleteSecret {
     type Output = Option<TokenHash>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:DeleteSecret", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         let row = sqlx::query!(
             r#"
@@ -217,7 +217,7 @@ impl Execute<PgSource> for LockSecret {
     type Output = Option<ServiceAccountSecretEntity>;
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:LockSecret", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query_as!(
             ServiceAccountSecretEntity,
@@ -253,7 +253,7 @@ impl Execute<PgSource> for SetSecretExpiry {
     type Output = ();
     type Error = sqlx::Error;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "SQL:SetSecretExpiry", skip_all, err)]
     async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
         sqlx::query!(
             r#"UPDATE "auth"."service_account_secret" SET "expires_at" = $2 WHERE "id" = $1"#,

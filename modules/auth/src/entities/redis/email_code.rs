@@ -180,7 +180,7 @@ where
     type Output = u64;
     type Error = RedisError;
 
-    #[tracing::instrument(skip_all, err)]
+    #[tracing::instrument(name = "Redis:CountTry", skip_all, err)]
     async fn execute(self, conn: &mut C) -> Result<u64, RedisError> {
         let key = format!("auth_email_code_tries:{}", self.issue.hyphenated());
         let ttl_ms = u64::try_from(self.ttl.as_millis())

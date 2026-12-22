@@ -60,6 +60,7 @@ fn query(raw: Option<&str>, binding: Option<&str>) -> FinishUpstream {
     finish
 }
 
+#[tracing::instrument(name = "restful:/upstream/callback", skip_all)]
 async fn callback(
     State(http): State<UpstreamHttp>,
     RawQuery(raw): RawQuery,
