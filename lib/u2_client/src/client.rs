@@ -111,7 +111,18 @@ impl U2Client {
         Self::at(Url::parse(BASE_URL)?, session, REQUEST_INTERVAL)
     }
 
+    /// A client signed in with another cookie whose requests wait in the
+    /// same queue as this one's: replacing a cookie never sends two requests
+    /// closer together than [`REQUEST_INTERVAL`]. Fails as [`Self::new`].
+    pub fn with_session(&self, session: &str) -> Result<Self, Error> {
+        Self::build(self.base.clone(), session, self.queue.clone())
+    }
+
     fn at(base: Url, session: &str, interval: Duration) -> Result<Self, Error> {
+        Self::build(base, session, Arc::new(Queue::new(interval)))
+    }
+
+    fn build(base: Url, session: &str, queue: Arc<Queue>) -> Result<Self, Error> {
         if !is_cookie_value(session) {
             return Err(Error::InvalidCookie);
         }
@@ -134,11 +145,7 @@ impl U2Client {
             .retry(reqwest::retry::never())
             .timeout(TIMEOUT)
             .build()?;
-        Ok(Self {
-            http,
-            base,
-            queue: Arc::new(Queue::new(interval)),
-        })
+        Ok(Self { http, base, queue })
     }
 
     /// The page or file at `url`, once it is this request's turn.
@@ -214,6 +221,12 @@ impl U2Client {
     pub async fn magic_form(&self, id: TorrentId) -> Result<MagicForm, Error> {
         let page = self.page(magic::form_url(id, &self.base)?).await?;
         magic::parse_form(&page.text(), id)
+    }
+
+    /// The page with the form for casting a magic on torrent `id`, for the
+    /// member's browser.
+    pub fn magic_page(&self, id: TorrentId) -> Result<Url, Error> {
+        magic::form_url(id, &self.base)
     }
 
     /// The exact UCoin `magic` consumes on the torrent of `form`. Nothing is
@@ -464,6 +477,25 @@ mod tests {
             assert!(request.contains("_csrf=v1.0.0.token&action=magic&"));
             assert!(request.contains("&user=SELF&user_other=&start=0&hours=24&promotion=2&"));
         }
+    }
+
+    #[tokio::test]
+    async fn another_cookie_waits_in_the_same_queue() {
+        let (client, server) = client(vec![answer(
+            "200 OK",
+            include_str!("../tests/fixtures/magic.html"),
+        )])
+        .await;
+        assert!(matches!(
+            client.with_session("a b"),
+            Err(Error::InvalidCookie)
+        ));
+        let other = client.with_session("xyz").unwrap();
+        assert!(Arc::ptr_eq(&client.queue, &other.queue));
+        other.account().await.unwrap();
+
+        let requests = server.await.unwrap();
+        assert!(requests[0].contains("nexusphp_u2=xyz\r\n"));
     }
 
     #[test]

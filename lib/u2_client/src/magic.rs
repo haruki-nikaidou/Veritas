@@ -1,7 +1,7 @@
 //! Magic: a promotion a member puts on a torrent and pays for in UCoin.
 
 use crate::page::{self, first, number, selector, text, ucoin};
-use crate::{Error, Promotion, TorrentId};
+use crate::{Account, Error, Promotion, TorrentId, account};
 use rust_decimal::Decimal;
 use scraper::{ElementRef, Html, Selector};
 use serde_json::Value;
@@ -128,6 +128,7 @@ impl Magic {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MagicForm {
     torrent: TorrentId,
+    account: Account,
     /// What the form sends beside the choices of the member.
     hidden: Vec<(String, String)>,
     base_everyone: f64,
@@ -144,6 +145,11 @@ pub struct MagicForm {
 impl MagicForm {
     pub const fn torrent(&self) -> TorrentId {
         self.torrent
+    }
+
+    /// What the member had when the form was loaded.
+    pub const fn account(&self) -> &Account {
+        &self.account
     }
 
     /// The UCoin `magic` consumes, by the formula U2 publishes:
@@ -251,6 +257,7 @@ pub fn parse_form(body: &str, id: TorrentId) -> Result<MagicForm, Error> {
     };
     Ok(MagicForm {
         torrent: id,
+        account: account::of(&page)?,
         base_everyone: field("base_everyone")?,
         base_myself: field("base_self")?,
         base_member: field("base_other")?,
@@ -339,6 +346,18 @@ mod tests {
             download: 0.0,
         };
         assert_cost(&form, &myself, 36_466.40);
+    }
+
+    #[test]
+    fn the_form_has_the_account_of_its_page() {
+        assert_eq!(
+            parse_form(PAGE, ID).unwrap().account(),
+            &Account {
+                uploaded: 1_374_389_534_720,
+                downloaded: 550_292_684_800,
+                ucoin: Decimal::new(123_456_789, 2),
+            }
+        );
     }
 
     #[test]

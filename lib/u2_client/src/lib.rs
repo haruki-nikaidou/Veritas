@@ -59,6 +59,7 @@
 //! therefore take long, and a caller that stops waiting just drops it. The
 //! queue belongs to the client and its clones, so a program makes one client
 //! and clones it; a second [`U2Client::new`] would have a queue of its own.
+//! [`U2Client::with_session`] changes the cookie and keeps the queue.
 //!
 //! ## What is read
 //!

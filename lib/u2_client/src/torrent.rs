@@ -37,6 +37,28 @@ impl Category {
     pub const TRANSLATED_BOOK: Self = Self(22);
     pub const LOSSLESS_MUSIC: Self = Self(30);
     pub const OTHER: Self = Self(40);
+
+    /// What U2 calls it; `None` for a number not listed here.
+    pub const fn name(self) -> Option<&'static str> {
+        match self {
+            Self::U2_RIP => Some("U2-Rip"),
+            Self::U2_RBD => Some("U2-RBD"),
+            Self::WEB => Some("WEB"),
+            Self::BDRIP => Some("BDRip"),
+            Self::DVDRIP => Some("DVDRip"),
+            Self::HDTV => Some("HDTV"),
+            Self::DVDISO => Some("DVDISO"),
+            Self::BDMV => Some("BDMV"),
+            Self::LQRIP => Some("LQRip"),
+            Self::EXTERNAL_STRUCTURE => Some("外挂结构"),
+            Self::MODDED_BLURAY => Some("Modded Blu-ray"),
+            Self::RAW_BOOK => Some("Raw Book"),
+            Self::TRANSLATED_BOOK => Some("Translated Book"),
+            Self::LOSSLESS_MUSIC => Some("Lossless Music"),
+            Self::OTHER => Some("Other"),
+            Self(_) => None,
+        }
+    }
 }
 
 /// What of a torrent is searched.

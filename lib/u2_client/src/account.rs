@@ -26,10 +26,14 @@ pub fn url(base: &Url) -> Result<Url, Error> {
 
 /// The account of the member who sees the page `body`.
 pub fn parse(body: &str) -> Result<Account, Error> {
-    let page = page::read(body)?;
+    of(&page::read(body)?)
+}
+
+/// The account of the member who sees `page`.
+pub fn of(page: &Html) -> Result<Account, Error> {
     Ok(Account {
-        uploaded: size_after(&page, &UPLOADED).ok_or(Error::Page("uploaded amount"))?,
-        downloaded: size_after(&page, &DOWNLOADED).ok_or(Error::Page("downloaded amount"))?,
+        uploaded: size_after(page, &UPLOADED).ok_or(Error::Page("uploaded amount"))?,
+        downloaded: size_after(page, &DOWNLOADED).ok_or(Error::Page("downloaded amount"))?,
         ucoin: page
             .select(&UCOIN)
             .next()
