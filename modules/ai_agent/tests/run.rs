@@ -225,6 +225,7 @@ impl Env {
                 approver: Arc::new(AdmitAll),
                 hosts,
                 files: None,
+                namespaces: vec![],
             })
             .await
     }

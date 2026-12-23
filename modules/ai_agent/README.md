@@ -150,7 +150,9 @@ history should leave them out, as the home agent does, or every later call
 sends them again.
 
 A script's globals are the toolsets named in `StartRun.toolsets`
-(`services/tools.rs`, `globals`), then the application's own `hosts`.
+(`services/tools.rs`, `globals`), then the application's own `hosts`, and its
+`namespaces`: classes and functions computed in the script's own thread, for
+quick work that needs no permission.
 When the run starts, each toolset's permission gate is asked what the
 caller may use; a global has only those operations as methods, and a
 toolset with none is no global, so the `Scripting` slot never describes what

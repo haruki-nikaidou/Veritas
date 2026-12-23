@@ -11,7 +11,7 @@ depends on no module.
 #[global_allocator]
 static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
 
-let globals = Globals { hosts, files: Some(file_system), pictures: true };
+let globals = Globals { hosts, files: Some(file_system), namespaces, pictures: true };
 let session = ScriptSession::spawn(globals, Limits::default(), tokio::runtime::Handle::current())?;
 let out = session.eval("print('count', torrents.list().torrents.length)".into()).await?;
 // out.result, out.outputs, out.pictures, out.logs
@@ -23,15 +23,20 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
   returns JSON or a `HostError`.
 - A `FileSystem`, when given, backs the classes `VirtualFileDescriptor`,
   `FileVFD` and `DirectoryVFD` (below).
-- `api_index(&globals)` declares each object and class in TypeScript for a
-  system prompt: its description and its calls,
+- A `Namespace` is one global that holds classes and functions computed on
+  the session's thread (below).
+- `api_index(&globals)` declares each object, class and namespace in
+  TypeScript for a system prompt: its description and its calls,
   `add(input: AddArgs): Added`, without what a method does or what the types
   are.
 - A script reads those when it needs them: `describe(name, depth = 1)`
   answers TypeScript declarations as text (below), for an object
-  (`"torrents"`), a class (`"FileVFD"`), or one method of either
-  (`"torrents.add"`). A name nothing has is a catchable JS `Error`. It is no
-  host call, so it does not count against `host_calls_per_eval`.
+  (`"torrents"`), a class (`"FileVFD"`), one method of either
+  (`"torrents.add"`), or a namespace, what is in it and one member of a
+  class in it (`"utils"`, `"utils.AssSubtitle"`,
+  `"utils.AssSubtitle.events"`). A name nothing has is a catchable JS
+  `Error`. It is no host call, so it does not count against
+  `host_calls_per_eval`.
 - A script calls methods synchronously; a `HostError` or a host-call timeout
   is a catchable JS `Error` with its message.
 - `print(name, value)` keeps `value` as an output and returns `undefined`,
@@ -76,15 +81,16 @@ The types are made from the JSON Schemas of the Rust types, which `mcp`
 sends as they are, so one doc comment serves both. What TypeScript cannot
 say goes in the comment: a number's range and the default of an optional
 field. `integer` is a number without a fraction. A schema's `x-vfd` lists the
-VFD classes a field takes. The classes' own declarations are written by hand
-(`src/files.rs`).
+VFD classes a field takes. The declarations of the VFD classes are written
+by hand (`src/files.rs`); those of a namespace's classes come from schemas
+as well.
 
 ## Values as JSON
 
 Host-call arguments, printed values and the result are converted as
 `JSON.stringify` would (`toJSON`, enumerable own string keys, `undefined`
-left out), not with boa's `to_json`, which ignores both. The runtime's own
-objects differ:
+left out, `2` for a computed `2.0`), not with boa's `to_json`, which ignores
+the first two. The runtime's own objects differ:
 
 | Value | Host-call argument | Printed, logged, echoed |
 |---|---|---|
@@ -109,6 +115,32 @@ and the file system's answers (`list`, `write`, `copyTo`, `file`, `dir`)
 set, so an object given the prototype by hand is refused. Bytes cross as
 `Uint8Array`; `readText()` decodes UTF-8 on the host. Every method is a host
 call.
+
+## Namespaces
+
+```rust
+let utils = Namespace::new("utils", "Quick work on data the script has.").class(
+    Class::new("AssSubtitle", "An ASS file.", AssSubtitle::parse, AssSubtitle::write)
+        .function(Function::new("parseText", "…", "text", |text: String| Ok(tokens(&text)))),
+);
+```
+
+A `Class` is over a file format: a struct `T` that is `Default`, serde and
+`JsonSchema`, a `fn(&[u8]) -> Result<T, E>` and a `fn(&T) -> Result<String,
+E>`. `new utils.AssSubtitle(source)` parses a `FileVFD` or a string
+(`T::default()` without one) and gives the instance the fields of `T` as
+ordinary own properties. The script edits them as it likes; `toString()`
+converts them back to a `T`, so a field of the wrong type or an unknown name
+is refused with its path (`events[12].start_ms: …`), and writes it. An
+instance keeps nothing on the Rust side, so nothing can disagree with its
+fields. A `Function` takes one argument, and is a static method of a class
+or sits in the namespace itself.
+
+All of it runs on the session's thread while the script waits, outside
+`host_calls_per_eval` and `host_call_timeout`; only reading a `FileVFD` is a
+host call. So a namespace is for pure work, bounded by the data the script
+already has: what needs a permission is a toolset's operation, and what
+takes long is a task.
 
 ## Pictures
 
@@ -156,10 +188,11 @@ session's state from a thread-local: no traced captures. The only `unsafe`
 is `Allocator`, which passes every call on to the system allocator. Host
 calls block that thread on the given Tokio runtime.
 
-Nothing but the host objects, the VFD classes, `console`, `describe`,
-`print` and `show` is registered: no `boa_runtime` (so no `TextDecoder`),
-`fetch`, module loader, file or process access. The functions and `console`
-are registered last, so a host object of any of these names is replaced.
+Nothing but the host objects, the VFD classes, the namespaces, `console`,
+`describe`, `print` and `show` is registered: no `boa_runtime` (so no
+`TextDecoder`), `fetch`, module loader, file or process access. The functions
+and `console` are registered last, so a host object of any of these names is
+replaced.
 
 A prompt that carried every method's description and types would grow with
 the embedder's whole API and be paid on every model call. The index is one
@@ -199,9 +232,9 @@ collection:
 - an `ArrayBuffer` (and so a `Uint8Array` or a file read) may take only
   what is left, else a catchable `RangeError`; a read checks the file's
   size before reading it;
-- a native call (a host call, a VFD method, `print`, `show`, `console`,
-  `describe`) past the limit stops the input with an uncatchable
-  `Limit("memory")`;
+- a native call (a host call, a VFD method, one of a namespace, `print`,
+  `show`, `console`, `describe`) past the limit stops the input with an
+  uncatchable `Limit("memory")`;
 - after an input, a session still past the limit starts over with a fresh
   context: `ScriptError::OutOfMemory`, and what earlier inputs declared is
   gone.
@@ -213,9 +246,10 @@ thread itself holds. A single allocation between two checks (a huge
 
 ## Tests
 
-Unit tests in `src/session.rs`, `src/memory.rs` and `src/picture.rs` (what
-is refused, scaling, the title card) (`cargo test -p
-automation_script`): globals persisting, declaring a name again in a later
+Unit tests in `src/session.rs`, `src/memory.rs`, `src/namespace.rs`
+(building, editing and writing an instance, what is refused, `describe` at
+each level) and `src/picture.rs` (what is refused, scaling, the title card)
+(`cargo test -p automation_script`): globals persisting, declaring a name again in a later
 input, a failed input keeping the session's declarations, prints kept in
 order through a throw, the output limit, pictures shown, refused and
 limited, JSON round trips, catchable host errors, an endless loop hitting

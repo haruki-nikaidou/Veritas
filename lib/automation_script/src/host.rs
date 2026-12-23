@@ -3,6 +3,7 @@
 
 use crate::declare;
 use crate::files::{CLASSES, FileSystem, SHOW};
+use crate::namespace::Namespace;
 use ai_toolset::TypeSpec;
 use std::{future::Future, pin::Pin, sync::Arc};
 
@@ -53,12 +54,14 @@ pub trait HostObject: Send + Sync + 'static {
 }
 
 /// What a session's scripts reach besides `console`, `describe` and
-/// `print`: the host objects, and with a file system the VFD classes
-/// `VirtualFileDescriptor`, `FileVFD` and `DirectoryVFD`.
+/// `print`: the host objects, with a file system the VFD classes
+/// `VirtualFileDescriptor`, `FileVFD` and `DirectoryVFD`, and the
+/// namespaces.
 #[derive(Clone, Default)]
 pub struct Globals {
     pub hosts: Vec<Arc<dyn HostObject>>,
     pub files: Option<Arc<dyn FileSystem>>,
+    pub namespaces: Vec<Arc<Namespace>>,
     /// Whether who reads the results sees pictures: scripts then have
     /// `show`, if they have files.
     pub pictures: bool,
@@ -67,7 +70,7 @@ pub struct Globals {
 impl Globals {
     /// Whether a script would reach nothing.
     pub fn is_empty(&self) -> bool {
-        self.hosts.is_empty() && self.files.is_none()
+        self.hosts.is_empty() && self.files.is_none() && self.namespaces.is_empty()
     }
 
     /// Whether scripts have `show`.
@@ -89,6 +92,12 @@ pub fn api_index(globals: &Globals) -> String {
     if globals.files.is_some() {
         declarations.extend(CLASSES.iter().map(declare::class_line));
     }
+    declarations.extend(
+        globals
+            .namespaces
+            .iter()
+            .map(|namespace| declare::namespace_line(namespace, globals.files.is_some())),
+    );
     if globals.has_show() {
         declarations.push(declare::function(&SHOW));
     }
@@ -96,9 +105,10 @@ pub fn api_index(globals: &Globals) -> String {
 }
 
 /// What a script's `describe(name, depth)` answers: the TypeScript
-/// declaration of the object, class or function `name`, or of the member
-/// `object.method` alone, and `depth` levels of the types it names; `None`
-/// when nothing has the name.
+/// declaration of the object, class, namespace or function `name`, or of
+/// what a dotted path leads to in it alone (`object.method`,
+/// `namespace.Class.member`), and `depth` levels of the types it names;
+/// `None` when nothing has the name.
 pub(crate) fn describe(globals: &Globals, name: &str, depth: usize) -> Option<String> {
     if name == SHOW.name && globals.has_show() {
         return Some(declare::function(&SHOW));
@@ -107,6 +117,13 @@ pub(crate) fn describe(globals: &Globals, name: &str, depth: usize) -> Option<St
         Some((object, member)) => (object, Some(member)),
         None => (name, None),
     };
+    if let Some(namespace) = globals
+        .namespaces
+        .iter()
+        .find(|namespace| namespace.name == object)
+    {
+        return declare::namespace(namespace, member, globals.files.is_some(), name, depth);
+    }
     let Some(host) = globals.hosts.iter().find(|host| host.name() == object) else {
         return CLASSES
             .iter()

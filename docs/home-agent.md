@@ -125,6 +125,7 @@ classes:
 | `skills` | The member's skills: list, load, save, remove. |
 | `memory` | The member's records: save, get, search, list, remove, and `recall` from Hindsight when it is set up. |
 | `web` | `search` when a search backend is set, `fetch` when the conversation has internet. Without either, there is no `web`. |
+| `utils` | `AssSubtitle` and `WebVttSubtitle`, which parse a subtitle file for the script to edit or convert, and write it ([Subtitles](#subtitles)). |
 
 Variables last until the reply ends, within 512 MiB: a reply whose
 variables hold more starts its scripts over. The agent keeps what it needs
@@ -170,6 +171,17 @@ methods. Where an operation takes a file, such as `torrents.copy`,
 operation is given access to it for that call only: there is no token to
 copy, and a file it reads cannot become one it writes. Only `/session` and
 `/home` can be passed; `/skills` stays with the agent.
+
+## Subtitles
+
+The agent edits and converts ASS and WebVTT files (at most 8 MiB, UTF-8 or
+UTF-16 with a byte order mark) in its script, without a background task:
+dropping lines, shifting times, changing styles, or making WebVTT of an ASS
+file. It is told what a file held that could not be read, and a change that
+would break the file is refused. Comments in a file (`;` in ASS, `NOTE` in
+WebVTT) are not kept. SSA v4 (`.ssa`) files and other encodings, such as
+Shift_JIS, are not read. The result is a file of the conversation; adding it
+to an episode is up to the member.
 
 ## Skills
 

@@ -41,6 +41,7 @@ use crate::services::files::{FilesService, GrantOrigin};
 use crate::services::hosts::files::AgentFiles;
 use crate::services::hosts::memory::MemoryHost;
 use crate::services::hosts::skills::SkillsHost;
+use crate::services::hosts::utils::utils;
 use crate::services::hosts::web::WebHost;
 use crate::services::memory::MemoryBank;
 use crate::services::notice::NoticeService;
@@ -528,6 +529,7 @@ impl TurnService {
                 approver: Arc::new(approver),
                 hosts,
                 files: Some(Arc::new(files)),
+                namespaces: vec![Arc::new(utils())],
             })
             .await?)
     }

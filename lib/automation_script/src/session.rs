@@ -27,6 +27,7 @@ use tracing::{Instrument, Span};
 use crate::convert::{self, Mode};
 use crate::files::{FileSystem, SHOW};
 use crate::host::{Globals, HostError, describe};
+use crate::namespace::{self, Namespace};
 use crate::picture::{self, Picture};
 use crate::{memory, vfd};
 
@@ -474,6 +475,11 @@ where
     }
 }
 
+/// The `index`th namespace of the session.
+pub(crate) fn namespace(index: usize) -> Option<Arc<Namespace>> {
+    with_state(|state| state.globals.namespaces.get(index).cloned()).flatten()
+}
+
 fn register(context: &mut Context, globals: &Globals) -> JsResult<()> {
     for (host_index, host) in globals.hosts.iter().enumerate() {
         let mut object = ObjectInitializer::new(context);
@@ -488,6 +494,9 @@ fn register(context: &mut Context, globals: &Globals) -> JsResult<()> {
     }
     if globals.files.is_some() {
         vfd::register(context)?;
+    }
+    for (index, namespace) in globals.namespaces.iter().enumerate() {
+        namespace::register(context, index, namespace)?;
     }
     if globals.has_show() {
         context.register_global_builtin_callable(
@@ -790,7 +799,7 @@ fn thrown_message(error: &JsError) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::{BTreeMap, BTreeSet};
     use std::sync::Mutex;
 
@@ -845,13 +854,13 @@ mod tests {
     /// Files in memory under two mounts: `/m`, whose files can be sent,
     /// and `/ro`, whose cannot.
     #[derive(Default)]
-    struct Disk {
+    pub(crate) struct Disk {
         files: Mutex<BTreeMap<String, Vec<u8>>>,
         dirs: Mutex<BTreeSet<String>>,
     }
 
     impl Disk {
-        fn files(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Vec<u8>>> {
+        pub(crate) fn files(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Vec<u8>>> {
             self.files.lock().unwrap()
         }
 
@@ -991,7 +1000,7 @@ mod tests {
         Globals {
             hosts: vec![Arc::new(Echo)],
             files: Some(Arc::new(Disk::default())),
-            pictures: false,
+            ..Globals::default()
         }
     }
 
@@ -1004,14 +1013,14 @@ mod tests {
         session
     }
 
-    async fn run(session: &ScriptSession, code: &str) -> EvalOutput {
+    pub(crate) async fn run(session: &ScriptSession, code: &str) -> EvalOutput {
         match session.eval(code.into()).await {
             Ok(output) => output,
             Err(error) => unreachable!("{code}: {error}"),
         }
     }
 
-    async fn value(session: &ScriptSession, code: &str) -> Value {
+    pub(crate) async fn value(session: &ScriptSession, code: &str) -> Value {
         match run(session, code).await.result {
             Ok(value) => value,
             Err(error) => unreachable!("{code}: {error}"),
@@ -1383,9 +1392,9 @@ mod tests {
         disk.files().insert("/m/a.png".into(), png.into_inner());
         disk.files().insert("/m/b.jpg".into(), b"text".to_vec());
         let globals = Globals {
-            hosts: Vec::new(),
             files: Some(Arc::new(disk)),
             pictures: true,
+            ..Globals::default()
         };
         ScriptSession::spawn(globals, limits, tokio::runtime::Handle::current()).unwrap()
     }

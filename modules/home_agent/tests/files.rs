@@ -245,6 +245,74 @@ async fn a_large_file_is_copied_and_granted_but_not_read(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn an_ass_file_becomes_webvtt_in_a_script(pool: PgPool) {
+    let env = env(
+        pool,
+        vec![
+            script(
+                "c1",
+                r#"
+                const ass = new utils.AssSubtitle(new FileVFD("/session/uploads/ep01.ass"));
+                const vtt = new utils.WebVttSubtitle();
+                vtt.cues = ass.events
+                  .filter(e => e.kind === "Dialogue" && !e.style.startsWith("Sign"))
+                  .map(e => ({
+                    start_ms: e.start_ms * 1.001,
+                    end_ms: e.end_ms * 1.001,
+                    settings: e.style === "Top" ? { line: "0%" } : {},
+                    text: utils.AssSubtitle.parseText(e.text)
+                      .map(t => t.kind === "text" ? t.text.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                        : t.kind === "break" ? "\n" : "")
+                      .join(""),
+                  }));
+                new FileVFD("/session/ep01.vtt").write(vtt.toString());
+                let refused;
+                try { ass.events[2].name = "a,b"; ass.toString() } catch (e) { refused = e.message }
+                ({ written: new FileVFD("/session/ep01.vtt").readText(), refused,
+                   warnings: ass.warnings, declared: describe("utils.AssSubtitle.events") })"#,
+            ),
+            answer("Done."),
+        ],
+    )
+    .await;
+    let session = env.session(env.root).await;
+    let file = "[Script Info]\r\n\
+                [V4+ Styles]\r\n\
+                Format: Name, Fontname\r\n\
+                Style: Default,Arial\r\n\
+                [Events]\r\n\
+                Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\n\
+                Dialogue: 0,0:00:10.00,0:00:12.00,Default,,0,0,0,,{\\i1}A & B{\\i0}\\N<C>, D\r\n\
+                Dialogue: 0,0:00:10.00,0:00:12.00,Sign 1,,0,0,0,,{\\p1}m 0 0{\\p0}\r\n\
+                Dialogue: 0,0:00:20.00,0:00:21.00,Top,,0,0,0,,上\r\n";
+    let utf16 = std::iter::once(0xfeff).chain(file.encode_utf16());
+    env.session_files
+        .process(PutObject {
+            member: env.root,
+            key: ObjectKey::parse(format!("{}/uploads/ep01.ass", session.id.0)).unwrap(),
+            body: Bytes::from(utf16.flat_map(u16::to_le_bytes).collect::<Vec<u8>>()),
+        })
+        .await
+        .unwrap();
+
+    let turn = env.send(session.id, "Convert it").await.unwrap();
+    let chunks = env.chunks(session.id, turn).await;
+    let output: serde_json::Value = serde_json::from_str(&results(&chunks)[0]).unwrap();
+    let output = &output["result"];
+    assert_eq!(
+        output["written"],
+        "WEBVTT\n\n00:10.010 --> 00:12.012\nA &amp; B\n&lt;C>, D\n\n\
+         00:20.020 --> 00:21.021 line:0%\n上\n",
+        "{output}"
+    );
+    assert_eq!(output["refused"], "events[2].name has a comma");
+    assert_eq!(output["warnings"], serde_json::json!([]));
+    let declared = output["declared"].as_str().unwrap();
+    assert!(declared.contains("events: AssEvent[];"), "{declared}");
+    assert!(declared.contains("start_ms: integer;"), "{declared}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn a_tool_is_handed_a_vfd_as_a_grant_of_its_call(pool: PgPool) {
     let env = env(
         pool,

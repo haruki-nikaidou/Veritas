@@ -22,7 +22,7 @@ use crate::utils::cost::{Prices, Tokens, cost_nano_usd, within_budget};
 use crate::utils::period::hour_start_unix;
 use crate::utils::preamble::{Preamble, Slot};
 use ai_toolset::{Approver, Toolsets};
-use automation_script::{FileSystem, Globals, HostObject, api_index};
+use automation_script::{FileSystem, Globals, HostObject, Namespace, api_index};
 use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
 use kanau::processor::Processor;
@@ -93,6 +93,8 @@ pub struct StartRun {
     pub hosts: Vec<Arc<dyn HostObject>>,
     /// The files the run's scripts reach as VFDs, and hand to tools.
     pub files: Option<Arc<dyn FileSystem>>,
+    /// The classes and functions the run's scripts compute with.
+    pub namespaces: Vec<Arc<Namespace>>,
 }
 
 /// Why a run ended without an answer.
@@ -578,6 +580,7 @@ impl Processor<StartRun> for AgentService {
         let globals = Globals {
             hosts,
             files: input.files,
+            namespaces: input.namespaces,
             pictures: metering.model.reads_pictures(),
         };
 

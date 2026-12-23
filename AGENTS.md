@@ -34,6 +34,7 @@ lib/
   ai_toolset/     # the contract for what modules offer AI: toolsets, operations, the permission gate
   app_protobuf/   # generated gRPC/protobuf types + shared conversions (Rust)
   automation_script/ # sandboxed JavaScript (boa) over host objects; the AI agent's script tool
+  subtitle/       # ASS and WebVTT files as plain data; what scripts edit through `utils`
 modules/          # business logic, one crate per feature; `base` is the template
   torrent/        # the torrent manager; cargo features `server` and `agent`
   stream/         # the streaming platform; cargo features `server` and `agent`

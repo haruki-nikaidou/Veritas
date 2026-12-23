@@ -64,6 +64,18 @@ pub(crate) fn shown(path: &str, directory: bool) -> Value {
     })
 }
 
+/// `number` as `JSON.stringify` writes it: whole numbers without a
+/// fraction, however the script computed them.
+fn float(number: f64) -> Value {
+    /// The largest number up to which every whole one is exact.
+    const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
+    if number.fract() == 0.0 && number.abs() <= MAX_SAFE {
+        Value::from(number as i64)
+    } else {
+        Value::from(number)
+    }
+}
+
 fn type_error(message: &'static str) -> boa_engine::JsError {
     JsNativeError::typ().with_message(message).into()
 }
@@ -89,7 +101,7 @@ impl Walk {
             JsVariant::Undefined | JsVariant::Symbol(_) => None,
             JsVariant::Boolean(boolean) => Some(Value::Bool(boolean)),
             JsVariant::String(string) => Some(Value::String(string.to_std_string_escaped())),
-            JsVariant::Float64(number) => Some(Value::from(number)),
+            JsVariant::Float64(number) => Some(float(number)),
             JsVariant::Integer32(number) => Some(Value::from(number)),
             JsVariant::BigInt(_) => return Err(type_error("a BigInt is not JSON")),
             JsVariant::Object(object) => self.object(&object, depth, context)?,

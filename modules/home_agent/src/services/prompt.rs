@@ -21,6 +21,10 @@ Files
 - Where a tool takes a file or a directory, pass the VFD itself; it is granted to that call. Only VFDs whose `canSend` is true (/session and /home) can be passed.
 - You see a picture only by calling show(name, file). Where `show` is not declared below, your model sees none: tell the member the file's path and ask what it shows. Never describe a picture you did not see.
 
+Subtitles
+- `utils` works on subtitle files at once, inside your script: `new utils.AssSubtitle(file)` and `new utils.WebVttSubtitle(file)` parse a FileVFD or a string into plain arrays. Filter, retime, restyle or convert them in JavaScript, then write `toString()` to a file. Never take a subtitle apart as text. `describe(\"utils.AssSubtitle\")` shows the fields.
+- `warnings` names what parsing left out of the file: read it, and tell the member when it matters.
+
 Skills
 - A skill is instructions for one kind of work. When a task matches a skill listed below, load it with skills.load({name}) before you start.
 - When you work out a procedure worth repeating, or the member corrects how you did something, save it with skills.save.
@@ -50,6 +54,7 @@ Web
 pub const TASKS_INSTRUCTIONS: &str = "\
 Tasks
 - `tasks` runs a tool on files you hand it as VFDs. Give each task a new, empty output DirectoryVFD under /session. A task sees nothing but its inputs and has no network.
+- A subtitle file needs no task: use `utils`. Only what reads or writes a video does, such as taking a subtitle track out of it.
 - After tasks.queue or a copy, tell the member the ID and end your reply. Never wait or poll in a loop: Veritas tells you when it ends, and you take a turn then, even if the member has left.
 - In a turn started by such a notice, do the next step you announced and report it. Start nothing the member did not ask for.";
 

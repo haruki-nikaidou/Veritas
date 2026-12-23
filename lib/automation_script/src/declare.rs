@@ -7,6 +7,7 @@
 
 use crate::files::{ClassSpec, FunctionSpec};
 use crate::host::MethodSpec;
+use crate::namespace::{Class, Function, Namespace, TO_STRING};
 use ai_toolset::{TypeSpec, VFD_KEYWORD};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -215,7 +216,7 @@ impl<'a> Types<'a> {
                 }
             }
             "object" if ty.node.contains_key("properties") => {
-                let members = self.properties(ty, level, indent);
+                let members = self.properties(ty, |_| true, level, indent);
                 let plain = members
                     .iter()
                     .all(|(comment, text)| comment.is_none() && !text.contains('\n'));
@@ -247,14 +248,21 @@ impl<'a> Types<'a> {
         }
     }
 
-    /// The properties of the object `ty`.
-    fn properties(&mut self, ty: Type<'a>, level: usize, indent: usize) -> Vec<Member> {
+    /// The properties of the object `ty` that `wanted` names.
+    fn properties(
+        &mut self,
+        ty: Type<'a>,
+        wanted: impl Fn(&str) -> bool,
+        level: usize,
+        indent: usize,
+    ) -> Vec<Member> {
         let Some(properties) = ty.node.get("properties").and_then(Value::as_object) else {
             return Vec::new();
         };
         let required = required(ty.node);
         properties
             .iter()
+            .filter(|(name, _)| wanted(name))
             .map(|(name, node)| {
                 let optional = if required.iter().any(|required| required == name) {
                     ""
@@ -293,6 +301,16 @@ impl<'a> Types<'a> {
         format!("{}({input}): {output}", method.name)
     }
 
+    /// The call of `function`, `parseText(text: string): Token[]`.
+    fn function(&mut self, function: &'a Function) -> String {
+        let input = self.spec(&function.input);
+        let output = self.spec(&function.output);
+        format!(
+            "{}({}: {input}): {output}",
+            function.name, function.parameter
+        )
+    }
+
     /// The declarations of the named types within `depth` levels, each
     /// after a blank line, and the names of the next level's types.
     fn declare(&mut self, depth: usize) -> (String, Vec<&str>) {
@@ -307,7 +325,7 @@ impl<'a> Types<'a> {
                 out.push('\n');
             }
             if ty.node.contains_key("properties") {
-                let members = self.properties(ty, level, 0);
+                let members = self.properties(ty, |_| true, level, 0);
                 out.push_str(&format!("interface {name} {}\n", block(&members, 0)));
             } else {
                 let text = self.text(ty, level, 0);
@@ -338,6 +356,13 @@ pub(crate) fn object(
         .collect();
     let mut out = description.map_or_else(String::new, |text| doc(text) + "\n");
     out.push_str(&format!("declare const {name}: {};\n", block(&members, 0)));
+    declare_types(&mut types, &mut out, asked, depth);
+    out
+}
+
+/// Add to `out`, which declares `asked`, `depth` levels of the types it
+/// names, and how to read more.
+fn declare_types(types: &mut Types<'_>, out: &mut String, asked: &str, depth: usize) {
     let (declared, rest) = types.declare(depth);
     out.push_str(&declared);
     if !rest.is_empty() {
@@ -348,6 +373,124 @@ pub(crate) fn object(
             depth.saturating_add(1)
         ));
     }
+}
+
+/// The members of `class` that `wanted` names. Its constructor takes a
+/// `FileVFD` where scripts have them (`files`).
+fn class_members<'a>(
+    types: &mut Types<'a>,
+    class: &'a Class,
+    wanted: impl Fn(&str) -> bool,
+    files: bool,
+) -> Vec<Member> {
+    let mut members = Vec::new();
+    if wanted("constructor") {
+        let source = if files { "FileVFD | string" } else { "string" };
+        members.push((
+            Some(doc("Parses `source`; empty without one.")),
+            format!("constructor(source?: {source})"),
+        ));
+    }
+    members.extend(types.properties(Type::of(&class.fields), &wanted, 1, 1));
+    if wanted(TO_STRING) {
+        members.push((
+            Some(doc(
+                "The file's text, made from the fields as they are now. Throws, naming the field, \
+                 when one would break the file.",
+            )),
+            format!("{TO_STRING}(): string"),
+        ));
+    }
+    for function in &class.functions {
+        if wanted(function.name) {
+            members.push((
+                Some(doc(function.description)),
+                format!("static {}", types.function(function)),
+            ));
+        }
+    }
+    members
+}
+
+/// The namespace `namespace`, or only what `path` leads to in it: a
+/// function, a class, or `Class.member`; `None` when that is nothing.
+pub(crate) fn namespace(
+    namespace: &Namespace,
+    path: Option<&str>,
+    files: bool,
+    asked: &str,
+    depth: usize,
+) -> Option<String> {
+    let (item, member) = match path.map(|path| path.split_once('.').unwrap_or((path, ""))) {
+        None => (None, None),
+        Some((item, "")) => (Some(item), None),
+        Some((item, member)) => (Some(item), Some(member)),
+    };
+    let mut types = Types::default();
+    let mut items = String::new();
+    for class in &namespace.classes {
+        if item.is_some_and(|item| item != class.name) {
+            continue;
+        }
+        let wanted = |name: &str| member.is_none_or(|member| member == name);
+        let members = class_members(&mut types, class, wanted, files);
+        if members.is_empty() {
+            continue;
+        }
+        if member.is_none() {
+            items.push_str(&format!("  {}\n", doc(class.description)));
+        }
+        items.push_str(&format!("  class {} {}\n", class.name, block(&members, 1)));
+    }
+    for function in &namespace.functions {
+        if member.is_none() && item.is_none_or(|item| item == function.name) {
+            items.push_str(&format!(
+                "  {}\n  function {};\n",
+                doc(function.description),
+                types.function(function)
+            ));
+        }
+    }
+    if items.is_empty() {
+        return None;
+    }
+    let mut out = match item {
+        None => doc(namespace.description) + "\n",
+        Some(_) => String::new(),
+    };
+    out.push_str(&format!(
+        "declare namespace {} {{\n{items}}}\n",
+        namespace.name
+    ));
+    declare_types(&mut types, &mut out, asked, depth);
+    Some(out)
+}
+
+/// The namespace as the index lists it: what it and its classes are, and
+/// their members without what they do.
+pub(crate) fn namespace_line(namespace: &Namespace, files: bool) -> String {
+    let mut types = Types::default();
+    let mut out = format!(
+        "{}\ndeclare namespace {} {{\n",
+        doc(namespace.description),
+        namespace.name
+    );
+    for class in &namespace.classes {
+        let members: Vec<Member> = class_members(&mut types, class, |_| true, files)
+            .into_iter()
+            .map(|(_, text)| (None, text))
+            .collect();
+        out.push_str(&format!(
+            "  {}\n  class {} {}\n",
+            doc(class.description),
+            class.name,
+            block(&members, 1)
+        ));
+    }
+    for function in &namespace.functions {
+        out.push_str(&format!("  function {};\n", types.function(function)));
+    }
+    out.push_str("}\n");
     out
 }
 

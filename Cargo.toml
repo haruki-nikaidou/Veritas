@@ -10,6 +10,7 @@ members = [
     "lib/automation_script",
     "lib/bridge",
     "lib/rebac",
+    "lib/subtitle",
     "lib/telemetry",
     "lib/type_safe_data",
     "lib/u2_client",
@@ -98,6 +99,8 @@ tonic-health = "0.14"
 rkyv = { version = "0.8", features = ["uuid-1", "bytecheck"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+# Names the field a value does not fit; axum already builds it.
+serde_path_to_error = "0.1"
 bytes = "1.10"
 base64 = "0.22"
 
@@ -190,6 +193,8 @@ itertools = "0.15"
 # Text
 unicode-normalization = "0.1"
 unicode-segmentation = "1.13"
+# ASS and WebVTT files, for `subtitle`.
+fasrt = "0.5"
 
 # Templates
 askama = "0.16"
