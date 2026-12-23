@@ -6,6 +6,7 @@
 	import { can } from '#lib/abilities.js';
 	import { formatDate } from '#lib/admin.js';
 	import Deferred from '#lib/components/deferred.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -18,6 +19,8 @@
 		{ key: 'createdAt', value: m.created_at() }
 	] as const;
 </script>
+
+<PageTitle parts={[m.admin_applications(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<div class="title-row">

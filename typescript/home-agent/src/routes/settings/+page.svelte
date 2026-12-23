@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PageHeader from '#lib/components/page-header.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import PreferencesCard from '#lib/components/preferences-card.svelte';
 	import SearchBackendCard from '#lib/components/search-backend-card.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -8,6 +9,8 @@
 	/** The member's preferences, and, for a member who may manage the agent, its web search. */
 	let { data }: PageProps = $props();
 </script>
+
+<PageTitle parts={[m.nav_settings()]} />
 
 <PageHeader>
 	<h1 class="truncate text-sm font-medium">{m.nav_settings()}</h1>

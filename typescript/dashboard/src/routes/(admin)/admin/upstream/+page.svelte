@@ -21,6 +21,7 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		createUpstreamProvider,
@@ -60,6 +61,8 @@
 		}
 	}
 </script>
+
+<PageTitle parts={[m.admin_upstream(), m.nav_admin()]} />
 
 {#snippet commonFields(
 	id: string,

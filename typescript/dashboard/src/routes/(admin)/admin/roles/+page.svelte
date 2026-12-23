@@ -8,6 +8,7 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import RoleFormFields from '#lib/components/role-form-fields.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createRole, roleMatrices } from '#lib/roles.remote.js';
@@ -35,6 +36,8 @@
 		return rows;
 	}
 </script>
+
+<PageTitle parts={[m.admin_roles(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">

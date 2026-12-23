@@ -23,6 +23,7 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import MemberAvatar from '#lib/components/member-avatar.svelte';
 	import MemberStateBadge from '#lib/components/member-state-badge.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import WindowText from '#lib/components/window-text.svelte';
 	import {
 		issueEnrolmentLink,
@@ -88,6 +89,8 @@
 		return rows;
 	}
 </script>
+
+<PageTitle parts={[member.name, m.admin_members()]} />
 
 <Stack gap={7}>
 	<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">

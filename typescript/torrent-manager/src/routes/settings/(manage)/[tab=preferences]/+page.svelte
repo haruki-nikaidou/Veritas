@@ -4,6 +4,7 @@
 	import type { Snippet } from 'svelte';
 	import { runCommand } from '#lib/actions.js';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { CHOICES, PREFERENCE_KINDS, type PreferenceName } from '#lib/preferences.js';
@@ -15,6 +16,13 @@
 	let { params }: PageProps = $props();
 
 	const qbittorrent = $derived(await qbittorrentSettings());
+
+	const TAB_NAMES = {
+		downloads: m.settings_tab_downloads,
+		connection: m.settings_tab_connection,
+		speed: m.settings_tab_speed,
+		bittorrent: m.settings_tab_bittorrent
+	};
 
 	/** Each tab of preferences is a form of its own. */
 	const forms = {
@@ -69,6 +77,8 @@
 	// Follows the page's data unless switched since.
 	let altSpeed = $derived(qbittorrent.altSpeedEnabled);
 </script>
+
+<PageTitle parts={[TAB_NAMES[params.tab](), m.nav_settings()]} />
 
 <!-- A field shows only for a preference qBittorrent reported, and is posted only then. -->
 {#snippet toggle(f: PreferencesForm, name: PreferenceName, label: string, description?: string)}

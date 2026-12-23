@@ -7,6 +7,7 @@
 	import { formatDate } from '#lib/admin.js';
 	import { bugReport, deleteBugReport } from '#lib/ai-bug-reports.remote.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -15,6 +16,8 @@
 	const id = $derived(page.params.id ?? '');
 	const report = $derived(await bugReport(id));
 </script>
+
+<PageTitle parts={[report.title, m.ai_nav_bug_reports()]} />
 
 <Stack gap={6}>
 	<Breadcrumb noTrailingSlash>

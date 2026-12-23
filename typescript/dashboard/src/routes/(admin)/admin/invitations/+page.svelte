@@ -10,6 +10,7 @@
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import SubjectName from '#lib/components/subject-name.svelte';
 	import { invitationList, revokeInvitation } from '#lib/invitations.remote.js';
@@ -48,6 +49,8 @@
 		return mayWrite ? [...all, { key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' } as const] : all;
 	});
 </script>
+
+<PageTitle parts={[m.admin_invitations(), m.nav_admin()]} />
 
 <!-- A revoked invitation shows its new status in the list: its form toasts only why it was refused. -->
 <Stack gap={7}>

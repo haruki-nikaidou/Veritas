@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Text, Tile } from 'carbon-components-svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import TransactionTable from '#lib/components/transaction-table.svelte';
@@ -14,6 +15,8 @@
 	// A shared view names only the shared account; a shared transaction's comes without its institution.
 	const accountName = () => (data.account === null ? data.accountName : accountLabel(data.account));
 </script>
+
+<PageTitle parts={[data.account === null ? data.transaction?.payee || m.share_transaction() : accountLabel(data.account)]} />
 
 <Page>
 	<Text type="body-compact-01" color="secondary">{m.share_shared_view()}</Text>

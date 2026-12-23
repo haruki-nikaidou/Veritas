@@ -16,6 +16,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createCurrency, currencySettings, deleteCurrency, setBase, setRate } from '#lib/settings.remote.js';
@@ -32,6 +33,8 @@
 	);
 	let code = $state('');
 </script>
+
+<PageTitle parts={[m.nav_settings()]} />
 
 <Page size="md">
 	<Text tag="h1" type="heading-05">{m.nav_settings()}</Text>

@@ -19,6 +19,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import InstitutionDialog from '#lib/components/institution-dialog.svelte';
 	import ListRow from '#lib/components/list-row.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import { accountList, deleteInstitution } from '#lib/accounts.remote.js';
 	import { accountLabel, exponentOf, type AccountView, type InstitutionView } from '#lib/books.js';
@@ -83,6 +84,8 @@
 		open();
 	};
 </script>
+
+<PageTitle parts={[m.nav_accounts()]} />
 
 <!-- `labelled`: outside an institution's section, an account is named with its institution. -->
 {#snippet list(accounts: AccountView[], labelled: boolean)}

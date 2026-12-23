@@ -6,6 +6,7 @@
 	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import InvestmentTermsFields from '#lib/components/investment-terms-fields.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import { accountLabel, exponentOf, INVESTMENT_KINDS, type InvestmentKind } from '#lib/books.js';
 	import { daysBetween } from '#lib/days.js';
@@ -65,6 +66,8 @@
 		return { days, interest: estimateInterest(amount, percent, days) };
 	});
 </script>
+
+<PageTitle parts={[m.investment_new_title(), m.nav_accounts()]} />
 
 <Page size="sm">
 	<div class="title">

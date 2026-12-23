@@ -5,10 +5,13 @@
 	import { AlertCircleIcon } from '@hugeicons/core-free-icons';
 	import * as Alert from 'ui-shadcn/alert';
 	import { Button } from 'ui-shadcn/button';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/** Why there is no page: each `+error.svelte`, inside the bars of its layout. */
 </script>
+
+<PageTitle parts={[page.error?.message || String(page.status)]} />
 
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 py-8">
 	<Alert.Root variant="destructive">

@@ -30,6 +30,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import WebhookFormFields from '#lib/components/webhook-form-fields.svelte';
 	import WebhookStateBadge from '#lib/components/webhook-state-badge.svelte';
@@ -97,6 +98,8 @@
 		return delivery.durationMs === null ? status : `${status} · ${m.webhook_duration({ ms: delivery.durationMs })}`;
 	}
 </script>
+
+<PageTitle parts={[endpoint.url, m.admin_webhooks()]} />
 
 {#snippet status(delivery: Delivery)}
 	<Tag

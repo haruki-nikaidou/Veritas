@@ -3,12 +3,15 @@
 	import RecentlyViewed from 'carbon-icons-svelte/lib/RecentlyViewed.svelte';
 	import AuditTable from '#lib/components/audit-table.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
+
+<PageTitle parts={[m.activity_title()]} />
 
 <Stack gap={6}>
 	<Stack gap={3}>

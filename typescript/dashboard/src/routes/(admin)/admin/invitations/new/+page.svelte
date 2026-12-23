@@ -6,6 +6,7 @@
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import DateTimePicker from '#lib/components/date-time-picker.svelte';
 	import GroupField from '#lib/components/group-field.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import {
 		createIndividualInvitation,
 		createPublicInvitation,
@@ -27,6 +28,8 @@
 	toastForm(() => createIndividualInvitation, show);
 	toastForm(() => createPublicInvitation, show);
 </script>
+
+<PageTitle parts={[m.invitation_create(), m.admin_invitations()]} />
 
 {#snippet expiry(id: string, field: RemoteFormField<string>)}
 	<div>

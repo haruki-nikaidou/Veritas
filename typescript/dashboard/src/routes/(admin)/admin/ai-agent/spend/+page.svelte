@@ -15,6 +15,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import UsernameField from '#lib/components/username-field.svelte';
 	import { formatUsd, microToUsdInput } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -44,6 +45,8 @@
 		{ key: 'actions', empty: true, value: m.actions() }
 	]);
 </script>
+
+<PageTitle parts={[m.ai_nav_spend(), m.admin_ai_agent()]} />
 
 {#snippet budgetField(id: string, field: RemoteFormField<string>, value: string)}
 	<TextInput

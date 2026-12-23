@@ -8,6 +8,7 @@
 	import FormSelect from '#lib/components/form-select.svelte';
 	import MemberAvatar from '#lib/components/member-avatar.svelte';
 	import MemberStateBadge from '#lib/components/member-state-badge.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -21,6 +22,8 @@
 		{ key: 'createdAt', value: m.created_at() }
 	] as const;
 </script>
+
+<PageTitle parts={[m.admin_members(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<h1>{m.admin_members()}</h1>

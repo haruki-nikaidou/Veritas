@@ -18,6 +18,7 @@
 	import { formatDate } from '#lib/admin.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import { inbox, markAllRead, markRead, preferences, setPreference } from '#lib/notifications.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -62,6 +63,8 @@
 		{ key: 'setting', value: m.notifications_setting() }
 	];
 </script>
+
+<PageTitle parts={[m.notifications_title()]} />
 
 <Stack gap={7}>
 	<Heading type="heading-04">{m.notifications_title()}</Heading>

@@ -6,6 +6,7 @@
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
 	import {
@@ -85,6 +86,8 @@
 		year: m.unit_years
 	};
 </script>
+
+<PageTitle parts={[title, m.nav_scheduled()]} />
 
 <Page size="sm">
 	<Text tag="h1" type="heading-05">{title}</Text>

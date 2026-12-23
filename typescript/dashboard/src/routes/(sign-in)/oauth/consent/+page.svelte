@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Button, Heading, ListItem, Stack, Tile, UnorderedList } from 'carbon-components-svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { answerConsent, consentRequest } from '#lib/oauth.remote.js';
 	import { scopeLabel } from '#lib/oauth.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -8,6 +9,8 @@
 	const request = $derived(page.url.searchParams.get('request') ?? '');
 	const data = $derived(await consentRequest(request));
 </script>
+
+<PageTitle parts={[m.oauth_consent_title({ application: data.applicationName })]} />
 
 <Tile>
 	<Stack gap={6}>

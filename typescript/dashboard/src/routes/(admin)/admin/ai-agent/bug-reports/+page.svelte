@@ -6,9 +6,12 @@
 	import { formatDate } from '#lib/admin.js';
 	import { bugReports } from '#lib/ai-bug-reports.remote.js';
 	import Deferred from '#lib/components/deferred.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
+
+<PageTitle parts={[m.ai_nav_bug_reports(), m.admin_ai_agent()]} />
 
 <Stack gap={6}>
 	<Stack gap={2}>

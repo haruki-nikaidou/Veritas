@@ -2,6 +2,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { InboxIcon, Unlink04Icon } from '@hugeicons/core-free-icons';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import * as Alert from 'ui-shadcn/alert';
 	import { Badge, type BadgeVariant } from 'ui-shadcn/badge';
 	import * as Empty from 'ui-shadcn/empty';
@@ -51,6 +52,8 @@
 
 	const dateFormat = $derived(new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }));
 </script>
+
+<PageTitle parts={[m.nav_queue(), m.nav_admin()]} />
 
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">

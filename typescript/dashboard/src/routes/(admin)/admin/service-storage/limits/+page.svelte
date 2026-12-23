@@ -8,6 +8,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import UsernameField from '#lib/components/username-field.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
@@ -35,6 +36,8 @@
 		{ key: 'actions', empty: true, value: m.actions() }
 	]);
 </script>
+
+<PageTitle parts={[m.storage_nav_limits(), m.admin_service_storage()]} />
 
 {#snippet limitField(id: string, field: RemoteFormField<string>, value: string)}
 	<TextInput

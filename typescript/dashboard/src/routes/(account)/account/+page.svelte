@@ -33,6 +33,7 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import MemberAvatar from '#lib/components/member-avatar.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -64,6 +65,8 @@
 	/** The latest birthday app-server accepts: today, in UTC. */
 	const today = new Date().toISOString().slice(0, 10);
 </script>
+
+<PageTitle parts={[m.account_title()]} />
 
 <Stack gap={7}>
 	<Heading type="heading-04">{m.account_title()}</Heading>

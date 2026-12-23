@@ -9,6 +9,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import SubjectName from '#lib/components/subject-name.svelte';
 	import UsernameField from '#lib/components/username-field.svelte';
@@ -55,6 +56,8 @@
 		return rows;
 	}
 </script>
+
+<PageTitle parts={[m.group_tab_members(), group.name]} />
 
 <!-- The list shows what changed: the forms toast only why one was refused. -->
 <section>

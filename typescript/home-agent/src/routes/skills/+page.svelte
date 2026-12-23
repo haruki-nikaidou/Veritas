@@ -5,6 +5,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { Badge } from 'ui-shadcn/badge';
 	import { Button } from 'ui-shadcn/button';
 	import * as Empty from 'ui-shadcn/empty';
@@ -12,6 +13,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { deleteSkill, skillList } from '#lib/skills.remote.js';
 </script>
+
+<PageTitle parts={[m.nav_skills()]} />
 
 <PageHeader>
 	<h1 class="truncate text-sm font-medium">{m.nav_skills()}</h1>

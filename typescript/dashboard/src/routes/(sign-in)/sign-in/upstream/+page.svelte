@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { Button, Heading, Stack, Tile } from 'carbon-components-svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { upstreamMessage } from '#lib/upstream.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
+
+<PageTitle parts={[m.upstream_title()]} />
 
 <Tile>
 	<Stack gap={6}>

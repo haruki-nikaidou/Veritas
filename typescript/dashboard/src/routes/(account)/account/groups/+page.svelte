@@ -20,6 +20,7 @@
 	import { joining, myMemberships, myRoles, requestToJoin } from '#lib/account-groups.remote.js';
 	import { formatDate } from '#lib/admin.js';
 	import Deferred from '#lib/components/deferred.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import WindowText from '#lib/components/window-text.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -45,6 +46,8 @@
 		expired: 'outline'
 	};
 </script>
+
+<PageTitle parts={[m.groups_title()]} />
 
 <Stack gap={7}>
 	<Heading type="heading-04">{m.groups_title()}</Heading>

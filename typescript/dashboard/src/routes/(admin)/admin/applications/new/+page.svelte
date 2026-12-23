@@ -19,6 +19,7 @@
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import ForwardAuthEndpoints from '#lib/components/forward-auth-endpoints.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SamlIdpEndpoints from '#lib/components/saml-idp-endpoints.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
@@ -39,6 +40,8 @@
 		() => null
 	);
 </script>
+
+<PageTitle parts={[m.applications_new(), m.admin_applications()]} />
 
 {#snippet copyField(id: string, label: string, value: string, hint?: string)}
 	<div class="copy-field">

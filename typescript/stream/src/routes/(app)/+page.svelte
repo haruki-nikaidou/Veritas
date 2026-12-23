@@ -5,6 +5,7 @@
 	import type { Snippet } from 'svelte';
 	import Cover from '#lib/components/cover.svelte';
 	import EpisodeThumbnail from '#lib/components/episode-thumbnail.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import TitleCard from '#lib/components/title-card.svelte';
 	import { Button } from 'ui-shadcn/button';
 	import * as Empty from 'ui-shadcn/empty';
@@ -14,6 +15,8 @@
 
 	const { continueWatching, justAdded, similar } = $derived(await explore());
 </script>
+
+<PageTitle parts={[m.nav_explore()]} />
 
 {#snippet row(heading: string, cards: Snippet)}
 	<section class="flex flex-col gap-3">

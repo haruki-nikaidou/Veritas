@@ -5,6 +5,7 @@
 	import { categories as categoriesQuery, createCategory, deleteCategory, renameCategory } from '#lib/categories.remote.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -12,6 +13,8 @@
 
 	const categories = $derived(await categoriesQuery());
 </script>
+
+<PageTitle parts={[m.nav_metadata(), m.nav_settings()]} />
 
 <section>
 	<div class="header">

@@ -7,6 +7,7 @@
 	import PageHeader from '#lib/components/page-header.svelte';
 	import PromptInput from '#lib/components/chat/prompt-input.svelte';
 	import ReasoningSlider from '#lib/components/chat/reasoning-slider.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { Checkbox } from 'ui-shadcn/checkbox';
 	import * as DropdownMenu from 'ui-shadcn/dropdown-menu';
 	import * as Empty from 'ui-shadcn/empty';
@@ -70,6 +71,8 @@
 		}
 	}
 </script>
+
+<PageTitle parts={[m.nav_new_conversation()]} />
 
 <PageHeader>
 	<h1 class="truncate text-sm font-medium">{m.nav_new_conversation()}</h1>

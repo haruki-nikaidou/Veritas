@@ -22,6 +22,7 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import GroupField from '#lib/components/group-field.svelte';
 	import GroupFormFields from '#lib/components/group-form-fields.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import { createGroup, deleteGroup, groupDetails, moveGroup, subgroups, updateGroup } from '#lib/groups.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -52,6 +53,8 @@
 
 	toastForm(() => update, () => m.group_updated());
 </script>
+
+<PageTitle parts={[group.name, m.admin_groups()]} />
 
 <Stack gap={7}>
 	<Stack orientation="horizontal" gap={3} wrap="wrap">

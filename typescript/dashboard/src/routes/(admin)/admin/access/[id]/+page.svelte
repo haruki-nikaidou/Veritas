@@ -20,6 +20,7 @@
 	import { applicationAccess, setApplicationAccess } from '#lib/access.remote.js';
 	import { formatDate } from '#lib/admin.js';
 	import GroupPicker from '#lib/components/group-picker.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SubjectName from '#lib/components/subject-name.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
@@ -39,6 +40,8 @@
 		() => m.access_saved()
 	);
 </script>
+
+<PageTitle parts={[access.application.name, m.admin_access()]} />
 
 <Stack gap={7}>
 	<Breadcrumb noTrailingSlash>

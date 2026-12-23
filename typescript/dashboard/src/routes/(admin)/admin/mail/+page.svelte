@@ -22,6 +22,7 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import {
 		createMailSender,
 		mailSenders,
@@ -84,6 +85,8 @@
 		...(mayWrite ? [{ key: 'actions', empty: true as const, value: m.actions() }] : [])
 	]);
 </script>
+
+<PageTitle parts={[m.admin_mail(), m.nav_admin()]} />
 
 {#snippet senderFields(id: string, fields: SenderFields, sender?: Sender)}
 	<TextInput

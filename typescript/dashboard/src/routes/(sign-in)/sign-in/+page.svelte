@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { Button, Heading, InlineNotification, Stack, TextInput, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import UpstreamButtons from '#lib/components/upstream-buttons.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -27,6 +28,8 @@
 	let submitted = $state<EventTarget | null>(null);
 	const issues = $derived(alertIssues(ceremonyError, [identify, upstream], submitted));
 </script>
+
+<PageTitle parts={[m.sign_in_title()]} />
 
 <Tile>
 	<Stack gap={6}>

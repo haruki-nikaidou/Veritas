@@ -29,6 +29,7 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import MemberStateBadge from '#lib/components/member-state-badge.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		changeServiceAccountUsername,
@@ -61,6 +62,8 @@
 		return null;
 	}
 </script>
+
+<PageTitle parts={[account.name, m.admin_service_accounts()]} />
 
 {#snippet expiry(id: string, field: RemoteFormField<string>)}
 	<Stack gap={3}>

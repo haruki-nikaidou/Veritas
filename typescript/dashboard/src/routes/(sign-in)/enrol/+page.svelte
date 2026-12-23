@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Heading, PasswordInput, Stack, TextInput, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import UpstreamButtons from '#lib/components/upstream-buttons.svelte';
 	import { enrolPasskey, enrolPasskeyOptions, enrolPassword, enrolUpstream, nameEnrolment } from '#lib/enrol.remote.js';
@@ -21,6 +22,8 @@
 	let submitted = $state<EventTarget | null>(null);
 	const issues = $derived(alertIssues(ceremonyError, [names, password, upstream], submitted));
 </script>
+
+<PageTitle parts={[m.enrol_title()]} />
 
 <Tile>
 	<Stack gap={6}>

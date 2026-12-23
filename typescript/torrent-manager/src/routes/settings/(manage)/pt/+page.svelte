@@ -3,6 +3,7 @@
 	import Locked from 'carbon-icons-svelte/lib/Locked.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SettingsTile from '#lib/components/settings-tile.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { removeSiteAccount, setSiteAccount, sites } from '#lib/sites.remote.js';
@@ -14,6 +15,8 @@
 		u2: { label: m.site_secret_u2, hint: m.site_secret_u2_hint }
 	};
 </script>
+
+<PageTitle parts={[m.settings_pt(), m.nav_settings()]} />
 
 <SettingsTile title={m.settings_pt()} description={m.settings_pt_description()}>
 	<ContainedList labelText={m.settings_pt()} hideLabel>

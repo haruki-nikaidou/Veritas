@@ -5,6 +5,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import EpisodeThumbnail from '#lib/components/episode-thumbnail.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import UploadVideo from '#lib/components/upload-video.svelte';
 	import { Badge } from 'ui-shadcn/badge';
 	import { Button } from 'ui-shadcn/button';
@@ -28,7 +29,7 @@
 	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, params }: PageProps = $props();
+	let { params }: PageProps = $props();
 
 	const query = $derived(episodeQuery(params.episode));
 	const { title, episode, subtitles } = $derived(await query);
@@ -46,9 +47,7 @@
 	toastForm(() => addSubtitle, () => m.subtitle_added(), { failures: false });
 </script>
 
-<svelte:head>
-	<title>{title.name} · {episodeLabel} · {data.site.name}</title>
-</svelte:head>
+<PageTitle parts={[m.action_edit(), title.name, episodeLabel]} />
 
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">

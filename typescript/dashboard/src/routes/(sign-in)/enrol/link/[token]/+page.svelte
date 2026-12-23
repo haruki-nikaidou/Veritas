@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { Button, Heading, Stack, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { startEnrolmentFromLink } from '#lib/enrol.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -10,6 +11,8 @@
 	// This page's own instance, dropped when it unmounts: coming back shows none of its old refusals.
 	const start = startEnrolmentFromLink.for('page');
 </script>
+
+<PageTitle parts={[m.enrolment_link_title()]} />
 
 <Tile>
 	<Stack gap={6}>

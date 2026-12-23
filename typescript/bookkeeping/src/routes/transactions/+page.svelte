@@ -6,6 +6,7 @@
 	import DatePicker from '#lib/components/date-picker.svelte';
 	import FormCombobox from '#lib/components/form-combobox.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import ShareDialog from '#lib/components/share-dialog.svelte';
@@ -50,6 +51,8 @@
 	let kind = $derived<string>(data.filter.kind);
 	let publicOnly = $derived(data.filter.public);
 </script>
+
+<PageTitle parts={[m.nav_transactions()]} />
 
 <Page>
 	<div class="title">

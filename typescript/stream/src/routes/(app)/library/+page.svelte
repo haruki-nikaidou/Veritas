@@ -4,6 +4,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Film01Icon } from '@hugeicons/core-free-icons';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import TitleGrid from '#lib/components/title-grid.svelte';
 	import { Badge } from 'ui-shadcn/badge';
 	import * as Empty from 'ui-shadcn/empty';
@@ -48,6 +49,8 @@
 		return params.size === 0 ? resolve('/(app)/library') : `${resolve('/(app)/library')}?${params}`;
 	}
 </script>
+
+<PageTitle parts={[m.nav_library()]} />
 
 {#snippet choice(label: string, href: string, chosen: boolean)}
 	<Badge {href} variant={chosen ? 'default' : 'outline'} aria-current={chosen ? 'true' : undefined}>{label}</Badge>

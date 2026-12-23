@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { Button, Heading, Link, Stack, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { confirmMagicLink } from '#lib/sign-in.remote.js';
 	import type { PageProps } from './$types';
@@ -21,6 +22,8 @@
 		}[data.state]
 	);
 </script>
+
+<PageTitle parts={[m.magic_link_title()]} />
 
 <Tile>
 	<Stack gap={6}>

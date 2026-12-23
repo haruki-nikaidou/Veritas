@@ -11,6 +11,7 @@
 		Toggle
 	} from 'carbon-components-svelte';
 	import { can } from '#lib/abilities.js';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { signInSettings, updateSessionLifetimes, updateSignInPolicy } from '#lib/sign-in-settings.remote.js';
@@ -52,6 +53,8 @@
 		}
 	}
 </script>
+
+<PageTitle parts={[m.admin_sign_in(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<Stack gap={3}>

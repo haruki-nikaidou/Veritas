@@ -3,6 +3,7 @@
 	import Add from 'carbon-icons-svelte/lib/Add.svelte';
 	import Earth from 'carbon-icons-svelte/lib/Earth.svelte';
 	import Subtract from 'carbon-icons-svelte/lib/Subtract.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SettingsTile from '#lib/components/settings-tile.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { addSource, knownSources, removeSource } from '#lib/settings.remote.js';
@@ -13,6 +14,8 @@
 	toastForm(() => addSource, () => m.sources_added());
 	toastForm(() => removeSource, () => m.sources_removed());
 </script>
+
+<PageTitle parts={[m.settings_sources(), m.nav_settings()]} />
 
 <SettingsTile title={m.settings_sources()} description={m.settings_sources_description()}>
 	{#if hosts.length === 0}

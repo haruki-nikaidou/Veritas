@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, PasswordInput, Stack, Tag, Text, TextInput, Toggle } from 'carbon-components-svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { setStorageBackend, storageBackend } from '#lib/storage.remote.js';
@@ -10,6 +11,8 @@
 
 	toastForm(() => setStorageBackend, () => m.storage_connection_saved());
 </script>
+
+<PageTitle parts={[m.storage_nav_connection(), m.admin_service_storage()]} />
 
 <Stack gap={7}>
 	<Stack gap={2}>

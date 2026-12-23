@@ -5,6 +5,7 @@
 	import AccountDialog from '#lib/components/account-dialog.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import InvestmentCard from '#lib/components/investment-card.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import ShareDialog from '#lib/components/share-dialog.svelte';
@@ -42,6 +43,8 @@
 		return account && accountLabel(account);
 	};
 </script>
+
+<PageTitle parts={[accountLabel(data.account), m.nav_accounts()]} />
 
 <Page>
 	<Tile>

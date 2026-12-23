@@ -2,6 +2,7 @@
 	import { Button, Checkbox, Heading, Stack, TextArea, TextInput } from 'carbon-components-svelte';
 	import { can } from '#lib/abilities.js';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { siteSettings, updateSiteSettings } from '#lib/site.remote.js';
@@ -19,6 +20,8 @@
 		() => m.site_saved()
 	);
 </script>
+
+<PageTitle parts={[m.admin_site(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<Stack gap={3}>

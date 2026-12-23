@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PageHeader from '#lib/components/page-header.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SkillFormFields from '#lib/components/skill-form-fields.svelte';
 	import * as Breadcrumb from 'ui-shadcn/breadcrumb';
 	import { Button } from 'ui-shadcn/button';
@@ -16,6 +17,8 @@
 		() => null
 	);
 </script>
+
+<PageTitle parts={[m.ai_skill_new(), m.nav_skills()]} />
 
 <PageHeader>
 	<Breadcrumb.Root>

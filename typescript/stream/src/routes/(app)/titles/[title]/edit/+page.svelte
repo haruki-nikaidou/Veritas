@@ -7,6 +7,7 @@
 	import Cover from '#lib/components/cover.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import TitleDetailsForm from '#lib/components/title-details-form.svelte';
 	import TitleMatchCard from '#lib/components/title-match-card.svelte';
 	import { Badge } from 'ui-shadcn/badge';
@@ -30,7 +31,7 @@
 	import { toastForm } from '#lib/toast.svelte.js';
 	import type { PageProps } from './$types';
 
-	let { data, params }: PageProps = $props();
+	let { params }: PageProps = $props();
 
 	const { title, episodes } = $derived(await titleQuery(params.title));
 	const match = $derived(await titleMatch(params.title));
@@ -55,9 +56,7 @@
 	toastForm(() => setCover, () => m.cover_saved(), { failures: false });
 </script>
 
-<svelte:head>
-	<title>{title.name} · {data.site.name}</title>
-</svelte:head>
+<PageTitle parts={[m.action_edit(), title.name]} />
 
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">

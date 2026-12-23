@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SkillFormFields from '#lib/components/skill-form-fields.svelte';
 	import * as Breadcrumb from 'ui-shadcn/breadcrumb';
 	import { Button } from 'ui-shadcn/button';
@@ -22,6 +23,8 @@
 		() => m.ai_skill_updated()
 	);
 </script>
+
+<PageTitle parts={[skill.name, m.nav_skills()]} />
 
 <PageHeader>
 	<Breadcrumb.Root class="min-w-0">

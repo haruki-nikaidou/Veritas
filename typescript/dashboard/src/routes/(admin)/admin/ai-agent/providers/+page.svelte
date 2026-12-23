@@ -36,6 +36,7 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { formatPrice, microToUsdInput } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
@@ -80,6 +81,8 @@
 		{ key: 'actions', empty: true, value: m.actions() }
 	]);
 </script>
+
+<PageTitle parts={[m.ai_nav_providers(), m.admin_ai_agent()]} />
 
 {#snippet providerFields(id: string, fields: ProviderFields, provider?: Provider)}
 	<TextInput

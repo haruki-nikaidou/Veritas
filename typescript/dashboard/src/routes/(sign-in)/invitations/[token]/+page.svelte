@@ -19,6 +19,11 @@
 	);
 </script>
 
+<!-- Not `PageTitle`: this title names the site itself. -->
+<svelte:head>
+	<title>{m.invitation_title({ site: page.data.site.name })}</title>
+</svelte:head>
+
 <Tile>
 	<Stack gap={6}>
 		<Stack gap={3}>

@@ -3,11 +3,14 @@
 	import { DataTable, EmptyState, Heading, Link, Stack } from 'carbon-components-svelte';
 	import Application from 'carbon-icons-svelte/lib/Application.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
+
+<PageTitle parts={[m.admin_access(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<Stack gap={3}>

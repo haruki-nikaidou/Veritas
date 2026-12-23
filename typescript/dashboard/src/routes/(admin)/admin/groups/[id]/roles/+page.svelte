@@ -9,6 +9,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import RoleField from '#lib/components/role-field.svelte';
 	import SubjectName from '#lib/components/subject-name.svelte';
@@ -64,6 +65,8 @@
 		return mayGrantOrganization ? [...all, actions] : all;
 	});
 </script>
+
+<PageTitle parts={[m.group_tab_roles(), group.name]} />
 
 <!-- The lists show what changed: the forms toast only why one was refused. -->
 

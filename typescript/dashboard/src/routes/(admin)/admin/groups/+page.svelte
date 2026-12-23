@@ -9,6 +9,7 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import GroupFormFields from '#lib/components/group-form-fields.svelte';
 	import GroupTreeNode from '#lib/components/group-tree-node.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import { createGroup, groupChildren } from '#lib/groups.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -16,6 +17,8 @@
 
 	let { data }: PageProps = $props();
 </script>
+
+<PageTitle parts={[m.admin_groups(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">

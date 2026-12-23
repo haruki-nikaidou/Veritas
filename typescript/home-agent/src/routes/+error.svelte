@@ -3,7 +3,10 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { AlertCircleIcon } from '@hugeicons/core-free-icons';
 	import * as Alert from 'ui-shadcn/alert';
+	import PageTitle from '#lib/components/page-title.svelte';
 </script>
+
+<PageTitle parts={[page.error?.message || String(page.status)]} />
 
 <div class="mx-auto w-full max-w-3xl px-6 py-8">
 	<Alert.Root variant="destructive">

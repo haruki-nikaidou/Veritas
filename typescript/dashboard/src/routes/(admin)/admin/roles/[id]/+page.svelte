@@ -9,6 +9,7 @@
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import GroupField from '#lib/components/group-field.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import RoleFormFields from '#lib/components/role-form-fields.svelte';
 	import SubjectName from '#lib/components/subject-name.svelte';
@@ -54,6 +55,8 @@
 	// Grants show in the list of holders: their forms toast only why one was refused.
 	toastForm(() => update, () => m.role_updated());
 </script>
+
+<PageTitle parts={[role.name, m.admin_roles()]} />
 
 <Stack gap={7}>
 	<Stack orientation="horizontal" gap={5} align="center" justify="space-between" wrap="wrap">

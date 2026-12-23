@@ -3,6 +3,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Clock01Icon } from '@hugeicons/core-free-icons';
 	import Cover from '#lib/components/cover.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import * as Empty from 'ui-shadcn/empty';
 	import { history } from '#lib/discovery.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -34,6 +35,8 @@
 	});
 	const timeFormat = $derived(new Intl.DateTimeFormat(getLocale(), { timeStyle: 'short' }));
 </script>
+
+<PageTitle parts={[m.nav_history()]} />
 
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">

@@ -3,6 +3,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { Badge } from 'ui-shadcn/badge';
 	import { Button } from 'ui-shadcn/button';
 	import * as Empty from 'ui-shadcn/empty';
@@ -28,6 +29,8 @@
 
 	toastForm(() => setMetadataApi, () => m.metadata_saved(), { failures: false });
 </script>
+
+<PageTitle parts={[m.metadata_title(), m.nav_admin()]} />
 
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-8 max-sm:px-3 max-sm:py-4">

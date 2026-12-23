@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { Button, Callout, Heading, Stack, Text, Tile } from 'carbon-components-svelte';
 	import { verifyContactLink } from '#lib/account.remote.js';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toastForm } from '#lib/toast.svelte.js';
 
@@ -14,6 +15,8 @@
 	/** Set once verified: the address, when the page knows it. */
 	const verified = $derived(verify.result ? { address: verify.result.verified } : null);
 </script>
+
+<PageTitle parts={[m.verify_title()]} />
 
 <div class="frame">
 	<Tile>

@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { VideoOffIcon } from '@hugeicons/core-free-icons';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Player from '#lib/components/player/player.svelte';
 	import { Button } from 'ui-shadcn/button';
 	import * as Empty from 'ui-shadcn/empty';
@@ -9,16 +10,16 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
-	let { data, params }: PageProps = $props();
+	let { params }: PageProps = $props();
 
 	const playback = $derived(await playbackQuery(params.episode));
 </script>
 
-<svelte:head>
-	{#if playback !== null}
-		<title>{playback.title.name} · {m.episode_label({ number: playback.episode.number })} · {data.site.name}</title>
-	{/if}
-</svelte:head>
+<PageTitle
+	parts={playback === null
+		? [m.error_no_video()]
+		: [playback.title.name, m.episode_label({ number: playback.episode.number })]}
+/>
 
 <div class="fixed inset-0 bg-black text-white">
 	{#if playback === null}

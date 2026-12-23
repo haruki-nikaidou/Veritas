@@ -4,6 +4,7 @@
 	import { ArrowLeft02Icon, Film01Icon, PencilEdit01Icon, PlayIcon } from '@hugeicons/core-free-icons';
 	import Cover from '#lib/components/cover.svelte';
 	import EpisodeThumbnail from '#lib/components/episode-thumbnail.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { Badge } from 'ui-shadcn/badge';
 	import { Button } from 'ui-shadcn/button';
 	import * as Empty from 'ui-shadcn/empty';
@@ -29,9 +30,7 @@
 	}
 </script>
 
-<svelte:head>
-	<title>{title.name} · {data.site.name}</title>
-</svelte:head>
+<PageTitle parts={[title.name]} />
 
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-4xl flex-col gap-8 px-6 py-8 max-sm:px-3 max-sm:py-4">

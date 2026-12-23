@@ -16,6 +16,7 @@
 	import { formatBytes, percentUsed } from '#lib/bytes.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import LaunchableApps from '#lib/components/launchable-apps.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { formatTokens, formatUsd } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -34,6 +35,8 @@
 		return usage.models.reduce((sum, row) => sum + BigInt(row[count]), 0n);
 	}
 </script>
+
+<PageTitle parts={[m.home_title()]} />
 
 <Stack gap={7}>
 	<Heading type="heading-04">{m.home_title()}</Heading>

@@ -17,7 +17,6 @@
 
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={asset('logo.svg')} />
-	<title>{data.site.name}</title>
 	<meta name="description" content={data.site.description} />
 </svelte:head>
 

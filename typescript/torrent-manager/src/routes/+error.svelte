@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { InlineNotification } from 'carbon-components-svelte';
 	import { page } from '$app/state';
+	import PageTitle from '#lib/components/page-title.svelte';
 </script>
+
+<PageTitle parts={[page.error?.message || String(page.status)]} />
 
 <div class="error">
 	<InlineNotification

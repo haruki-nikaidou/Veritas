@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Button, Heading, Stack, Tile } from 'carbon-components-svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
+
+<PageTitle parts={[page.error?.message || String(page.status)]} />
 
 <Tile>
 	<Stack gap={6}>

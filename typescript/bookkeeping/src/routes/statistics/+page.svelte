@@ -17,6 +17,7 @@
 	} from 'carbon-components-svelte';
 	import ChartColumn from 'carbon-icons-svelte/lib/ChartColumn.svelte';
 	import Icon from '#lib/components/icon.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import { exponentOf, type CategoryKind } from '#lib/books.js';
 	import { formatAmount } from '#lib/money.js';
@@ -73,6 +74,8 @@
 
 	const width = (amount: number, max: number) => `${Math.max(0, (amount / max) * 100)}%`;
 </script>
+
+<PageTitle parts={[m.nav_statistics()]} />
 
 <Page size="lg">
 	<div class="title">

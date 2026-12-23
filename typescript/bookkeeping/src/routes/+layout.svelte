@@ -56,7 +56,6 @@
 
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={asset('logo.svg')} />
-	<title>{m.app_title()} · {data.site.name}</title>
 </svelte:head>
 
 <form bind:this={signOut} method="POST" action={resolve('/sign-out')} hidden></form>

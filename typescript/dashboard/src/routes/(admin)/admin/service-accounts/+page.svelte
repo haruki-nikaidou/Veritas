@@ -11,6 +11,7 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import MemberStateBadge from '#lib/components/member-state-badge.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createServiceAccount, serviceAccountList } from '#lib/service-accounts.remote.js';
@@ -21,6 +22,8 @@
 	const search = $derived(page.url.searchParams.get('q') ?? '');
 	const state = $derived(page.url.searchParams.get('state') ?? '');
 </script>
+
+<PageTitle parts={[m.admin_service_accounts(), m.nav_admin()]} />
 
 <Stack gap={6}>
 	<div class="title">

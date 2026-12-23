@@ -2,6 +2,7 @@
 	import { Button, DataTable, Tag } from 'carbon-components-svelte';
 	import Download from 'carbon-icons-svelte/lib/Download.svelte';
 	import { resolve } from '$app/paths';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SiteDownloadDialog from '#lib/components/site-download-dialog.svelte';
 	import SiteSearch from '#lib/components/site-search.svelte';
 	import { formatBytes } from '#lib/format.js';
@@ -27,6 +28,8 @@
 	/** The torrent the dialog is about. */
 	let chosen = $state.raw<SiteTorrentView>();
 </script>
+
+<PageTitle parts={[data.privateSite.name, m.nav_pt()]} />
 
 <SiteSearch
 	section={{ label: m.nav_pt(), href: resolve('/pt') }}

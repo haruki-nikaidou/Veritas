@@ -3,6 +3,7 @@
 	import { agentSettings, defaultModelChoices, embeddingProviders, setAgentSettings } from '#lib/ai-agent.remote.js';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -15,6 +16,8 @@
 		() => m.ai_settings_saved()
 	);
 </script>
+
+<PageTitle parts={[m.ai_nav_system(), m.admin_ai_agent()]} />
 
 <Stack gap={7}>
 	<Stack gap={2}>

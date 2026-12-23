@@ -4,6 +4,7 @@
 	import Add from 'carbon-icons-svelte/lib/Add.svelte';
 	import Money from 'carbon-icons-svelte/lib/Money.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import PayoutDialog from '#lib/components/payout-dialog.svelte';
 	import PayoutList from '#lib/components/payout-list.svelte';
 	import { accountLabel, type InvestmentView } from '#lib/books.js';
@@ -19,6 +20,8 @@
 	let recordOpen = $state(false);
 	let cancelOpen = $state(false);
 </script>
+
+<PageTitle parts={[m.scheduled_investments(), m.nav_scheduled()]} />
 
 {#if list.investments.length === 0}
 	<EmptyState size="sm" headingLevel={2} titleText={m.investment_none()} subtitleText={m.investment_none_hint()}>

@@ -2,6 +2,7 @@
 	import { Button, DataTable } from 'carbon-components-svelte';
 	import Download from 'carbon-icons-svelte/lib/Download.svelte';
 	import { resolve } from '$app/paths';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SiteSearch from '#lib/components/site-search.svelte';
 	import { formatBytes } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -20,6 +21,8 @@
 		{ key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' }
 	] as const);
 </script>
+
+<PageTitle parts={[data.privateSite.name, m.nav_subtitles()]} />
 
 <SiteSearch
 	section={{ label: m.nav_subtitles(), href: resolve('/subtitles') }}

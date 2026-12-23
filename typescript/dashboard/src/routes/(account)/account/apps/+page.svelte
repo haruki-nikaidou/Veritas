@@ -5,9 +5,12 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import LaunchableApps from '#lib/components/launchable-apps.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { consents, launchableApplications, revokeConsent } from '#lib/portal.remote.js';
 </script>
+
+<PageTitle parts={[m.apps_title()]} />
 
 <Stack gap={7}>
 	<Heading type="heading-04">{m.apps_title()}</Heading>

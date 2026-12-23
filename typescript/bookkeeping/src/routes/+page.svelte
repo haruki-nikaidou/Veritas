@@ -4,6 +4,7 @@
 	import Receipt from 'carbon-icons-svelte/lib/Receipt.svelte';
 	import Wallet from 'carbon-icons-svelte/lib/Wallet.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import PaymentList from '#lib/components/payment-list.svelte';
 	import PayoutList from '#lib/components/payout-list.svelte';
@@ -32,6 +33,8 @@
 		return account && accountLabel(account);
 	};
 </script>
+
+<PageTitle parts={[m.nav_home()]} />
 
 <Page gap="lg">
 	{#if data.currencies.length === 0}

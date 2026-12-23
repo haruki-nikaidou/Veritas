@@ -7,6 +7,7 @@
 	import DateTimePicker from '#lib/components/date-time-picker.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import UsernameCombobox from '#lib/components/username-combobox.svelte';
 	import { formErrorMessage } from '#lib/form-error.js';
@@ -15,6 +16,8 @@
 
 	let { data }: PageProps = $props();
 </script>
+
+<PageTitle parts={[m.admin_audit(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<Heading type="heading-04">{m.admin_audit()}</Heading>

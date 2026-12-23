@@ -5,7 +5,6 @@
 	import AppSidebar from '#lib/components/app-sidebar.svelte';
 	import * as Sidebar from 'ui-shadcn/sidebar';
 	import { Toaster } from 'ui-shadcn/sonner';
-	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -13,7 +12,6 @@
 
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={asset('logo.svg')} />
-	<title>{m.app_title()} · {data.site.name}</title>
 </svelte:head>
 
 <!-- On a narrow screen the sidebar is a sheet, which each page's header opens. -->

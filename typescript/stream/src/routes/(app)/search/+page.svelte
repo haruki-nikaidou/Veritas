@@ -4,6 +4,7 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Search01Icon } from '@hugeicons/core-free-icons';
 	import { onDestroy, onMount } from 'svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import TitleGrid from '#lib/components/title-grid.svelte';
 	import * as Empty from 'ui-shadcn/empty';
 	import { Input } from 'ui-shadcn/input';
@@ -28,6 +29,8 @@
 	onMount(() => field?.focus());
 	onDestroy(() => clearTimeout(timer));
 </script>
+
+<PageTitle parts={[m.nav_search()]} />
 
 <div class="overflow-y-auto">
 	<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8 max-sm:px-3 max-sm:py-4">

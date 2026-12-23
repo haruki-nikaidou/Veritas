@@ -25,6 +25,7 @@
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keepValues } from '#lib/remote-form.js';
@@ -97,6 +98,8 @@
 		return date ? formatDate(date) : m.security_never();
 	}
 </script>
+
+<PageTitle parts={[m.security_title()]} />
 
 <Stack gap={7}>
 	<Stack gap={3}>

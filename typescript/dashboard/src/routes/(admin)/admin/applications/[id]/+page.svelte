@@ -33,6 +33,7 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import ForwardAuthEndpoints from '#lib/components/forward-auth-endpoints.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SamlIdpEndpoints from '#lib/components/saml-idp-endpoints.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toastForm } from '#lib/toast.svelte.js';
@@ -60,6 +61,8 @@
 		() => m.application_saved()
 	);
 </script>
+
+<PageTitle parts={[application.name, m.admin_applications()]} />
 
 <Stack gap={7}>
 	<Breadcrumb noTrailingSlash>

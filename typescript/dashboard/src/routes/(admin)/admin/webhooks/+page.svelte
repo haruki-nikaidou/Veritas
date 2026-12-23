@@ -18,6 +18,7 @@
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import WebhookFormFields from '#lib/components/webhook-form-fields.svelte';
 	import WebhookStateBadge from '#lib/components/webhook-state-badge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -32,6 +33,8 @@
 	const create = createWebhookEndpoint.for('new');
 	const created = $derived(create.result?.created ?? null);
 </script>
+
+<PageTitle parts={[m.admin_webhooks(), m.nav_admin()]} />
 
 <Stack gap={6}>
 	<div class="title">

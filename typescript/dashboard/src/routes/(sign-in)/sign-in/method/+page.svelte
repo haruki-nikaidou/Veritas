@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Heading, Link, PasswordInput, Stack, TextInput, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import UpstreamButtons from '#lib/components/upstream-buttons.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -34,6 +35,8 @@
 	]);
 	const codeSent = $derived(requestCode.result !== undefined);
 </script>
+
+<PageTitle parts={[m.method_title()]} />
 
 <Tile>
 	<Stack gap={6}>

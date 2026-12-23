@@ -7,6 +7,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		activateSamlCertificate,
@@ -35,6 +36,8 @@
 		retired: 'outline'
 	};
 </script>
+
+<PageTitle parts={[m.admin_signing_keys(), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<div class="title-row">

@@ -12,6 +12,7 @@
 	import FilterList from '#lib/components/filter-list.svelte';
 	import ManageDialogs, { type ManageDialog } from '#lib/components/manage-dialogs.svelte';
 	import MetadataDialog from '#lib/components/metadata-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import StatusBar from '#lib/components/status-bar.svelte';
 	import TorrentTable from '#lib/components/torrent-table.svelte';
@@ -188,6 +189,8 @@
 		}
 	}
 </script>
+
+<PageTitle parts={[m.nav_torrents()]} />
 
 <div class="body">
 	<aside>

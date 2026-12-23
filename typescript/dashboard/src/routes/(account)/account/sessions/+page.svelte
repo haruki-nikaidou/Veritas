@@ -3,6 +3,7 @@
 	import type { DataTableHeader } from 'carbon-components-svelte/src/DataTable/DataTable.svelte';
 	import { formatDate } from '#lib/admin.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { revokeOtherSessions, revokeSession, sessions } from '#lib/sessions.remote.js';
 
@@ -16,6 +17,8 @@
 		{ key: 'actions', empty: true, value: m.actions(), columnAlign: 'end' }
 	];
 </script>
+
+<PageTitle parts={[m.sessions_title()]} />
 
 <Stack gap={6}>
 	<div class="title-row">

@@ -9,6 +9,7 @@
 	import Icon from '#lib/components/icon.svelte';
 	import IconPicker from '#lib/components/icon-picker.svelte';
 	import ListRow from '#lib/components/list-row.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Page from '#lib/components/page.svelte';
 	import type { CategoryKind, CategoryView } from '#lib/books.js';
 	import { categoryList, createCategory, deleteCategory, updateCategory } from '#lib/categories.remote.js';
@@ -53,6 +54,8 @@
 				? m.category_add_child({ parent: e.parent.name })
 				: m.category_edit();
 </script>
+
+<PageTitle parts={[m.nav_categories()]} />
 
 {#snippet row(category: CategoryView, child: boolean)}
 	{#snippet media()}<Icon icon={category.icon} size="md" />{/snippet}

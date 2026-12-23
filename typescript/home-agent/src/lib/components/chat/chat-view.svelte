@@ -13,6 +13,7 @@
 	import SessionTitle from '#lib/components/chat/session-title.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import * as Alert from 'ui-shadcn/alert';
 	import * as Attachment from 'ui-shadcn/attachment';
 	import * as Bubble from 'ui-shadcn/bubble';
@@ -147,6 +148,8 @@
 		}
 	}
 </script>
+
+<PageTitle parts={[detail.session.title || m.nav_new_conversation()]} />
 
 {#snippet attachments(paths: string[])}
 	<Attachment.Group class="justify-end">

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Heading, Link, Stack, TextInput, Tile } from 'carbon-components-svelte';
 	import FormAlert from '#lib/components/form-alert.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import PasskeyButton from '#lib/components/passkey-button.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { alertIssues } from '#lib/passkey.js';
@@ -23,6 +24,8 @@
 	let submitted = $state<EventTarget | null>(null);
 	const issues = $derived(alertIssues(ceremonyError, [totp, recoveryCode], submitted));
 </script>
+
+<PageTitle parts={[m.second_factor_title()]} />
 
 <Tile>
 	<Stack gap={6}>

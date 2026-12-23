@@ -5,6 +5,7 @@
 	import FormDialog from '#lib/components/form-dialog.svelte';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
 	import { Badge } from 'ui-shadcn/badge';
 	import { Button } from 'ui-shadcn/button';
@@ -38,6 +39,8 @@
 
 	const kindItems = MEMORY_KINDS.map((value) => ({ value, label: memoryKindLabel(value) }));
 </script>
+
+<PageTitle parts={[m.nav_memory()]} />
 
 <PageHeader>
 	<h1 class="truncate text-sm font-medium">{m.nav_memory()}</h1>

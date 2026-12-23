@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Button, Heading, Stack, Tile } from 'carbon-components-svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import { deniedRequest, leaveDenied } from '#lib/oauth.remote.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	const request = $derived(page.url.searchParams.get('request') ?? '');
 	const data = $derived(await deniedRequest(request));
 </script>
+
+<PageTitle parts={[m.oauth_denied_title({ application: data.applicationName })]} />
 
 <Tile>
 	<Stack gap={6}>

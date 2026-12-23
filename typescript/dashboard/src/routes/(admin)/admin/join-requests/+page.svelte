@@ -7,6 +7,7 @@
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import Deferred from '#lib/components/deferred.svelte';
 	import FormDialog from '#lib/components/form-dialog.svelte';
+	import PageTitle from '#lib/components/page-title.svelte';
 	import Pager from '#lib/components/pager.svelte';
 	import WindowFields from '#lib/components/window-fields.svelte';
 	import {
@@ -35,6 +36,8 @@
 		return rows;
 	}
 </script>
+
+<PageTitle parts={[group === null ? m.admin_join_requests() : m.join_requests_of({ group: group.name }), m.nav_admin()]} />
 
 <Stack gap={7}>
 	<Stack gap={2}>
