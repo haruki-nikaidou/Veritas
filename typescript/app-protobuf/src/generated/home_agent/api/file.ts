@@ -50,7 +50,8 @@ export interface FileEntry {
   modified: Date | undefined;
 }
 
-export interface FileContent {
+export interface DownloadFileResponse {
+  /** at most 1 MiB */
   data: Uint8Array;
 }
 
@@ -570,22 +571,22 @@ export const FileEntry: MessageFns<FileEntry> = {
   },
 };
 
-function createBaseFileContent(): FileContent {
+function createBaseDownloadFileResponse(): DownloadFileResponse {
   return { data: new Uint8Array(0) };
 }
 
-export const FileContent: MessageFns<FileContent> = {
-  encode(message: FileContent, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const DownloadFileResponse: MessageFns<DownloadFileResponse> = {
+  encode(message: DownloadFileResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.data.length !== 0) {
       writer.uint32(10).bytes(message.data);
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): FileContent {
+  decode(input: BinaryReader | Uint8Array, length?: number): DownloadFileResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseFileContent();
+    const message = createBaseDownloadFileResponse();
     while (reader.pos < end) {
       const tag = reader.uint32();
       switch (tag >>> 3) {
@@ -606,11 +607,11 @@ export const FileContent: MessageFns<FileContent> = {
     return message;
   },
 
-  fromJSON(object: any): FileContent {
+  fromJSON(object: any): DownloadFileResponse {
     return { data: isSet(object.data) ? bytesFromBase64(object.data) : new Uint8Array(0) };
   },
 
-  toJSON(message: FileContent): unknown {
+  toJSON(message: DownloadFileResponse): unknown {
     const obj: any = {};
     if (message.data.length !== 0) {
       obj.data = base64FromBytes(message.data);
@@ -618,11 +619,11 @@ export const FileContent: MessageFns<FileContent> = {
     return obj;
   },
 
-  create(base?: DeepPartial<FileContent>): FileContent {
-    return FileContent.fromPartial(base ?? {});
+  create(base?: DeepPartial<DownloadFileResponse>): DownloadFileResponse {
+    return DownloadFileResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<FileContent>): FileContent {
-    const message = createBaseFileContent();
+  fromPartial(object: DeepPartial<DownloadFileResponse>): DownloadFileResponse {
+    const message = createBaseDownloadFileResponse();
     message.data = object.data ?? new Uint8Array(0);
     return message;
   },
@@ -690,7 +691,7 @@ export const DeleteFileResponse: MessageFns<DeleteFileResponse> = {
  * The files the member's agent may reach, by absolute path: /session (the
  * session's own; needs `session_id`), /home and /skills. Every call needs
  * `ai_agent.use`. `INVALID_ARGUMENT`: a malformed path, one outside those
- * mounts, or a file over 8 MiB. `NOT_FOUND`: no such file, or no such
+ * mounts, or a stored file over 8 MiB. `NOT_FOUND`: no such file, or no such
  * session of the caller. `FAILED_PRECONDITION` "no storage is configured",
  * `RESOURCE_EXHAUSTED` "storage limit reached".
  */
@@ -708,12 +709,16 @@ export const FileServiceDefinition = {
       responseStream: false,
       options: {},
     },
-    readFile: {
-      name: "ReadFile",
+    /**
+     * The file's bytes in order, whatever its size. Only a stream that ends
+     * `OK` held the whole file.
+     */
+    downloadFile: {
+      name: "DownloadFile",
       requestType: FileRequest as typeof FileRequest,
       requestStream: false,
-      responseType: FileContent as typeof FileContent,
-      responseStream: false,
+      responseType: DownloadFileResponse as typeof DownloadFileResponse,
+      responseStream: true,
       options: {},
     },
     /** Stores the file, replacing one already there. */
@@ -748,7 +753,14 @@ export const FileServiceDefinition = {
 export interface FileServiceImplementation<CallContextExt = {}> {
   /** The files under a mount or a directory, at most 1000. */
   listFiles(request: ListFilesRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ListFilesResponse>>;
-  readFile(request: FileRequest, context: CallContext & CallContextExt): Promise<DeepPartial<FileContent>>;
+  /**
+   * The file's bytes in order, whatever its size. Only a stream that ends
+   * `OK` held the whole file.
+   */
+  downloadFile(
+    request: FileRequest,
+    context: CallContext & CallContextExt,
+  ): ServerStreamingMethodResult<DeepPartial<DownloadFileResponse>>;
   /** Stores the file, replacing one already there. */
   writeFile(request: WriteFileRequest, context: CallContext & CallContextExt): Promise<DeepPartial<FileEntry>>;
   /** Stores the file as /session/uploads/<safe name>, replacing one of that name. */
@@ -759,7 +771,14 @@ export interface FileServiceImplementation<CallContextExt = {}> {
 export interface FileServiceClient<CallOptionsExt = {}> {
   /** The files under a mount or a directory, at most 1000. */
   listFiles(request: DeepPartial<ListFilesRequest>, options?: CallOptions & CallOptionsExt): Promise<ListFilesResponse>;
-  readFile(request: DeepPartial<FileRequest>, options?: CallOptions & CallOptionsExt): Promise<FileContent>;
+  /**
+   * The file's bytes in order, whatever its size. Only a stream that ends
+   * `OK` held the whole file.
+   */
+  downloadFile(
+    request: DeepPartial<FileRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): AsyncIterable<DownloadFileResponse>;
   /** Stores the file, replacing one already there. */
   writeFile(request: DeepPartial<WriteFileRequest>, options?: CallOptions & CallOptionsExt): Promise<FileEntry>;
   /** Stores the file as /session/uploads/<safe name>, replacing one of that name. */
@@ -825,6 +844,8 @@ function fromJsonTimestamp(o: any): Date {
 function isSet(value: any): boolean {
   return value !== null && value !== undefined;
 }
+
+export type ServerStreamingMethodResult<Response> = { [Symbol.asyncIterator](): AsyncIterator<Response, void> };
 
 export interface MessageFns<T> {
   encode(message: T, writer?: BinaryWriter): BinaryWriter;

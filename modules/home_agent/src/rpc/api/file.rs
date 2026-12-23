@@ -3,7 +3,7 @@
 use super::{session_id, use_guard};
 use crate::entities::db::session::SessionId;
 use crate::services::files::{
-    DeleteFile, FilesService, ListFiles, ReadFile, UploadFile, WriteFile,
+    DeleteFile, DownloadFile, FilesService, ListFiles, UploadFile, WriteFile,
 };
 use agent_fs::Entry;
 use app_protobuf::home_agent::api as pb;
@@ -12,18 +12,84 @@ use base::rpc::convert::timestamp;
 use bytes::Bytes;
 use kanau::processor::Processor;
 use membership::services::resolver::PermissionResolver;
+use service_storage::services::transfer::ObjectReader;
+use std::pin::Pin;
+use tokio::sync::mpsc;
+use tokio_stream::Stream;
+use tokio_stream::wrappers::ReceiverStream;
+use tokio_util::sync::CancellationToken;
 use tonic::{Request, Response, Status};
+use tracing::Instrument;
+
+/// The most bytes of a file one message of a download carries.
+const PIECE_BYTES: usize = 1024 * 1024;
+
+/// How many messages of a download wait for a slow reader before reading
+/// pauses.
+const BUFFERED_PIECES: usize = 2;
 
 /// The agent's files over gRPC.
 #[derive(Clone)]
 pub struct FileRpc {
     files: FilesService,
     resolver: PermissionResolver,
+    /// Cancelled when the server shuts down: downloads fail then.
+    shutdown: CancellationToken,
 }
 
 impl FileRpc {
-    pub const fn new(files: FilesService, resolver: PermissionResolver) -> Self {
-        Self { files, resolver }
+    pub const fn new(
+        files: FilesService,
+        resolver: PermissionResolver,
+        shutdown: CancellationToken,
+    ) -> Self {
+        Self {
+            files,
+            resolver,
+            shutdown,
+        }
+    }
+}
+
+type DownloadSender = mpsc::Sender<Result<pb::DownloadFileResponse, Status>>;
+
+/// Send `part`, the first of `file`, and the parts after it to `sender`,
+/// until the end of the file or the reader hangs up.
+async fn send_parts(
+    mut file: ObjectReader,
+    mut part: Option<Bytes>,
+    sender: &DownloadSender,
+) -> Result<(), Status> {
+    while let Some(mut rest) = part {
+        while !rest.is_empty() {
+            let data = rest.split_to(rest.len().min(PIECE_BYTES));
+            let piece = pb::DownloadFileResponse { data };
+            if sender.send(Ok(piece)).await.is_err() {
+                return Ok(());
+            }
+        }
+        part = file
+            .next()
+            .await
+            .inspect_err(|error| tracing::warn!(%error, "a download was cut short"))?;
+    }
+    Ok(())
+}
+
+/// [`send_parts`], ending in an error when it fails or the server shuts
+/// down: a file cut short never looks whole.
+async fn forward(
+    file: ObjectReader,
+    first: Option<Bytes>,
+    sender: DownloadSender,
+    shutdown: CancellationToken,
+) {
+    let sent = tokio::select! {
+        () = shutdown.cancelled() => Err(Status::unavailable("the server is shutting down")),
+        sent = send_parts(file, first, &sender) => sent,
+    };
+    if let Err(status) = sent {
+        let _ = sender.send(Err(status)).await;
     }
 }
 
@@ -45,6 +111,9 @@ fn session(text: Option<&str>) -> Result<Option<SessionId>, Status> {
 
 #[tonic::async_trait]
 impl FileApi for FileRpc {
+    type DownloadFileStream =
+        Pin<Box<dyn Stream<Item = Result<pb::DownloadFileResponse, Status>> + Send>>;
+
     #[tracing::instrument(name = "grpc:FileService.ListFiles", skip_all, err, fields(identity = tracing::field::Empty))]
     async fn list_files(
         &self,
@@ -65,24 +134,31 @@ impl FileApi for FileRpc {
         }))
     }
 
-    #[tracing::instrument(name = "grpc:FileService.ReadFile", skip_all, err, fields(identity = tracing::field::Empty))]
-    async fn read_file(
+    #[tracing::instrument(name = "grpc:FileService.DownloadFile", skip_all, err, fields(identity = tracing::field::Empty))]
+    async fn download_file(
         &self,
         request: Request<pb::FileRequest>,
-    ) -> Result<Response<pb::FileContent>, Status> {
+    ) -> Result<Response<Self::DownloadFileStream>, Status> {
         let guard = use_guard(&self.resolver, &request).await?;
         let body = request.into_inner();
-        let data = self
+        let mut file = self
             .files
-            .process(ReadFile {
+            .process(DownloadFile {
                 guard,
                 session: session(body.session_id.as_deref())?,
                 path: body.path,
             })
             .await?;
-        Ok(Response::new(pb::FileContent {
-            data: data.to_vec(),
-        }))
+        // Read before answering: a bucket that fails refuses the call
+        // rather than cutting the download short.
+        let first = file.next().await?;
+        let (sender, receiver) = mpsc::channel(BUFFERED_PIECES);
+        let span = telemetry::detached(tracing::info_span!(
+            parent: None,
+            "grpc:FileService.DownloadFile.forward"
+        ));
+        tokio::spawn(forward(file, first, sender, self.shutdown.clone()).instrument(span));
+        Ok(Response::new(Box::pin(ReceiverStream::new(receiver))))
     }
 
     #[tracing::instrument(name = "grpc:FileService.WriteFile", skip_all, err, fields(identity = tracing::field::Empty))]

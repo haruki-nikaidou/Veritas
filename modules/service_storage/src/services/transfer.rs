@@ -1,5 +1,6 @@
 //! `TransferService`: objects a program on another machine uploads or
-//! downloads itself, and copies inside the bucket.
+//! downloads itself, copies inside the bucket, and reads of objects too
+//! large to hold in memory.
 //!
 //! The server reserves an object ([`ReserveUpload`]) and hands the program
 //! the object's path in the bucket; the program uploads it with its own
@@ -19,9 +20,12 @@ use crate::services::now_utc;
 use crate::services::quota::QuotaService;
 use crate::services::storage::{ObjectView, reserve};
 use crate::utils::key::ObjectKey;
+use bytes::Bytes;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
-use object_store::ObjectStoreExt;
+use object_store::path::Path;
+use object_store::{GetOptions, ObjectStore, ObjectStoreExt};
+use std::sync::Arc;
 use tracing::Instrument;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
@@ -31,6 +35,9 @@ pub const MAX_LOCATED: usize = 5000;
 
 /// Rows read per page while locating a directory.
 const LOCATE_PAGE: i64 = 1000;
+
+/// How much of an object one request of an [`ObjectReader`] asks for.
+pub const READ_PART_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Where a redeemed grant points. Build one only from
 /// [`RedeemGrant`](super::grant::RedeemGrant) or from a row that stored its
@@ -486,6 +493,86 @@ impl Processor<SendObject> for TransferService {
         bucket_client::upload_stream(to.as_ref(), &path, stream, moved.as_ref())
             .await
             .map_err(error::backend)
+    }
+}
+
+/// Read `member`'s stored object `key` in `scope`, whatever its size, a part
+/// at a time. `NotFound` when it is not stored.
+pub struct OpenObject {
+    pub member: MemberId,
+    pub scope: &'static str,
+    pub key: ObjectKey,
+}
+
+impl Processor<OpenObject> for TransferService {
+    type Output = ObjectReader;
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:OpenObject", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
+    async fn process(&self, input: OpenObject) -> Result<ObjectReader, Error> {
+        let OpenObject { member, scope, key } = input;
+        let row = self
+            .find(member, scope, &key)
+            .await?
+            .filter(|row| row.stored_at.is_some())
+            .ok_or(base::Error::NotFound)?;
+        Ok(ObjectReader {
+            store: self.bucket.store().await?,
+            path: object_path(member, scope, &key),
+            size_bytes: u64::try_from(row.size_bytes).unwrap_or(0),
+            offset: 0,
+            e_tag: None,
+        })
+    }
+}
+
+/// A stored object being read from its start. Each part is a request of its
+/// own, so however slowly the parts are taken, no request to the bucket
+/// waits, and none runs into the client's timeout.
+pub struct ObjectReader {
+    store: Arc<dyn ObjectStore>,
+    path: Path,
+    size_bytes: u64,
+    /// Where the next part starts.
+    offset: u64,
+    /// The first part's: every part must be of the same object.
+    e_tag: Option<String>,
+}
+
+impl ObjectReader {
+    /// The next part, of at most [`READ_PART_BYTES`]; `None` after the last.
+    /// [`Error::Backend`] also when the object was replaced since the first.
+    pub async fn next(&mut self) -> Result<Option<Bytes>, Error> {
+        if self.offset >= self.size_bytes {
+            return Ok(None);
+        }
+        let end = self
+            .offset
+            .saturating_add(READ_PART_BYTES)
+            .min(self.size_bytes);
+        let options = GetOptions::new().with_range(Some(self.offset..end));
+        let (meta, body) = async {
+            let part = self.store.get_opts(&self.path, options).await?;
+            let meta = part.meta.clone();
+            Ok::<_, object_store::Error>((meta, part.bytes().await?))
+        }
+        .instrument(tracing::info_span!("Bucket:get"))
+        .await
+        .map_err(error::backend)?;
+        if self.offset == 0 {
+            self.e_tag = meta.e_tag;
+        } else if self.e_tag != meta.e_tag {
+            return Err(Error::Backend(
+                "the object was replaced while it was read".to_owned(),
+            ));
+        }
+        if meta.size != self.size_bytes {
+            return Err(Error::Backend(
+                "the object has another size than was stored".to_owned(),
+            ));
+        }
+        self.offset = end;
+        Ok(Some(body))
     }
 }
 

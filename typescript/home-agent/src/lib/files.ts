@@ -1,6 +1,6 @@
 import { resolve } from '$app/paths';
 
-/** The largest file the agent's storage takes: 8 MiB. */
+/** The largest file a member uploads: 8 MiB. */
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 /** Where a file the agent may reach is downloaded; `/session` paths need their session. */

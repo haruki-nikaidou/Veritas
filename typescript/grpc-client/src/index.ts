@@ -61,7 +61,7 @@ export interface Backend {
 
 /** Open the channels; they connect on the first call. */
 export function connect(config: BackendConfig): Backend {
-	// A file the home agent reads may be 8 MiB, past gRPC's default 4 MiB.
+	// A page of a home agent conversation may pass gRPC's default 4 MiB.
 	const api = createChannel(config.apiUrl, undefined, { 'grpc.max_receive_message_length': 16 * 1024 * 1024 });
 	const edge = createChannel(config.edgeUrl);
 	return {

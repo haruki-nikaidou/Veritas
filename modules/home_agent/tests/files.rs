@@ -8,16 +8,26 @@ use agent_fs::FsError;
 use bytes::Bytes;
 use common::env::{answer, env, results, script};
 use home_agent::error::Error;
-use home_agent::services::files::{ReadFile, UploadFile};
+use home_agent::services::files::{DownloadFile, UploadFile};
 use home_agent::services::session::DeleteSession;
 use home_agent::utils::skill_file::SkillFile;
 use kanau::processor::Processor;
 use service_storage::entities::db::quota::UpsertMemberQuota;
 use service_storage::services::grant::{Grant, GrantAccess, GrantService, RedeemGrant};
 use service_storage::services::storage::{ListObjects, PutObject};
+use service_storage::services::transfer::ObjectReader;
 use service_storage::utils::key::ObjectKey;
 use sqlx::PgPool;
 use time::macros::datetime;
+
+/// Everything `file` still holds.
+async fn read_whole(mut file: ObjectReader) -> Vec<u8> {
+    let mut whole = Vec::new();
+    while let Some(part) = file.next().await.unwrap() {
+        whole.extend_from_slice(&part);
+    }
+    whole
+}
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_session_reaches_its_own_files_only(pool: PgPool) {
@@ -51,7 +61,7 @@ async fn a_session_reaches_its_own_files_only(pool: PgPool) {
     let guard = env.guard(env.root).await;
     let read = env
         .files
-        .process(ReadFile {
+        .process(DownloadFile {
             guard,
             session: Some(second.id),
             path: "/session/notes/a.txt".into(),
@@ -62,14 +72,14 @@ async fn a_session_reaches_its_own_files_only(pool: PgPool) {
     let guard = env.guard(env.root).await;
     let read = env
         .files
-        .process(ReadFile {
+        .process(DownloadFile {
             guard,
             session: Some(first.id),
             path: "/session/notes/a.txt".into(),
         })
         .await
         .unwrap();
-    assert_eq!(read, Bytes::from_static(b"kept"));
+    assert_eq!(read_whole(read).await, b"kept");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -171,7 +181,7 @@ async fn the_skill_index_follows_writes(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_large_file_is_copied_and_granted_but_not_read(pool: PgPool) {
+async fn a_large_file_is_copied_granted_and_downloaded_but_not_read(pool: PgPool) {
     let env = env(
         pool,
         vec![
@@ -214,6 +224,17 @@ async fn a_large_file_is_copied_and_granted_but_not_read(pool: PgPool) {
     assert_eq!(output["read"], "the file is larger than 8 MiB");
     assert_eq!(output["copied"], size);
     assert_eq!(output["path"], "/home/film.m2ts");
+    let guard = env.guard(env.root).await;
+    let download = env
+        .files
+        .process(DownloadFile {
+            guard,
+            session: None,
+            path: "/home/film.m2ts".into(),
+        })
+        .await
+        .unwrap();
+    assert!(read_whole(download).await == vec![7_u8; size]);
 
     let grants = GrantService::new(env.redis.clone(), common::publisher().await);
     let file = grants

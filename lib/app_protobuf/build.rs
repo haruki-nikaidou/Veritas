@@ -96,5 +96,7 @@ fn main() -> std::io::Result<()> {
             ".app.connection.api.Application.protocol",
             "#[allow(clippy::large_enum_variant)]",
         )
+        // A download hands on the bytes it read without copying them.
+        .bytes(".app.home_agent.api.DownloadFileResponse")
         .compile_protos(PROTOS, &["../../proto"])
 }

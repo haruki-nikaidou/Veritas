@@ -86,7 +86,7 @@ model call on the member's budget. The header also holds:
   use, and **Internet**. Every toolset the member may use is on, except
   `applications`; internet is off. Changes apply from the next message.
 - **Files**: the conversation's files and the member's lasting ones, each a
-  download, with delete.
+  download, whatever its size, with delete.
 - The tokens the last model call read and wrote.
 - Delete, which also deletes the conversation's files. A conversation
   can't be deleted while it is answering.
@@ -121,7 +121,7 @@ classes:
 | Object | What |
 |---|---|
 | The toolsets | `directory`, `permissions`, `applications`, `torrents`, `bookkeeping` and every other module's, as the conversation settings choose, each with only the operations the member may use. The same operations as the [MCP server's tools](mcp.md#tools), and those that take a file. |
-| `FileVFD`, `DirectoryVFD` | Files and directories by absolute path, under three directories, and nothing else: `/session` (this conversation's files; uploads land in `/session/uploads`), `/home` (the member's lasting files) and `/skills`. A file is at most 8 MiB. |
+| `FileVFD`, `DirectoryVFD` | Files and directories by absolute path, under three directories, and nothing else: `/session` (this conversation's files; uploads land in `/session/uploads`), `/home` (the member's lasting files) and `/skills`. A script reads and writes files of at most 8 MiB; larger ones, such as an encoded video, it lists, copies, removes and hands to operations. |
 | `skills` | The member's skills: list, load, save, remove. |
 | `memory` | The member's records: save, get, search, list, remove, and `recall` from Hindsight when it is set up. |
 | `web` | `search` when a search backend is set, `fetch` when the conversation has internet. Without either, there is no `web`. |
@@ -172,9 +172,8 @@ instead.
 
 `/home` and `/skills` belong to the member and are shared by all their
 conversations; `/session` belongs to one conversation and goes with it.
-Files are kept in the storage bucket, under each member's limit, and are
-read and written whole. The member reaches the same files from the
-**Files** sheet.
+Files are kept in the storage bucket, under each member's limit. The member
+reaches the same files from the **Files** sheet.
 
 A script names a file with `new FileVFD("/session/notes.md")` and a
 directory with `new DirectoryVFD("/session/out")`, which makes it when it

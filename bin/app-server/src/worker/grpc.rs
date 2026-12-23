@@ -258,9 +258,13 @@ pub fn serve(
     })
 }
 
+/// Listen on `listen`. Nagle's algorithm is off, as in a server tonic binds
+/// itself: with it, a stream waits for a delayed ACK once per flow-control
+/// window, some 1.6 MB/s.
 fn bind(listen: SocketAddr, setting: &str) -> anyhow::Result<TcpIncoming> {
-    TcpIncoming::bind(listen)
-        .with_context(|| format!("binding the gRPC listener to {listen} ({setting})"))
+    let incoming = TcpIncoming::bind(listen)
+        .with_context(|| format!("binding the gRPC listener to {listen} ({setting})"))?;
+    Ok(incoming.with_nodelay(Some(true)))
 }
 
 /// The `api` services: callable by any authenticated caller, each call
@@ -665,8 +669,9 @@ fn api_router(
             FileServiceServer::new(FileRpc::new(
                 s.provide::<FilesService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
+                shutdown.clone(),
             ))
-            // A file is up to 8 MiB.
+            // An uploaded file is up to 8 MiB.
             .max_decoding_message_size(16 * 1024 * 1024)
         })
         .compose_grpc_service(|s| {

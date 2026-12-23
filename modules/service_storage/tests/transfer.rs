@@ -18,8 +18,8 @@ use service_storage::services::bucket::Bucket;
 use service_storage::services::quota::Allowance;
 use service_storage::services::storage::{GetObject, PutObject, Storage};
 use service_storage::services::transfer::{
-    ConfirmUpload, CopyObject, LocateObjects, Location, RenewUploads, ReserveUpload, SendObject,
-    TransferService,
+    ConfirmUpload, CopyObject, LocateObjects, Location, OpenObject, READ_PART_BYTES, RenewUploads,
+    ReserveUpload, SendObject, TransferService,
 };
 use service_storage::utils::key::ObjectKey;
 use service_storage::utils::time::utc;
@@ -281,6 +281,82 @@ async fn a_directory_is_located_with_relative_paths(pool: PgPool) {
         .unwrap();
     assert_eq!(file.len(), 1);
     assert_eq!(file[0].rel, "x");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_object_is_read_whole_in_parts(pool: PgPool) {
+    let bucket = Bucket::fixed(Arc::new(InMemory::new()));
+    let alice = member(&pool, "alice").await;
+    limit(&pool, alice, 64 * 1024 * 1024).await;
+    let media = Storage::<Media>::new(pg(&pool), bucket.clone(), quota(&pool).await);
+    let transfers = transfers(&pool, &bucket).await;
+    let part = usize::try_from(READ_PART_BYTES).unwrap();
+
+    for (name, size) in [
+        ("empty", 0),
+        ("one", part),
+        ("over", part + 1),
+        ("three", 2 * part + 3),
+    ] {
+        let body: Vec<u8> = (0..=250_u8).cycle().take(size).collect();
+        media
+            .process(PutObject {
+                member: alice,
+                key: key(name),
+                body: Bytes::from(body.clone()),
+            })
+            .await
+            .unwrap();
+        let mut reader = transfers
+            .process(OpenObject {
+                member: alice,
+                scope: Media::NAME,
+                key: key(name),
+            })
+            .await
+            .unwrap();
+        let mut read = Vec::new();
+        while let Some(bytes) = reader.next().await.unwrap() {
+            assert!(bytes.len() <= part, "{name}");
+            read.extend_from_slice(&bytes);
+        }
+        assert!(read == body, "{name}");
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_object_replaced_while_it_is_read_fails(pool: PgPool) {
+    let store = Arc::new(InMemory::new());
+    let bucket = Bucket::fixed(store.clone());
+    let alice = member(&pool, "alice").await;
+    limit(&pool, alice, 64 * 1024 * 1024).await;
+    let size = usize::try_from(READ_PART_BYTES).unwrap() + 1;
+    Storage::<Media>::new(pg(&pool), bucket.clone(), quota(&pool).await)
+        .process(PutObject {
+            member: alice,
+            key: key("film.mkv"),
+            body: Bytes::from(vec![1_u8; size]),
+        })
+        .await
+        .unwrap();
+    let mut reader = transfers(&pool, &bucket)
+        .await
+        .process(OpenObject {
+            member: alice,
+            scope: Media::NAME,
+            key: key("film.mkv"),
+        })
+        .await
+        .unwrap();
+    assert!(reader.next().await.unwrap().is_some());
+
+    let path = Path::from(format!("{}/test_media/film.mkv", alice.0));
+    store
+        .put(&path, Bytes::from(vec![2_u8; size]).into())
+        .await
+        .unwrap();
+    let next = reader.next().await;
+    assert!(matches!(next, Err(Error::Backend(_))), "{next:?}");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

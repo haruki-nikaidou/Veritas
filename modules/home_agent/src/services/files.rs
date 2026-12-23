@@ -16,7 +16,7 @@ use service_storage::services::grant::{
     AgentFile, AgentStore, GrantAccess, GrantService, IssueGrant,
 };
 use service_storage::services::storage::{DeleteObject, ListObjects, Storage};
-use service_storage::services::transfer::{CopyObject, TransferService};
+use service_storage::services::transfer::{CopyObject, ObjectReader, OpenObject, TransferService};
 use service_storage::utils::key::ObjectKey;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -74,15 +74,21 @@ impl MountKind {
 }
 
 /// The mount of `path` and its object key in that mount's scope; for a
-/// mount itself, the mount's key prefix (empty or ending in `/`).
-fn object_of(session: SessionId, path: &str) -> Result<(MountKind, String), FsError> {
+/// mount itself, the mount's key prefix (empty or ending in `/`). Without a
+/// session there is no `/session`.
+fn object_of(session: Option<SessionId>, path: &str) -> Result<(MountKind, String), FsError> {
     let (name, rest) = agent_fs::parse(path)?;
-    match name {
-        "session" => Ok((MountKind::Session, format!("{}/{rest}", session.0))),
-        "home" => Ok((MountKind::Home, rest.to_owned())),
-        "skills" => Ok((MountKind::Skills, rest.to_owned())),
+    match (name, session) {
+        ("session", Some(session)) => Ok((MountKind::Session, format!("{}/{rest}", session.0))),
+        ("home", _) => Ok((MountKind::Home, rest.to_owned())),
+        ("skills", _) => Ok((MountKind::Skills, rest.to_owned())),
         _ => Err(FsError::NoSuchMount),
     }
+}
+
+/// The object key of the file `key` from [`object_of`] names.
+fn file_key(key: String) -> Result<ObjectKey, FsError> {
+    ObjectKey::parse(key).map_err(|_| FsError::InvalidPath("a file path is needed"))
 }
 
 /// Whether `key` from [`object_of`] is a mount's own prefix.
@@ -203,7 +209,7 @@ impl FilesService {
         path: &str,
         directory: bool,
     ) -> Result<AgentFile, FsError> {
-        let (kind, key) = object_of(origin.session, path)?;
+        let (kind, key) = object_of(Some(origin.session), path)?;
         let store = match kind {
             MountKind::Session => AgentStore::Session,
             MountKind::Home => AgentStore::Home,
@@ -241,7 +247,7 @@ impl FilesService {
         directory: bool,
         access: GrantAccess,
     ) -> Result<String, Error> {
-        let (kind, key) = object_of(origin.session, path)?;
+        let (kind, key) = object_of(Some(origin.session), path)?;
         if kind == MountKind::Skills {
             return Err(FsError::InvalidPath("only /session and /home can be granted").into());
         }
@@ -299,21 +305,18 @@ impl FilesService {
         from: &str,
         to: &str,
     ) -> Result<Entry, Error> {
-        let (from_kind, from_key) = object_of(session, from)?;
-        let (to_kind, to_key) = object_of(session, to)?;
+        let (from_kind, from_key) = object_of(Some(session), from)?;
+        let (to_kind, to_key) = object_of(Some(session), to)?;
         if to_kind == MountKind::Skills {
             return Err(FsError::InvalidPath("a skill file is at most 8 MiB").into());
         }
-        let key = |key: String| {
-            ObjectKey::parse(key).map_err(|_| FsError::InvalidPath("a file path is needed"))
-        };
         self.transfers
             .process(CopyObject {
                 member,
                 from_scope: from_kind.scope(),
-                from: key(from_key)?,
+                from: file_key(from_key)?,
                 to_scope: to_kind.scope(),
-                to: key(to_key)?,
+                to: file_key(to_key)?,
             })
             .await
             .map_err(fs_error)?;
@@ -321,9 +324,8 @@ impl FilesService {
         Ok(vfs.stat(to).await?.ok_or(FsError::NotFound)?)
     }
 
-    /// The file system of the guard's member, with `session` when it is
-    /// theirs (`NotFound` otherwise).
-    async fn reach(&self, guard: &UseGuard, session: Option<SessionId>) -> Result<Vfs, Error> {
+    /// The guard's member, once `session` is theirs (`NotFound` otherwise).
+    async fn owner(&self, guard: &UseGuard, session: Option<SessionId>) -> Result<MemberId, Error> {
         let member = member_of(&guard.subject().caller)?;
         if let Some(id) = session {
             self.db
@@ -331,7 +333,13 @@ impl FilesService {
                 .await?
                 .ok_or(base::Error::NotFound)?;
         }
-        Ok(self.vfs(member, session))
+        Ok(member)
+    }
+
+    /// The file system of the guard's member, with `session` when it is
+    /// theirs (`NotFound` otherwise).
+    async fn reach(&self, guard: &UseGuard, session: Option<SessionId>) -> Result<Vfs, Error> {
+        Ok(self.vfs(self.owner(guard, session).await?, session))
     }
 }
 
@@ -398,21 +406,31 @@ impl Processor<ListFiles> for FilesService {
     }
 }
 
-/// File `path` of the guard's member.
-pub struct ReadFile {
+/// File `path` of the guard's member, of any size, to be read a part at a
+/// time.
+pub struct DownloadFile {
     pub guard: UseGuard,
     pub session: Option<SessionId>,
     pub path: String,
 }
 
-impl Processor<ReadFile> for FilesService {
-    type Output = Bytes;
+impl Processor<DownloadFile> for FilesService {
+    type Output = ObjectReader;
     type Error = Error;
 
-    #[tracing::instrument(name = "Service:ReadFile", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
-    async fn process(&self, input: ReadFile) -> Result<Bytes, Error> {
-        let vfs = self.reach(&input.guard, input.session).await?;
-        Ok(vfs.read(&input.path).await?)
+    #[tracing::instrument(name = "Service:DownloadFile", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: DownloadFile) -> Result<ObjectReader, Error> {
+        let member = self.owner(&input.guard, input.session).await?;
+        let (kind, key) = object_of(input.session, &input.path)?;
+        Ok(self
+            .transfers
+            .process(OpenObject {
+                member,
+                scope: kind.scope(),
+                key: file_key(key)?,
+            })
+            .await
+            .map_err(fs_error)?)
     }
 }
 
@@ -481,7 +499,7 @@ mod tests {
     #[test]
     fn a_path_is_an_object_of_its_mount() {
         let session = SessionId(Uuid::nil());
-        let object = |path| object_of(session, path).ok();
+        let object = |path| object_of(Some(session), path).ok();
         assert_eq!(
             object("/session/disc/a.m2ts"),
             Some((MountKind::Session, format!("{}/disc/a.m2ts", Uuid::nil())))
@@ -498,6 +516,8 @@ mod tests {
         );
         assert!(object("/etc/passwd").is_none());
         assert!(object("/home/../x").is_none());
+        assert!(object_of(None, "/session/disc/a.m2ts").is_err());
+        assert!(object_of(None, "/home/a").is_ok());
     }
 
     #[test]

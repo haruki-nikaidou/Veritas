@@ -7,13 +7,15 @@ import "google/protobuf/timestamp.proto";
 // The files the member's agent may reach, by absolute path: /session (the
 // session's own; needs `session_id`), /home and /skills. Every call needs
 // `ai_agent.use`. `INVALID_ARGUMENT`: a malformed path, one outside those
-// mounts, or a file over 8 MiB. `NOT_FOUND`: no such file, or no such
+// mounts, or a stored file over 8 MiB. `NOT_FOUND`: no such file, or no such
 // session of the caller. `FAILED_PRECONDITION` "no storage is configured",
 // `RESOURCE_EXHAUSTED` "storage limit reached".
 service FileService {
   // The files under a mount or a directory, at most 1000.
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
-  rpc ReadFile(FileRequest) returns (FileContent);
+  // The file's bytes in order, whatever its size. Only a stream that ends
+  // `OK` held the whole file.
+  rpc DownloadFile(FileRequest) returns (stream DownloadFileResponse);
   // Stores the file, replacing one already there.
   rpc WriteFile(WriteFileRequest) returns (FileEntry);
   // Stores the file as /session/uploads/<safe name>, replacing one of that name.
@@ -53,8 +55,8 @@ message FileEntry {
   google.protobuf.Timestamp modified = 3;
 }
 
-message FileContent {
-  bytes data = 1;
+message DownloadFileResponse {
+  bytes data = 1; // at most 1 MiB
 }
 
 message DeleteFileResponse {
