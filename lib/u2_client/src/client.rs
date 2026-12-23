@@ -1,12 +1,15 @@
 use crate::queue::Queue;
 use crate::{
-    Error, SearchPage, Subtitle, SubtitleFile, SubtitleId, SubtitleSearch, Torrent, TorrentId,
-    TorrentLink, TorrentSearch, file, link, subtitle, torrent,
+    Account, Error, Magic, MagicForm, MagicQuote, SearchPage, Subtitle, SubtitleFile, SubtitleId,
+    SubtitleSearch, Torrent, TorrentId, TorrentLink, TorrentSearch, account, file, link, magic,
+    subtitle, torrent,
 };
 use bytes::Bytes;
-use reqwest::Response;
 use reqwest::cookie::Jar;
-use reqwest::header::{ACCEPT_LANGUAGE, HeaderMap, HeaderName, HeaderValue, LOCATION};
+use reqwest::header::{
+    ACCEPT_LANGUAGE, HeaderMap, HeaderName, HeaderValue, LOCATION, ORIGIN, REFERER,
+};
+use reqwest::{RequestBuilder, Response};
 use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
@@ -145,12 +148,37 @@ impl U2Client {
 
     /// What U2 answers at `url`, once it is this request's turn.
     async fn get(&self, url: Url, headers: &[(&str, &str)]) -> Result<Answer, Error> {
+        self.send(self.http.get(url), headers).await
+    }
+
+    /// What U2 answers to the form `fields` of the page `from`, sent to
+    /// `url` once it is this request's turn.
+    async fn post(
+        &self,
+        url: Url,
+        headers: &[(&str, &str)],
+        from: &Url,
+        fields: &[(String, String)],
+    ) -> Result<Answer, Error> {
+        let request = self
+            .http
+            .post(url)
+            .header(ORIGIN, self.base.origin().ascii_serialization())
+            .header(REFERER, from.as_str())
+            .form(fields);
+        self.send(request, headers).await
+    }
+
+    async fn send(
+        &self,
+        mut request: RequestBuilder,
+        headers: &[(&str, &str)],
+    ) -> Result<Answer, Error> {
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
         self.queue
             .run(async {
-                let mut request = self.http.get(url);
-                for (name, value) in headers {
-                    request = request.header(*name, *value);
-                }
                 let mut response = request.send().await?;
                 let status = response.status();
                 if status.is_redirection() {
@@ -172,6 +200,50 @@ impl U2Client {
         let url = subtitle::details_url(id, &self.base)?;
         let details = self.get(url, &SCRIPT_HEADERS).await?;
         subtitle::parse_link(&details.text(), id, &self.base)
+    }
+
+    /// What the member uploaded and downloaded so far, and their UCoin.
+    #[tracing::instrument(name = "HTTP:U2.account", skip_all, err)]
+    pub async fn account(&self) -> Result<Account, Error> {
+        account::parse(&self.page(account::url(&self.base)?).await?.text())
+    }
+
+    /// The form for casting a magic on torrent `id`, which can tell what one
+    /// costs. [`Error::Page`] when there is no such torrent.
+    #[tracing::instrument(name = "HTTP:U2.magic_form", skip_all, err, fields(torrent = %id))]
+    pub async fn magic_form(&self, id: TorrentId) -> Result<MagicForm, Error> {
+        let page = self.page(magic::form_url(id, &self.base)?).await?;
+        magic::parse_form(&page.text(), id)
+    }
+
+    /// The exact UCoin `magic` consumes on the torrent of `form`. Nothing is
+    /// cast or paid. [`Error::Refused`] when U2 does not take such a magic.
+    #[tracing::instrument(name = "HTTP:U2.quote_magic", skip_all, err, fields(torrent = %form.torrent()))]
+    pub async fn quote_magic(&self, form: &MagicForm, magic: &Magic) -> Result<MagicQuote, Error> {
+        let from = magic::form_url(form.torrent(), &self.base)?;
+        let url = magic::quote_url(&self.base)?;
+        let fields = form.fields(magic);
+        let answer = self.post(url, &SCRIPT_HEADERS, &from, &fields).await?;
+        magic::parse_quote(&answer.text(), form.torrent(), fields)
+    }
+
+    /// Casts the magic of `quote`, which spends its cost and cannot be
+    /// undone. U2 does not check whether a better magic makes it pointless.
+    ///
+    /// [`Error::InsufficientUCoin`] when it is not affordable; nothing is
+    /// sent then. After any other error, or when the caller stops waiting,
+    /// the magic may have been cast all the same: look at the torrent or at
+    /// [`Self::account`] before casting it again.
+    #[tracing::instrument(name = "HTTP:U2.cast_magic", skip_all, err, fields(torrent = %quote.torrent(), cost = %quote.cost()))]
+    pub async fn cast_magic(&self, quote: MagicQuote) -> Result<(), Error> {
+        if !quote.is_affordable() {
+            return Err(Error::InsufficientUCoin { cost: quote.cost() });
+        }
+        let url = magic::form_url(quote.torrent, &self.base)?;
+        let answer = self
+            .post(url.clone(), &PAGE_HEADERS, &url, &quote.fields)
+            .await?;
+        magic::confirm(&answer.text())
     }
 
     /// One page of the torrents `search` finds.
@@ -224,6 +296,7 @@ impl U2Client {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use crate::{MagicAudience, MagicEffect};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
     use tokio::task::JoinHandle;
@@ -241,7 +314,15 @@ mod tests {
                 while !request.ends_with(b"\r\n\r\n") {
                     request.push(stream.read_u8().await.unwrap());
                 }
-                requests.push(String::from_utf8(request).unwrap());
+                let mut request = String::from_utf8(request).unwrap();
+                let length = request
+                    .split_once("content-length: ")
+                    .and_then(|(_, rest)| rest.split_once("\r\n"))
+                    .map_or(0, |(length, _)| length.parse().unwrap());
+                let mut body = vec![0; length];
+                stream.read_exact(&mut body).await.unwrap();
+                request.push_str(&String::from_utf8(body).unwrap());
+                requests.push(request);
                 stream.write_all(answer.as_bytes()).await.unwrap();
             }
             requests
@@ -339,6 +420,50 @@ mod tests {
         let requests = server.await.unwrap();
         assert!(requests[1].starts_with("GET /downloadsubs.php?torrentid=7&subid=5473 "));
         assert!(requests[1].contains("nexusphp_u2=abc%3D"));
+    }
+
+    #[tokio::test]
+    async fn a_magic_is_quoted_and_then_cast_as_the_page_does() {
+        let quoted = |status: &str| {
+            let body =
+                format!(r#"{{"status":"{status}","price":"<span title=\"36,466.40\"></span>"}}"#);
+            answer("200 OK", &body)
+        };
+        let (client, server) = client(vec![
+            answer("200 OK", include_str!("../tests/fixtures/magic.html")),
+            quoted("operational"),
+            answer("200 OK", "<script>location.href='promotion.php';</script>"),
+            quoted("insufficient"),
+        ])
+        .await;
+        let magic = Magic::new(MagicAudience::Myself, MagicEffect::Free, 24);
+        // Spawned: a service's futures must be `Send`.
+        let unaffordable = tokio::spawn(async move {
+            let form = client.magic_form(TorrentId(65709)).await.unwrap();
+            let quote = client.quote_magic(&form, &magic).await.unwrap();
+            client.cast_magic(quote).await.unwrap();
+            let quote = client.quote_magic(&form, &magic).await.unwrap();
+            client.cast_magic(quote).await
+        })
+        .await
+        .unwrap();
+        assert!(
+            matches!(unaffordable, Err(Error::InsufficientUCoin { .. })),
+            "{unaffordable:?}"
+        );
+
+        // The unaffordable one was not sent: the server had four requests.
+        let requests = server.await.unwrap();
+        assert!(requests[0].starts_with("GET /promotion.php?action=magic&torrent=65709 "));
+        assert!(requests[1].starts_with("POST /promotion.php?test=1 "));
+        assert!(requests[1].contains("x-requested-with: XMLHttpRequest\r\n"));
+        assert!(requests[2].starts_with("POST /promotion.php?action=magic&torrent=65709 "));
+        for request in &requests[1..3] {
+            assert!(request.contains("origin: http://127.0.0.1:"));
+            assert!(request.contains("/promotion.php?action=magic&torrent=65709\r\n"));
+            assert!(request.contains("_csrf=v1.0.0.token&action=magic&"));
+            assert!(request.contains("&user=SELF&user_other=&start=0&hours=24&promotion=2&"));
+        }
     }
 
     #[test]

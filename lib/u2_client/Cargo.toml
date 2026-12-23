@@ -7,7 +7,8 @@ license.workspace = true
 
 [dependencies]
 bytes = { workspace = true }
-reqwest = { workspace = true, features = ["cookies"] }
+reqwest = { workspace = true, features = ["cookies", "form"] }
+rust_decimal = { workspace = true }
 scraper = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

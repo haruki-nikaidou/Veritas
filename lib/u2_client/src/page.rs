@@ -1,6 +1,7 @@
 //! What the pages of U2 have in common, and how their cells are read.
 
 use crate::Error;
+use rust_decimal::Decimal;
 use scraper::{ElementRef, Html, Selector};
 use std::sync::LazyLock;
 use time::PrimitiveDateTime;
@@ -91,10 +92,25 @@ pub fn time(element: ElementRef<'_>) -> Option<PrimitiveDateTime> {
     PrimitiveDateTime::parse(exact, format).ok()
 }
 
-/// A size such as `85.378 GiB`, in bytes.
+/// A number such as `10.946` or `1,250.5`.
+pub fn number(text: &str) -> Option<f64> {
+    text.replace(',', "").parse().ok()
+}
+
+/// The exact UCoin in the title of `element`, whose text is split into
+/// coins and rounded.
+pub fn ucoin(element: ElementRef<'_>) -> Option<Decimal> {
+    element.attr("title")?.replace(',', "").parse().ok()
+}
+
+/// The size in the text of `element`, in bytes.
 pub fn size(element: ElementRef<'_>) -> Option<u64> {
-    let text = text(element);
-    let (amount, unit) = text.split_once(' ')?;
+    bytes(&text(element))
+}
+
+/// A size such as `85.378 GiB`, in bytes.
+pub fn bytes(size: &str) -> Option<u64> {
+    let (amount, unit) = size.trim().split_once(char::is_whitespace)?;
     let power = match unit {
         "B" => 0,
         "KiB" => 1,
@@ -104,8 +120,7 @@ pub fn size(element: ElementRef<'_>) -> Option<u64> {
         "PiB" => 5,
         _ => return None,
     };
-    let amount: f64 = amount.replace(',', "").parse().ok()?;
-    Some((amount * 1024_f64.powi(power)).round() as u64)
+    Some((number(amount)? * 1024_f64.powi(power)).round() as u64)
 }
 
 #[cfg(test)]

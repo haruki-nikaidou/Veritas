@@ -1,4 +1,5 @@
 use reqwest::StatusCode;
+use rust_decimal::Decimal;
 
 /// Why U2 could not be asked, or its answer not be read.
 #[derive(Debug, thiserror::Error)]
@@ -20,6 +21,9 @@ pub enum Error {
     /// U2's own words, in the member's language.
     #[error("U2 refused: {0}")]
     Refused(String),
+    /// The member has too little UCoin for a magic; nothing was sent.
+    #[error("the magic costs {cost} UCoin, more than the member has")]
+    InsufficientUCoin { cost: Decimal },
     #[error("not a URL: {0}")]
     Url(#[from] url::ParseError),
     /// Without the URL, which holds what was searched for.
