@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"torrent\".\"site_account\" (\"site\", \"secret_encrypted\") VALUES ($1, $2)\n               ON CONFLICT (\"site\") DO UPDATE SET \"secret_encrypted\" = EXCLUDED.\"secret_encrypted\",\n                   \"updated_at\" = (now() AT TIME ZONE 'UTC')\n               RETURNING \"site\" AS \"site: SiteKind\",\n                   \"secret_encrypted\" AS \"secret_encrypted: SiteSecret\", \"created_at\", \"updated_at\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "site: SiteKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.site_account",
+            "name": "site"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "secret_encrypted: SiteSecret",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "torrent.site_account",
+            "name": "secret_encrypted"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.site_account",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.site_account",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c8dd3dcdacc7328036515176ab29eec1497deee3d5dc036e7c7dd253f37fa2d8"
+}

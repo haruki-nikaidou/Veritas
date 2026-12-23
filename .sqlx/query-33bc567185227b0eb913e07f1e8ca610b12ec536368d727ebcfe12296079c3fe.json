@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"torrent\".\"site_account\" WHERE \"site\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "33bc567185227b0eb913e07f1e8ca610b12ec536368d727ebcfe12296079c3fe"
+}

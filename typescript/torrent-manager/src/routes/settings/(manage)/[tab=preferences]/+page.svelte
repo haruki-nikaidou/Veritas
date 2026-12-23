@@ -1,46 +1,19 @@
 <script lang="ts">
-	import {
-		Button,
-		ContainedList,
-		ContainedListItem,
-		EmptyState,
-		FormGroup,
-		InlineNotification,
-		Stack,
-		Tab,
-		TabContent,
-		Tabs,
-		TextArea,
-		TextInput,
-		Tile,
-		Toggle
-	} from 'carbon-components-svelte';
-	import Add from 'carbon-icons-svelte/lib/Add.svelte';
-	import Connect from 'carbon-icons-svelte/lib/Connect.svelte';
-	import Download from 'carbon-icons-svelte/lib/Download.svelte';
-	import Earth from 'carbon-icons-svelte/lib/Earth.svelte';
+	import { Button, FormGroup, InlineNotification, Stack, TextArea, TextInput, Tile, Toggle } from 'carbon-components-svelte';
 	import Meter from 'carbon-icons-svelte/lib/Meter.svelte';
-	import Network_3 from 'carbon-icons-svelte/lib/Network_3.svelte';
-	import Subtract from 'carbon-icons-svelte/lib/Subtract.svelte';
 	import type { Snippet } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
-	import { runCommand, type Icon } from '#lib/actions.js';
+	import { runCommand } from '#lib/actions.js';
 	import FormSelect from '#lib/components/form-select.svelte';
 	import SwitchField from '#lib/components/switch-field.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { CHOICES, PREFERENCE_KINDS, type PreferenceName } from '#lib/preferences.js';
 	import { keepValues } from '#lib/remote-form.js';
-	import {
-		addSource,
-		knownSources,
-		qbittorrentSettings,
-		removeSource,
-		setAltSpeed,
-		setPreferences
-	} from '#lib/settings.remote.js';
+	import { qbittorrentSettings, setAltSpeed, setPreferences } from '#lib/settings.remote.js';
 	import { toastForm } from '#lib/toast.svelte.js';
+	import type { PageProps } from './$types';
 
-	const hosts = $derived(await knownSources());
+	let { params }: PageProps = $props();
+
 	const qbittorrent = $derived(await qbittorrentSettings());
 
 	/** Each tab of preferences is a form of its own. */
@@ -53,24 +26,6 @@
 	type PreferencesForm = (typeof forms)['downloads'];
 
 	for (const form of Object.values(forms)) toastForm(() => form, () => m.settings_saved());
-	toastForm(() => addSource, () => m.sources_added());
-	toastForm(() => removeSource, () => m.sources_removed());
-
-	type Tab = 'downloads' | 'connection' | 'speed' | 'bittorrent' | 'sources';
-
-	const TABS: { value: Tab; label: () => string; icon: Icon }[] = [
-		{ value: 'downloads', label: m.settings_tab_downloads, icon: Download },
-		{ value: 'connection', label: m.settings_tab_connection, icon: Connect },
-		{ value: 'speed', label: m.settings_tab_speed, icon: Meter },
-		{ value: 'bittorrent', label: m.settings_tab_bittorrent, icon: Network_3 },
-		{ value: 'sources', label: m.settings_sources, icon: Earth }
-	];
-
-	/** The tab shown: an index into {@link TABS}. */
-	let selected = $state(0);
-
-	/** Carbon's `md` breakpoint: narrower screens show the tabs' icons only. */
-	const narrow = new MediaQuery('max-width: 42rem');
 
 	/** The bounds of a number field, as QbittorrentService checks them. */
 	const BOUNDS: Partial<Record<string, { min: number; max?: number; step?: number }>> = {
@@ -314,148 +269,57 @@
 	{@render group(m.settings_section_trackers(), trackers)}
 {/snippet}
 
-<div class="scroller">
-	<div class="page">
-		<h1>{m.nav_settings()}</h1>
-
-		<!-- Narrow screens show the tabs' icons only; the label stays for screen readers and as a tooltip. -->
-		<Tabs bind:selected iconOnly={narrow.current} aria-label={m.nav_settings()}>
-			{#each TABS as entry (entry.value)}
-				<Tab label={entry.label()} icon={entry.icon} />
-			{/each}
-			<svelte:fragment slot="content">
-				<TabContent>
-					{@render preferences(
-						m.settings_tab_downloads(),
-						m.settings_downloads_description(),
-						downloadsTab,
-						forms.downloads
-					)}
-				</TabContent>
-
-				<TabContent>
-					{@render preferences(
-						m.settings_tab_connection(),
-						m.settings_connection_description(),
-						connectionTab,
-						forms.connection
-					)}
-				</TabContent>
-
-				<TabContent>
-					<Stack gap={6}>
-						{#if qbittorrent.preferences !== null}
-							<Tile>
-								<div class="alt-speed">
-									<Meter size={20} />
-									<Toggle
-										id="alt-speed"
-										labelText={m.pref_alt_speed_now()}
-										helperText={m.pref_alt_speed_now_hint()}
-										labelA=""
-										labelB=""
-										bind:toggled={
-											() => altSpeed,
-											(enabled) => {
-												altSpeed = enabled;
-												void runCommand(setAltSpeed(enabled));
-											}
-										}
-									/>
-								</div>
-							</Tile>
-						{/if}
-						{@render preferences(m.settings_tab_speed(), m.settings_speed_description(), speedTab, forms.speed)}
-					</Stack>
-				</TabContent>
-
-				<TabContent>
-					{@render preferences(
-						m.settings_tab_bittorrent(),
-						m.settings_bittorrent_description(),
-						bittorrentTab,
-						forms.bittorrent
-					)}
-				</TabContent>
-
-				<TabContent>
-					<Tile>
-						<Stack gap={6}>
-							<div>
-								<h2>{m.settings_sources()}</h2>
-								<p class="description">{m.settings_sources_description()}</p>
-							</div>
-							{#if hosts.length === 0}
-								<EmptyState size="sm" titleText={m.sources_none()}>
-									<svelte:fragment slot="illustration"><Earth size={32} /></svelte:fragment>
-								</EmptyState>
-							{:else}
-								<!-- One form for the list: each host's button submits that host. -->
-								<form {...removeSource}>
-									<ContainedList labelText={m.settings_sources()} hideLabel size="sm">
-										{#each hosts as host (host)}
-											<ContainedListItem icon={Earth}>
-												<span class="host">{host}</span>
-												<svelte:fragment slot="action">
-													<Button
-														{...removeSource.fields.host.as('submit', host)}
-														kind="ghost"
-														size="small"
-														icon={Subtract}
-														iconDescription={m.sources_remove({ host })}
-														tooltipPosition="left"
-													/>
-												</svelte:fragment>
-											</ContainedListItem>
-										{/each}
-									</ContainedList>
-								</form>
-							{/if}
-							<form {...addSource} class="add-source">
-								<div class="mono grow">
-									<TextInput
-										id="source-host"
-										labelText={m.sources_add()}
-										helperText={m.settings_sources_hint()}
-										{...addSource.fields.host.as('text', '')}
-										placeholder="nyaa.si"
-										required
-										maxlength={253}
-										spellcheck={false}
-										autocomplete="off"
-									/>
-								</div>
-								<Button type="submit" icon={Add} iconDescription={m.sources_add()} />
-							</form>
-						</Stack>
-					</Tile>
-				</TabContent>
-			</svelte:fragment>
-		</Tabs>
-	</div>
-</div>
+{#key params.tab}
+	{#if params.tab === 'downloads'}
+		{@render preferences(
+			m.settings_tab_downloads(),
+			m.settings_downloads_description(),
+			downloadsTab,
+			forms.downloads
+		)}
+	{:else if params.tab === 'connection'}
+		{@render preferences(
+			m.settings_tab_connection(),
+			m.settings_connection_description(),
+			connectionTab,
+			forms.connection
+		)}
+	{:else if params.tab === 'speed'}
+		<Stack gap={6}>
+			{#if qbittorrent.preferences !== null}
+				<Tile>
+					<div class="alt-speed">
+						<Meter size={20} />
+						<Toggle
+							id="alt-speed"
+							labelText={m.pref_alt_speed_now()}
+							helperText={m.pref_alt_speed_now_hint()}
+							labelA=""
+							labelB=""
+							bind:toggled={
+								() => altSpeed,
+								(enabled) => {
+									altSpeed = enabled;
+									void runCommand(setAltSpeed(enabled));
+								}
+							}
+						/>
+					</div>
+				</Tile>
+			{/if}
+			{@render preferences(m.settings_tab_speed(), m.settings_speed_description(), speedTab, forms.speed)}
+		</Stack>
+	{:else}
+		{@render preferences(
+			m.settings_tab_bittorrent(),
+			m.settings_bittorrent_description(),
+			bittorrentTab,
+			forms.bittorrent
+		)}
+	{/if}
+{/key}
 
 <style>
-	.scroller {
-		overflow-y: auto;
-	}
-
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--cds-spacing-07);
-		width: 100%;
-		max-width: 48rem;
-		margin-inline: auto;
-		padding: var(--cds-spacing-07) var(--cds-spacing-06);
-	}
-
-	h1 {
-		font-size: var(--cds-heading-04-font-size);
-		font-weight: var(--cds-heading-04-font-weight);
-		line-height: var(--cds-heading-04-line-height);
-	}
-
 	h2 {
 		font-size: var(--cds-heading-03-font-size);
 		font-weight: var(--cds-heading-03-font-weight);
@@ -482,8 +346,7 @@
 	}
 
 	.mono :global(input),
-	.mono :global(textarea),
-	.host {
+	.mono :global(textarea) {
 		font-family: var(--cds-code-01-font-family);
 	}
 
@@ -491,27 +354,5 @@
 		display: flex;
 		align-items: flex-start;
 		gap: var(--cds-spacing-05);
-	}
-
-	.add-source {
-		display: flex;
-		align-items: flex-start;
-		gap: var(--cds-spacing-03);
-	}
-
-	/* The button lines up with the field, below its label. */
-	.add-source > :global(.bx--btn) {
-		margin-block-start: 1.5rem;
-	}
-
-	.grow {
-		flex: 1;
-		min-width: 0;
-	}
-
-	@media (max-width: 42rem) {
-		.page {
-			padding: var(--cds-spacing-05) var(--cds-spacing-04);
-		}
 	}
 </style>

@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"site\" AS \"site: SiteKind\", \"secret_encrypted\" AS \"secret_encrypted: SiteSecret\",\n                   \"created_at\", \"updated_at\"\n               FROM \"torrent\".\"site_account\" WHERE \"site\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "site: SiteKind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent.site_account",
+            "name": "site"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "secret_encrypted: SiteSecret",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "torrent.site_account",
+            "name": "secret_encrypted"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.site_account",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "torrent.site_account",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "481c83ebde6ca5c8b11c53ea9abbe6dc41c430c1b2542999e426c4fa73be5dff"
+}

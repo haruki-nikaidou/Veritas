@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+import "torrent/api/common.proto";
+
+// Searching the private trackers an account is set for, and downloading from
+// them with qBittorrent. Every operation needs `torrents.base`, and
+// `torrents.add` or `torrents.add_arbitrary`.
+//
+// A site is asked one request at a time and may be slow, so an answer can
+// take a minute. `FAILED_PRECONDITION` with a message for the member when the
+// site cannot be used: no account is set, its cookie expired, it does not
+// answer, or it refuses. `INVALID_ARGUMENT` for an unknown site or an ID it
+// cannot have.
+service SiteTrackerService {
+  rpc SearchSiteTorrents(SearchSiteTorrentsRequest) returns (SearchSiteTorrentsResponse);
+  // What downloading a torrent does to the site's account. Downloads nothing.
+  rpc PreviewSiteDownload(PreviewSiteDownloadRequest) returns (PreviewSiteDownloadResponse);
+  // Hand a torrent to qBittorrent. Fails also as `TorrentService.AddTorrent`.
+  rpc DownloadSiteTorrent(DownloadSiteTorrentRequest) returns (DownloadSiteTorrentResponse);
+}
+
+message SiteTorrent {
+  string id = 1; // the site's own
+  string title = 2;
+  string subtitle = 3; // empty: none
+  string category = 4;
+  string promotion = 5; // what its traffic counts for, e.g. `2X Free`; empty: all of it
+  // "YYYY-MM-DD HH:MM" in the time zone of the site's account; empty:
+  // unknown.
+  string promotion_ends_at = 6;
+  string uploaded_at = 7; // in the same format
+  uint64 size_bytes = 8;
+  // What downloading it to the end adds to the account's downloaded amount;
+  // the whole size when the site does not tell.
+  uint64 counted_bytes = 9;
+  uint32 seeders = 10;
+  uint32 leechers = 11;
+  uint32 snatched = 12;
+}
+
+message SearchSiteTorrentsRequest {
+  string site = 1;
+  string keywords = 2; // at most 200 characters; empty lists every torrent
+  uint32 page = 3; // the first is 0
+}
+
+message SearchSiteTorrentsResponse {
+  repeated SiteTorrent torrents = 1;
+  uint32 last_page = 2;
+}
+
+message PreviewSiteDownloadRequest {
+  string site = 1;
+  string torrent_id = 2;
+  uint64 counted_bytes = 3; // as the search listed it
+}
+
+message PreviewSiteDownloadResponse {
+  uint64 uploaded_bytes = 1;
+  uint64 downloaded_bytes = 2;
+  optional double ratio = 3; // unset: nothing was downloaded yet
+  optional double ratio_after = 4; // once the torrent is downloaded
+  // The lowest of 1, 3 and 5 the ratio is above now and below after; unset:
+  // none.
+  optional double falls_below = 5;
+  // What the site alone advises; unset when the download does not count.
+  oneof advice {
+    U2Advice u2 = 10;
+  }
+}
+
+message U2Advice {
+  string ucoin = 1; // what the account has, decimal
+  // The UCoin a magic "free, for the member alone, for 24 hours" costs,
+  // estimated; unset: U2 offers no magic for this torrent.
+  optional double free_day_cost = 2;
+  string magic_url = 3; // where a browser signed in to U2 casts it
+}
+
+message DownloadSiteTorrentRequest {
+  string site = 1;
+  string torrent_id = 2;
+  AddOptions options = 3; // unset: qBittorrent's defaults
+}
+
+message DownloadSiteTorrentResponse {}

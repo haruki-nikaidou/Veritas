@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+// Searching the subtitles of the private sites an account is set for, and
+// downloading them. The rule and the failures are those of
+// `SiteTrackerService`; `NOT_FOUND` also for a site without subtitles.
+service SiteSubtitleService {
+  rpc SearchSiteSubtitles(SearchSiteSubtitlesRequest) returns (SearchSiteSubtitlesResponse);
+  // The file, an archive of at most a few MiB. The site is asked twice.
+  rpc DownloadSiteSubtitle(DownloadSiteSubtitleRequest) returns (DownloadSiteSubtitleResponse);
+}
+
+message SiteSubtitle {
+  string id = 1; // the site's own
+  string title = 2;
+  string language = 3; // as the site names it
+  string uploaded_at = 4; // "YYYY-MM-DD HH:MM" in the time zone of the site's account
+  uint64 size_bytes = 5;
+  uint32 hits = 6; // how often it was downloaded
+  string uploader = 7; // empty: unknown
+}
+
+message SearchSiteSubtitlesRequest {
+  string site = 1;
+  string keywords = 2; // at most 200 characters; empty lists every subtitle
+  uint32 page = 3; // the first is 0
+}
+
+message SearchSiteSubtitlesResponse {
+  repeated SiteSubtitle subtitles = 1;
+  uint32 last_page = 2;
+}
+
+message DownloadSiteSubtitleRequest {
+  string site = 1;
+  string subtitle_id = 2;
+}
+
+message DownloadSiteSubtitleResponse {
+  string filename = 1; // empty: the site names none
+  bytes data = 2;
+}

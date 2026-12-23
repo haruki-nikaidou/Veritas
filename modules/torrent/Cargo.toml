@@ -15,9 +15,12 @@ server = [
     "dep:rebac",
     "dep:service_storage",
     "dep:telemetry",
+    "dep:type_safe_data",
+    "dep:u2_client",
     "dep:wakuwaku",
     "dep:sqlx",
     "dep:serde",
+    "dep:rust_decimal",
     "dep:schemars",
     "dep:serde_json",
     "dep:time",
@@ -67,8 +70,11 @@ membership = { path = "../membership", optional = true }
 rebac = { path = "../../lib/rebac", optional = true }
 service_storage = { path = "../service_storage", optional = true }
 telemetry = { path = "../../lib/telemetry", optional = true }
+type_safe_data = { path = "../../lib/type_safe_data", optional = true }
+u2_client = { path = "../../lib/u2_client", optional = true }
 wakuwaku = { workspace = true, optional = true }
 sqlx = { workspace = true, optional = true }
+rust_decimal = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

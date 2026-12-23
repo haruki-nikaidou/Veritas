@@ -44,9 +44,9 @@ console; the first administrator (root) holds everything.
 | Permission | Lets a member |
 |---|---|
 | `torrents.base` | Open the torrent manager, see every torrent and edit torrent metadata. Every other permission here needs it too. |
-| `torrents.add` | Add torrents from a link to a [known source](#known-sources). |
+| `torrents.add` | Add torrents from a link to a [known source](#known-sources), and search the [private sites](#private-sites) and download from them. |
 | `torrents.add_arbitrary` | Add torrents from any link, magnet link or `.torrent` file. |
-| `torrents.manage` | Start, stop, change and delete torrents, change the categories and the known sources, and change qBittorrent's settings. |
+| `torrents.manage` | Start, stop, change and delete torrents, change the categories, the known sources and the accounts at private sites, and change qBittorrent's settings. |
 | `torrents.agent` | Connect as the torrent agent. Give it to the agent's service account only. |
 
 ## Setting up
@@ -131,21 +131,46 @@ refused; the Nix package sets it.
 ## Known sources
 
 The known sources are a list of host names, edited on the torrent manager's
-Settings page (*Known sources* tab). A member holding `torrents.add` may add
+Settings page (*Known sources*). A member holding `torrents.add` may add
 a torrent from an `http` or `https` link on one of those hosts or on a
 subdomain of one (`nyaa.si` also covers `sukebei.nyaa.si`); anything else,
 magnet links and files included, needs `torrents.add_arbitrary`. Veritas
 never fetches the link itself: qBittorrent does.
 
+## Private sites
+
+Veritas can sign in to a private tracker with the family's account, so that
+members search it and start downloads without an account of their own. It
+knows U2 (<https://u2.dmhy.org>), which also has subtitles.
+
+Set `MAILER_SECRET_KEY` on `app-server`, then set the account on the Settings
+page (*PT*), which needs `torrents.manage`: sign in to U2 in a browser and
+copy the value of its cookie `nexusphp_u2`. Veritas asks U2 once whether it
+takes the cookie, and stores it encrypted; nobody can read it back.
+
+Members holding `torrents.add` or `torrents.add_arbitrary` then have:
+
+- *PT*, to search the tracker. Before a download it shows what the account
+  uploaded and downloaded and what the download does to its ratio, warns when
+  that falls below 1.0, 3.0 or 5.0, and for a download that counts estimates
+  the UCoin of a magic that would make it free for a day. qBittorrent then
+  downloads the torrent with its default options.
+- *Subtitle*, while an account at a site with subtitles is set, to search them
+  and download their files.
+
+U2 is asked at most once in 10 seconds for the whole family, so answers can
+take a while; Veritas gives up after a minute. A proxy in front of the web
+app must wait that long too. Casting a magic is left to U2's own page.
+
 ## qBittorrent's settings
 
-The Settings page also shows a part of qBittorrent's own preferences, asked
+The Settings page also has a part of qBittorrent's own preferences, asked
 of qBittorrent through the agent each time the page opens: the save paths
 and how torrents are added, the listening port and connection limits, the
 global and alternative speed limits (and whether the alternative ones are in
 use), peer discovery, encryption, the queue, share limits and trackers added
-to new torrents. Saving a tab changes only what that tab shows. While the
-agent is offline the page says so and shows only the known sources.
+to new torrents. Saving a page changes only what that page shows. While the
+agent is offline these pages say so.
 
 qBittorrent's Web UI, its authentication and the programs it runs are never
 among them: nothing in Veritas can change them.
@@ -159,7 +184,7 @@ keeps that layout per member, in `torrent.table_layout`.
 
 A torrent's category here is the torrent manager's own, separate from
 qBittorrent's categories and tags, which are shown beside it and changed
-with `torrents.manage`. The categories are listed on the Metadata page,
+with `torrents.manage`. The categories are listed on the Settings page (*Metadata*),
 where a member holding `torrents.manage` creates, renames and deletes them.
 Search covers the title, the torrent's name, the category's name and the
 attributes.
@@ -183,3 +208,5 @@ manage-tool search rebuild
 | Search finds nothing that the list shows | The index is behind: `manage-tool search rebuild`. |
 | A `.torrent` upload fails at once | `BODY_SIZE_LIMIT` is unset on the torrent manager. |
 | Settings says qBittorrent's settings can't be shown: "the agent does not know this command" | The agent is older than `app-server`: update `torrent-agent`. |
+| "U2: the site does not see a signed-in member" | The cookie is wrong or expired: sign in to U2 again and replace it on the Settings page (*PT*). |
+| Setting a site's cookie fails with an internal error | `MAILER_SECRET_KEY` is unset on `app-server`. |

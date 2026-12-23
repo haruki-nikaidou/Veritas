@@ -1,11 +1,12 @@
 <script lang="ts">
 	import 'ui-carbon/styles';
 	import { MenuDivider, MenuItem, MenuItemRadioGroup } from 'carbon-components-svelte';
+	import ClosedCaption from 'carbon-icons-svelte/lib/ClosedCaption.svelte';
 	import Contrast from 'carbon-icons-svelte/lib/Contrast.svelte';
 	import Download from 'carbon-icons-svelte/lib/Download.svelte';
+	import Locked from 'carbon-icons-svelte/lib/Locked.svelte';
 	import Logout from 'carbon-icons-svelte/lib/Logout.svelte';
 	import Settings from 'carbon-icons-svelte/lib/Settings.svelte';
-	import TagGroup from 'carbon-icons-svelte/lib/TagGroup.svelte';
 	import User from 'carbon-icons-svelte/lib/User.svelte';
 	import AppFrame from 'ui-carbon/app-frame.svelte';
 	import { mode, type Mode } from 'ui-carbon/mode';
@@ -14,18 +15,32 @@
 	import { page } from '$app/state';
 	import type { Icon } from '#lib/actions.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { sites } from '#lib/sites.remote.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
 	let signOut: HTMLFormElement;
 
-	/** The application's sections; Settings only for a member who may change them. */
-	const sections = $derived<{ href: '/' | '/metadata' | '/settings'; label: string; icon: Icon }[]>([
+	/** Queried, not loaded: setting or removing an account on the Settings page changes the header. */
+	const siteList = $derived(await sites());
+	const mayUseSites = $derived(data.can.add || data.can.addArbitrary);
+
+	/** The application's sections: those of the private sites only for a member who may add torrents. */
+	const sections = $derived<{ href: '/' | '/pt' | '/subtitles' | '/settings'; label: string; icon: Icon }[]>([
 		{ href: '/', label: m.nav_torrents(), icon: Download },
-		{ href: '/metadata', label: m.nav_metadata(), icon: TagGroup },
-		...(data.can.manage ? [{ href: '/settings' as const, label: m.nav_settings(), icon: Settings }] : [])
+		...(mayUseSites ? [{ href: '/pt' as const, label: m.nav_pt(), icon: Locked }] : []),
+		...(mayUseSites && siteList.some((site) => site.configured && site.offersSubtitles)
+			? [{ href: '/subtitles' as const, label: m.nav_subtitles(), icon: ClosedCaption }]
+			: []),
+		{ href: '/settings', label: m.nav_settings(), icon: Settings }
 	]);
+
+	/** Whether the page is in the section at `href`, or is it. */
+	function isCurrent(href: string): boolean {
+		const route = page.route.id;
+		return route === href || (href !== '/' && route !== null && route.startsWith(`${href}/`));
+	}
 
 	const MODES = $derived<{ mode: Mode; label: string }[]>([
 		{ mode: 'light', label: m.nav_theme_light() },
@@ -49,7 +64,7 @@
 	sections={sections.map((section) => ({
 		...section,
 		href: resolve(section.href),
-		current: page.route.id === section.href
+		current: isCurrent(section.href)
 	}))}
 	memberName={data.memberName}
 	memberAvatar={data.memberAvatar}

@@ -12,6 +12,7 @@ use crate::model::{
 };
 use crate::services::catalog::{CatalogService, ListMetadata, SearchTorrents};
 use crate::services::hub::{AgentHub, AgentStatus, Dispatch, Holds, Snapshot, unexpected};
+use crate::services::site::SiteSource;
 use crate::services::source::KnownUrl;
 use crate::services::{AddArbitraryGuard, AddKnownGuard, BaseGuard, ManageGuard};
 use kanau::processor::Processor;
@@ -240,9 +241,6 @@ impl Processor<GetPeers> for TorrentService {
 }
 
 /// Add the torrent at a URL on a known source.
-///
-/// The seam for clients of private sites: they hand their torrents to this
-/// operation, under the same rule.
 pub struct AddKnown {
     pub guard: AddKnownGuard,
     pub url: KnownUrl,
@@ -260,6 +258,28 @@ impl Processor<AddKnown> for TorrentService {
             return Err(base::Error::InvalidInput.into());
         }
         self.add(TorrentSource::Url(url), input.options).await
+    }
+}
+
+/// Add a torrent a configured private site handed over, under the rule of
+/// [`AddKnown`].
+pub struct AddFromSite {
+    pub guard: AddKnownGuard,
+    pub source: SiteSource,
+    pub options: AddOptions,
+}
+
+impl Processor<AddFromSite> for TorrentService {
+    type Output = ();
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:AddFromSite", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: AddFromSite) -> Result<(), Error> {
+        let source = input.source.into_source();
+        if matches!(&source, TorrentSource::Url(url) if url.len() > MAX_URL_BYTES) {
+            return Err(base::Error::InvalidInput.into());
+        }
+        self.add(source, input.options).await
     }
 }
 

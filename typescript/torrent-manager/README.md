@@ -53,14 +53,26 @@ button or switch without a form), in `src/lib/*.remote.ts`.
 | Route | What |
 |---|---|
 | `/` | the list, with its filters, toolbar, detail sheet and dialogs; `addTorrent`, `manageTorrents` and `manage`, `saveMetadata` in `src/lib/torrents.remote.ts`. Its columns (which show, in which order, how wide) are the member's own, kept by `LayoutService` (`saveLayout()` in `src/lib/layout.remote.ts`) |
-| `/metadata` | the categories (`src/lib/categories.remote.ts`); changing them needs `torrents.manage` |
-| `/settings` | qBittorrent's preferences, in tabs (Downloads, Connection, Speed, BitTorrent), asked of qBittorrent through the agent, and the known sources (`src/lib/settings.remote.ts`); needs `torrents.manage` |
+| `/settings` | goes to `/settings/downloads`, or `/settings/metadata` without `torrents.manage` |
+| `/settings/{downloads,connection,speed,bittorrent}` | qBittorrent's preferences, asked of qBittorrent through the agent (`src/lib/settings.remote.ts`); this and the next three need `torrents.manage` |
+| `/settings/sources` | the known sources |
+| `/settings/pt` | the accounts at private sites (`src/lib/sites.remote.ts`) |
+| `/settings/subtitle-sites` | sites with subtitles alone; there are none yet |
+| `/settings/metadata` | the categories (`src/lib/categories.remote.ts`); changing them needs `torrents.manage` |
+| `/pt`, `/pt/[site]` | the private trackers, and the search of one; needs `torrents.add` or `torrents.add_arbitrary`, as the next two do |
+| `/subtitles`, `/subtitles/[site]` | the same for subtitles |
+| `GET /subtitles/[site]/[id]/download` | a subtitle's file |
 | `POST /sign-out` | ends the session |
 
 The list is polled, not pushed: `overview()` in `src/lib/torrents.remote.ts`
 every 1.5 s while the tab is visible, `detail()` every 5 s and `peers()`
 every 2 s while their views are open. The search box asks `app-server`
 (`search()`), and shows the hits in the order returned.
+
+A private site is asked at most once in 10 seconds, so `sites.remote.ts` is
+slow by design: a search is asked by the browser only, never while the server
+renders, a download refreshes none of the page's queries, and the server
+keeps a silent connection open for 120 seconds (`vite.config.ts`).
 
 ## Developing
 

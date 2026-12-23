@@ -135,6 +135,9 @@ use torrent::services::hub::AgentHub;
 use torrent::services::layout::LayoutService;
 use torrent::services::link::AgentLinkService;
 use torrent::services::qbittorrent::QbittorrentService;
+use torrent::services::site::account::SiteAccountService;
+use torrent::services::site::subtitle::SiteSubtitleService;
+use torrent::services::site::tracker::SiteTrackerService;
 use torrent::services::source::SourceService;
 use torrent::services::torrent::TorrentService;
 use wakuwaku::ServiceBuilder;
@@ -244,6 +247,9 @@ pub type Services = registry![
     BookCategoryService,
     CurrencyService,
     // torrent
+    SiteSubtitleService,
+    SiteTrackerService,
+    SiteAccountService,
     LayoutService,
     QbittorrentService,
     TorrentService,
@@ -332,8 +338,8 @@ pub type Services = registry![
 /// Build every module's services from the shared dependencies.
 pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     // The key of every secret stored encrypted: SMTP credentials, upstream
-    // client secrets, webhook secrets, AI provider keys, the storage
-    // bucket's secret key and the platform bucket's.
+    // client secrets, webhook secrets, AI provider keys, site cookies, the
+    // storage bucket's secret key and the platform bucket's.
     let secret_key = secret_key_from_env()
         .context("reading MAILER_SECRET_KEY")?
         .map(Arc::new);
@@ -854,6 +860,19 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
     })
     .compose_subservice(|s| QbittorrentService::new(s.provide::<AgentHub, _>().clone()))
     .compose_subservice(|s| LayoutService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()))
+    .compose_subservice(|s| {
+        SiteAccountService::new(
+            s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
+            secret_key.clone(),
+        )
+    })
+    .compose_subservice(|s| {
+        SiteTrackerService::new(
+            s.provide::<SiteAccountService, _>().clone(),
+            s.provide::<TorrentService, _>().clone(),
+        )
+    })
+    .compose_subservice(|s| SiteSubtitleService::new(s.provide::<SiteAccountService, _>().clone()))
     // bookkeeping
     .compose_subservice(|s| CurrencyService::new(s.provide::<Db<PgSource, ReadWrite>, _>().clone()))
     .compose_subservice(|s| {

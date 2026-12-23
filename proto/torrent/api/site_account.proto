@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package app.torrent.api;
+
+import "google/protobuf/timestamp.proto";
+
+// The private sites Veritas knows (trackers, which may also have subtitles)
+// and the family's account at each: at most one. What signs in there is
+// write-only.
+service SiteAccountService {
+  // Every site, whether an account is set there or not. `torrents.base`.
+  rpc ListSites(ListSitesRequest) returns (ListSitesResponse);
+  // Set or replace a site's account. `torrents.base` and `torrents.manage`.
+  // The site is asked once first, which can take long: `FAILED_PRECONDITION`
+  // with a message for the member when it does not take the secret, and
+  // nothing is stored then. `INVALID_ARGUMENT` for an unknown site or a
+  // secret it cannot take.
+  rpc SetSiteAccount(SetSiteAccountRequest) returns (SetSiteAccountResponse);
+  // `torrents.base` and `torrents.manage`. `NOT_FOUND`: no account is set.
+  rpc RemoveSiteAccount(RemoveSiteAccountRequest) returns (RemoveSiteAccountResponse);
+}
+
+message Site {
+  string id = 1; // `u2`
+  string name = 2;
+  bool configured = 3;
+  bool offers_subtitles = 4;
+  google.protobuf.Timestamp updated_at = 5; // unset while not configured
+}
+
+message ListSitesRequest {}
+message ListSitesResponse { repeated Site sites = 1; }
+
+message SetSiteAccountRequest {
+  string site = 1;
+  string secret = 2; // `u2`: the value of the cookie nexusphp_u2
+}
+
+message SetSiteAccountResponse {}
+
+message RemoveSiteAccountRequest { string site = 1; }
+message RemoveSiteAccountResponse {}

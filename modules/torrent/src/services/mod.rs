@@ -10,6 +10,7 @@ pub mod hub;
 pub mod layout;
 pub mod link;
 pub mod qbittorrent;
+pub mod site;
 pub mod source;
 pub mod torrent;
 

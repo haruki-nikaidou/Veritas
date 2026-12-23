@@ -15,7 +15,9 @@ export default defineConfig({
 				runes: ({ filename }) => filename.split(/[/\\]/).includes('node_modules') ? undefined : true,
 				experimental: { async: true }
 			},
-			adapter: adapter(),
+			// A private site is asked at most once in 10 seconds, so an answer may
+			// take a minute; Bun closes a connection silent for 10 seconds.
+			adapter: adapter({ serverOptions: { idleTimeout: 120 } }),
 			// SvelteKit adds a per-response nonce for its own bootstrap script, so
 			// no inline script runs without one. In dev it also allows inline
 			// <style>, which Vite injects.

@@ -1,5 +1,6 @@
 //! Why a torrent operation failed.
 
+use crate::entities::db::site_account::SiteKind;
 use crate::model::convert::InvalidMessage;
 use anyhow::anyhow;
 use wakuwaku::deps::meilisearch_sdk::errors::Error as MeiliError;
@@ -29,10 +30,39 @@ pub enum Error {
     /// Two files of a copy would be stored under one path.
     #[error("two files would be stored under one path")]
     PathTaken,
+    /// A private site could not be used: words for the member.
+    #[error(transparent)]
+    Site(#[from] SiteError),
     #[error(transparent)]
     Storage(#[from] service_storage::error::Error),
     #[error(transparent)]
     Internal(#[from] base::Error),
+}
+
+/// Why a site could not be used. Its words are for the member.
+#[derive(Debug, thiserror::Error)]
+#[error("{site}: {failure}")]
+pub struct SiteError {
+    pub site: SiteKind,
+    pub failure: SiteFailure,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SiteFailure {
+    #[error("no account is set for this site")]
+    NotConfigured,
+    #[error("the site does not see a signed-in member; its cookie may have expired")]
+    SignedOut,
+    /// Too many wait for their turn, or the site is slow.
+    #[error("the site did not answer in time; it is asked one request at a time")]
+    Busy,
+    #[error("the site cannot be reached ({0})")]
+    Unreachable(String),
+    #[error("the site's answer could not be read ({0})")]
+    Unreadable(String),
+    /// The site's own words.
+    #[error("{0}")]
+    Refused(String),
 }
 
 impl From<sqlx::Error> for Error {
@@ -69,6 +99,7 @@ impl From<Error> for tonic::Status {
             Error::CategoryNameTaken => tonic::Status::already_exists("category name taken"),
             Error::Incomplete => tonic::Status::failed_precondition("file not downloaded yet"),
             Error::PathTaken => tonic::Status::invalid_argument("two files share a path"),
+            Error::Site(error) => tonic::Status::failed_precondition(error.to_string()),
             Error::Storage(error) => error.into(),
             Error::Internal(error) => error.into(),
         }

@@ -38,7 +38,7 @@ permission!(
 permission!(
     AddTorrents,
     "torrents.add",
-    "Add torrents from the known sources."
+    "Add torrents from the known sources, and search the private sites and download from them."
 );
 permission!(
     AddArbitraryTorrents,
@@ -48,7 +48,7 @@ permission!(
 permission!(
     ManageTorrents,
     "torrents.manage",
-    "Start, stop, change and delete torrents, change the torrent manager's categories and known sources, and change qBittorrent's preferences."
+    "Start, stop, change and delete torrents, change the torrent manager's categories, known sources and accounts at private sites, and change qBittorrent's preferences."
 );
 permission!(
     ActAsTorrentAgent,

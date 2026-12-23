@@ -48,6 +48,7 @@ reconnects.
 | `torrent.torrent` | one row per torrent ever reported: its name, and the metadata members gave it (title, category, attributes) |
 | `torrent.category` | the categories members file torrents under; not qBittorrent's |
 | `torrent.table_layout` | each member's layout of the torrent list: the columns shown, in order, and their widths; none until the member saves one |
+| `torrent.site_account` | what signs in at each private site, encrypted with `MAILER_SECRET_KEY` and bound to the site; at most one per site |
 | Meilisearch `torrent_torrents` | a projection of the first two, for `SearchTorrents` |
 | `@torrent/sources` | the known-source hosts |
 
@@ -72,6 +73,10 @@ Every member-facing rule includes `torrents.base`.
 | | `CreateCategory`, `RenameCategory`, `DeleteCategory` | + `torrents.manage` |
 | `SourceService` | `GetSources` | `torrents.base` |
 | | `SetSources` | + `torrents.manage` |
+| `SiteAccountService` | `ListSites` | `torrents.base` |
+| | `SetSiteAccount`, `RemoveSiteAccount` | + `torrents.manage` |
+| `SiteTrackerService` | `SearchSiteTorrents`, `PreviewSiteDownload`, `DownloadSiteTorrent` | + `torrents.add` or `torrents.add_arbitrary` |
+| `SiteSubtitleService` | `SearchSiteSubtitles`, `DownloadSiteSubtitle` | + `torrents.add` or `torrents.add_arbitrary` |
 | `QbittorrentService` | `GetPreferences`, `SetPreferences` (qBittorrent's own) | + `torrents.manage` |
 | `LayoutService` | `GetLayout`, `SetLayout` (the caller's own; a service account has none) | `torrents.base` |
 | `AgentLinkService` | `Attach` | `torrents.agent` |
@@ -86,7 +91,23 @@ refuses values out of the bounds the proto documents, makes one.
 Errors are the module's own (`error.rs`): agent offline (`UNAVAILABLE`),
 agent timeout (`DEADLINE_EXCEEDED`), qBittorrent's refusal with its own
 words (`FAILED_PRECONDITION`), a taken category name (`ALREADY_EXISTS`), and
-`base::Error` for the rest.
+`base::Error` for the rest. A private site that cannot be used is
+`FAILED_PRECONDITION` with a message for the member.
+
+## Private sites
+
+`services/site/` is the family's access to private sites. A site implements
+`PrivateBittorrentSite`, `SubtitleDownloadSite` or both, and is one variant
+of `SiteKind`, `Site` and the enums of what a site returns; U2 is the client
+[`u2_client`](../../lib/u2_client). To add one, add the variants (and the key
+to the table's `CHECK`): the compiler lists each `match` to extend.
+
+The sessions are in the memory of the `grpc` worker, one per site, because
+a site's requests must wait in one queue. Replacing a cookie keeps the queue.
+That is also why no AI operation reaches a site: the MCP worker may be
+another process, with a queue of its own. `DownloadSiteTorrent` hands the
+site's `SiteSource` to `AddFromSite`; only a site makes one, so no caller can
+pass off a URL of its own as a site's.
 
 ## AI
 
@@ -130,7 +151,7 @@ authentication.
 
 | File | Needs | Checks |
 |---|---|---|
-| unit tests | nothing | info-hashes, known hosts, metadata bounds, preference and layout bounds, the preference keys, the hub, the sync merge |
+| unit tests | nothing | info-hashes, known hosts, metadata bounds, preference and layout bounds, the preference keys, the hub, the sync merge, the ratio forecast, what a U2 promotion counts |
 | `tests/catalog.rs` | PostgreSQL | the upsert and the two document queries |
 | `tests/search.rs` | PostgreSQL, Meilisearch | a title is found once reindexed, and gone with its row |
 | `tests/link.rs` | PostgreSQL, Redis, Meilisearch | the agent against the server over a real stream, with a fake qBittorrent |

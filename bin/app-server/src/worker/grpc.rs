@@ -99,6 +99,9 @@ use app_protobuf::torrent::api::agent_service_server::AgentServiceServer;
 use app_protobuf::torrent::api::category_service_server::CategoryServiceServer;
 use app_protobuf::torrent::api::layout_service_server::LayoutServiceServer;
 use app_protobuf::torrent::api::qbittorrent_service_server::QbittorrentServiceServer;
+use app_protobuf::torrent::api::site_account_service_server::SiteAccountServiceServer;
+use app_protobuf::torrent::api::site_subtitle_service_server::SiteSubtitleServiceServer;
+use app_protobuf::torrent::api::site_tracker_service_server::SiteTrackerServiceServer;
 use app_protobuf::torrent::api::source_service_server::SourceServiceServer;
 use app_protobuf::torrent::api::torrent_service_server::TorrentServiceServer;
 use auth::rpc::api::{
@@ -197,12 +200,18 @@ use tonic::service::{InterceptorLayer, Routes};
 use tonic::transport::Server;
 use tonic::transport::server::{Router, TcpIncoming};
 use torrent::model::MAX_MESSAGE_BYTES;
-use torrent::rpc::api::{AgentRpc, CategoryRpc, LayoutRpc, QbittorrentRpc, SourceRpc, TorrentRpc};
+use torrent::rpc::api::{
+    AgentRpc, CategoryRpc, LayoutRpc, QbittorrentRpc, SiteAccountRpc, SiteSubtitleRpc,
+    SiteTrackerRpc, SourceRpc, TorrentRpc,
+};
 use torrent::services::catalog::CatalogService;
 use torrent::services::category::CategoryService;
 use torrent::services::layout::LayoutService;
 use torrent::services::link::AgentLinkService;
 use torrent::services::qbittorrent::QbittorrentService;
+use torrent::services::site::account::SiteAccountService;
+use torrent::services::site::subtitle::SiteSubtitleService;
+use torrent::services::site::tracker::SiteTrackerService;
 use torrent::services::source::SourceService;
 use torrent::services::torrent::TorrentService;
 use tower::layer::util::{Identity, Stack};
@@ -474,6 +483,24 @@ fn api_router(
         .compose_grpc_service(|s| {
             LayoutServiceServer::new(LayoutRpc::new(
                 s.provide::<LayoutService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            SiteAccountServiceServer::new(SiteAccountRpc::new(
+                s.provide::<SiteAccountService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            SiteTrackerServiceServer::new(SiteTrackerRpc::new(
+                s.provide::<SiteTrackerService, _>().clone(),
+                s.provide::<PermissionResolver, _>().clone(),
+            ))
+        })
+        .compose_grpc_service(|s| {
+            SiteSubtitleServiceServer::new(SiteSubtitleRpc::new(
+                s.provide::<SiteSubtitleService, _>().clone(),
                 s.provide::<PermissionResolver, _>().clone(),
             ))
         })
