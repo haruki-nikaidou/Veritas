@@ -10,7 +10,7 @@ use crate::entities::db::episode::{
 use crate::entities::db::submission::{
     DeleteSubmission, FindLiveSubmission, SubmissionEntity, SubmissionState,
 };
-use crate::entities::db::subtitle::{ListSubtitles, SubtitleEntity};
+use crate::entities::db::subtitle::{ListSubtitles, ListTitleSubtitles, SubtitleEntity};
 use crate::entities::db::title::{
     DeleteTitle as DeleteTitleRow, FindTitle, InsertTitle, ListTitles as ListTitleRows,
     TitleEntity, TitleId, UpdateTitle as UpdateTitleRow,
@@ -23,6 +23,9 @@ use crate::services::bucket::{
 };
 use crate::services::{BaseGuard, ManageGuard, member_of};
 use kanau::processor::Processor;
+use service_storage::services::grant::GrantService;
+use service_storage::services::transfer::TransferService;
+use std::collections::HashMap;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
@@ -47,6 +50,8 @@ pub(super) const MAX_EPISODE_NUMBER: u32 = 9999;
 pub struct LibraryService {
     pub(super) db: Db<PgSource, ReadWrite>,
     pub(super) bucket: PlatformBucket,
+    pub(super) grants: GrantService,
+    pub(super) transfers: TransferService,
 }
 
 /// Whether an episode can be watched.
@@ -235,8 +240,18 @@ fn episode_error(error: sqlx::Error) -> Error {
 }
 
 impl LibraryService {
-    pub const fn new(db: Db<PgSource, ReadWrite>, bucket: PlatformBucket) -> Self {
-        Self { db, bucket }
+    pub const fn new(
+        db: Db<PgSource, ReadWrite>,
+        bucket: PlatformBucket,
+        grants: GrantService,
+        transfers: TransferService,
+    ) -> Self {
+        Self {
+            db,
+            bucket,
+            grants,
+            transfers,
+        }
     }
 
     /// Episode `id`; `NotFound` without it.
@@ -351,6 +366,48 @@ impl Processor<GetTitle> for LibraryService {
             watched,
             resume,
         })
+    }
+}
+
+/// An episode with its subtitles.
+#[derive(Debug, Clone)]
+pub struct SubtitledEpisode {
+    pub episode: EpisodeView,
+    /// By language and label.
+    pub subtitles: Vec<SubtitleEntity>,
+}
+
+/// The episodes of `title` by number, with their subtitles; `NotFound`
+/// without the title.
+pub struct ListSubtitledEpisodes {
+    pub guard: BaseGuard,
+    pub title: TitleId,
+}
+
+impl Processor<ListSubtitledEpisodes> for LibraryService {
+    type Output = Vec<SubtitledEpisode>;
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:ListSubtitledEpisodes", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: ListSubtitledEpisodes) -> Result<Vec<SubtitledEpisode>, Error> {
+        let title = input.title;
+        self.title(title).await?;
+        let episodes = self.db.process(ListEpisodes { title }).await?;
+        let mut subtitles: HashMap<EpisodeId, Vec<SubtitleEntity>> = HashMap::new();
+        for subtitle in self.db.process(ListTitleSubtitles { title }).await? {
+            subtitles
+                .entry(subtitle.episode_id)
+                .or_default()
+                .push(subtitle);
+        }
+        Ok(episodes
+            .into_iter()
+            .map(|row| {
+                let episode = EpisodeView::from(row);
+                let subtitles = subtitles.remove(&episode.episode.id).unwrap_or_default();
+                SubtitledEpisode { episode, subtitles }
+            })
+            .collect())
     }
 }
 

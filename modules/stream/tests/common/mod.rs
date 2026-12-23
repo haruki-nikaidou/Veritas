@@ -172,9 +172,14 @@ pub async fn env(pool: PgPool) -> Env {
         redis.clone(),
         platform_bucket.clone(),
         grants.clone(),
+        transfers.clone(),
+    );
+    let library = LibraryService::new(
+        pg(&pool),
+        platform_bucket.clone(),
+        grants.clone(),
         transfers,
     );
-    let library = LibraryService::new(pg(&pool), platform_bucket.clone());
     let playback = PlaybackService::new(pg(&pool), platform_bucket);
     let media = Storage::new(pg(&pool), bucket, quota);
     let resolver = PermissionResolver::new(pg_read(&pool), redis.clone());

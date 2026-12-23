@@ -8,14 +8,22 @@ use crate::entities::db::subtitle::{
 };
 use crate::error::{self, Error};
 use crate::model::MAX_SUBTITLE_BYTES;
-use crate::services::ManageGuard;
 use crate::services::bucket::{delete_object, subtitle_path};
+use crate::services::granted::redeem_file;
 use crate::services::library::LibraryService;
+use crate::services::{ManageGuard, member_of};
 use crate::utils::subtitle::to_webvtt;
 use bytes::Bytes;
 use kanau::processor::Processor;
 use object_store::ObjectStoreExt;
+use service_storage::services::grant::Grant;
+use service_storage::services::transfer::{OpenLocated, READ_PART_BYTES};
 use uuid::Uuid;
+
+/// The largest subtitle file, as [`ObjectReader`](service_storage::services::transfer::ObjectReader)
+/// counts: it fits in one part.
+const MAX_GRANTED_BYTES: u64 = MAX_SUBTITLE_BYTES as u64;
+const _: () = assert!(MAX_GRANTED_BYTES <= READ_PART_BYTES);
 
 /// The longest label, in characters.
 const MAX_LABEL_CHARS: usize = 100;
@@ -99,6 +107,50 @@ impl Processor<AddSubtitle> for LibraryService {
                 })
             }
         }
+    }
+}
+
+/// Add the subtitle file `grant` names (a token, or a FileVFD an agent's
+/// script handed) to `episode`, as [`AddSubtitle`] does; it is stored when
+/// this answers, and the granted file is not needed any more.
+///
+/// Fails as [`AddSubtitle`] does, and for a grant that is invalid
+/// ([`GrantInvalid`](service_storage::error::Error::GrantInvalid)), of a
+/// directory or of another member (`PermissionsDenied`), or of a file that
+/// is not stored (`NotFound`).
+pub struct AddGrantedSubtitle {
+    pub guard: ManageGuard,
+    pub episode: EpisodeId,
+    pub language: String,
+    pub label: String,
+    pub grant: Grant,
+}
+
+impl Processor<AddGrantedSubtitle> for LibraryService {
+    type Output = SubtitleEntity;
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:AddGrantedSubtitle", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: AddGrantedSubtitle) -> Result<SubtitleEntity, Error> {
+        let member = member_of(&input.guard)?;
+        let location = redeem_file(&self.grants, input.grant, member)
+            .await?
+            .location;
+        let filename = location.base.clone();
+        let mut file = self.transfers.process(OpenLocated { location }).await?;
+        if file.size_bytes() > MAX_GRANTED_BYTES {
+            return Err(Error::TooLarge);
+        }
+        let data = file.next().await?.unwrap_or_default();
+        self.process(AddSubtitle {
+            guard: input.guard,
+            episode: input.episode,
+            language: input.language,
+            label: input.label,
+            filename,
+            data,
+        })
+        .await
     }
 }
 

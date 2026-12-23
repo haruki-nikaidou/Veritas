@@ -179,10 +179,10 @@ A script names a file with `new FileVFD("/session/notes.md")` and a
 directory with `new DirectoryVFD("/session/out")`, which makes it when it
 is missing, and reads, writes, lists, copies and removes through their
 methods. Where an operation takes a file, such as `torrents.copy`,
-`stream.submit` or `tasks.queue`, the agent passes the VFD itself, and the
-operation is given access to it for that call only: there is no token to
-copy, and a file it reads cannot become one it writes. Only `/session` and
-`/home` can be passed; `/skills` stays with the agent.
+`stream.submit`, `stream.add_subtitle` or `tasks.queue`, the agent passes
+the VFD itself, and the operation is given access to it for that call only:
+there is no token to copy, and a file it reads cannot become one it writes.
+Only `/session` and `/home` can be passed; `/skills` stays with the agent.
 
 ## Subtitles
 
@@ -192,8 +192,10 @@ dropping lines, shifting times, changing styles, or making WebVTT of an ASS
 file. It is told what a file held that could not be read, and a change that
 would break the file is refused. Comments in a file (`;` in ASS, `NOTE` in
 WebVTT) are not kept. SSA v4 (`.ssa`) files and other encodings, such as
-Shift_JIS, are not read. The result is a file of the conversation; adding it
-to an episode is up to the member.
+Shift_JIS, are not read. The result is a file of the conversation, which the
+agent can add to an episode of the [streaming
+platform](stream.md#from-the-home-agent) for a member holding
+`stream.manage`.
 
 ## Skills
 

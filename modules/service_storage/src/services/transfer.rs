@@ -510,15 +510,48 @@ impl Processor<OpenObject> for TransferService {
 
     #[tracing::instrument(name = "Service:OpenObject", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
     async fn process(&self, input: OpenObject) -> Result<ObjectReader, Error> {
-        let OpenObject { member, scope, key } = input;
+        self.open(input.member, input.scope, &input.key).await
+    }
+}
+
+/// Read the stored file at `location` as [`OpenObject`] does. `NotFound`
+/// for a directory location or a file that is not stored.
+pub struct OpenLocated {
+    pub location: Location,
+}
+
+impl Processor<OpenLocated> for TransferService {
+    type Output = ObjectReader;
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:OpenLocated", skip_all, err, fields(identity = %rebac::Subject::Member(input.location.member.0)))]
+    async fn process(&self, input: OpenLocated) -> Result<ObjectReader, Error> {
+        let location = input.location;
+        if location.directory {
+            return Err(base::Error::NotFound.into());
+        }
+        let key = location.key("")?;
+        self.open(location.member, &location.scope, &key).await
+    }
+}
+
+impl TransferService {
+    /// A reader at the start of the stored object `key`; `NotFound` when it
+    /// is not stored.
+    async fn open(
+        &self,
+        member: MemberId,
+        scope: &str,
+        key: &ObjectKey,
+    ) -> Result<ObjectReader, Error> {
         let row = self
-            .find(member, scope, &key)
+            .find(member, scope, key)
             .await?
             .filter(|row| row.stored_at.is_some())
             .ok_or(base::Error::NotFound)?;
         Ok(ObjectReader {
             store: self.bucket.store().await?,
-            path: object_path(member, scope, &key),
+            path: object_path(member, scope, key),
             size_bytes: u64::try_from(row.size_bytes).unwrap_or(0),
             offset: 0,
             e_tag: None,
@@ -540,6 +573,11 @@ pub struct ObjectReader {
 }
 
 impl ObjectReader {
+    /// The whole object's size.
+    pub const fn size_bytes(&self) -> u64 {
+        self.size_bytes
+    }
+
     /// The next part, of at most [`READ_PART_BYTES`]; `None` after the last.
     /// [`Error::Backend`] also when the object was replaced since the first.
     pub async fn next(&mut self) -> Result<Option<Bytes>, Error> {

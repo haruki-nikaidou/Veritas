@@ -84,7 +84,7 @@ your roles the next time the client asks for it.
 | `torrents_start`, `torrents_stop`, `torrents_remove` | Start, stop or remove torrents. | also hold `torrents.manage` |
 | `bookkeeping_accounts`, `bookkeeping_categories`, `bookkeeping_transactions`, `bookkeeping_upcoming` | Your own [bookkeeping](bookkeeping.md) accounts, the categories, and your own and the family's public transactions and upcoming payments. | hold `bookkeeping.base` |
 | `bookkeeping_add_transaction` | Record an expense or income in one of your accounts. | hold `bookkeeping.base` |
-| `stream_titles`, `stream_episodes` | The [streaming platform](stream.md)'s titles and a title's episodes. | hold `stream.base` |
+| `stream_titles`, `stream_episodes` | The [streaming platform](stream.md)'s titles, and a title's episodes with their subtitles. | hold `stream.base` |
 | `stream_create_title`, `stream_create_episode` | Create a title or an episode. | also hold `stream.manage` |
 | `stream_submission` | Follow a submission. | also hold `stream.manage` |
 | `stream_search_metadata`, `stream_fetch_metadata` | Look a work up at AniDB or TMDB, and read one of its entries. | also hold `stream.manage` |
@@ -95,10 +95,10 @@ your roles the next time the client asks for it.
 `torrents_add` takes a link from a known source with `torrents.add`, and any
 other link only with `torrents.add_arbitrary`.
 
-An operation that takes a file, such as the home agent's `stream.submit` or
-`torrents.copy`, is not offered as a tool: its file is a `FileVFD` or
-`DirectoryVFD` the agent's script hands over, and an MCP client has no
-script runtime and no files to hand.
+An operation that takes a file, such as the home agent's `stream.submit`,
+`stream.add_subtitle` or `torrents.copy`, is not offered as a tool: its file
+is a `FileVFD` or `DirectoryVFD` the agent's script hands over, and an MCP
+client has no script runtime and no files to hand.
 
 `applications_create` and `applications_rotate_secret` return a client
 secret in their result, the only time it is shown: it passes through the

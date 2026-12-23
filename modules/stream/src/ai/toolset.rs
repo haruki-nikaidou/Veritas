@@ -1,11 +1,12 @@
-//! `stream`: the streaming platform's library and its metadata, and
-//! submitting videos to it. Nothing here deletes: titles, episodes, videos
-//! and subtitles are deleted in the web app only.
+//! `stream`: the streaming platform's library and its metadata, and adding
+//! videos and subtitles to it. Nothing here deletes: titles, episodes,
+//! videos and subtitles are deleted in the web app only.
 
 use super::dto::{
-    CandidateDto, Candidates, CreateEpisodeArgs, CreateTitleArgs, Created, Episode, EpisodeName,
-    Episodes, LinkTitleArgs, Linked, Metadata, MetadataRefArgs, SearchMetadataArgs, SubmissionArgs,
-    SubmissionStatus, SubmitArgs, Submitted, Title, TitleIdArgs, Titles, UpdateTitleArgs,
+    AddSubtitleArgs, CandidateDto, Candidates, CreateEpisodeArgs, CreateTitleArgs, Created,
+    Episode, EpisodeName, Episodes, LinkTitleArgs, Linked, Metadata, MetadataRefArgs,
+    SearchMetadataArgs, SubmissionArgs, SubmissionStatus, SubmitArgs, Submitted, Subtitle, Title,
+    TitleIdArgs, Titles, UpdateTitleArgs,
 };
 use crate::entities::db::episode::EpisodeId;
 use crate::entities::db::submission::SubmissionState;
@@ -13,10 +14,12 @@ use crate::entities::db::title::{TitleEntity, TitleId};
 use crate::entities::db::title_source::Provider;
 use crate::error::Error;
 use crate::services::library::{
-    CreateEpisode, CreateTitle, GetTitle, LibraryService, ListTitles, UpdateTitle, VideoState,
+    CreateEpisode, CreateTitle, LibraryService, ListSubtitledEpisodes, ListTitles, UpdateTitle,
+    VideoState,
 };
 use crate::services::metadata::{FetchMetadata, LinkTitle, MetadataService, SearchMetadata};
 use crate::services::submission::{GetSubmission, SubmissionService, Submit};
+use crate::services::subtitle::AddGrantedSubtitle;
 use crate::services::{Base, BaseGuard, Manage, ManageGuard};
 use ai_toolset::{Effect, NoArgs, OnOrganization, Operation, Operations, ToolError, Toolbox};
 use base::ai::id;
@@ -87,7 +90,7 @@ impl Stream {
 
 impl Toolbox for Stream {
     const NAMESPACE: &'static str = "stream";
-    const DESCRIPTION: &'static str = "The streaming platform's library of titles and episodes, their metadata at AniDB and TMDB, and the videos submitted to it.";
+    const DESCRIPTION: &'static str = "The streaming platform's library of titles and episodes, their metadata at AniDB and TMDB, and the videos and subtitles added to it.";
     type Ctx = PermissionResolver;
 
     fn ctx(&self) -> &PermissionResolver {
@@ -102,6 +105,7 @@ impl Toolbox for Stream {
             .with::<CreateEpisodeOp>()
             .with::<SubmitOp>()
             .with::<SubmissionOp>()
+            .with::<AddSubtitleOp>()
             .with::<SearchMetadataOp>()
             .with::<FetchMetadataOp>()
             .with::<LinkTitleOp>()
@@ -139,7 +143,7 @@ struct EpisodesOp;
 impl Operation<Stream> for EpisodesOp {
     const NAME: &'static str = "episodes";
     const DESCRIPTION: &'static str =
-        "The episodes of one title, by number, and whether each can be watched.";
+        "The episodes of one title, by number: whether each can be watched, and its subtitles.";
     const EFFECT: Effect = Effect::Read;
     type Args = TitleIdArgs;
     type Output = Episodes;
@@ -152,20 +156,27 @@ impl Operation<Stream> for EpisodesOp {
         args: TitleIdArgs,
     ) -> Result<Episodes, ToolError> {
         let title = TitleId(id(&args.title_id)?);
-        let detail = stream
+        let episodes = stream
             .library
-            .process(GetTitle { guard, id: title })
+            .process(ListSubtitledEpisodes { guard, title })
             .await
             .map_err(tool_error)?;
         Ok(Episodes {
-            episodes: detail
-                .episodes
+            episodes: episodes
                 .into_iter()
-                .map(|view| Episode {
-                    id: view.episode.id.0.to_string(),
-                    number: u32::try_from(view.episode.number).unwrap_or(0),
-                    name: view.episode.name,
-                    video: video_name(view.video).to_owned(),
+                .map(|listed| Episode {
+                    id: listed.episode.episode.id.0.to_string(),
+                    number: u32::try_from(listed.episode.episode.number).unwrap_or(0),
+                    name: listed.episode.episode.name,
+                    video: video_name(listed.episode.video).to_owned(),
+                    subtitles: listed
+                        .subtitles
+                        .into_iter()
+                        .map(|subtitle| Subtitle {
+                            language: subtitle.language,
+                            label: subtitle.label,
+                        })
+                        .collect(),
                 })
                 .collect(),
         })
@@ -270,6 +281,45 @@ impl Operation<Stream> for SubmitOp {
             .map_err(tool_error)?;
         Ok(Submitted {
             submission_id: submission.id.to_string(),
+        })
+    }
+}
+
+/// `add_subtitle`: adds a subtitle file to an episode.
+struct AddSubtitleOp;
+
+impl Operation<Stream> for AddSubtitleOp {
+    const NAME: &'static str = "add_subtitle";
+    const DESCRIPTION: &'static str = "Add one subtitle file, the FileVFD `file`, to an episode, with or without a \
+         video. It must be `.vtt` or `.ass`, UTF-8, at most 2 MiB. Of an `.ass` file only the \
+         dialogue is kept, without styling. An episode takes several, and adding the same file \
+         again adds it twice: `episodes` lists those it has. Only the web app removes one. It \
+         can be chosen in the player as soon as this returns, and `file` is no longer needed.";
+    const EFFECT: Effect = Effect::Create;
+    type Args = AddSubtitleArgs;
+    type Output = Created;
+    type Scope = OnOrganization;
+    type Rule = Manage;
+
+    async fn run(
+        stream: &Stream,
+        guard: ManageGuard,
+        args: AddSubtitleArgs,
+    ) -> Result<Created, ToolError> {
+        let episode = EpisodeId(id(&args.episode_id)?);
+        let subtitle = stream
+            .library
+            .process(AddGrantedSubtitle {
+                guard,
+                episode,
+                language: args.language,
+                label: args.label,
+                grant: args.file.0,
+            })
+            .await
+            .map_err(tool_error)?;
+        Ok(Created {
+            id: subtitle.id.to_string(),
         })
     }
 }

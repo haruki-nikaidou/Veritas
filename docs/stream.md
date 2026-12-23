@@ -173,13 +173,19 @@ A file is refused when:
 ## From the home agent
 
 The home agent's `stream` object (and the MCP tools `stream_*`, except
-`stream_submit`) list titles and episodes, create them, look works up at
-AniDB and TMDB, link titles to them and edit titles' details, and submit a
-file from the member's storage: `stream.submit` takes an episode and the
-`FileVFD` of the file, which the agent's script opens. It returns at once
-with a submission ID; `app-server` copies the file into the platform
-bucket, and the agent is told when the submission is ready, refused or
-failed. Keep the file until then.
+`stream_submit` and `stream_add_subtitle`) list titles and episodes, create
+them, look works up at AniDB and TMDB, link titles to them and edit titles'
+details, and add files from the member's storage to an episode. The agent's
+script opens the file and hands over its `FileVFD`:
+
+- `stream.submit` submits a video. It returns at once with a submission ID;
+  `app-server` copies the file into the platform bucket, and the agent is
+  told when the submission is ready, refused or failed. Keep the file until
+  then.
+- `stream.add_subtitle` adds a `.vtt` or `.ass` file as a subtitle, under
+  the same limits as in the web app, with its language tag and label. It is
+  in the player when the call returns. `stream.episodes` lists the subtitles
+  each episode has, by language and label; the agent cannot delete one.
 
 ## When it does not work
 

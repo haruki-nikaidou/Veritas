@@ -13,14 +13,13 @@ use crate::entities::redis::agent::{AGENT_KEY, AGENT_SEEN};
 use crate::error::{self, Error};
 use crate::model::{Failure, MAX_UPLOAD_BYTES, REPORT_EVERY, Refusal};
 use crate::services::bucket::{PlatformBucket, delete_media, delete_object, incoming_path};
+use crate::services::granted::redeem_file;
 use crate::services::{ManageGuard, member_of, now_utc, utc};
 use base::entities::redis::RedisDb;
 use bytes::Bytes;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
-use service_storage::services::grant::{
-    Grant, GrantAccess, GrantService, RedeemGrant, ReportWorkEnded,
-};
+use service_storage::services::grant::{Grant, GrantService, ReportWorkEnded};
 use service_storage::services::transfer::{LocateObjects, SendObject, TransferService};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -343,17 +342,8 @@ impl Processor<Submit> for SubmissionService {
     async fn process(&self, input: Submit) -> Result<SubmissionEntity, Error> {
         let member = member_of(&input.guard)?;
         let platform = self.bucket.platform().await?;
-        let redeemed = self
-            .grants
-            .process(RedeemGrant {
-                grant: input.grant,
-                access: GrantAccess::Read,
-            })
-            .await?;
+        let redeemed = redeem_file(&self.grants, input.grant, member).await?;
         let location = redeemed.location;
-        if location.directory || location.member != member {
-            return Err(base::Error::PermissionsDenied.into());
-        }
         let located = self
             .transfers
             .process(LocateObjects {

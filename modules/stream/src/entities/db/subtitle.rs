@@ -2,6 +2,7 @@
 //! stored as WebVTT in the platform bucket.
 
 use super::episode::EpisodeId;
+use super::title::TitleId;
 use sqlx::PgConnection;
 use time::PrimitiveDateTime;
 use uuid::Uuid;
@@ -113,6 +114,32 @@ impl Execute<PgSource> for ListSubtitles {
                FROM "stream"."subtitle" WHERE "episode_id" = $1
                ORDER BY "language", "label""#,
             self.episode as EpisodeId,
+        )
+        .fetch_all(conn)
+        .await
+    }
+}
+
+/// The subtitles of every episode of `title`, by language and label.
+#[derive(Debug, Clone, Copy)]
+pub struct ListTitleSubtitles {
+    pub title: TitleId,
+}
+
+impl Query for ListTitleSubtitles {
+    type Effect = Read<SubtitleEntity>;
+}
+
+impl Execute<PgSource> for ListTitleSubtitles {
+    type Output = Vec<SubtitleEntity>;
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(name = "SQL:ListTitleSubtitles", skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        sqlx::query_file_as!(
+            SubtitleEntity,
+            "sql/list_title_subtitles.sql",
+            self.title as TitleId
         )
         .fetch_all(conn)
         .await

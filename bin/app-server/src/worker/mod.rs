@@ -936,6 +936,8 @@ pub fn services(deps: &Dependencies) -> anyhow::Result<Services> {
         LibraryService::new(
             s.provide::<Db<PgSource, ReadWrite>, _>().clone(),
             s.provide::<PlatformBucket, _>().clone(),
+            s.provide::<GrantService, _>().clone(),
+            s.provide::<TransferService, _>().clone(),
         )
     })
     .compose_subservice(|s| {

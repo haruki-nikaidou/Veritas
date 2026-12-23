@@ -44,6 +44,17 @@ pub struct Episode {
     pub name: String,
     /// `none`, `processing` or `ready` (can be watched).
     pub video: String,
+    /// The subtitles added to it, by language and label. Those inside the
+    /// video file are not kept.
+    pub subtitles: Vec<Subtitle>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Subtitle {
+    /// A language tag, such as `ja` or `en-US`.
+    pub language: String,
+    /// What the player lists it as.
+    pub label: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -77,6 +88,17 @@ pub struct SubmitArgs {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Submitted {
     pub submission_id: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct AddSubtitleArgs {
+    pub episode_id: String,
+    /// The FileVFD of the subtitle file.
+    pub file: ReadVfd<Grant>,
+    /// The subtitle's language tag: `ja`, `en-US`, `zh-Hant`.
+    pub language: String,
+    /// What the player lists it as, 1 to 100 characters.
+    pub label: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
