@@ -1,16 +1,22 @@
 //! The end of work told to the agent: in a turn of its own while the
 //! sign-in that started the work is live, with the member's next message
-//! otherwise, once however often it is told.
+//! otherwise, once however often it is told. The member is notified of such
+//! a turn only when the agent asks for it.
 
 mod common;
 
 use auth::events::session::RevocationReason;
 use auth::services::session::EndMemberSessions;
+use base::events::Traced;
 use bytes::Bytes;
-use common::env::{Env, answer, env, script};
+use common::env::{Env, answer, env, results, script};
 use home_agent::entities::db::session::SessionId;
+use home_agent::events::TOPICS;
+use home_agent::events::turn::UnattendedTurnEnded;
 use home_agent::hooks::work::QueueWorkNotice;
 use home_agent::services::session::{DeleteSession, GetSession, MessageView};
+use home_agent::services::turn::TurnId;
+use kanau::message::MessageDe;
 use kanau::processor::Processor;
 use rig::test_utils::MockStreamEvent;
 use service_storage::events::work::WorkEnded;
@@ -19,6 +25,9 @@ use service_storage::utils::key::ObjectKey;
 use sqlx::PgPool;
 use std::time::Duration;
 use uuid::Uuid;
+use wakuwaku::deps::iggy::prelude::{
+    Consumer, Identifier, MessageClient, PollOptions, PollingStrategy,
+};
 use wakuwaku::iggy::EventHandler;
 
 const TEXT: &str =
@@ -75,6 +84,129 @@ async fn messages(env: &Env, session: SessionId) -> Vec<MessageView> {
 /// A first exchange, titled: three model turns.
 fn first_exchange() -> Vec<Vec<MockStreamEvent>> {
     vec![answer("Started."), answer("Probing a file")]
+}
+
+/// The `finished` of each event asking to notify the member of `turn`.
+async fn notified(turn: TurnId) -> Vec<bool> {
+    let iggy = common::iggy().await;
+    let stream = Identifier::named(&common::iggy_stream()).unwrap();
+    let mut found = Vec::new();
+    for spec in TOPICS {
+        let topic = Identifier::named(spec.name).unwrap();
+        for partition in 0..spec.partitions {
+            let mut from = PollingStrategy::first();
+            loop {
+                let batch = iggy
+                    .poll_messages(
+                        &stream,
+                        &topic,
+                        partition,
+                        &Consumer::default(),
+                        &from,
+                        PollOptions::default(),
+                    )
+                    .await
+                    .unwrap();
+                if batch.messages.is_empty() {
+                    break;
+                }
+                for message in &batch.messages {
+                    let event = Traced::<UnattendedTurnEnded>::from_bytes(&message.payload)
+                        .unwrap()
+                        .event;
+                    if event.turn_id == turn.0 {
+                        found.push(event.finished);
+                    }
+                }
+                from = batch.continuation();
+            }
+        }
+    }
+    found
+}
+
+/// End work of turn `first`, and follow the turn that starts to its end: it
+/// and its script results.
+async fn unattended(env: &Env, session: SessionId, first: TurnId) -> (TurnId, Vec<String>) {
+    hook(env)
+        .handle(&[ended(env, session, first.0, Uuid::now_v7())])
+        .await
+        .unwrap();
+    let turn: Uuid = sqlx::query_scalar(
+        r#"SELECT "id" FROM "home_agent"."turn"
+           WHERE "session_id" = $1 ORDER BY "started_at" DESC LIMIT 1"#,
+    )
+    .bind(session.0)
+    .fetch_one(&env.pool)
+    .await
+    .unwrap();
+    assert_ne!(turn, first.0);
+    let turn = TurnId(turn);
+    // The stream ends after the event is published.
+    let results = results(&env.chunks(session, turn).await);
+    env.settle(session).await;
+    (turn, results)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_member_is_notified_only_when_the_agent_asks(pool: PgPool) {
+    let mut turns = first_exchange();
+    turns.push(answer("Next step started."));
+    turns.push(script("c1", "turn.set({notifyUser: true})"));
+    turns.push(answer("All done."));
+    turns.push(script(
+        "c2",
+        "turn.set({notifyUser: true}); turn.set({notifyUser: false})",
+    ));
+    turns.push(answer("Not worth a notice."));
+    let env = env(pool, turns).await;
+    let session = env.session(env.root).await;
+    let first = env.send(session.id, "Probe the file").await.unwrap();
+    env.chunks(session.id, first).await;
+    env.settle(session.id).await;
+
+    let (silent, _) = unattended(&env, session.id, first).await;
+    assert_eq!(notified(silent).await, Vec::<bool>::new());
+
+    let (asked, results) = unattended(&env, session.id, first).await;
+    assert!(results[0].contains(r#""notifyUser":true"#), "{results:?}");
+    assert_eq!(notified(asked).await, [true]);
+
+    let (withdrawn, _) = unattended(&env, session.id, first).await;
+    assert_eq!(notified(withdrawn).await, Vec::<bool>::new());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_turn_that_fails_after_asking_still_notifies(pool: PgPool) {
+    let mut turns = first_exchange();
+    turns.push(script("c1", "turn.set({notifyUser: true})"));
+    // The script of model turns ends here: the next call fails.
+    let env = env(pool, turns).await;
+    let session = env.session(env.root).await;
+    let first = env.send(session.id, "Probe the file").await.unwrap();
+    env.chunks(session.id, first).await;
+    env.settle(session.id).await;
+
+    let (failed, _) = unattended(&env, session.id, first).await;
+    assert_eq!(notified(failed).await, [false]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_turn_the_member_started_cannot_notify(pool: PgPool) {
+    let turns = vec![
+        script("c1", "turn.set({notifyUser: true})"),
+        answer("You are here."),
+        answer("A title"),
+    ];
+    let env = env(pool, turns).await;
+    let session = env.session(env.root).await;
+    let turn = env.send(session.id, "Hi").await.unwrap();
+    let results = results(&env.chunks(session.id, turn).await);
+    assert!(
+        results[0].contains("the member started this turn"),
+        "{results:?}"
+    );
+    assert_eq!(notified(turn).await, Vec::<bool>::new());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

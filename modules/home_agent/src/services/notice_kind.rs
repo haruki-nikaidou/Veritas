@@ -1,5 +1,6 @@
 //! `home_agent.unattended_turn`: the assistant continued a conversation
-//! after a copy or task ended, with nobody there (`UnattendedTurnEnded`).
+//! after a copy or task ended, with nobody there, and asked to notify the
+//! member (`UnattendedTurnEnded`).
 
 use notification::services::channel::ChannelKey;
 use notification::services::email::EmailKind;

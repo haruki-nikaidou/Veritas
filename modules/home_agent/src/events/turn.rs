@@ -1,4 +1,5 @@
-//! Topic `home_agent_turn`: turns that ran without the member.
+//! Topic `home_agent_turn`: turns that ran without the member, of which the
+//! agent wants them told.
 
 use kanau::{RkyvMessageDe, RkyvMessageSer};
 use std::hash::DefaultHasher;
@@ -18,10 +19,10 @@ impl PartitionKey for TurnOwnerKey {
     const SUPER_PARTITION_NAME: IggySuperPartitionName = IggySuperPartitionName("home_agent_turn");
 }
 
-/// A turn Veritas started for work that ended, with nobody there, ended.
+/// A turn Veritas started for work that ended, with nobody there, ended, and
+/// the agent asked in it to notify the member (`turn.set({notifyUser: true})`).
 ///
-/// Published by: `home_agent` (`TurnService`, when a turn started by a
-/// notice ends)
+/// Published by: `home_agent` (`TurnService`, when such a turn ends)
 /// Consumed by: `home_agent` (`NotifyUnattendedTurn`: tells the member)
 /// Route: topic `home_agent_turn`, type tag `1`, keyed by [`TurnOwnerKey`]
 #[derive(

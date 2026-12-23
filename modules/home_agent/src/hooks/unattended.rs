@@ -1,4 +1,5 @@
-//! Tells a member their assistant took a turn while they were away.
+//! Tells a member their assistant took a turn while they were away, when the
+//! assistant asked for it.
 
 use crate::events::turn::UnattendedTurnEnded;
 use crate::services::notice_kind::UnattendedTurn;

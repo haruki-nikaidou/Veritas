@@ -41,6 +41,7 @@ use crate::services::files::{FilesService, GrantOrigin};
 use crate::services::hosts::files::AgentFiles;
 use crate::services::hosts::memory::MemoryHost;
 use crate::services::hosts::skills::SkillsHost;
+use crate::services::hosts::turn::TurnHost;
 use crate::services::hosts::utils::utils;
 use crate::services::hosts::web::WebHost;
 use crate::services::memory::MemoryBank;
@@ -66,6 +67,7 @@ use redis::aio::ConnectionManager;
 use rig::completion::Message;
 use serde_json::{Value, json};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 use time::OffsetDateTime;
@@ -378,8 +380,18 @@ impl TurnService {
         } = start;
         let key = turn_key(session.id.0, turn.0);
         let ops = Arc::new(Mutex::new(Vec::new()));
+        let notify_user = Arc::new(AtomicBool::new(false));
         let (ending, progress) = match self
-            .prepare(guard, member, &session, turn, &origin, &key, ops.clone())
+            .prepare(
+                guard,
+                member,
+                &session,
+                turn,
+                &origin,
+                &key,
+                ops.clone(),
+                notify_user.clone(),
+            )
             .await
         {
             Ok(run) => self.follow(run, &session, turn, &key, &lock, &ops).await,
@@ -400,8 +412,14 @@ impl TurnService {
         .await;
         // The next turn need not wait for the title.
         self.release(session.id, lock).await;
-        self.after_turn(member, &session, turn, &origin, &ending)
-            .await;
+        self.after_turn(
+            member,
+            &session,
+            turn,
+            &ending,
+            notify_user.load(Ordering::Relaxed),
+        )
+        .await;
         if let (Ending::Finished { output, .. }, Origin::Member { text, .. }) = (&ending, &origin)
             && session.title.is_empty()
             && let Some(title) = self.title(member, &session, text, output).await
@@ -414,7 +432,8 @@ impl TurnService {
     }
 
     /// Steps before the run: the history, the user message, a summary when
-    /// the session is long, and the run itself.
+    /// the session is long, and the run itself. In a turn a notice started,
+    /// the agent sets `notify_user` to have the member notified of its end.
     #[allow(clippy::too_many_arguments)]
     async fn prepare(
         &self,
@@ -425,6 +444,7 @@ impl TurnService {
         origin: &Origin,
         key: &[u8; 32],
         ops: Arc<Mutex<Vec<String>>>,
+        notify_user: Arc<AtomicBool>,
     ) -> Result<MeteredRun, Error> {
         let config = self
             .config
@@ -491,6 +511,9 @@ impl TurnService {
             self.bank.clone(),
             member,
             hindsight,
+        )));
+        hosts.push(Arc::new(TurnHost::new(
+            matches!(origin, Origin::Notice { .. }).then_some(notify_user),
         )));
         let search = self.web.search_configured().await?;
         let mut instructions = INSTRUCTIONS.to_owned();

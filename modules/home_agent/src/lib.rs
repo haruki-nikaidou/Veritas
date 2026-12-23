@@ -19,7 +19,8 @@
 //!   `tasks`), and the end of each copy or task as a notice to the agent,
 //!   told in a turn of its own even when nobody is there
 //!   ([`services::notice`], [`hooks`]), after which the member is
-//!   notified.
+//!   notified if the agent set `notifyUser` in it
+//!   ([`services::hosts::turn`]).
 //!
 //! It has no permission or toolset of its own: using it takes
 //! `ai_agent.use`, and its search backend `ai_agent.manage`. A module that

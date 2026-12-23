@@ -96,18 +96,19 @@ fn unix_ms(at: SystemTime) -> i64 {
 }
 
 impl TurnService {
-    /// After a turn released its session: tell the member about a turn that
-    /// ran without them, and tell the agent what waited meanwhile. Failures
-    /// are logged; a notice that was not delivered waits.
+    /// After a turn released its session: tell the member about it when the
+    /// agent asked to (`notify_user`, only ever set in a turn that ran
+    /// without them), and tell the agent what waited meanwhile. Failures are
+    /// logged; a notice that was not delivered waits.
     pub(super) async fn after_turn(
         &self,
         member: MemberId,
         session: &SessionEntity,
         turn: TurnId,
-        origin: &Origin,
         ending: &Ending,
+        notify_user: bool,
     ) {
-        if let Origin::Notice { .. } = origin {
+        if notify_user {
             let published = self
                 .publisher
                 .publish(UnattendedTurnEnded {

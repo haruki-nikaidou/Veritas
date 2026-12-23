@@ -125,6 +125,7 @@ classes:
 | `skills` | The member's skills: list, load, save, remove. |
 | `memory` | The member's records: save, get, search, list, remove, and `recall` from Hindsight when it is set up. |
 | `web` | `search` when a search backend is set, `fetch` when the conversation has internet. Without either, there is no `web`. |
+| `turn` | `set({notifyUser: true})`, which has the member notified when a reply they did not start ends ([Long work](#long-work)). |
 | `utils` | `AssSubtitle` and `WebVttSubtitle`, which parse a subtitle file for the script to edit or convert, and write it ([Subtitles](#subtitles)). |
 
 Variables last until the reply ends, within 512 MiB: a reply whose
@@ -139,6 +140,18 @@ operation and its exact arguments with **Approve** and **Deny**. Approve,
 and the agent is told to call it again with those arguments: that one call
 runs. Deny, and it is told to go on without. An approval is used once and
 only for its arguments; a pending one survives a reload.
+
+### Long work
+
+A copy, a task or a submission goes on after the reply that started it.
+When it ends, the agent is told and continues the conversation by itself,
+even when nobody has it open. The member is notified of such a reply only
+when the agent asks for it, by setting `notifyUser: true`. It is told to do
+so when the work is done, when it failed and can't go on, or when it needs
+an answer or an approval, and not for the steps in between. A reply that
+fails before the agent asked, such as when the budget is used up, notifies
+nobody; the conversation shows it. The notification goes to the inbox
+unless the member chose otherwise under **Notifications** on the dashboard.
 
 ## Pictures
 

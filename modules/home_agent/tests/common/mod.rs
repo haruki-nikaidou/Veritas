@@ -4,7 +4,8 @@
 //! database), and for some tests Redis (`REDIS_URL`, default
 //! `redis://127.0.0.1:6379`) and Iggy (`IGGY_URL`, default
 //! `iggy://iggy:iggy@127.0.0.1:8090`, with the stream `IGGY_STREAM`,
-//! default `airi`, and the `ai_agent_usage` topic provisioned).
+//! default `airi`, and the `ai_agent_usage` and `home_agent_turn` topics
+//! provisioned).
 
 #![allow(dead_code)]
 
@@ -54,17 +55,22 @@ pub async fn redis() -> RedisDb<ReadWrite> {
     Db::new(RedisSource::new(connection))
 }
 
-pub async fn publisher() -> Publisher {
+/// The Iggy stream the topics are in.
+pub fn iggy_stream() -> String {
+    std::env::var("IGGY_STREAM").unwrap_or_else(|_| "airi".into())
+}
+
+pub async fn iggy() -> IggyClient {
     let iggy = IggyClient::from_connection_string(
         &std::env::var("IGGY_URL").unwrap_or_else(|_| "iggy://iggy:iggy@127.0.0.1:8090".into()),
     )
     .unwrap();
     iggy.connect().await.unwrap();
-    Publisher::new(
-        Arc::new(iggy),
-        &std::env::var("IGGY_STREAM").unwrap_or_else(|_| "airi".into()),
-    )
-    .unwrap()
+    iggy
+}
+
+pub async fn publisher() -> Publisher {
+    Publisher::new(Arc::new(iggy().await), &iggy_stream()).unwrap()
 }
 
 /// Write the permissions of `membership` and `ai_agent`.
