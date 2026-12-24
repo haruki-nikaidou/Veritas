@@ -678,12 +678,7 @@ async fn tasks_exist_only_while_a_runner_is_connected(pool: PgPool) {
     env.settle(session.id).await;
 
     env.redis
-        .process(RUNNER_SEEN.put(
-            RUNNER_KEY,
-            RunnerSeen {
-                version: "test".into(),
-            },
-        ))
+        .process(RUNNER_SEEN.put(RUNNER_KEY, RunnerSeen))
         .await
         .unwrap();
     let turn = env.send(session.id, "And now?").await.unwrap();

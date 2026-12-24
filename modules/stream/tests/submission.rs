@@ -6,20 +6,21 @@
 
 mod common;
 
-use common::{Env, env, member};
+use common::{Env, env, env_on, member, redis_apart};
 use kanau::processor::Processor;
 use service_storage::services::grant::Grant;
 use sqlx::PgPool;
 use std::time::{Duration, SystemTime};
 use stream::entities::db::episode::EpisodeId;
 use stream::entities::db::submission::{SubmissionRow, SubmissionState};
+use stream::entities::redis::agent::{AGENT_KEY, AGENT_SEEN};
 use stream::error::Error;
 use stream::hooks::expired::RequeueExpiredSubmissions;
 use stream::hooks::lost_receives::FailLostReceives;
 use stream::model::{Chapter, Failure, LEASE, Refusal, Track, TrackKind};
 use stream::services::packaging::{Claim, Finish, Outcome, Report, WorkOrder};
 use stream::services::playback::{GetPlayback, MediaPlaylist};
-use stream::services::submission::{GetSubmission, LOST_AFTER, Submit};
+use stream::services::submission::{AgentOnline, GetSubmission, LOST_AFTER, Submit};
 use stream::services::thumbnail::GetThumbnail;
 use stream::services::utc;
 use uuid::Uuid;
@@ -330,6 +331,42 @@ async fn a_report_with_an_old_lease_is_refused(pool: PgPool) {
         )
         .await;
     assert!(matches!(finish, Err(Error::LeaseLost)), "{finish:?}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_agent_stays_connected_while_it_packages(pool: PgPool) {
+    // The other tests' claims mark the agent in the shared database.
+    let env = env_on(pool, redis_apart().await).await;
+    let (_, id) = env.queued_submission("Tenbin").await;
+    let expire = || async {
+        env.redis
+            .process(AGENT_SEEN.remove(AGENT_KEY))
+            .await
+            .unwrap();
+        assert!(!env.submissions.process(AgentOnline).await.unwrap());
+    };
+
+    expire().await;
+    let order = env.claim().await.unwrap();
+    assert!(env.submissions.process(AgentOnline).await.unwrap());
+
+    expire().await;
+    env.submissions
+        .process(Report {
+            guard: env.agent().await,
+            submission: id,
+            lease: order.lease,
+            progress: "splitting".into(),
+        })
+        .await
+        .unwrap();
+    assert!(env.submissions.process(AgentOnline).await.unwrap());
+
+    expire().await;
+    env.finish(&order, Outcome::Failed(Failure::Agent))
+        .await
+        .unwrap();
+    assert!(env.submissions.process(AgentOnline).await.unwrap());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

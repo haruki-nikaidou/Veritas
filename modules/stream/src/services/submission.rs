@@ -500,7 +500,8 @@ impl Processor<DismissSubmission> for SubmissionService {
     }
 }
 
-/// Whether the agent asked for a submission in the last 30 seconds.
+/// Whether the agent called in the last 30 seconds: asked for a submission,
+/// or reported on or finished the one it packages.
 pub struct AgentOnline;
 
 impl Processor<AgentOnline> for SubmissionService {

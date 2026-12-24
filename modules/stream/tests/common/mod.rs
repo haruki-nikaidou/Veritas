@@ -74,8 +74,20 @@ pub fn pg_read(pool: &PgPool) -> Db<PgSource, ReadOnly> {
     Db::new(PgSource::new(pool.clone()))
 }
 
+fn redis_url() -> String {
+    std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into())
+}
+
 pub async fn redis() -> RedisDb<ReadWrite> {
-    let url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into());
+    redis_at(redis_url()).await
+}
+
+/// Redis's database 1, which the other tests do not touch.
+pub async fn redis_apart() -> RedisDb<ReadWrite> {
+    redis_at(format!("{}/1", redis_url().trim_end_matches('/'))).await
+}
+
+async fn redis_at(url: String) -> RedisDb<ReadWrite> {
     let connection = redis::Client::open(url)
         .unwrap()
         .get_connection_manager()
@@ -155,10 +167,13 @@ pub struct Env {
 }
 
 pub async fn env(pool: PgPool) -> Env {
+    env_on(pool, redis().await).await
+}
+
+pub async fn env_on(pool: PgPool, redis: RedisDb<ReadWrite>) -> Env {
     let bucket = Bucket::fixed(Arc::new(InMemory::new()));
     let platform = Arc::new(InMemory::new());
     let platform_bucket = PlatformBucket::fixed(platform.clone(), Arc::new(TestSigner));
-    let redis = redis().await;
     let quota = QuotaService::new(
         pg(&pool),
         ConfigLoader::new(pg_read(&pool), redis.clone()),

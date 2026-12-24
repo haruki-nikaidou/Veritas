@@ -9,13 +9,16 @@
 #![cfg(feature = "server")]
 
 use ai_background_task::entities::db::task::{ClaimTask, FindTaskById, InsertTask, TaskState};
+use ai_background_task::entities::redis::runner::{RUNNER_KEY, RUNNER_SEEN};
 use ai_background_task::error::Error;
 use ai_background_task::hooks::expired::RequeueExpiredTasks;
 use ai_background_task::model::job::{FfprobeJob, InputRef, Job};
 use ai_background_task::model::value::{InputName, RelPath};
 use ai_background_task::model::{Failure, LEASE, Tool};
 use ai_background_task::services::runner::{Claim, Finish, Outcome, Report, ReserveOutputs};
-use ai_background_task::services::task::{CancelTask, GetTask, QueueTask, TaskService};
+use ai_background_task::services::task::{
+    CancelTask, GetTask, QueueTask, RunnerOnline, TaskService,
+};
 use ai_background_task::services::{RunnerGuard, RunnerRule, utc};
 use base::entities::redis::RedisDb;
 use base::events::Publisher;
@@ -62,14 +65,21 @@ fn pg_read(pool: &PgPool) -> Db<PgSource, ReadOnly> {
     Db::new(PgSource::new(pool.clone()))
 }
 
-async fn redis() -> RedisDb<ReadWrite> {
-    let url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into());
+fn redis_url() -> String {
+    std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into())
+}
+
+async fn redis_at(url: String) -> RedisDb<ReadWrite> {
     let connection = redis::Client::open(url)
         .unwrap()
         .get_connection_manager()
         .await
         .unwrap();
     Db::new(RedisSource::new(connection))
+}
+
+async fn redis() -> RedisDb<ReadWrite> {
+    redis_at(redis_url()).await
 }
 
 async fn publisher() -> Publisher {
@@ -134,9 +144,12 @@ struct Env {
 }
 
 async fn env(pool: PgPool) -> Env {
+    env_on(pool, redis().await).await
+}
+
+async fn env_on(pool: PgPool, redis: RedisDb<ReadWrite>) -> Env {
     let store = Arc::new(InMemory::new());
     let bucket = Bucket::fixed(store.clone());
-    let redis = redis().await;
     let quota = QuotaService::new(
         pg(&pool),
         ConfigLoader::new(pg_read(&pool), redis.clone()),
@@ -469,6 +482,57 @@ async fn a_cancel_reaches_the_runner_in_its_next_report(pool: PgPool) {
         .unwrap();
     assert!(second);
     assert_eq!(env.state(id).await.progress, "frame=20");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_runner_stays_connected_while_it_runs_a_task(pool: PgPool) {
+    // The other tests' claims mark the runner in database 0.
+    let redis = redis_at(format!("{}/1", redis_url().trim_end_matches('/'))).await;
+    let env = env_on(pool, redis.clone()).await;
+    env.put("disc/a.m2ts", b"m2ts").await;
+    let id = env.queue("out/").await.unwrap();
+    let expire = || async {
+        redis.process(RUNNER_SEEN.remove(RUNNER_KEY)).await.unwrap();
+        assert!(!env.tasks.process(RunnerOnline).await.unwrap());
+    };
+
+    expire().await;
+    let order = env
+        .tasks
+        .process(Claim {
+            guard: env.guard().await,
+            version: "test".into(),
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(env.tasks.process(RunnerOnline).await.unwrap());
+
+    expire().await;
+    env.tasks
+        .process(Report {
+            guard: env.guard().await,
+            task: id,
+            lease: order.lease,
+            progress: "frame=10".into(),
+            log_tail: String::new(),
+        })
+        .await
+        .unwrap();
+    assert!(env.tasks.process(RunnerOnline).await.unwrap());
+
+    expire().await;
+    env.tasks
+        .process(Finish {
+            guard: env.guard().await,
+            task: id,
+            lease: order.lease,
+            outcome: Outcome::Succeeded,
+            log_tail: String::new(),
+        })
+        .await
+        .unwrap();
+    assert!(env.tasks.process(RunnerOnline).await.unwrap());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

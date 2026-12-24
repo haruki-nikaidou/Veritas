@@ -105,6 +105,17 @@ impl TaskService {
         }
     }
 
+    /// Mark the runner as connected. A failure is logged: the call goes on.
+    async fn mark_runner_seen(&self) {
+        if let Err(error) = self
+            .redis
+            .process(RUNNER_SEEN.put(RUNNER_KEY, RunnerSeen))
+            .await
+        {
+            tracing::warn!(%error, "a runner's call was not noted");
+        }
+    }
+
     /// The running task `id` held by `lease`.
     async fn held(&self, id: Uuid, lease: Uuid) -> Result<TaskEntity, Error> {
         match self.db.process(FindTaskById { id }).await? {
@@ -128,16 +139,9 @@ impl Processor<Claim> for TaskService {
     type Output = Option<TaskOrder>;
     type Error = Error;
 
-    #[tracing::instrument(name = "Service:Claim", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), task = tracing::field::Empty))]
+    #[tracing::instrument(name = "Service:Claim", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), runner_version = %input.version, task = tracing::field::Empty))]
     async fn process(&self, input: Claim) -> Result<Option<TaskOrder>, Error> {
-        self.redis
-            .process(RUNNER_SEEN.put(
-                RUNNER_KEY,
-                RunnerSeen {
-                    version: input.version,
-                },
-            ))
-            .await?;
+        self.mark_runner_seen().await;
         let lease = Uuid::now_v7();
         let Some(task) = self
             .db
@@ -207,6 +211,8 @@ impl Processor<Report> for TaskService {
 
     #[tracing::instrument(name = "Service:Report", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), task = %input.task))]
     async fn process(&self, input: Report) -> Result<bool, Error> {
+        // A runner claims nothing while it runs a task.
+        self.mark_runner_seen().await;
         let reported = self
             .db
             .process(ReportTask {
@@ -330,6 +336,7 @@ impl Processor<Finish> for TaskService {
 
     #[tracing::instrument(name = "Service:Finish", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), task = %input.task))]
     async fn process(&self, input: Finish) -> Result<(), Error> {
+        self.mark_runner_seen().await;
         let Finish {
             task: id,
             lease,
@@ -374,6 +381,9 @@ impl Processor<Finish> for TaskService {
                 (TaskState::Cancelled, None, None, Vec::new())
             }
         };
+        // The end may start a turn at once, which asks whether a runner is
+        // connected, and the steps above can outlast the first mark.
+        self.mark_runner_seen().await;
         self.end(id, lease, state, failure, exit_code, log_tail, outputs)
             .await
     }

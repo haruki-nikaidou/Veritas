@@ -1,6 +1,6 @@
-//! Whether a runner is connected: put by every claim, under the key
-//! [`RUNNER_KEY`]. A runner asks every few seconds, so its absence for 30
-//! seconds means none is there.
+//! Whether a runner is connected: put by its calls, under the key
+//! [`RUNNER_KEY`]. A runner asks for a task every few seconds, or reports
+//! on the one it runs, so its absence for 30 seconds means none is there.
 
 use kanau::{RkyvMessageDe, RkyvMessageSer};
 use std::time::Duration;
@@ -13,7 +13,7 @@ pub const RUNNER_SEEN: Cache<[u8], RunnerSeen> =
 /// The one key of [`RUNNER_SEEN`].
 pub const RUNNER_KEY: &[u8] = b"runner";
 
-/// A runner that asked for a task.
+/// A runner called.
 #[derive(
     Debug,
     Clone,
@@ -25,6 +25,4 @@ pub const RUNNER_KEY: &[u8] = b"runner";
     RkyvMessageSer,
     RkyvMessageDe,
 )]
-pub struct RunnerSeen {
-    pub version: String,
-}
+pub struct RunnerSeen;

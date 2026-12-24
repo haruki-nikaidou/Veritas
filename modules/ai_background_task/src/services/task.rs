@@ -335,7 +335,8 @@ impl Processor<CancelLabelled> for TaskService {
     }
 }
 
-/// Whether a runner asked for a task in the last 30 seconds.
+/// Whether a runner called in the last 30 seconds: asked for a task, or
+/// reported on or finished the one it runs.
 pub struct RunnerOnline;
 
 impl Processor<RunnerOnline> for TaskService {

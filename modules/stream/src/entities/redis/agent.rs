@@ -1,6 +1,7 @@
-//! Whether the stream agent is connected: put by every claim, under the key
-//! [`AGENT_KEY`]. The agent asks every few seconds, so its absence for 30
-//! seconds means none is there.
+//! Whether the stream agent is connected: put by its calls, under the key
+//! [`AGENT_KEY`]. The agent asks for a submission every few seconds, or
+//! reports on the one it packages, so its absence for 30 seconds means none
+//! is there.
 
 use kanau::{RkyvMessageDe, RkyvMessageSer};
 use std::time::Duration;
@@ -13,7 +14,7 @@ pub const AGENT_SEEN: Cache<[u8], AgentSeen> =
 /// The one key of [`AGENT_SEEN`].
 pub const AGENT_KEY: &[u8] = b"agent";
 
-/// An agent that asked for a submission.
+/// The agent called.
 #[derive(
     Debug,
     Clone,
@@ -25,6 +26,4 @@ pub const AGENT_KEY: &[u8] = b"agent";
     RkyvMessageSer,
     RkyvMessageDe,
 )]
-pub struct AgentSeen {
-    pub version: String,
-}
+pub struct AgentSeen;

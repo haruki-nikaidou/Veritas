@@ -169,6 +169,17 @@ impl SubmissionService {
             }
         }
     }
+
+    /// Mark the agent as connected. A failure is logged: the call goes on.
+    async fn mark_agent_seen(&self) {
+        if let Err(error) = self
+            .redis
+            .process(AGENT_SEEN.put(AGENT_KEY, AgentSeen))
+            .await
+        {
+            tracing::warn!(%error, "the agent's call was not noted");
+        }
+    }
 }
 
 /// Lease the oldest queued submission to the agent; `None` when nothing is
@@ -182,16 +193,9 @@ impl Processor<Claim> for SubmissionService {
     type Output = Option<WorkOrder>;
     type Error = Error;
 
-    #[tracing::instrument(name = "Service:Claim", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    #[tracing::instrument(name = "Service:Claim", skip_all, err, fields(identity = %input.guard.subject().caller.subject(), agent_version = %input.version))]
     async fn process(&self, input: Claim) -> Result<Option<WorkOrder>, Error> {
-        self.redis
-            .process(AGENT_SEEN.put(
-                AGENT_KEY,
-                AgentSeen {
-                    version: input.version,
-                },
-            ))
-            .await?;
+        self.mark_agent_seen().await;
         let lease = Uuid::now_v7();
         let claimed = self
             .db
@@ -224,6 +228,8 @@ impl Processor<Report> for SubmissionService {
 
     #[tracing::instrument(name = "Service:Report", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: Report) -> Result<(), Error> {
+        // The agent claims nothing while it packages a submission.
+        self.mark_agent_seen().await;
         let reported = self
             .db
             .process(ReportSubmission {
@@ -256,6 +262,7 @@ impl Processor<Finish> for SubmissionService {
 
     #[tracing::instrument(name = "Service:Finish", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: Finish) -> Result<(), Error> {
+        self.mark_agent_seen().await;
         let Finish {
             submission: id,
             lease,
