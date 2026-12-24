@@ -88,7 +88,8 @@ impl<'r> Decode<'r, Postgres> for ReasoningLevel {
 }
 
 /// A row of `home_agent.session`. `title` is at most 120 characters;
-/// `summary_through_seq` and `context_tokens` are never negative.
+/// `summary_through_seq`, `context_tokens` and `total_tokens` are never
+/// negative.
 #[derive(Debug, Clone)]
 pub struct SessionEntity {
     pub id: SessionId,
@@ -105,7 +106,8 @@ pub struct SessionEntity {
     /// the first summary.
     pub summary: Option<String>,
     pub summary_through_seq: i64,
-    /// Tokens the last model call read and wrote.
+    /// Tokens the last model call read and wrote: how full the model's
+    /// context is.
     pub context_tokens: i64,
     /// UTC.
     pub created_at: PrimitiveDateTime,
@@ -113,6 +115,9 @@ pub struct SessionEntity {
     pub updated_at: PrimitiveDateTime,
     /// `None`: the model's own.
     pub reasoning: Option<ReasoningLevel>,
+    /// Tokens all its model calls read and wrote, summaries and titles
+    /// included.
+    pub total_tokens: i64,
 }
 
 impl Entity for SessionEntity {}
@@ -145,7 +150,7 @@ impl Execute<PgSource> for InsertSession {
                RETURNING "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
                    "context_tokens", "created_at", "updated_at",
-                   "reasoning" AS "reasoning: ReasoningLevel""#,
+                   "reasoning" AS "reasoning: ReasoningLevel", "total_tokens""#,
             self.id as SessionId,
             self.member as MemberId,
             self.model,
@@ -180,7 +185,7 @@ impl Execute<PgSource> for FindSession {
             r#"SELECT "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
                    "context_tokens", "created_at", "updated_at",
-                   "reasoning" AS "reasoning: ReasoningLevel"
+                   "reasoning" AS "reasoning: ReasoningLevel", "total_tokens"
                FROM "home_agent"."session"
                WHERE "id" = $1 AND "member_id" = $2"#,
             self.id as SessionId,
@@ -212,7 +217,7 @@ impl Execute<PgSource> for FindSessionById {
             r#"SELECT "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
                    "context_tokens", "created_at", "updated_at",
-                   "reasoning" AS "reasoning: ReasoningLevel"
+                   "reasoning" AS "reasoning: ReasoningLevel", "total_tokens"
                FROM "home_agent"."session"
                WHERE "id" = $1"#,
             self.id as SessionId,
@@ -244,7 +249,7 @@ impl Execute<PgSource> for ListSessions {
             r#"SELECT "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
                    "context_tokens", "created_at", "updated_at",
-                   "reasoning" AS "reasoning: ReasoningLevel"
+                   "reasoning" AS "reasoning: ReasoningLevel", "total_tokens"
                FROM "home_agent"."session"
                WHERE "member_id" = $1
                ORDER BY "updated_at" DESC
@@ -321,7 +326,7 @@ impl Execute<PgSource> for UpdateSession {
                RETURNING "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
                    "context_tokens", "created_at", "updated_at",
-                   "reasoning" AS "reasoning: ReasoningLevel""#,
+                   "reasoning" AS "reasoning: ReasoningLevel", "total_tokens""#,
             self.id as SessionId,
             self.member as MemberId,
             self.title,
@@ -364,7 +369,7 @@ impl Execute<PgSource> for SetTitle {
                RETURNING "id" AS "id: SessionId", "member_id" AS "member_id: MemberId", "title",
                    "model_id", "toolsets", "internet", "summary", "summary_through_seq",
                    "context_tokens", "created_at", "updated_at",
-                   "reasoning" AS "reasoning: ReasoningLevel""#,
+                   "reasoning" AS "reasoning: ReasoningLevel", "total_tokens""#,
             self.id as SessionId,
             self.member as MemberId,
             self.title,
@@ -524,6 +529,35 @@ impl Execute<PgSource> for FinishTurn {
             self.id as SessionId,
             self.context_tokens,
             self.at,
+        )
+        .execute(conn)
+        .await?;
+        Ok(())
+    }
+}
+
+/// Count `tokens` more that session `id`'s model calls read and wrote.
+#[derive(Debug, Clone, Copy)]
+pub struct AddTokens {
+    pub id: SessionId,
+    pub tokens: i64,
+}
+
+impl Query for AddTokens {
+    type Effect = Write<SessionEntity>;
+}
+
+impl Execute<PgSource> for AddTokens {
+    type Output = ();
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(name = "SQL:AddTokens", skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        sqlx::query!(
+            r#"UPDATE "home_agent"."session" SET "total_tokens" = "total_tokens" + $2
+               WHERE "id" = $1"#,
+            self.id as SessionId,
+            self.tokens,
         )
         .execute(conn)
         .await?;

@@ -28,7 +28,8 @@ use crate::entities::db::message::{
 };
 use crate::entities::db::preference::UpsertPreference;
 use crate::entities::db::session::{
-    FindSession, FinishTurn, NameSession, SessionEntity, SessionId, SetSummary, TouchSession,
+    AddTokens, FindSession, FinishTurn, NameSession, SessionEntity, SessionId, SetSummary,
+    TouchSession,
 };
 use crate::entities::db::turn::{EndTurn, ListRunningTurns, StartTurn, TurnState};
 use crate::entities::redis::turn::{
@@ -352,6 +353,21 @@ impl TurnService {
         }
     }
 
+    /// Count `tokens` that a model call of the session read and wrote; a
+    /// failure is logged.
+    async fn count(&self, session: SessionId, tokens: u64) {
+        let counted = self
+            .db
+            .process(AddTokens {
+                id: session,
+                tokens: i64::try_from(tokens).unwrap_or(i64::MAX),
+            })
+            .await;
+        if let Err(error) = counted {
+            tracing::warn!(%error, "a model call's tokens were not counted");
+        }
+    }
+
     /// The run of a started turn, boxed: a turn that ends may start the next
     /// one ([`DeliverNotices`]), so its type cannot contain itself.
     fn drive(self, start: Start) -> Pin<Box<dyn Future<Output = ()> + Send>> {
@@ -669,7 +685,7 @@ impl TurnService {
                 .map(|(message, display)| (message, display.as_ref())),
             max_chars,
         );
-        let output = self
+        let answer = self
             .agents
             .process(Complete {
                 member,
@@ -682,7 +698,8 @@ impl TurnService {
                 ),
             })
             .await?;
-        let new_summary: String = output.trim().chars().take(MAX_SUMMARY_CHARS).collect();
+        self.count(session.id, answer.tokens).await;
+        let new_summary: String = answer.text.trim().chars().take(MAX_SUMMARY_CHARS).collect();
         self.db
             .process(SetSummary {
                 id: session.id,

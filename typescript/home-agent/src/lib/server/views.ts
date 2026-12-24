@@ -20,7 +20,7 @@ export function sessionView(session: Session): SessionView {
 		reasoning: reasoningOf(session.reasoning),
 		toolsets: session.toolsets,
 		internet: session.internet,
-		contextTokens: Number(session.contextTokens),
+		totalTokens: Number(session.totalTokens),
 		summaryThroughSeq: Number(session.summaryThroughSeq)
 	};
 }

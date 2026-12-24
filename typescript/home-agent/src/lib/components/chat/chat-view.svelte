@@ -6,11 +6,11 @@
 	import { toast } from 'svelte-sonner';
 	import ApprovalCard from '#lib/components/chat/approval-card.svelte';
 	import AssistantMessage from '#lib/components/chat/assistant-message.svelte';
-	import ContextIndicator from '#lib/components/chat/context-indicator.svelte';
 	import PromptInput from '#lib/components/chat/prompt-input.svelte';
 	import SessionFiles from '#lib/components/chat/session-files.svelte';
 	import SessionOptions from '#lib/components/chat/session-options.svelte';
 	import SessionTitle from '#lib/components/chat/session-title.svelte';
+	import TokenIndicator from '#lib/components/chat/token-indicator.svelte';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import PageTitle from '#lib/components/page-title.svelte';
@@ -185,7 +185,7 @@
 <PageHeader>
 	<SessionTitle session={detail.session} bind:editing={renaming} />
 	<div class={['ms-auto flex shrink-0 items-center gap-1', renaming && 'max-sm:hidden']}>
-		<ContextIndicator tokens={detail.session.contextTokens} />
+		<TokenIndicator tokens={detail.session.totalTokens} />
 		<SessionOptions session={detail.session} />
 		<SessionFiles sessionId={id} />
 		<Button

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\",\n                   \"reasoning\" AS \"reasoning: ReasoningLevel\"\n               FROM \"home_agent\".\"session\"\n               WHERE \"member_id\" = $1\n               ORDER BY \"updated_at\" DESC\n               LIMIT $2",
+  "query": "SELECT \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\",\n                   \"reasoning\" AS \"reasoning: ReasoningLevel\", \"total_tokens\"\n               FROM \"home_agent\".\"session\"\n               WHERE \"id\" = $1 AND \"member_id\" = $2",
   "describe": {
     "columns": [
       {
@@ -134,12 +134,23 @@
             "name": "reasoning"
           }
         }
+      },
+      {
+        "ordinal": 12,
+        "name": "total_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "total_tokens"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Int8"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -154,8 +165,9 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "1754a9bc09cb87c486591991ea0633979552da7d04eb0794344a52935262c83a"
+  "hash": "4c2fa1d240261b6a02e89c75ecfe22e18052833408151a05d8349c50f9ccdc5f"
 }

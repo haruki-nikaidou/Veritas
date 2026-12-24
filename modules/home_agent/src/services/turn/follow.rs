@@ -164,7 +164,11 @@ impl TurnService {
             RunEvent::Usage {
                 input_tokens,
                 output_tokens,
-            } => progress.context_tokens = Some(input_tokens.saturating_add(output_tokens)),
+            } => {
+                let tokens = input_tokens.saturating_add(output_tokens);
+                progress.context_tokens = Some(tokens);
+                self.count(session, tokens).await;
+            }
             RunEvent::Committed(messages) => {
                 self.keep(session, turn, messages.iter().filter_map(row_of).collect())
                     .await;

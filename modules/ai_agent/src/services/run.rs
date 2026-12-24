@@ -664,9 +664,9 @@ impl Processor<UsableModels> for AgentService {
     }
 }
 
-/// One model call without tools for `member`, on their budget: the text it
-/// answers. Unguarded: for AI applications' services, on behalf of a member
-/// they already checked.
+/// One model call without tools for `member`, on their budget. Unguarded:
+/// for AI applications' services, on behalf of a member they already
+/// checked.
 pub struct Complete {
     pub member: MemberId,
     pub model: Option<Uuid>,
@@ -677,12 +677,20 @@ pub struct Complete {
     pub prompt: String,
 }
 
+/// What [`Complete`] answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Completion {
+    pub text: String,
+    /// Every token the model call read and wrote.
+    pub tokens: u64,
+}
+
 impl Processor<Complete> for AgentService {
-    type Output = String;
+    type Output = Completion;
     type Error = Error;
 
     #[tracing::instrument(name = "Service:Complete", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
-    async fn process(&self, input: Complete) -> Result<String, Error> {
+    async fn process(&self, input: Complete) -> Result<Completion, Error> {
         let metering = self.metering(input.member, input.model).await?;
         let mut builder = AgentBuilder::new(metering.model.handle.clone())
             .preamble(input.instructions)
@@ -698,9 +706,23 @@ impl Processor<Complete> for AgentService {
         let span = run_span(input.member, &metering.model);
         let stream = span.in_scope(|| builder.build().prompt(Message::user(input.prompt)).stream());
         let mut run = self.metered(input.member, metering, 0, stream, span);
+        let mut tokens = 0_u64;
         while let Some(event) = run.next().await {
             match event {
-                RunEvent::Finished { output, .. } => return Ok(output),
+                RunEvent::Usage {
+                    input_tokens,
+                    output_tokens,
+                } => {
+                    tokens = tokens
+                        .saturating_add(input_tokens)
+                        .saturating_add(output_tokens);
+                }
+                RunEvent::Finished { output, .. } => {
+                    return Ok(Completion {
+                        text: output,
+                        tokens,
+                    });
+                }
                 RunEvent::Failed { reason, .. } => {
                     return Err(match reason {
                         FailureReason::BudgetExhausted => Error::BudgetExhausted,

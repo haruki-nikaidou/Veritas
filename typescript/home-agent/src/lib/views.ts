@@ -87,7 +87,8 @@ export interface SessionView {
 	reasoning: ReasoningLevel | null;
 	toolsets: string[];
 	internet: boolean;
-	contextTokens: number;
+	/** Tokens all its model calls read and wrote. */
+	totalTokens: number;
 	/** The last message summarized; 0: nothing summarized yet. */
 	summaryThroughSeq: number;
 }
@@ -148,9 +149,12 @@ export interface FileView {
 	size: number;
 }
 
-/** A token count as a short figure: `850`, `12.3k`. */
+/** A token count as a short figure: `850`, `12.3k`, `4.6M`. */
 export function formatTokens(value: number): string {
-	return value < 1000 ? String(value) : `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+	if (value < 1000) return String(value);
+	// From 999 950 on, thousands would round to `1000k`.
+	const [scaled, unit] = value < 999_950 ? [value / 1000, 'k'] : [value / 1_000_000, 'M'];
+	return `${scaled.toFixed(1).replace(/\.0$/, '')}${unit}`;
 }
 
 /** A byte count in the reader's units. */

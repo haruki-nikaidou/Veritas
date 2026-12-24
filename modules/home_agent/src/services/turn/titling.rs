@@ -35,7 +35,8 @@ impl TurnService {
                 return None;
             }
         };
-        let written = title::from_answer(&answer)?;
+        self.count(session.id, answer.tokens).await;
+        let written = title::from_answer(&answer.text)?;
         let kept = self
             .db
             .process(RetitleSession {

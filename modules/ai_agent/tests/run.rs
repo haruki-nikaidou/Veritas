@@ -504,6 +504,7 @@ async fn complete_answers_the_model_text(pool: PgPool) {
         })
         .await
         .unwrap();
-    assert_eq!(answer, "A summary.");
+    assert_eq!(answer.text, "A summary.");
+    assert_eq!(answer.tokens, 34);
     assert_eq!(env.model.request_count(), 1);
 }

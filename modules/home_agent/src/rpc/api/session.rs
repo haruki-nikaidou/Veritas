@@ -61,7 +61,7 @@ pub(super) fn session(row: SessionEntity) -> pb::Session {
         model_id: row.model_id.map(|id| id.to_string()),
         toolsets: row.toolsets,
         internet: row.internet,
-        context_tokens: row.context_tokens,
+        total_tokens: row.total_tokens,
         created_at: Some(timestamp(row.created_at)),
         updated_at: Some(timestamp(row.updated_at)),
         summary_through_seq: row.summary_through_seq,

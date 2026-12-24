@@ -78,16 +78,18 @@ message ToolsetChoice {
 }
 
 message Session {
+  reserved 6;
+  reserved "context_tokens";
   string id = 1;
   string title = 2; // empty until the first message names it
   optional string model_id = 3; // unset: the default model
   repeated string toolsets = 4; // namespaces of the toolsets its scripts may use
   bool internet = 5; // whether its scripts may fetch public URLs
-  int64 context_tokens = 6; // tokens the last model call read and wrote
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
   int64 summary_through_seq = 9; // the last message summarized; 0: nothing summarized yet
   optional string reasoning = 10; // the thinking level; unset: the model's own
+  int64 total_tokens = 11; // tokens all its model calls read and wrote, summaries and titles included
 }
 
 message ListSessionsRequest {}

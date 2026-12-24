@@ -3,7 +3,7 @@
 
 use super::SessionService;
 use crate::entities::db::message::ListHistory;
-use crate::entities::db::session::{FindSession, SessionEntity, SessionId, SetTitle};
+use crate::entities::db::session::{AddTokens, FindSession, SessionEntity, SessionId, SetTitle};
 use crate::error::Error;
 use crate::services::{UseGuard, member_of, now_utc};
 use crate::utils::compaction::lines;
@@ -73,7 +73,13 @@ impl Processor<RegenerateTitle> for SessionService {
                 prompt: title::prompt(session.summary.as_deref(), &conversation),
             })
             .await?;
-        let title = title::from_answer(&answer)
+        self.db
+            .process(AddTokens {
+                id: session.id,
+                tokens: i64::try_from(answer.tokens).unwrap_or(i64::MAX),
+            })
+            .await?;
+        let title = title::from_answer(&answer.text)
             .ok_or_else(|| base::Error::Io(anyhow::anyhow!("the model answered no title")))?;
         Ok(self
             .db

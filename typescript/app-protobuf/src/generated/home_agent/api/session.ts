@@ -130,8 +130,6 @@ export interface Session {
   toolsets: string[];
   /** whether its scripts may fetch public URLs */
   internet: boolean;
-  /** tokens the last model call read and wrote */
-  contextTokens: bigint;
   createdAt: Date | undefined;
   updatedAt:
     | Date
@@ -139,7 +137,11 @@ export interface Session {
   /** the last message summarized; 0: nothing summarized yet */
   summaryThroughSeq: bigint;
   /** the thinking level; unset: the model's own */
-  reasoning?: string | undefined;
+  reasoning?:
+    | string
+    | undefined;
+  /** tokens all its model calls read and wrote, summaries and titles included */
+  totalTokens: bigint;
 }
 
 export interface ListSessionsRequest {
@@ -780,11 +782,11 @@ function createBaseSession(): Session {
     modelId: undefined,
     toolsets: [],
     internet: false,
-    contextTokens: 0n,
     createdAt: undefined,
     updatedAt: undefined,
     summaryThroughSeq: 0n,
     reasoning: undefined,
+    totalTokens: 0n,
   };
 }
 
@@ -805,12 +807,6 @@ export const Session: MessageFns<Session> = {
     if (message.internet !== false) {
       writer.uint32(40).bool(message.internet);
     }
-    if (message.contextTokens !== 0n) {
-      if (BigInt.asIntN(64, message.contextTokens) !== message.contextTokens) {
-        throw new globalThis.Error("value provided for field message.contextTokens of type int64 too large");
-      }
-      writer.uint32(48).int64(message.contextTokens);
-    }
     if (message.createdAt !== undefined) {
       Timestamp.encode(toTimestamp(message.createdAt), writer.uint32(58).fork()).join();
     }
@@ -825,6 +821,12 @@ export const Session: MessageFns<Session> = {
     }
     if (message.reasoning !== undefined) {
       writer.uint32(82).string(message.reasoning);
+    }
+    if (message.totalTokens !== 0n) {
+      if (BigInt.asIntN(64, message.totalTokens) !== message.totalTokens) {
+        throw new globalThis.Error("value provided for field message.totalTokens of type int64 too large");
+      }
+      writer.uint32(88).int64(message.totalTokens);
     }
     return writer;
   },
@@ -876,14 +878,6 @@ export const Session: MessageFns<Session> = {
           message.internet = reader.bool();
           continue;
         }
-        case 6: {
-          if (tag !== 48) {
-            break;
-          }
-
-          message.contextTokens = reader.int64() as bigint;
-          continue;
-        }
         case 7: {
           if (tag !== 58) {
             break;
@@ -916,6 +910,14 @@ export const Session: MessageFns<Session> = {
           message.reasoning = reader.string();
           continue;
         }
+        case 11: {
+          if (tag !== 88) {
+            break;
+          }
+
+          message.totalTokens = reader.int64() as bigint;
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -936,11 +938,6 @@ export const Session: MessageFns<Session> = {
         : undefined,
       toolsets: globalThis.Array.isArray(object?.toolsets) ? object.toolsets.map((e: any) => globalThis.String(e)) : [],
       internet: isSet(object.internet) ? globalThis.Boolean(object.internet) : false,
-      contextTokens: isSet(object.contextTokens)
-        ? BigInt(object.contextTokens)
-        : isSet(object.context_tokens)
-        ? BigInt(object.context_tokens)
-        : 0n,
       createdAt: isSet(object.createdAt)
         ? fromJsonTimestamp(object.createdAt)
         : isSet(object.created_at)
@@ -957,6 +954,11 @@ export const Session: MessageFns<Session> = {
         ? BigInt(object.summary_through_seq)
         : 0n,
       reasoning: isSet(object.reasoning) ? globalThis.String(object.reasoning) : undefined,
+      totalTokens: isSet(object.totalTokens)
+        ? BigInt(object.totalTokens)
+        : isSet(object.total_tokens)
+        ? BigInt(object.total_tokens)
+        : 0n,
     };
   },
 
@@ -977,9 +979,6 @@ export const Session: MessageFns<Session> = {
     if (message.internet !== false) {
       obj.internet = message.internet;
     }
-    if (message.contextTokens !== 0n) {
-      obj.contextTokens = message.contextTokens.toString();
-    }
     if (message.createdAt !== undefined) {
       obj.createdAt = message.createdAt.toISOString();
     }
@@ -991,6 +990,9 @@ export const Session: MessageFns<Session> = {
     }
     if (message.reasoning !== undefined) {
       obj.reasoning = message.reasoning;
+    }
+    if (message.totalTokens !== 0n) {
+      obj.totalTokens = message.totalTokens.toString();
     }
     return obj;
   },
@@ -1005,15 +1007,15 @@ export const Session: MessageFns<Session> = {
     message.modelId = object.modelId ?? undefined;
     message.toolsets = object.toolsets?.map((e) => e) || [];
     message.internet = object.internet ?? false;
-    message.contextTokens = (object.contextTokens !== undefined && object.contextTokens !== null)
-      ? BigInt(object.contextTokens)
-      : 0n;
     message.createdAt = object.createdAt ?? undefined;
     message.updatedAt = object.updatedAt ?? undefined;
     message.summaryThroughSeq = (object.summaryThroughSeq !== undefined && object.summaryThroughSeq !== null)
       ? BigInt(object.summaryThroughSeq)
       : 0n;
     message.reasoning = object.reasoning ?? undefined;
+    message.totalTokens = (object.totalTokens !== undefined && object.totalTokens !== null)
+      ? BigInt(object.totalTokens)
+      : 0n;
     return message;
   },
 };

@@ -48,6 +48,7 @@ async fn a_message_is_answered_and_kept(pool: PgPool) {
         .unwrap();
     assert_eq!(detail.session.title, "Say hello");
     assert_eq!(detail.session.context_tokens, 12);
+    assert_eq!(detail.session.total_tokens, 12);
     assert_eq!(detail.live_turn, None);
     match detail.messages.as_slice() {
         [
@@ -512,6 +513,8 @@ async fn a_long_session_is_summarized_before_its_next_turn(pool: PgPool) {
         .unwrap();
     assert_eq!(stored.summary.as_deref(), Some("Goal: tidy the NAS."));
     assert_eq!(stored.summary_through_seq, 2);
+    // The summary's model call counts, beside the turn's.
+    assert_eq!(stored.total_tokens, 110 + 12);
     // The turn's model call, after the summary's, read the summary, not
     // the old turn.
     let request = format!("{:?}", env.model.requests()[1]);
@@ -560,6 +563,8 @@ async fn the_first_reply_titles_the_session(pool: PgPool) {
         .unwrap()
         .unwrap();
     assert_eq!(stored.title, "Greeting the agent");
+    // Two replies and a title.
+    assert_eq!(stored.total_tokens, 3 * 12);
     assert_eq!(env.model.request_count(), 3);
 }
 
@@ -590,6 +595,8 @@ async fn a_title_is_written_again_from_the_whole_conversation(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(titled.title, "Tidying the NAS");
+    // Two replies and two titles.
+    assert_eq!(titled.total_tokens, 4 * 12);
     let request = format!("{:?}", env.model.requests().last().unwrap());
     assert!(request.contains("Member: Say hello"));
     assert!(request.contains("Member: Tidy the NAS shares"));

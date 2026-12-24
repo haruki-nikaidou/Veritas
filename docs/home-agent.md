@@ -87,7 +87,10 @@ model call on the member's budget. The header also holds:
   `applications`; internet is off. Changes apply from the next message.
 - **Files**: the conversation's files and the member's lasting ones, each a
   download, whatever its size, with delete.
-- The tokens the last model call read and wrote.
+- The tokens all the conversation's model calls read and wrote so far,
+  summaries and titles included. Each call reads the conversation again, so
+  the total grows faster than the conversation. For a conversation from
+  before this total was kept, it starts from its last model call.
 - Delete, which also deletes the conversation's files. A conversation
   can't be deleted while it is answering.
 

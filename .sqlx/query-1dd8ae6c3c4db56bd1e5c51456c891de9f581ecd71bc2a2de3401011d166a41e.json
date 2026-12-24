@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO \"home_agent\".\"session\" (\"id\", \"member_id\", \"model_id\", \"reasoning\", \"toolsets\", \"internet\")\n               VALUES ($1, $2, $3, $4, $5, $6)\n               RETURNING \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\",\n                   \"reasoning\" AS \"reasoning: ReasoningLevel\"",
+  "query": "SELECT \"id\" AS \"id: SessionId\", \"member_id\" AS \"member_id: MemberId\", \"title\",\n                   \"model_id\", \"toolsets\", \"internet\", \"summary\", \"summary_through_seq\",\n                   \"context_tokens\", \"created_at\", \"updated_at\",\n                   \"reasoning\" AS \"reasoning: ReasoningLevel\", \"total_tokens\"\n               FROM \"home_agent\".\"session\"\n               WHERE \"id\" = $1",
   "describe": {
     "columns": [
       {
@@ -134,16 +134,22 @@
             "name": "reasoning"
           }
         }
+      },
+      {
+        "ordinal": 12,
+        "name": "total_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "home_agent.session",
+            "name": "total_tokens"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Uuid",
-        "Text",
-        "TextArray",
-        "Bool"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -158,8 +164,9 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "088129dff1306c6b2269c110db7d9ef4b5823df0dbab058834a5e1337475f529"
+  "hash": "1dd8ae6c3c4db56bd1e5c51456c891de9f581ecd71bc2a2de3401011d166a41e"
 }
