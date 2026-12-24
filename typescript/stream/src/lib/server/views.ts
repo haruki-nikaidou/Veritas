@@ -38,6 +38,7 @@ import {
 	type SubtitleView,
 	type TitleMatchView,
 	type TitleView,
+	type VideoTrackView,
 	type VideoView,
 	type WatchedView
 } from '#lib/stream.js';
@@ -91,8 +92,13 @@ export function audioView(track: Track): AudioTrackView {
 		codec: track.codec,
 		label: audioLabel(track),
 		language: track.language,
-		channels: track.channels
+		channels: track.channels,
+		bitsPerSecond: Number(track.bitsPerSecond)
 	};
+}
+
+export function videoTrackView(track: Track): VideoTrackView {
+	return { bitsPerSecond: Number(track.bitsPerSecond) };
 }
 
 export function chapterView({ startMs, title }: Chapter): ChapterView {

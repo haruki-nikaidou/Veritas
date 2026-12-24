@@ -35,6 +35,7 @@ pub struct PlaybackService {
 pub struct Playback {
     pub title: TitleEntity,
     pub episode: EpisodeView,
+    pub video: Track,
     /// By position.
     pub audio: Vec<Track>,
     pub subtitles: Vec<SubtitleEntity>,
@@ -77,6 +78,14 @@ fn tracks_of(submission: &SubmissionEntity, kind: TrackKind) -> Vec<Track> {
         .collect()
 }
 
+/// The video track of `submission`; `NotFound` without one.
+fn video_of(submission: &SubmissionEntity) -> Result<Track, Error> {
+    Ok(tracks_of(submission, TrackKind::Video)
+        .into_iter()
+        .next()
+        .ok_or(base::Error::NotFound)?)
+}
+
 /// Episode `episode` as a player opens it.
 pub struct GetPlayback {
     pub guard: BaseGuard,
@@ -115,11 +124,13 @@ impl Processor<GetPlayback> for PlaybackService {
                 .map_or(0, |watch| watch.position_ms),
             Err(_) => 0,
         };
+        let video = video_of(&ready)?;
         let mut audio = tracks_of(&ready, TrackKind::Audio);
         audio.sort_by_key(|track| track.position);
         Ok(Playback {
             title,
             episode: EpisodeView::new(episode, Some(&ready)),
+            video,
             audio,
             subtitles,
             chapters: ready.chapters.0.clone(),
@@ -174,10 +185,7 @@ impl Processor<MasterPlaylist> for PlaybackService {
     #[tracing::instrument(name = "Service:MasterPlaylist", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
     async fn process(&self, input: MasterPlaylist) -> Result<String, Error> {
         let (_, ready) = self.ready(input.episode).await?;
-        let video = tracks_of(&ready, TrackKind::Video)
-            .into_iter()
-            .next()
-            .ok_or(base::Error::NotFound)?;
+        let video = video_of(&ready)?;
         let audio = tracks_of(&ready, TrackKind::Audio);
         Ok(playlist::master(&video, &audio, input.audio).ok_or(base::Error::NotFound)?)
     }

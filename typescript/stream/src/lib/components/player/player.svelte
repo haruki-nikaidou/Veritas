@@ -4,10 +4,18 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import type VideoPlayer from 'video.js/dist/types/player';
+	import { bufferLengths, type BufferLengths } from '#lib/components/player/buffer.js';
 	import Controls from '#lib/components/player/controls.svelte';
 	import { PlayerState, type PlayerActions } from '#lib/components/player/state.svelte.js';
 	import { reportPosition } from '#lib/library.remote.js';
-	import type { AudioTrackView, ChapterView, EpisodeView, SubtitleView, TitleView } from '#lib/stream.js';
+	import type {
+		AudioTrackView,
+		ChapterView,
+		EpisodeView,
+		SubtitleView,
+		TitleView,
+		VideoTrackView
+	} from '#lib/stream.js';
 
 	/**
 	 * An episode over the whole window: video.js plays its HLS (the master
@@ -18,6 +26,7 @@
 	let {
 		title,
 		episode,
+		video: videoTrack,
 		audio,
 		subtitles,
 		chapters,
@@ -26,6 +35,7 @@
 	}: {
 		title: TitleView;
 		episode: EpisodeView;
+		video: VideoTrackView;
 		audio: AudioTrackView[];
 		subtitles: SubtitleView[];
 		chapters: ChapterView[];
@@ -50,6 +60,8 @@
 
 	let container: HTMLDivElement;
 	let video: VideoPlayer | undefined;
+	/** video.js's HLS engine, which reads its buffer lengths whenever it loads. */
+	let engine: BufferLengths | undefined;
 	/** The text track of each subtitle. */
 	const tracks = new Map<string, TextTrack>();
 
@@ -81,6 +93,13 @@
 		video?.play()?.catch(() => (player.playing = false));
 	}
 
+	/** Ask the engine for no more of the video and of audio track `position` than the browser holds. */
+	function fit(position: number) {
+		const playing = audio.find((track) => track.position === position);
+		if (engine === undefined || playing === undefined) return;
+		Object.assign(engine, bufferLengths(videoTrack.bitsPerSecond, playing.bitsPerSecond));
+	}
+
 	/** Load the master playlist of `position` and go to `time` in it. */
 	function load(position: number, time: number, paused: boolean) {
 		const created = video;
@@ -93,6 +112,7 @@
 			if (paused) created.pause();
 			settled = true;
 		});
+		fit(position);
 		created.src(source(position));
 		play();
 	}
@@ -131,6 +151,7 @@
 			if (video === undefined || position === player.audio) return;
 			const codecOf = (wanted: number) => audio.find((track) => track.position === wanted)?.codec;
 			if (codecOf(position) === codecOf(player.audio)) {
+				fit(position);
 				// The master lists every track of this codec, named by position.
 				const listed = video.audioTracks() as unknown as ArrayLike<{ label: string; enabled: boolean }>;
 				for (let index = 0; index < listed.length; index++) {
@@ -162,6 +183,9 @@
 			window.VIDEOJS_NO_DYNAMIC_STYLE = true;
 			const { default: videojs } = await import('video.js');
 			if (disposed) return;
+			// video.js types everything but its HLS engine, whose buffer lengths are numbers on it.
+			const { Vhs } = videojs as unknown as { Vhs: BufferLengths };
+			engine = Vhs;
 
 			// video.js replaces the element it is given; this one is not Svelte's.
 			const element = document.createElement('video');

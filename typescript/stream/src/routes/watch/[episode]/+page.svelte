@@ -39,6 +39,7 @@
 			<Player
 				title={playback.title}
 				episode={playback.episode}
+				video={playback.video}
 				audio={playback.audio}
 				subtitles={playback.subtitles}
 				chapters={playback.chapters}

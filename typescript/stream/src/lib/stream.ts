@@ -56,6 +56,14 @@ export interface AudioTrackView {
 	label: string;
 	language: string;
 	channels: number;
+	/** The track's average rate. */
+	bitsPerSecond: number;
+}
+
+/** An episode's video track, as the player needs it. */
+export interface VideoTrackView {
+	/** The track's average rate. */
+	bitsPerSecond: number;
 }
 
 export interface ChapterView {

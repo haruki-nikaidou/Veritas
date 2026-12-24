@@ -46,6 +46,7 @@ impl PlaybackApi for PlaybackRpc {
         Ok(Response::new(pb::Playback {
             title: Some(title(playback.title)),
             episode: Some(episode(playback.episode)),
+            video: Some(playback.video.into()),
             audio: playback.audio.into_iter().map(pb::Track::from).collect(),
             subtitles: playback.subtitles.into_iter().map(subtitle).collect(),
             chapters: playback

@@ -13,6 +13,7 @@ import {
 	present,
 	subtitleView,
 	titleView,
+	videoTrackView,
 	watchedView
 } from '#lib/server/views.js';
 import {
@@ -24,6 +25,7 @@ import {
 	type ResumeView,
 	type SubtitleView,
 	type TitleView,
+	type VideoTrackView,
 	type WatchedView
 } from '#lib/stream.js';
 
@@ -94,6 +96,7 @@ export const playback = query(
 	): Promise<{
 		title: TitleView;
 		episode: EpisodeView;
+		video: VideoTrackView;
 		audio: AudioTrackView[];
 		subtitles: SubtitleView[];
 		chapters: ChapterView[];
@@ -119,6 +122,7 @@ export const playback = query(
 		return {
 			title: titleView(title),
 			episode: episodeView(playing),
+			video: videoTrackView(present(reply.video)),
 			audio: reply.audio.map(audioView),
 			subtitles: reply.subtitles.map(subtitleView),
 			chapters: reply.chapters.map(chapterView),

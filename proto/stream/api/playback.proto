@@ -33,6 +33,7 @@ message Playback {
   repeated Subtitle subtitles = 4;
   repeated Chapter chapters = 5;
   int64 resume_ms = 6; // where the caller stopped; 0: at the start
+  Track video = 7;
 }
 
 message ReportPositionRequest {

@@ -27,6 +27,7 @@ export interface Playback {
   chapters: Chapter[];
   /** where the caller stopped; 0: at the start */
   resumeMs: bigint;
+  video: Track | undefined;
 }
 
 export interface ReportPositionRequest {
@@ -123,7 +124,15 @@ export const GetPlaybackRequest: MessageFns<GetPlaybackRequest> = {
 };
 
 function createBasePlayback(): Playback {
-  return { title: undefined, episode: undefined, audio: [], subtitles: [], chapters: [], resumeMs: 0n };
+  return {
+    title: undefined,
+    episode: undefined,
+    audio: [],
+    subtitles: [],
+    chapters: [],
+    resumeMs: 0n,
+    video: undefined,
+  };
 }
 
 export const Playback: MessageFns<Playback> = {
@@ -148,6 +157,9 @@ export const Playback: MessageFns<Playback> = {
         throw new globalThis.Error("value provided for field message.resumeMs of type int64 too large");
       }
       writer.uint32(48).int64(message.resumeMs);
+    }
+    if (message.video !== undefined) {
+      Track.encode(message.video, writer.uint32(58).fork()).join();
     }
     return writer;
   },
@@ -207,6 +219,14 @@ export const Playback: MessageFns<Playback> = {
           message.resumeMs = reader.int64() as bigint;
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.video = Track.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -230,6 +250,7 @@ export const Playback: MessageFns<Playback> = {
         : isSet(object.resume_ms)
         ? BigInt(object.resume_ms)
         : 0n,
+      video: isSet(object.video) ? Track.fromJSON(object.video) : undefined,
     };
   },
 
@@ -253,6 +274,9 @@ export const Playback: MessageFns<Playback> = {
     if (message.resumeMs !== 0n) {
       obj.resumeMs = message.resumeMs.toString();
     }
+    if (message.video !== undefined) {
+      obj.video = Track.toJSON(message.video);
+    }
     return obj;
   },
 
@@ -269,6 +293,7 @@ export const Playback: MessageFns<Playback> = {
     message.subtitles = object.subtitles?.map((e) => Subtitle.fromPartial(e)) || [];
     message.chapters = object.chapters?.map((e) => Chapter.fromPartial(e)) || [];
     message.resumeMs = (object.resumeMs !== undefined && object.resumeMs !== null) ? BigInt(object.resumeMs) : 0n;
+    message.video = (object.video !== undefined && object.video !== null) ? Track.fromPartial(object.video) : undefined;
     return message;
   },
 };
