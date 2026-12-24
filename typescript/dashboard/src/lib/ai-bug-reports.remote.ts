@@ -23,11 +23,11 @@ export const bugReports = query('unchecked', async (pageToken: string) => {
 	};
 });
 
-/** The report `id`, its body as HTML. */
+/** The report `id`, its body as the Markdown the agent wrote and as HTML. */
 export const bugReport = query('unchecked', async (id: string) => {
 	if (typeof id !== 'string') error(400, 'Bad request');
 	const { title, body, createdAt } = await required(reports().getBugReport({ id }));
-	return { title, bodyHtml: await markdownHtml(body), createdAt: createdAt ?? null };
+	return { title, body, bodyHtml: await markdownHtml(body), createdAt: createdAt ?? null };
 });
 
 /** Delete the report `deleteBugReport.for(id)`. */

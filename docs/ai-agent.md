@@ -183,7 +183,8 @@ client through the [`bugs_…` tools](mcp.md#tools).
   each member holding `ai_agent.use`. Agents of those members read them too,
   so that they do not report a known bug again. The agent is told to leave
   out secrets and what is private to the member; a report does not say whose
-  agent filed it.
+  agent filed it. **Copy Markdown** on a report's page copies its text as the
+  agent wrote it.
 - **Editing**: only the agent that filed a report can edit it, within an hour,
   with a key it alone was given. No member can, in the dashboard or over the
   API.

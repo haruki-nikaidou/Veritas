@@ -7,6 +7,7 @@
 	import { formatDate } from '#lib/admin.js';
 	import { bugReport, deleteBugReport } from '#lib/ai-bug-reports.remote.js';
 	import ConfirmForm from '#lib/components/confirm-form.svelte';
+	import CopyButton from '#lib/components/copy-button.svelte';
 	import PageTitle from '#lib/components/page-title.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -38,15 +39,19 @@
 				{/if}
 			</Stack>
 		</div>
-		{#if can(data.abilities, 'ai_agent.manage')}
-			<ConfirmForm
-				form={deleteBugReport.for(id)}
-				label={m.ai_bug_report_delete()}
-				title={m.ai_bug_report_delete_title()}
-				description={m.ai_bug_report_delete_description()}
-				icon={TrashCan}
-			/>
-		{/if}
+		<div class="actions">
+			<CopyButton value={report.body} label={m.ai_bug_report_copy()} />
+			{#if can(data.abilities, 'ai_agent.manage')}
+				<ConfirmForm
+					form={deleteBugReport.for(id)}
+					label={m.ai_bug_report_delete()}
+					title={m.ai_bug_report_delete_title()}
+					description={m.ai_bug_report_delete_description()}
+					icon={TrashCan}
+					iconOnly
+				/>
+			{/if}
+		</div>
 	</div>
 
 	<Tile>
@@ -56,6 +61,11 @@
 </Stack>
 
 <style>
+	.actions {
+		display: flex;
+		gap: var(--cds-spacing-03);
+	}
+
 	.title {
 		display: flex;
 		flex-wrap: wrap;

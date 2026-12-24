@@ -11,7 +11,8 @@
 	 * hidden fields in `children` (bound through `form.fields`), if any. It
 	 * toasts `success(result)` unless that is `null`, or why it was refused.
 	 * `onsuccess` hears the result too, and is where a page keeps it in its
-	 * state: it runs once per submission, not in an effect.
+	 * state: it runs once per submission, not in an effect. With `iconOnly` the
+	 * button shows `icon` alone, and `label` in its tooltip.
 	 */
 	let {
 		form,
@@ -24,6 +25,7 @@
 		kind = 'danger-tertiary',
 		size = 'small',
 		icon,
+		iconOnly = false,
 		children
 	}: {
 		form: FormInstance<Output>;
@@ -36,6 +38,7 @@
 		kind?: ButtonProps['kind'];
 		size?: ButtonProps['size'];
 		icon?: Component | undefined;
+		iconOnly?: boolean;
 		children?: Snippet;
 	} = $props();
 
@@ -45,7 +48,15 @@
 	toastForm(() => form, (result) => success?.(result) ?? null);
 </script>
 
-<Button {kind} {size} {icon} disabled={form.pending > 0} onclick={() => (open = true)}>{label}</Button>
+<Button
+	{kind}
+	{size}
+	{icon}
+	{iconOnly}
+	iconDescription={iconOnly ? label : undefined}
+	disabled={form.pending > 0}
+	onclick={() => (open = true)}>{label}</Button
+>
 <ComposedModal bind:open lazy size="xs" {danger} alert>
 	<form
 		{...form.enhance(async ({ submit }) => {
