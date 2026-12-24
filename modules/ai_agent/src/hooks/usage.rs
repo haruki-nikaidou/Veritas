@@ -43,11 +43,10 @@ fn row(call: &CallUsage) -> CallRow {
     let column = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
     CallRow {
         call_id: call.call_id,
-        input_tokens: column(call.input_tokens),
         cached_input_tokens: column(call.cached_input_tokens),
-        cache_creation_input_tokens: column(call.cache_creation_input_tokens),
+        cache_write_tokens: column(call.cache_write_tokens),
+        input_tokens: column(call.input_tokens),
         output_tokens: column(call.output_tokens),
-        reasoning_tokens: column(call.reasoning_tokens),
         cost_nano_usd: column(call.cost_nano_usd),
     }
 }

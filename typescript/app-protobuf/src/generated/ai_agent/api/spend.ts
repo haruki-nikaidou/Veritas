@@ -11,17 +11,19 @@ import { Timestamp } from "../../google/protobuf/timestamp.js";
 
 export const protobufPackage = "app.ai_agent.api";
 
+/** No token is in two counters. */
 export interface ModelUsage {
   provider: string;
   model: string;
   requests: bigint;
-  /** includes cached and cache-creation input */
-  inputTokens: bigint;
+  /** input read from the provider's cache */
   cachedInputTokens: bigint;
-  cacheCreationInputTokens: bigint;
+  /** input written to the provider's cache */
+  cacheWriteTokens: bigint;
+  /** the rest of the input */
+  inputTokens: bigint;
   /** includes reasoning */
   outputTokens: bigint;
-  reasoningTokens: bigint;
   costNanoUsd: bigint;
 }
 
@@ -99,11 +101,10 @@ function createBaseModelUsage(): ModelUsage {
     provider: "",
     model: "",
     requests: 0n,
-    inputTokens: 0n,
     cachedInputTokens: 0n,
-    cacheCreationInputTokens: 0n,
+    cacheWriteTokens: 0n,
+    inputTokens: 0n,
     outputTokens: 0n,
-    reasoningTokens: 0n,
     costNanoUsd: 0n,
   };
 }
@@ -122,35 +123,29 @@ export const ModelUsage: MessageFns<ModelUsage> = {
       }
       writer.uint32(24).int64(message.requests);
     }
-    if (message.inputTokens !== 0n) {
-      if (BigInt.asIntN(64, message.inputTokens) !== message.inputTokens) {
-        throw new globalThis.Error("value provided for field message.inputTokens of type int64 too large");
-      }
-      writer.uint32(32).int64(message.inputTokens);
-    }
     if (message.cachedInputTokens !== 0n) {
       if (BigInt.asIntN(64, message.cachedInputTokens) !== message.cachedInputTokens) {
         throw new globalThis.Error("value provided for field message.cachedInputTokens of type int64 too large");
       }
       writer.uint32(40).int64(message.cachedInputTokens);
     }
-    if (message.cacheCreationInputTokens !== 0n) {
-      if (BigInt.asIntN(64, message.cacheCreationInputTokens) !== message.cacheCreationInputTokens) {
-        throw new globalThis.Error("value provided for field message.cacheCreationInputTokens of type int64 too large");
+    if (message.cacheWriteTokens !== 0n) {
+      if (BigInt.asIntN(64, message.cacheWriteTokens) !== message.cacheWriteTokens) {
+        throw new globalThis.Error("value provided for field message.cacheWriteTokens of type int64 too large");
       }
-      writer.uint32(48).int64(message.cacheCreationInputTokens);
+      writer.uint32(48).int64(message.cacheWriteTokens);
+    }
+    if (message.inputTokens !== 0n) {
+      if (BigInt.asIntN(64, message.inputTokens) !== message.inputTokens) {
+        throw new globalThis.Error("value provided for field message.inputTokens of type int64 too large");
+      }
+      writer.uint32(32).int64(message.inputTokens);
     }
     if (message.outputTokens !== 0n) {
       if (BigInt.asIntN(64, message.outputTokens) !== message.outputTokens) {
         throw new globalThis.Error("value provided for field message.outputTokens of type int64 too large");
       }
       writer.uint32(56).int64(message.outputTokens);
-    }
-    if (message.reasoningTokens !== 0n) {
-      if (BigInt.asIntN(64, message.reasoningTokens) !== message.reasoningTokens) {
-        throw new globalThis.Error("value provided for field message.reasoningTokens of type int64 too large");
-      }
-      writer.uint32(64).int64(message.reasoningTokens);
     }
     if (message.costNanoUsd !== 0n) {
       if (BigInt.asIntN(64, message.costNanoUsd) !== message.costNanoUsd) {
@@ -192,14 +187,6 @@ export const ModelUsage: MessageFns<ModelUsage> = {
           message.requests = reader.int64() as bigint;
           continue;
         }
-        case 4: {
-          if (tag !== 32) {
-            break;
-          }
-
-          message.inputTokens = reader.int64() as bigint;
-          continue;
-        }
         case 5: {
           if (tag !== 40) {
             break;
@@ -213,7 +200,15 @@ export const ModelUsage: MessageFns<ModelUsage> = {
             break;
           }
 
-          message.cacheCreationInputTokens = reader.int64() as bigint;
+          message.cacheWriteTokens = reader.int64() as bigint;
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.inputTokens = reader.int64() as bigint;
           continue;
         }
         case 7: {
@@ -222,14 +217,6 @@ export const ModelUsage: MessageFns<ModelUsage> = {
           }
 
           message.outputTokens = reader.int64() as bigint;
-          continue;
-        }
-        case 8: {
-          if (tag !== 64) {
-            break;
-          }
-
-          message.reasoningTokens = reader.int64() as bigint;
           continue;
         }
         case 9: {
@@ -254,30 +241,25 @@ export const ModelUsage: MessageFns<ModelUsage> = {
       provider: isSet(object.provider) ? globalThis.String(object.provider) : "",
       model: isSet(object.model) ? globalThis.String(object.model) : "",
       requests: isSet(object.requests) ? BigInt(object.requests) : 0n,
-      inputTokens: isSet(object.inputTokens)
-        ? BigInt(object.inputTokens)
-        : isSet(object.input_tokens)
-        ? BigInt(object.input_tokens)
-        : 0n,
       cachedInputTokens: isSet(object.cachedInputTokens)
         ? BigInt(object.cachedInputTokens)
         : isSet(object.cached_input_tokens)
         ? BigInt(object.cached_input_tokens)
         : 0n,
-      cacheCreationInputTokens: isSet(object.cacheCreationInputTokens)
-        ? BigInt(object.cacheCreationInputTokens)
-        : isSet(object.cache_creation_input_tokens)
-        ? BigInt(object.cache_creation_input_tokens)
+      cacheWriteTokens: isSet(object.cacheWriteTokens)
+        ? BigInt(object.cacheWriteTokens)
+        : isSet(object.cache_write_tokens)
+        ? BigInt(object.cache_write_tokens)
+        : 0n,
+      inputTokens: isSet(object.inputTokens)
+        ? BigInt(object.inputTokens)
+        : isSet(object.input_tokens)
+        ? BigInt(object.input_tokens)
         : 0n,
       outputTokens: isSet(object.outputTokens)
         ? BigInt(object.outputTokens)
         : isSet(object.output_tokens)
         ? BigInt(object.output_tokens)
-        : 0n,
-      reasoningTokens: isSet(object.reasoningTokens)
-        ? BigInt(object.reasoningTokens)
-        : isSet(object.reasoning_tokens)
-        ? BigInt(object.reasoning_tokens)
         : 0n,
       costNanoUsd: isSet(object.costNanoUsd)
         ? BigInt(object.costNanoUsd)
@@ -298,20 +280,17 @@ export const ModelUsage: MessageFns<ModelUsage> = {
     if (message.requests !== 0n) {
       obj.requests = message.requests.toString();
     }
-    if (message.inputTokens !== 0n) {
-      obj.inputTokens = message.inputTokens.toString();
-    }
     if (message.cachedInputTokens !== 0n) {
       obj.cachedInputTokens = message.cachedInputTokens.toString();
     }
-    if (message.cacheCreationInputTokens !== 0n) {
-      obj.cacheCreationInputTokens = message.cacheCreationInputTokens.toString();
+    if (message.cacheWriteTokens !== 0n) {
+      obj.cacheWriteTokens = message.cacheWriteTokens.toString();
+    }
+    if (message.inputTokens !== 0n) {
+      obj.inputTokens = message.inputTokens.toString();
     }
     if (message.outputTokens !== 0n) {
       obj.outputTokens = message.outputTokens.toString();
-    }
-    if (message.reasoningTokens !== 0n) {
-      obj.reasoningTokens = message.reasoningTokens.toString();
     }
     if (message.costNanoUsd !== 0n) {
       obj.costNanoUsd = message.costNanoUsd.toString();
@@ -327,21 +306,17 @@ export const ModelUsage: MessageFns<ModelUsage> = {
     message.provider = object.provider ?? "";
     message.model = object.model ?? "";
     message.requests = (object.requests !== undefined && object.requests !== null) ? BigInt(object.requests) : 0n;
-    message.inputTokens = (object.inputTokens !== undefined && object.inputTokens !== null)
-      ? BigInt(object.inputTokens)
-      : 0n;
     message.cachedInputTokens = (object.cachedInputTokens !== undefined && object.cachedInputTokens !== null)
       ? BigInt(object.cachedInputTokens)
       : 0n;
-    message.cacheCreationInputTokens =
-      (object.cacheCreationInputTokens !== undefined && object.cacheCreationInputTokens !== null)
-        ? BigInt(object.cacheCreationInputTokens)
-        : 0n;
+    message.cacheWriteTokens = (object.cacheWriteTokens !== undefined && object.cacheWriteTokens !== null)
+      ? BigInt(object.cacheWriteTokens)
+      : 0n;
+    message.inputTokens = (object.inputTokens !== undefined && object.inputTokens !== null)
+      ? BigInt(object.inputTokens)
+      : 0n;
     message.outputTokens = (object.outputTokens !== undefined && object.outputTokens !== null)
       ? BigInt(object.outputTokens)
-      : 0n;
-    message.reasoningTokens = (object.reasoningTokens !== undefined && object.reasoningTokens !== null)
-      ? BigInt(object.reasoningTokens)
       : 0n;
     message.costNanoUsd = (object.costNanoUsd !== undefined && object.costNanoUsd !== null)
       ? BigInt(object.costNanoUsd)

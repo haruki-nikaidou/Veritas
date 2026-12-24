@@ -25,15 +25,17 @@ service SpendService {
   rpc ClearMemberBudget(ClearMemberBudgetRequest) returns (MemberSpend);
 }
 
+// No token is in two counters.
 message ModelUsage {
+  reserved 8;
+  reserved "reasoning_tokens";
   string provider = 1;
   string model = 2;
   int64 requests = 3;
-  int64 input_tokens = 4; // includes cached and cache-creation input
-  int64 cached_input_tokens = 5;
-  int64 cache_creation_input_tokens = 6;
+  int64 cached_input_tokens = 5; // input read from the provider's cache
+  int64 cache_write_tokens = 6; // input written to the provider's cache
+  int64 input_tokens = 4; // the rest of the input
   int64 output_tokens = 7; // includes reasoning
-  int64 reasoning_tokens = 8;
   int64 cost_nano_usd = 9;
 }
 

@@ -200,7 +200,10 @@ started before Veritas had it.
 The dashboard opens on **Home** after sign-in. It lists the applications the
 member can launch and, for a member holding `ai_agent.use`, what they have
 spent this month against their budget, their tokens and requests, and the
-models that cost the most.
+models that cost the most. The tokens are in four kinds that add up to the
+total: *cached input* was read from the provider's cache, *cached write* was
+written to it, *input* is the rest of what the models read, and *output* is
+what they wrote, reasoning included.
 
 ## When it does not work
 

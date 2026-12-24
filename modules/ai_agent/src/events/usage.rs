@@ -29,7 +29,7 @@ impl PartitionKey for UsageKey {
     const SUPER_PARTITION_NAME: IggySuperPartitionName = IggySuperPartitionName("ai_agent_usage");
 }
 
-/// One model call's usage.
+/// One model call's usage. No token is in two counters.
 #[derive(
     Debug,
     Clone,
@@ -46,13 +46,14 @@ pub struct CallUsage {
     /// UUID v7, drawn when the call finished: a redelivered call counts
     /// once.
     pub call_id: Uuid,
-    /// Includes cached and cache-creation input.
-    pub input_tokens: u64,
+    /// Input read from the provider's cache.
     pub cached_input_tokens: u64,
-    pub cache_creation_input_tokens: u64,
+    /// Input written to the provider's cache.
+    pub cache_write_tokens: u64,
+    /// The rest of the input.
+    pub input_tokens: u64,
     /// Includes reasoning.
     pub output_tokens: u64,
-    pub reasoning_tokens: u64,
     /// Priced at the model's prices when the call was made.
     pub cost_nano_usd: u64,
 }
@@ -64,7 +65,8 @@ pub struct CallUsage {
 /// Consumed by: `ai_agent`
 /// ([`RecordUsageHandler`](crate::hooks::usage::RecordUsageHandler): counts
 /// it into `ai_agent.usage_hourly`)
-/// Route: topic `ai_agent_usage`, type tag `1`, keyed by [`UsageKey`]
+/// Route: topic `ai_agent_usage`, type tag `2`, keyed by [`UsageKey`]. Tag
+/// `1` was this event with cached input counted in `input_tokens` too.
 ///
 /// [`Associative`]: the events of one key differ only in their calls, so
 /// the consumer folds a run of them into one by concatenating the calls.
@@ -100,7 +102,7 @@ impl EventSemigroup for UsageRecorded {
 }
 
 impl Event for UsageRecorded {
-    const TYPE_TAG: EventTypeTag = EventTypeTag::new(1);
+    const TYPE_TAG: EventTypeTag = EventTypeTag::new(2);
     type Key = UsageKey;
     type Algebra = Associative;
 
@@ -125,11 +127,10 @@ mod tests {
     fn call(id: u128) -> CallUsage {
         CallUsage {
             call_id: Uuid::from_u128(id),
-            input_tokens: 1,
             cached_input_tokens: 0,
-            cache_creation_input_tokens: 0,
+            cache_write_tokens: 0,
+            input_tokens: 1,
             output_tokens: 1,
-            reasoning_tokens: 0,
             cost_nano_usd: 1,
         }
     }

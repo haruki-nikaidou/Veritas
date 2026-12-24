@@ -33,6 +33,8 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 									provider: usage.provider,
 									model: usage.model,
 									requests: usage.requests.toString(),
+									cachedInputTokens: usage.cachedInputTokens.toString(),
+									cacheWriteTokens: usage.cacheWriteTokens.toString(),
 									inputTokens: usage.inputTokens.toString(),
 									outputTokens: usage.outputTokens.toString(),
 									costNanoUsd: usage.costNanoUsd.toString()

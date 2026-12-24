@@ -19,28 +19,43 @@ pub struct Prices {
     pub cache_write: u64,
 }
 
-/// The tokens of one model call, as the provider reported them.
+/// The tokens of one model call by the price they have: none is in two
+/// counters.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Tokens {
-    /// Every input token, cache reads and writes included.
-    pub input: u64,
+    /// Input read from the provider's cache.
     pub cached_input: u64,
-    pub cache_creation: u64,
+    /// Input written to the provider's cache.
+    pub cache_write: u64,
+    /// The rest of the input.
+    pub input: u64,
     /// Every output token, reasoning included.
     pub output: u64,
-    pub reasoning: u64,
 }
 
 impl Tokens {
-    /// The counters of `usage`; one the provider did not report is `0`.
+    /// The counters of `usage`, whose input includes cache reads and
+    /// writes; one the provider did not report is `0`.
     pub fn from_usage(usage: &Usage) -> Self {
+        let cached_input = usage.cached_input_tokens.unwrap_or(0);
+        let cache_write = usage.cache_creation_input_tokens.unwrap_or(0);
         Self {
-            input: usage.input_tokens.unwrap_or(0),
-            cached_input: usage.cached_input_tokens.unwrap_or(0),
-            cache_creation: usage.cache_creation_input_tokens.unwrap_or(0),
+            cached_input,
+            cache_write,
+            input: usage
+                .input_tokens
+                .unwrap_or(0)
+                .saturating_sub(cached_input)
+                .saturating_sub(cache_write),
             output: usage.output_tokens.unwrap_or(0),
-            reasoning: usage.reasoning_tokens.unwrap_or(0),
         }
+    }
+
+    /// Every input token, cache reads and writes included.
+    pub const fn all_input(&self) -> u64 {
+        self.cached_input
+            .saturating_add(self.cache_write)
+            .saturating_add(self.input)
     }
 
     /// Whether the call counted nothing.
@@ -52,16 +67,12 @@ impl Tokens {
 /// The cost of `tokens` at `prices`, in nano-USD, rounded down; saturates
 /// at `u64::MAX`.
 pub fn cost_nano_usd(tokens: &Tokens, prices: &Prices) -> u64 {
-    let uncached = tokens
-        .input
-        .saturating_sub(tokens.cached_input)
-        .saturating_sub(tokens.cache_creation);
     // Every product of two `u64`s fits in a `u128`; their sum of four may
     // not, so it saturates.
     let pico_usd = [
-        (uncached, prices.input),
+        (tokens.input, prices.input),
         (tokens.cached_input, prices.cached_input),
-        (tokens.cache_creation, prices.cache_write),
+        (tokens.cache_write, prices.cache_write),
         (tokens.output, prices.output),
     ]
     .into_iter()
@@ -119,13 +130,24 @@ mod tests {
 
     #[test]
     fn cache_reads_and_writes_are_priced_at_their_own_rate() {
-        let tokens = Tokens {
-            input: 1000,
-            cached_input: 600,
-            cache_creation: 300,
-            output: 10,
-            reasoning: 5,
-        };
+        // As the provider reports them: the input includes the cache's.
+        let mut usage = Usage::default();
+        usage.input_tokens = Some(1000);
+        usage.cached_input_tokens = Some(600);
+        usage.cache_creation_input_tokens = Some(300);
+        usage.output_tokens = Some(10);
+        usage.reasoning_tokens = Some(5);
+        let tokens = Tokens::from_usage(&usage);
+        assert_eq!(
+            tokens,
+            Tokens {
+                cached_input: 600,
+                cache_write: 300,
+                input: 100,
+                output: 10,
+            }
+        );
+        assert_eq!(tokens.all_input(), 1000);
         let prices = Prices {
             input: 1_000_000,
             output: 2_000_000,

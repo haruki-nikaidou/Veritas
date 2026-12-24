@@ -338,7 +338,7 @@ impl MeteredRun {
     fn end_call(&mut self, usage: &Usage, finish: Option<&FinishReason>) {
         let call = std::mem::replace(&mut self.call, Span::none());
         let tokens = Tokens::from_usage(usage);
-        call.record("gen_ai.usage.input_tokens", tokens.input);
+        call.record("gen_ai.usage.input_tokens", tokens.all_input());
         call.record("gen_ai.usage.output_tokens", tokens.output);
         if let Some(finish) = finish {
             call.record(
@@ -374,7 +374,7 @@ impl MeteredRun {
         );
         let tokens = Tokens::from_usage(usage);
         Some(RunEvent::Usage {
-            input_tokens: tokens.input,
+            input_tokens: tokens.all_input(),
             output_tokens: tokens.output,
         })
     }
@@ -438,11 +438,10 @@ pub fn usage_event(
         model: model.model.clone(),
         calls: vec![CallUsage {
             call_id,
-            input_tokens: tokens.input,
             cached_input_tokens: tokens.cached_input,
-            cache_creation_input_tokens: tokens.cache_creation,
+            cache_write_tokens: tokens.cache_write,
+            input_tokens: tokens.input,
             output_tokens: tokens.output,
-            reasoning_tokens: tokens.reasoning,
             cost_nano_usd: cost_nano_usd(&tokens, prices),
         }],
     })

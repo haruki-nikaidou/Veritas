@@ -49,11 +49,10 @@ fn model_usage(row: ModelUsageRow) -> pb::ModelUsage {
         provider: row.provider,
         model: row.model,
         requests: row.requests,
-        input_tokens: row.input_tokens,
         cached_input_tokens: row.cached_input_tokens,
-        cache_creation_input_tokens: row.cache_creation_input_tokens,
+        cache_write_tokens: row.cache_write_tokens,
+        input_tokens: row.input_tokens,
         output_tokens: row.output_tokens,
-        reasoning_tokens: row.reasoning_tokens,
         cost_nano_usd: row.cost_nano_usd,
     }
 }
@@ -65,11 +64,10 @@ fn hourly_usage(row: UsageHourlyEntity) -> pb::HourlyUsage {
             provider: row.provider,
             model: row.model,
             requests: row.requests,
-            input_tokens: row.input_tokens,
             cached_input_tokens: row.cached_input_tokens,
-            cache_creation_input_tokens: row.cache_creation_input_tokens,
+            cache_write_tokens: row.cache_write_tokens,
+            input_tokens: row.input_tokens,
             output_tokens: row.output_tokens,
-            reasoning_tokens: row.reasoning_tokens,
             cost_nano_usd: row.cost_nano_usd,
         })),
     }

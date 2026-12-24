@@ -31,7 +31,15 @@
 		return Math.min(100, (Number(usage.spentNanoUsd) / budgetNano) * 100);
 	}
 
-	function total(usage: Usage, count: 'requests' | 'inputTokens' | 'outputTokens'): bigint {
+	/** The kinds of tokens usage is counted in; none is counted twice. */
+	const kinds = [
+		{ count: 'cachedInputTokens', label: m.home_ai_tokens_cached_input },
+		{ count: 'cacheWriteTokens', label: m.home_ai_tokens_cached_write },
+		{ count: 'inputTokens', label: m.home_ai_tokens_input },
+		{ count: 'outputTokens', label: m.home_ai_tokens_output }
+	] as const;
+
+	function total(usage: Usage, count: 'requests' | (typeof kinds)[number]['count']): bigint {
 		return usage.models.reduce((sum, row) => sum + BigInt(row[count]), 0n);
 	}
 </script>
@@ -74,12 +82,18 @@
 								{#if usage === null || usage.models.length === 0}
 									<Text type="body-compact-01" color="secondary">{m.home_ai_none()}</Text>
 								{:else}
+									<Stack gap={3}>
+										<Text type="body-compact-01" color="secondary">{m.home_ai_tokens()}</Text>
+										<dl class="tokens">
+											{#each kinds as { count, label } (count)}
+												<div>
+													<dt>{label()}</dt>
+													<dd>{formatTokens(total(usage, count))}</dd>
+												</div>
+											{/each}
+										</dl>
+									</Stack>
 									<Text type="body-compact-01" color="secondary">
-										{m.home_ai_tokens({
-											input: formatTokens(total(usage, 'inputTokens')),
-											output: formatTokens(total(usage, 'outputTokens'))
-										})}
-										·
 										{m.home_ai_requests({ count: total(usage, 'requests').toString() })}
 									</Text>
 									<StructuredList condensed flush>
@@ -155,6 +169,24 @@
 
 	.key {
 		overflow-wrap: anywhere;
+	}
+
+	.tokens {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+		gap: var(--cds-spacing-05);
+		margin: 0;
+	}
+
+	.tokens dt {
+		color: var(--cds-text-secondary);
+		font-size: var(--cds-helper-text-01-font-size);
+	}
+
+	.tokens dd {
+		margin: 0;
+		font-size: var(--cds-heading-03-font-size);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.amount {

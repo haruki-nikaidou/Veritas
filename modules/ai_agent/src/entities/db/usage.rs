@@ -12,7 +12,7 @@ use wakuwaku::entity::{Entity, Execute, Query, Read, Write};
 
 /// A row of `ai_agent.usage_hourly`: one member's usage of one model of one
 /// provider in one hour. `hour` is on the hour, `requests` is at least 1,
-/// and every counter is cumulative.
+/// every counter is cumulative, and no token is in two of them.
 #[derive(Debug, Clone)]
 pub struct UsageHourlyEntity {
     pub member_id: MemberId,
@@ -22,13 +22,14 @@ pub struct UsageHourlyEntity {
     pub provider: String,
     pub model: String,
     pub requests: i64,
-    /// Includes cached and cache-creation input.
-    pub input_tokens: i64,
+    /// Input read from the provider's cache.
     pub cached_input_tokens: i64,
-    pub cache_creation_input_tokens: i64,
+    /// Input written to the provider's cache.
+    pub cache_write_tokens: i64,
+    /// The rest of the input.
+    pub input_tokens: i64,
     /// Includes reasoning.
     pub output_tokens: i64,
-    pub reasoning_tokens: i64,
     pub cost_nano_usd: i64,
 }
 
@@ -69,9 +70,8 @@ impl Execute<PgSource> for ListHourlyUsage {
         sqlx::query_as!(
             UsageHourlyEntity,
             r#"SELECT "member_id" AS "member_id: MemberId", "hour", "provider", "model",
-                   "requests", "input_tokens", "cached_input_tokens",
-                   "cache_creation_input_tokens", "output_tokens", "reasoning_tokens",
-                   "cost_nano_usd"
+                   "requests", "cached_input_tokens", "cache_write_tokens",
+                   "input_tokens", "output_tokens", "cost_nano_usd"
                FROM "ai_agent"."usage_hourly"
                WHERE "member_id" = $1 AND "hour" >= $2 AND "hour" < $3
                ORDER BY "hour", "provider", "model""#,
@@ -84,15 +84,15 @@ impl Execute<PgSource> for ListHourlyUsage {
     }
 }
 
-/// One model call's usage, as [`RecordUsage`] counts it.
+/// One model call's usage, as [`RecordUsage`] counts it into the columns
+/// of [`UsageHourlyEntity`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CallRow {
     pub call_id: Uuid,
-    pub input_tokens: i64,
     pub cached_input_tokens: i64,
-    pub cache_creation_input_tokens: i64,
+    pub cache_write_tokens: i64,
+    pub input_tokens: i64,
     pub output_tokens: i64,
-    pub reasoning_tokens: i64,
     pub cost_nano_usd: i64,
 }
 
@@ -157,11 +157,10 @@ impl Execute<PgSource> for RecordUsage {
             self.provider,
             self.model,
             &ids,
-            &column(|call| call.input_tokens),
             &column(|call| call.cached_input_tokens),
-            &column(|call| call.cache_creation_input_tokens),
+            &column(|call| call.cache_write_tokens),
+            &column(|call| call.input_tokens),
             &column(|call| call.output_tokens),
-            &column(|call| call.reasoning_tokens),
             &column(|call| call.cost_nano_usd),
         )
         .execute(conn)
@@ -198,17 +197,17 @@ impl Execute<PgSource> for SumMonthSpend {
     }
 }
 
-/// A member's usage of one model of one provider over a period.
+/// A member's usage of one model of one provider over a period, counted as
+/// in [`UsageHourlyEntity`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelUsageRow {
     pub provider: String,
     pub model: String,
     pub requests: i64,
-    pub input_tokens: i64,
     pub cached_input_tokens: i64,
-    pub cache_creation_input_tokens: i64,
+    pub cache_write_tokens: i64,
+    pub input_tokens: i64,
     pub output_tokens: i64,
-    pub reasoning_tokens: i64,
     pub cost_nano_usd: i64,
 }
 
@@ -320,11 +319,10 @@ mod tests {
     fn call(id: u128, tokens: i64) -> CallRow {
         CallRow {
             call_id: Uuid::from_u128(id),
-            input_tokens: tokens,
             cached_input_tokens: 0,
-            cache_creation_input_tokens: 0,
+            cache_write_tokens: 0,
+            input_tokens: tokens,
             output_tokens: 0,
-            reasoning_tokens: 0,
             cost_nano_usd: 0,
         }
     }

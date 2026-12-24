@@ -8,7 +8,7 @@ use crate::events::usage::{CallUsage, UsageRecorded};
 use crate::services::provider::provider_config;
 use crate::services::spend::{Allowance, SpendService};
 use crate::services::{now, provider_api_key};
-use crate::utils::cost::within_budget;
+use crate::utils::cost::{Tokens, within_budget};
 use crate::utils::period::hour_start_unix;
 use base::events::Publisher;
 use base::services::config::{ConfigLoader, LoadConfig};
@@ -114,8 +114,9 @@ impl Processor<Embed> for EmbeddingService {
             })
             .collect();
         let (vendor, response) = self.call(&embedding, texts).await?;
-        if let Some(input_tokens) = response.usage.input_tokens {
-            let event = usage_event(input.member, vendor, &embedding, input_tokens);
+        if response.usage.input_tokens.is_some() {
+            let tokens = Tokens::from_usage(&response.usage);
+            let event = usage_event(input.member, vendor, &embedding, &tokens);
             if let Err(error) = self.publisher.publish(event).await {
                 tracing::error!(%error, "an embedding call's usage was not published");
             }
@@ -213,13 +214,13 @@ fn reference(embedding: &EmbeddingConfig) -> String {
     )
 }
 
-/// The usage event of one embedding call of `member` to `vendor` that read
-/// `input_tokens`.
+/// The usage event of one embedding call of `member` to `vendor` that used
+/// `tokens`: every input token at the one price an embedding model has.
 fn usage_event(
     member: MemberId,
     vendor: String,
     embedding: &EmbeddingConfig,
-    input_tokens: u64,
+    tokens: &Tokens,
 ) -> UsageRecorded {
     UsageRecorded {
         member_id: member.0,
@@ -228,12 +229,11 @@ fn usage_event(
         model: embedding.model.clone(),
         calls: vec![CallUsage {
             call_id: Uuid::now_v7(),
-            input_tokens,
-            cached_input_tokens: 0,
-            cache_creation_input_tokens: 0,
-            output_tokens: 0,
-            reasoning_tokens: 0,
-            cost_nano_usd: input_tokens.saturating_mul(embedding.input_price) / 1000,
+            cached_input_tokens: tokens.cached_input,
+            cache_write_tokens: tokens.cache_write,
+            input_tokens: tokens.input,
+            output_tokens: tokens.output,
+            cost_nano_usd: tokens.all_input().saturating_mul(embedding.input_price) / 1000,
         }],
     }
 }

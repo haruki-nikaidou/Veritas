@@ -5,7 +5,8 @@ mod common;
 
 use ai_agent::entities::db::budget::UpsertMemberBudget;
 use ai_agent::entities::db::usage::{
-    CallRow, ListMemberSpend, MemberSpendRow, RecordUsage, SumMonthSpend, SumUsageByModel,
+    CallRow, ListMemberSpend, MemberSpendRow, ModelUsageRow, RecordUsage, SumMonthSpend,
+    SumUsageByModel,
 };
 use common::{member, pg};
 use kanau::processor::Processor;
@@ -18,11 +19,10 @@ use uuid::Uuid;
 fn call(id: u128, input: i64, cost: i64) -> CallRow {
     CallRow {
         call_id: Uuid::from_u128(id),
-        input_tokens: input,
         cached_input_tokens: 0,
-        cache_creation_input_tokens: 0,
+        cache_write_tokens: 0,
+        input_tokens: input,
         output_tokens: 1,
-        reasoning_tokens: 0,
         cost_nano_usd: cost,
     }
 }
@@ -123,6 +123,45 @@ async fn record_usage_writes_no_zero_row(pool: PgPool) {
         0
     );
     assert_eq!(rows(&pool, alice).await.len(), 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn each_kind_of_token_is_counted_apart(pool: PgPool) {
+    let db = pg(&pool);
+    let alice = member(&pool, "alice").await;
+    for (id, times) in [(1, 1), (2, 2)] {
+        let call = CallRow {
+            call_id: Uuid::from_u128(id),
+            cached_input_tokens: 1000 * times,
+            cache_write_tokens: 100 * times,
+            input_tokens: 10 * times,
+            output_tokens: times,
+            cost_nano_usd: 7 * times,
+        };
+        db.process(record(alice, HOUR, "anthropic", vec![call]))
+            .await
+            .unwrap();
+    }
+    let by_model = db
+        .process(SumUsageByModel {
+            member: alice,
+            from: HOUR,
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        by_model,
+        [ModelUsageRow {
+            provider: "anthropic".into(),
+            model: "model-a".into(),
+            requests: 2,
+            cached_input_tokens: 3000,
+            cache_write_tokens: 300,
+            input_tokens: 30,
+            output_tokens: 3,
+            cost_nano_usd: 21,
+        }]
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]

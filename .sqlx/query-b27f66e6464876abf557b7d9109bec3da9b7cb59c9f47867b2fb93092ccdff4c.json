@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "-- Member $1's usage from hour $2 on, by provider and model, the costliest\n-- first.\nSELECT\n    \"provider\",\n    \"model\",\n    sum(\"requests\")::bigint AS \"requests!\",\n    sum(\"input_tokens\")::bigint AS \"input_tokens!\",\n    sum(\"cached_input_tokens\")::bigint AS \"cached_input_tokens!\",\n    sum(\"cache_creation_input_tokens\")::bigint AS \"cache_creation_input_tokens!\",\n    sum(\"output_tokens\")::bigint AS \"output_tokens!\",\n    sum(\"reasoning_tokens\")::bigint AS \"reasoning_tokens!\",\n    sum(\"cost_nano_usd\")::bigint AS \"cost_nano_usd!\"\nFROM \"ai_agent\".\"usage_hourly\"\nWHERE \"member_id\" = $1 AND \"hour\" >= $2\nGROUP BY \"provider\", \"model\"\nORDER BY sum(\"cost_nano_usd\") DESC, \"provider\", \"model\"\n",
+  "query": "-- Member $1's usage from hour $2 on, by provider and model, the costliest\n-- first.\nSELECT\n    \"provider\",\n    \"model\",\n    sum(\"requests\")::bigint AS \"requests!\",\n    sum(\"cached_input_tokens\")::bigint AS \"cached_input_tokens!\",\n    sum(\"cache_write_tokens\")::bigint AS \"cache_write_tokens!\",\n    sum(\"input_tokens\")::bigint AS \"input_tokens!\",\n    sum(\"output_tokens\")::bigint AS \"output_tokens!\",\n    sum(\"cost_nano_usd\")::bigint AS \"cost_nano_usd!\"\nFROM \"ai_agent\".\"usage_hourly\"\nWHERE \"member_id\" = $1 AND \"hour\" >= $2\nGROUP BY \"provider\", \"model\"\nORDER BY sum(\"cost_nano_usd\") DESC, \"provider\", \"model\"\n",
   "describe": {
     "columns": [
       {
@@ -33,19 +33,19 @@
       },
       {
         "ordinal": 3,
-        "name": "input_tokens!",
-        "type_info": "Int8",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 4,
         "name": "cached_input_tokens!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
+        "ordinal": 4,
+        "name": "cache_write_tokens!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
         "ordinal": 5,
-        "name": "cache_creation_input_tokens!",
+        "name": "input_tokens!",
         "type_info": "Int8",
         "origin": "Expression"
       },
@@ -57,12 +57,6 @@
       },
       {
         "ordinal": 7,
-        "name": "reasoning_tokens!",
-        "type_info": "Int8",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 8,
         "name": "cost_nano_usd!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -82,9 +76,8 @@
       null,
       null,
       null,
-      null,
       null
     ]
   },
-  "hash": "4eae2b334dbac69d9c42584b462b77253d21ec017c510da4b4c1f2ee6a33613a"
+  "hash": "b27f66e6464876abf557b7d9109bec3da9b7cb59c9f47867b2fb93092ccdff4c"
 }

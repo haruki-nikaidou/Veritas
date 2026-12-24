@@ -49,7 +49,7 @@ queries (`entities/db/spend_role.rs`); rerunning converges.
 | `ai_agent.provider` | one row per Rig vendor: base URL, API key encrypted under `MAILER_SECRET_KEY` bound to the row's ID |
 | `ai_agent.model` | a provider's models, enabled flag, prices in micro-USD per million tokens (input, output, cached input, cache write) |
 | `ai_agent.member_budget` | a member's own monthly budget; none: the default |
-| `ai_agent.usage_hourly` | requests, tokens and cost (nano-USD) per member × hour × provider × model; never a zero row |
+| `ai_agent.usage_hourly` | requests, tokens (cached input, cache write, other input, output; none counted twice) and cost (nano-USD) per member × hour × provider × model; never a zero row |
 | `ai_agent.usage_receipt` | call IDs already counted, kept 7 days |
 | `ai_agent.memory_backend` | the Hindsight server, at most one row; none: memory off |
 | `ai_agent.bug_report` | a bug report: title, Markdown body, time, and the key its agent edits it with |

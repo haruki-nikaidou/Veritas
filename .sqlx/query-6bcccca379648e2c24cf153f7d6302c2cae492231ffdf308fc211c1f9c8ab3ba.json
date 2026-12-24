@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT \"member_id\" AS \"member_id: MemberId\", \"hour\", \"provider\", \"model\",\n                   \"requests\", \"input_tokens\", \"cached_input_tokens\",\n                   \"cache_creation_input_tokens\", \"output_tokens\", \"reasoning_tokens\",\n                   \"cost_nano_usd\"\n               FROM \"ai_agent\".\"usage_hourly\"\n               WHERE \"member_id\" = $1 AND \"hour\" >= $2 AND \"hour\" < $3\n               ORDER BY \"hour\", \"provider\", \"model\"",
+  "query": "SELECT \"member_id\" AS \"member_id: MemberId\", \"hour\", \"provider\", \"model\",\n                   \"requests\", \"cached_input_tokens\", \"cache_write_tokens\",\n                   \"input_tokens\", \"output_tokens\", \"cost_nano_usd\"\n               FROM \"ai_agent\".\"usage_hourly\"\n               WHERE \"member_id\" = $1 AND \"hour\" >= $2 AND \"hour\" < $3\n               ORDER BY \"hour\", \"provider\", \"model\"",
   "describe": {
     "columns": [
       {
@@ -60,17 +60,6 @@
       },
       {
         "ordinal": 5,
-        "name": "input_tokens",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "ai_agent.usage_hourly",
-            "name": "input_tokens"
-          }
-        }
-      },
-      {
-        "ordinal": 6,
         "name": "cached_input_tokens",
         "type_info": "Int8",
         "origin": {
@@ -81,13 +70,24 @@
         }
       },
       {
-        "ordinal": 7,
-        "name": "cache_creation_input_tokens",
+        "ordinal": 6,
+        "name": "cache_write_tokens",
         "type_info": "Int8",
         "origin": {
           "Table": {
             "table": "ai_agent.usage_hourly",
-            "name": "cache_creation_input_tokens"
+            "name": "cache_write_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "input_tokens",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ai_agent.usage_hourly",
+            "name": "input_tokens"
           }
         }
       },
@@ -104,17 +104,6 @@
       },
       {
         "ordinal": 9,
-        "name": "reasoning_tokens",
-        "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "ai_agent.usage_hourly",
-            "name": "reasoning_tokens"
-          }
-        }
-      },
-      {
-        "ordinal": 10,
         "name": "cost_nano_usd",
         "type_info": "Int8",
         "origin": {
@@ -142,9 +131,8 @@
       false,
       false,
       false,
-      false,
       false
     ]
   },
-  "hash": "999625963cb6e9bedf6e966484c5b89ddbbc9df3a0448230d42bbad080ac24e0"
+  "hash": "6bcccca379648e2c24cf153f7d6302c2cae492231ffdf308fc211c1f9c8ab3ba"
 }
