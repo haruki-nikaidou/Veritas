@@ -126,7 +126,7 @@ classes:
 | `memory` | The member's records: save, get, search, list, remove, and `recall` from Hindsight when it is set up. |
 | `web` | `search` when a search backend is set, `fetch` when the conversation has internet. Without either, there is no `web`. |
 | `turn` | `set({notifyUser: true})`, which has the member notified when a reply they did not start ends ([Long work](#long-work)). |
-| `utils` | `AssSubtitle` and `WebVttSubtitle`, which parse a subtitle file for the script to edit or convert, and write it ([Subtitles](#subtitles)). |
+| `utils` | `AssSubtitle` and `WebVttSubtitle`, which parse a subtitle file for the script to edit or convert, and write it ([Subtitles](#subtitles)), and `unpack`, which opens a ZIP or 7z archive ([Archives](#archives)). |
 
 Variables last until the reply ends, within 512 MiB: a reply whose
 variables hold more starts its scripts over. The agent keeps what it needs
@@ -183,6 +183,18 @@ methods. Where an operation takes a file, such as `torrents.copy`,
 the VFD itself, and the operation is given access to it for that call only:
 there is no token to copy, and a file it reads cannot become one it writes.
 Only `/session` and `/home` can be passed; `/skills` stays with the agent.
+
+### Archives
+
+The agent unpacks ZIP and 7z archives in its script, without a background
+task: it reads the files inside and saves those it needs. The archive may be
+at most 8 MiB, as any file a script reads, hold at most 1000 entries and
+unpack to at most 64 MiB; a file inside over 8 MiB can be read but not
+saved. Characters a path cannot have, such as spaces and Japanese, become
+`_` in the names it saves. Other formats (RAR, tar), encrypted archives and
+an archive with a path that leads out of it are refused, and so are the rarer
+compression methods (such as BZip2, Zstandard and PPMd). The agent cannot
+make an archive.
 
 ## Subtitles
 

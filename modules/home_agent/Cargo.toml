@@ -12,6 +12,7 @@ ai_agent = { path = "../ai_agent" }
 ai_background_task = { path = "../ai_background_task", features = ["server"] }
 ai_toolset = { path = "../../lib/ai_toolset" }
 app_protobuf = { path = "../../lib/app_protobuf" }
+archive = { path = "../../lib/archive" }
 automation_script = { path = "../../lib/automation_script" }
 auth = { path = "../auth" }
 base = { path = "../base" }
@@ -71,4 +72,6 @@ askama = { workspace = true }
 [dev-dependencies]
 object_store = { workspace = true }
 rig = { workspace = true, features = ["test-utils"] }
+# A test unpacks an archive it wrote.
+sevenz-rust2 = { workspace = true, features = ["compress"] }
 tokio = { workspace = true }

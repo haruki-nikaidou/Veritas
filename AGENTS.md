@@ -35,6 +35,7 @@ lib/
   app_protobuf/   # generated gRPC/protobuf types + shared conversions (Rust)
   automation_script/ # sandboxed JavaScript (boa) over host objects; the AI agent's script tool
   subtitle/       # ASS and WebVTT files as plain data; what scripts edit through `utils`
+  archive/        # the files in a ZIP or 7z archive, within limits; what scripts unpack through `utils`
 modules/          # business logic, one crate per feature; `base` is the template
   torrent/        # the torrent manager; cargo features `server` and `agent`
   stream/         # the streaming platform; cargo features `server` and `agent`

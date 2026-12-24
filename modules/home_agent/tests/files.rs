@@ -17,6 +17,7 @@ use service_storage::services::grant::{Grant, GrantAccess, GrantService, RedeemG
 use service_storage::services::storage::{ListObjects, PutObject};
 use service_storage::services::transfer::ObjectReader;
 use service_storage::utils::key::ObjectKey;
+use sevenz_rust2::{ArchiveEntry, ArchiveWriter};
 use sqlx::PgPool;
 use time::macros::datetime;
 
@@ -331,6 +332,54 @@ async fn an_ass_file_becomes_webvtt_in_a_script(pool: PgPool) {
     let declared = output["declared"].as_str().unwrap();
     assert!(declared.contains("events: AssEvent[];"), "{declared}");
     assert!(declared.contains("start_ms: integer;"), "{declared}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_uploaded_7z_is_unpacked_and_saved_in_a_script(pool: PgPool) {
+    let env = env(
+        pool,
+        vec![
+            script(
+                "c1",
+                r#"
+                const files = utils.unpack(new FileVFD("/session/uploads/subs.7z").read());
+                for (const f of files) new FileVFD("/session/subs/" + f.save_as).write(f.data);
+                ({ paths: files.map(f => f.path).sort(),
+                   saved: files.map(f => new FileVFD("/session/subs/" + f.save_as).readText()).sort(),
+                   listed: new DirectoryVFD("/session/subs/S_1").list().length })"#,
+            ),
+            answer("Done."),
+        ],
+    )
+    .await;
+    let session = env.session(env.root).await;
+    let mut writer = ArchiveWriter::new(std::io::Cursor::new(Vec::new())).unwrap();
+    for (name, data) in [("S 1/[A] 上.ass", "up"), ("S 1/[A] 下.ass", "down")] {
+        writer
+            .push_archive_entry(ArchiveEntry::new_file(name), Some(data.as_bytes()))
+            .unwrap();
+    }
+    env.session_files
+        .process(PutObject {
+            member: env.root,
+            key: ObjectKey::parse(format!("{}/uploads/subs.7z", session.id.0)).unwrap(),
+            body: Bytes::from(writer.finish().unwrap().into_inner()),
+        })
+        .await
+        .unwrap();
+
+    let turn = env.send(session.id, "Unpack it").await.unwrap();
+    let chunks = env.chunks(session.id, turn).await;
+    let output: serde_json::Value = serde_json::from_str(&results(&chunks)[0]).unwrap();
+    assert_eq!(
+        output["result"],
+        serde_json::json!({
+            "paths": ["S 1/[A] 上.ass", "S 1/[A] 下.ass"],
+            "saved": ["down", "up"],
+            "listed": 2,
+        }),
+        "{output}"
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]

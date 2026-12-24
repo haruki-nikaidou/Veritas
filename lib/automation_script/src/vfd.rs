@@ -142,10 +142,25 @@ fn body(data: &JsValue, context: &mut Context) -> JsResult<Bytes> {
     if let Some(text) = data.as_string() {
         return Ok(paused(|| Bytes::from(text.to_std_string_lossy())));
     }
-    let array = data
-        .as_object()
-        .and_then(|object| JsUint8Array::from_object(object.clone()).ok())
-        .ok_or_else(|| type_error("data is a Uint8Array or a string"))?;
+    let array =
+        as_uint8_array(data).ok_or_else(|| type_error("data is a Uint8Array or a string"))?;
+    with_bytes(&array, context, |bytes| {
+        paused(|| Bytes::copy_from_slice(bytes))
+    })
+}
+
+/// `value`, when it is a `Uint8Array`.
+pub(crate) fn as_uint8_array(value: &JsValue) -> Option<JsUint8Array> {
+    JsUint8Array::from_object(value.as_object()?.clone()).ok()
+}
+
+/// What `read` makes of the bytes of `array`, where they are; it must not
+/// run the engine, which may move or change them.
+pub(crate) fn with_bytes<T>(
+    array: &JsUint8Array,
+    context: &mut Context,
+    read: impl FnOnce(&[u8]) -> T,
+) -> JsResult<T> {
     let offset = array.byte_offset(context)?;
     let length = array.byte_length(context)?;
     let buffer = array.buffer(context)?;
@@ -160,12 +175,12 @@ fn body(data: &JsValue, context: &mut Context) -> JsResult<Bytes> {
     let bytes = data
         .get(offset..end)
         .ok_or_else(|| type_error("the Uint8Array is out of its buffer"))?;
-    Ok(paused(|| Bytes::copy_from_slice(bytes)))
+    Ok(read(bytes))
 }
 
 /// `bytes` as a new `Uint8Array`; its buffer is refused past the memory
 /// limit.
-fn uint8_array(bytes: &[u8], context: &mut Context) -> JsResult<JsValue> {
+pub(crate) fn uint8_array(bytes: &[u8], context: &mut Context) -> JsResult<JsValue> {
     let buffer = JsArrayBuffer::new(bytes.len(), context)?;
     if let Some(mut data) = buffer.data_mut() {
         data.copy_from_slice(bytes);

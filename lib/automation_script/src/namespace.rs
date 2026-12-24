@@ -6,22 +6,27 @@
 //! an object of the script like any other: the constructor gives it the
 //! parsed fields as own properties, and `toString` reads those back and
 //! checks them. Nothing about it is kept on the Rust side.
+//!
+//! Values cross as JSON, except in a [`Function::unpack`], which reads the
+//! bytes of a `Uint8Array` where they are and answers files as new ones.
 
 use crate::convert::{self, Mode};
 use crate::host::HostError;
 use crate::memory::release;
 use crate::session::{block_on, check_memory, files, free_memory, js_error, namespace};
 use crate::vfd;
-use ai_toolset::TypeSpec;
+use ai_toolset::{TypeSpec, VFD_KEYWORD};
+use boa_engine::object::builtins::JsArray;
 use boa_engine::object::{ConstructorBuilder, FunctionObjectBuilder, ObjectInitializer};
 use boa_engine::property::Attribute;
 use boa_engine::{
     Context, JsNativeError, JsObject, JsResult, JsString, JsValue, NativeFunction, js_string,
 };
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use std::borrow::Cow;
 use std::fmt::Display;
 use std::sync::Arc;
 
@@ -116,6 +121,47 @@ impl Class {
     }
 }
 
+/// A `Uint8Array` in a declaration.
+struct Uint8Array;
+
+impl JsonSchema for Uint8Array {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "Uint8Array".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({ VFD_KEYWORD: ["Uint8Array"] })
+    }
+}
+
+/// A file out of an archive.
+#[derive(Debug, Clone, JsonSchema)]
+pub struct Unpacked {
+    /// Its path in the archive, as it was written there.
+    pub path: String,
+    /// `path` as a FileVFD's path may be, different for every file: put a
+    /// directory and a `/` before it.
+    pub save_as: String,
+    /// Its content.
+    #[schemars(with = "Uint8Array")]
+    pub data: Vec<u8>,
+}
+
+/// Takes the files out of an archive, whose contents together may take at
+/// most the given number of bytes.
+pub type Unpack = fn(&[u8], usize) -> Result<Vec<Unpacked>, HostError>;
+
+/// What a [`Function`] runs.
+#[derive(Clone)]
+enum Run {
+    Json(Call),
+    Unpack(Unpack),
+}
+
 /// A function of a [`Namespace`], or a static method of a [`Class`].
 #[derive(Clone)]
 pub struct Function {
@@ -125,7 +171,7 @@ pub struct Function {
     pub(crate) parameter: &'static str,
     pub(crate) input: TypeSpec,
     pub(crate) output: TypeSpec,
-    call: Call,
+    run: Run,
 }
 
 impl Function {
@@ -146,11 +192,30 @@ impl Function {
             parameter,
             input: TypeSpec::input::<A>(),
             output: TypeSpec::output::<O>(),
-            call: Arc::new(move |argument| {
+            run: Run::Json(Arc::new(move |argument| {
                 let argument = from_value(argument)
                     .map_err(|error| HostError::new(format!("{parameter}: {error}")))?;
                 to_value(&call(argument)?)
-            }),
+            })),
+        }
+    }
+
+    /// The function `name(parameter: Uint8Array): Unpacked[]`. `unpack` is
+    /// given half of what the session's memory has left, since the contents
+    /// are held twice while they become the script's.
+    pub fn unpack(
+        name: &'static str,
+        description: &'static str,
+        parameter: &'static str,
+        unpack: Unpack,
+    ) -> Self {
+        Self {
+            name,
+            description,
+            parameter,
+            input: TypeSpec::input::<Uint8Array>(),
+            output: TypeSpec::output::<Vec<Unpacked>>(),
+            run: Run::Unpack(unpack),
         }
     }
 }
@@ -310,13 +375,59 @@ fn call(
     let function = namespace(index)
         .and_then(|namespace| find(&namespace))
         .ok_or_else(|| js_error("no such function"))?;
+    let run = match function.run {
+        Run::Json(run) => run,
+        Run::Unpack(unpack) => return unpacked(function.parameter, unpack, args, context),
+    };
     let argument = match args.first() {
         Some(argument) => convert::to_json(argument, Mode::Argument, context)?,
         None => None,
     };
-    let output = (function.call)(argument.unwrap_or(Value::Null))
-        .map_err(|error| js_error(error.message))?;
+    let output = run(argument.unwrap_or(Value::Null)).map_err(|error| js_error(error.message))?;
     JsValue::from_json(&output, context)
+}
+
+/// What `unpack` takes out of the `Uint8Array` a script passed as
+/// `parameter`.
+fn unpacked(
+    parameter: &str,
+    unpack: Unpack,
+    args: &[JsValue],
+    context: &mut Context,
+) -> JsResult<JsValue> {
+    let archive = args.first().and_then(vfd::as_uint8_array).ok_or_else(|| {
+        type_error(format!(
+            "{parameter} is a Uint8Array, such as what a FileVFD's read() answers"
+        ))
+    })?;
+    let room = free_memory() / 2;
+    let files = vfd::with_bytes(&archive, context, |bytes| unpack(bytes, room))?
+        .map_err(|error| js_error(error.message))?;
+    let list = JsArray::new(context)?;
+    for Unpacked {
+        path,
+        save_as,
+        data,
+    } in files
+    {
+        let content = vfd::uint8_array(&data, context)?;
+        drop(data);
+        let file = ObjectInitializer::new(context)
+            .property(
+                js_string!("path"),
+                JsString::from(path.as_str()),
+                Attribute::all(),
+            )
+            .property(
+                js_string!("save_as"),
+                JsString::from(save_as.as_str()),
+                Attribute::all(),
+            )
+            .property(js_string!("data"), content, Attribute::all())
+            .build();
+        list.push(file, context)?;
+    }
+    Ok(list.into())
 }
 
 #[cfg(test)]
@@ -396,6 +507,25 @@ mod tests {
                 |n: u32| match n % 2 {
                     0 => Ok(n / 2),
                     _ => Err(HostError::new("odd")),
+                },
+            ))
+            .function(Function::unpack(
+                "split",
+                "The lines of `text`, each a file.",
+                "text",
+                |text, room| {
+                    if text.len() > room {
+                        return Err(HostError::new("past the memory"));
+                    }
+                    Ok(text
+                        .split(|byte| *byte == b'\n')
+                        .zip(1..)
+                        .map(|(line, number)| Unpacked {
+                            path: format!("line {number}"),
+                            save_as: format!("line_{number}"),
+                            data: line.to_vec(),
+                        })
+                        .collect())
                 },
             ))
     }
@@ -551,7 +681,16 @@ mod tests {
         ] {
             assert!(described.contains(part), "{part}\n{described}");
         }
-        assert!(described.ends_with(row), "{described}");
+        assert!(described.contains(row), "{described}");
+        let split = value(&session, "describe('tools.split')").await;
+        let split = split.as_str().unwrap();
+        for part in [
+            "function split(text: Uint8Array): Unpacked[];\n",
+            "\ninterface Unpacked {\n",
+            "  data: Uint8Array;\n",
+        ] {
+            assert!(split.contains(part), "{part}\n{split}");
+        }
 
         let class = value(&session, "describe('tools.Sheet')").await;
         let class = class.as_str().unwrap();
@@ -591,6 +730,49 @@ mod tests {
         );
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_archive_is_read_as_bytes_and_its_files_answered_as_bytes() {
+        let session = session_with(Limits {
+            max_memory_bytes: 64 * 1024 * 1024,
+            ..Limits::default()
+        });
+        // The view starts inside its buffer: only its own bytes are read.
+        assert_eq!(
+            value(
+                &session,
+                "const bytes = new FileVFD('/m/a.txt').read(); \
+                 const files = tools.split(bytes.subarray(2)); \
+                 [files.map(f => [f.path, f.save_as, Array.from(f.data)]), \
+                  files.every(f => f.data instanceof Uint8Array), files[0], \
+                  new FileVFD('/m/' + files[1].save_as).write(files[1].data) === undefined, \
+                  new FileVFD('/m/line_2').readText()]"
+            )
+            .await,
+            json!([
+                [
+                    ["line 1", "line_1", [49]],
+                    ["line 2", "line_2", [98, 61, 50]]
+                ],
+                true,
+                { "path": "line 1", "save_as": "line_1", "data": "<1 bytes>" },
+                true,
+                "b=2",
+            ])
+        );
+        let wrong = "text is a Uint8Array, such as what a FileVFD's read() answers";
+        assert_eq!(
+            value(
+                &session,
+                "[() => tools.split(new FileVFD('/m/a.txt')), () => tools.split('a'), \
+                  () => tools.split(), \
+                  () => tools.split(new Uint8Array(40 * 1024 * 1024))] \
+                 .map(f => { try { return f() } catch (e) { return e.message } })"
+            )
+            .await,
+            json!([wrong, wrong, wrong, "past the memory"])
+        );
+    }
+
     #[test]
     fn the_index_has_a_namespaces_signatures_alone() {
         let index = api_index(&Globals {
@@ -602,7 +784,8 @@ mod tests {
             "/** Quick work. */\ndeclare namespace tools {\n  /** A sheet. */\n  class Sheet {\n    \
              constructor(source?: string);\n    rows: Row[];\n    warnings: string[];\n    \
              toString(): string;\n    static names(text: string): string[];\n  }\n  \
-             function half(n: integer): integer;\n}\n"
+             function half(n: integer): integer;\n  \
+             function split(text: Uint8Array): Unpacked[];\n}\n"
         );
     }
 }

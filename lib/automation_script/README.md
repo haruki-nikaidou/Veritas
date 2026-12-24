@@ -136,6 +136,13 @@ instance keeps nothing on the Rust side, so nothing can disagree with its
 fields. A `Function` takes one argument, and is a static method of a class
 or sits in the namespace itself.
 
+`Function::unpack` is the one kind of function whose argument and result are
+not JSON. It takes a `Uint8Array`, which the Rust function reads where it is,
+and answers `Unpacked[]`: files with their `path`, a path a `FileVFD` takes
+(`save_as`) and their content, a `Uint8Array` each. The Rust function is told
+how many bytes the contents may take together, half of what the session's
+memory has left, and must keep to it.
+
 All of it runs on the session's thread while the script waits, outside
 `host_calls_per_eval` and `host_call_timeout`; only reading a `FileVFD` is a
 host call. So a namespace is for pure work, bounded by the data the script
@@ -247,7 +254,8 @@ thread itself holds. A single allocation between two checks (a huge
 ## Tests
 
 Unit tests in `src/session.rs`, `src/memory.rs`, `src/namespace.rs`
-(building, editing and writing an instance, what is refused, `describe` at
+(building, editing and writing an instance, bytes in and files out, what is
+refused, `describe` at
 each level) and `src/picture.rs` (what is refused, scaling, the title card)
 (`cargo test -p automation_script`): globals persisting, declaring a name again in a later
 input, a failed input keeping the session's declarations, prints kept in

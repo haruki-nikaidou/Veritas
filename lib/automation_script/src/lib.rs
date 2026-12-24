@@ -25,7 +25,7 @@ mod vfd;
 pub use files::{Child, FileFuture, FileSystem, Node};
 pub use host::{Globals, HostError, HostFuture, HostObject, MethodSpec, api_index};
 pub use memory::Allocator;
-pub use namespace::{Class, Function, Namespace};
+pub use namespace::{Class, Function, Namespace, Unpack, Unpacked};
 pub use picture::Picture;
 pub use session::{EvalOutput, Limits, Output, ScriptError, ScriptSession, SessionError};
 
