@@ -89,6 +89,7 @@ your roles the next time the client asks for it.
 | `stream_submission` | Follow a submission. | also hold `stream.manage` |
 | `stream_search_metadata`, `stream_fetch_metadata` | Look a work up at AniDB or TMDB, and read one of its entries. | also hold `stream.manage` |
 | `stream_link_title`, `stream_update_title` | Fill in a title's details from such an entry, or change them. | also hold `stream.manage` |
+| `stream_update_episode` | Change an episode's number or name. | also hold `stream.manage` |
 | `bugs_complain`, `bugs_edit` | Report a bug of these tools, and correct the report for an hour. | hold `ai_agent.use` |
 | `bugs_list`, `bugs_get` | The [bug reports](ai-agent.md#bug-reports) of every agent. | hold `ai_agent.use` |
 

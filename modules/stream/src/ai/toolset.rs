@@ -6,7 +6,7 @@ use super::dto::{
     AddSubtitleArgs, CandidateDto, Candidates, CreateEpisodeArgs, CreateTitleArgs, Created,
     Episode, EpisodeName, Episodes, LinkTitleArgs, Linked, Metadata, MetadataRefArgs,
     SearchMetadataArgs, SubmissionArgs, SubmissionStatus, SubmitArgs, Submitted, Subtitle, Title,
-    TitleIdArgs, Titles, UpdateTitleArgs,
+    TitleIdArgs, Titles, UpdateEpisodeArgs, UpdateTitleArgs, UpdatedEpisode,
 };
 use crate::entities::db::episode::EpisodeId;
 use crate::entities::db::submission::SubmissionState;
@@ -14,8 +14,8 @@ use crate::entities::db::title::{TitleEntity, TitleId};
 use crate::entities::db::title_source::Provider;
 use crate::error::Error;
 use crate::services::library::{
-    CreateEpisode, CreateTitle, LibraryService, ListSubtitledEpisodes, ListTitles, UpdateTitle,
-    VideoState,
+    CreateEpisode, CreateTitle, LibraryService, ListSubtitledEpisodes, ListTitles, UpdateEpisode,
+    UpdateTitle, VideoState,
 };
 use crate::services::metadata::{FetchMetadata, LinkTitle, MetadataService, SearchMetadata};
 use crate::services::submission::{GetSubmission, SubmissionService, Submit};
@@ -110,6 +110,7 @@ impl Toolbox for Stream {
             .with::<FetchMetadataOp>()
             .with::<LinkTitleOp>()
             .with::<UpdateTitleOp>()
+            .with::<UpdateEpisodeOp>()
     }
 }
 
@@ -527,5 +528,47 @@ impl Operation<Stream> for UpdateTitleOp {
             .await
             .map_err(tool_error)?;
         Ok(updated.into())
+    }
+}
+
+/// `update_episode`: renumbers and renames an episode.
+struct UpdateEpisodeOp;
+
+impl Operation<Stream> for UpdateEpisodeOp {
+    const NAME: &'static str = "update_episode";
+    const DESCRIPTION: &'static str = "Change an episode's number or name. Unset fields keep their value; an empty \
+         `name` removes it. Its video and subtitles stay. A number another episode of the title \
+         has is refused: to swap two, move one to a free number first.";
+    const EFFECT: Effect = Effect::Update;
+    type Args = UpdateEpisodeArgs;
+    type Output = UpdatedEpisode;
+    type Scope = OnOrganization;
+    type Rule = Manage;
+
+    async fn run(
+        stream: &Stream,
+        guard: ManageGuard,
+        args: UpdateEpisodeArgs,
+    ) -> Result<UpdatedEpisode, ToolError> {
+        let id = EpisodeId(id(&args.episode_id)?);
+        let current = stream.library.episode(id).await.map_err(tool_error)?;
+        let updated = stream
+            .library
+            .process(UpdateEpisode {
+                guard,
+                id,
+                number: args
+                    .number
+                    .unwrap_or_else(|| u32::try_from(current.number).unwrap_or(0)),
+                name: args.name.unwrap_or(current.name),
+            })
+            .await
+            .map_err(tool_error)?
+            .episode;
+        Ok(UpdatedEpisode {
+            id: updated.id.0.to_string(),
+            number: u32::try_from(updated.number).unwrap_or(0),
+            name: updated.name,
+        })
     }
 }

@@ -206,3 +206,21 @@ pub struct UpdateTitleArgs {
     /// Replaces every tag: at most 30, each 1 to 40 characters without `,`.
     pub tags: Option<Vec<String>>,
 }
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct UpdateEpisodeArgs {
+    pub episode_id: String,
+    /// 0 to 9999, unique in the title.
+    pub number: Option<u32>,
+    /// At most 200 characters; empty: none.
+    pub name: Option<String>,
+}
+
+/// The episode as it is now.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct UpdatedEpisode {
+    pub id: String,
+    pub number: u32,
+    /// Empty: no name of its own.
+    pub name: String,
+}
