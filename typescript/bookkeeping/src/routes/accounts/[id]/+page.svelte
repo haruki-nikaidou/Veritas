@@ -118,6 +118,7 @@
 				accounts={data.accounts}
 				categories={data.categories}
 				currencies={data.currencies}
+				memberId={data.memberId}
 			/>
 		{/if}
 	</div>
@@ -151,6 +152,7 @@
 			accounts={data.accounts}
 			categories={data.categories}
 			currencies={data.currencies}
+			memberId={data.memberId}
 			bind:open={editOpen}
 		/>
 		<ShareDialog target={{ transactionId: selected.id }} bind:open={shareOpen} />

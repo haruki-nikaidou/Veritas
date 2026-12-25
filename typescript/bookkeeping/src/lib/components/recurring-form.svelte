@@ -53,7 +53,7 @@
 
 	let platform = $state(payment?.platform ?? '');
 	let name = $state(payment?.name ?? '');
-	let accountId = $state(payment?.accountId ?? untrack(() => usable[0]?.id ?? ''));
+	let accountId = $state(payment?.accountId ?? '');
 	let varies = $state(payment !== null && payment.amount === null);
 	let targetId = $state(payment?.transferAccountId ?? '');
 	let categoryId = $state(payment?.categoryId ?? '');

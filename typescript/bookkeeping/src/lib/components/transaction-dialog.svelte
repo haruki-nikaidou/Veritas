@@ -12,6 +12,7 @@
 		categories,
 		currencies,
 		transaction = null,
+		memberId,
 		label,
 		open = $bindable(false)
 	}: {
@@ -20,6 +21,8 @@
 		categories: CategoryView[];
 		currencies: CurrencyView[];
 		transaction?: TransactionView | null;
+		/** The signed-in member. */
+		memberId: string;
 		label?: string | undefined;
 		open?: boolean;
 	} = $props();
@@ -39,5 +42,5 @@
 	bind:open
 >
 	<!-- The dialog's content is made anew each time it opens, from `transaction` (or a blank one). -->
-	<TransactionFields {fields} {accounts} {categories} {currencies} {transaction} />
+	<TransactionFields {fields} {accounts} {categories} {currencies} {transaction} {memberId} />
 </FormDialog>

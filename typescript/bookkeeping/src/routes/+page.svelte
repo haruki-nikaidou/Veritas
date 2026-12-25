@@ -113,6 +113,7 @@
 					accounts={data.accounts}
 					categories={data.categories}
 					currencies={data.currencies}
+					memberId={data.memberId}
 				/>
 			</div>
 		</div>

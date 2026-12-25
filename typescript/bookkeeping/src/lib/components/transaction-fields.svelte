@@ -33,7 +33,8 @@
 		accounts,
 		categories,
 		currencies,
-		transaction
+		transaction,
+		memberId
 	}: {
 		fields: Record<
 			| 'kind'
@@ -52,6 +53,8 @@
 		categories: CategoryView[];
 		currencies: CurrencyView[];
 		transaction: TransactionView | null;
+		/** The signed-in member, whose own accounts are listed without an owner's name. */
+		memberId: string;
 	} = $props();
 
 	const KINDS: TransactionKind[] = ['expense', 'income', 'transfer'];
@@ -63,7 +66,8 @@
 
 	const stored = untrack(() => transaction);
 	let kind = $state<TransactionKind>(stored?.kind ?? 'expense');
-	let accountId = $state(stored?.accountId ?? untrack(() => usable[0]?.id ?? ''));
+	// A new transaction starts on no account: the member chooses it, so none is booked on unnoticed.
+	let accountId = $state(stored?.accountId ?? '');
 	let targetId = $state(stored?.transferAccountId ?? '');
 	let categoryId = $state(stored?.categoryId ?? '');
 	let isPublic = $state(stored?.public ?? false);
@@ -71,8 +75,16 @@
 	const account = $derived(usable.find((a) => a.id === accountId));
 	const targets = $derived(usable.filter((a) => a.ownerId === account?.ownerId && a.id !== accountId));
 	const target = $derived(targets.find((a) => a.id === targetId));
+	/** Whose accounts are listed without an owner's name: the chosen account's owner, the member until one is chosen. */
+	const ownerId = $derived(account?.ownerId ?? memberId);
 	const accountItems = $derived(
-		usable.map((a) => ({ value: a.id, label: a.ownerId === account?.ownerId || !a.ownerName ? `${accountLabel(a)} (${a.currency})` : `${a.ownerName} · ${accountLabel(a)} (${a.currency})` }))
+		usable.map((a) => ({
+			value: a.id,
+			label:
+				a.ownerId === ownerId || !a.ownerName
+					? `${accountLabel(a)} (${a.currency})`
+					: `${a.ownerName} · ${accountLabel(a)} (${a.currency})`
+		}))
 	);
 	const categoryOptions = $derived(
 		kind === 'transfer' ? [] : [{ value: '', label: m.tx_uncategorized() }, ...categoryItems(categories, kind)]
