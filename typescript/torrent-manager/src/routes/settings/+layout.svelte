@@ -102,7 +102,9 @@
 </div>
 
 <style>
+	/* Positioned, as every scroller under the app frame: it holds what Carbon hides inside it. */
 	.scroller {
+		position: relative;
 		overflow-y: auto;
 	}
 

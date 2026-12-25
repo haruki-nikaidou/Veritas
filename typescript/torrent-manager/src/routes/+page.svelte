@@ -328,6 +328,12 @@
 		min-height: 0;
 	}
 
+	/* Positioned, as every scroller under the app frame: they hold what Carbon hides inside them. */
+	aside,
+	.list {
+		position: relative;
+	}
+
 	aside {
 		flex-shrink: 0;
 		width: 14rem;
@@ -337,11 +343,13 @@
 		background-color: var(--cds-layer);
 	}
 
+	/* Beside the filters it gives way in width; under them, on a narrow screen, in height. */
 	section {
 		display: flex;
 		flex: 1;
 		flex-direction: column;
 		min-width: 0;
+		min-height: 0;
 	}
 
 	.list {

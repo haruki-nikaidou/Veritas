@@ -20,7 +20,9 @@
 </div>
 
 <style>
+	/* Positioned, as every scroller under the app frame: it holds what Carbon hides inside it. */
 	.scroll {
+		position: relative;
 		flex: 1;
 		min-block-size: 0;
 		overflow-y: auto;

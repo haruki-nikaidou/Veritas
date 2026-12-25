@@ -31,6 +31,12 @@
 	 * header with the app's name, its sections and the member's menu, and the
 	 * page under it, which scrolls itself. Below Carbon's `lg` breakpoint
 	 * (66rem) the sections are in a side navigation the header opens.
+	 *
+	 * An element of the page that scrolls is `position: relative`. Carbon
+	 * hides a label by taking it out of flow where it stands, so under a
+	 * scroller that is not positioned the label is laid out against the
+	 * document: the document grows as long as the scrolled content and gets
+	 * a scroll bar of its own, which moves the whole frame out of sight.
 	 */
 	let {
 		siteName,

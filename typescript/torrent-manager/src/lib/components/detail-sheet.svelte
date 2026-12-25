@@ -452,7 +452,9 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* Positioned, as every scroller: it holds what Carbon hides in its rows. */
 	.table-scroller {
+		position: relative;
 		overflow-x: auto;
 	}
 
