@@ -31,7 +31,7 @@ use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 
 /// The most objects [`ListObjects`] returns at once.
-const MAX_LIST: u32 = 1000;
+pub const MAX_LIST: u32 = 1000;
 
 /// The objects of scope `S` in every member's storage.
 pub struct Storage<S: Scope> {

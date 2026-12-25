@@ -8,7 +8,7 @@ use agent_fs::FsError;
 use bytes::Bytes;
 use common::env::{answer, env, results, script};
 use home_agent::error::Error;
-use home_agent::services::files::{DownloadFile, UploadFile};
+use home_agent::services::files::{DownloadFile, ListFiles, UploadFile};
 use home_agent::services::session::DeleteSession;
 use home_agent::utils::skill_file::SkillFile;
 use kanau::processor::Processor;
@@ -468,4 +468,60 @@ async fn a_tool_is_handed_a_vfd_as_a_grant_of_its_call(pool: PgPool) {
         read,
         Err(service_storage::error::Error::GrantInvalid)
     ));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_session_lists_more_files_than_the_storage_answers_at_once(pool: PgPool) {
+    let env = env(pool, vec![]).await;
+    let session = env.session(env.root).await;
+    // A disc of a thousand small files and as many empty directories sort
+    // before what was made of the disc.
+    for n in 0..1000 {
+        env.session_files
+            .process(PutObject {
+                member: env.root,
+                key: ObjectKey::parse(format!("{}/disc/{n:04}.clpi", session.id.0)).unwrap(),
+                body: Bytes::from_static(b"1"),
+            })
+            .await
+            .unwrap();
+        env.directories
+            .process(PutObject {
+                member: env.root,
+                key: ObjectKey::parse(format!("home_agent_session/{}/empty-{n:04}", session.id.0))
+                    .unwrap(),
+                body: Bytes::new(),
+            })
+            .await
+            .unwrap();
+    }
+    let vfs = env.files.vfs(env.root, Some(session.id));
+    vfs.write("/session/encode-01/film.mkv", Bytes::from_static(b"film"))
+        .await
+        .unwrap();
+    vfs.make_dir("/session/out").await.unwrap();
+
+    let guard = env.guard(env.root).await;
+    let listed = env
+        .files
+        .process(ListFiles {
+            guard,
+            session: Some(session.id),
+            path: "/session".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(listed.len(), 1001);
+    assert_eq!(listed[1000].path, "/session/encode-01/film.mkv");
+
+    let children: Vec<String> = vfs
+        .children("/session")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|child| child.path)
+        .collect();
+    assert_eq!(children.len(), 1003);
+    assert_eq!(children[0], "/session/disc");
+    assert_eq!(children[1001..], ["/session/encode-01", "/session/out"]);
 }

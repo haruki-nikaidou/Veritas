@@ -35,6 +35,9 @@ impl Scope for Directories {
     const NAME: &'static str = "home_agent_directory";
 }
 
+// A page the storage cut short would look like a listing's last.
+const _: () = assert!(agent_fs::MAX_LIST <= service_storage::services::storage::MAX_LIST);
+
 /// `member`'s objects of scope `S` under `prefix` (empty, or ending in
 /// `/`), as a mount; the directories made there are in `directories`.
 pub struct S3Mount<S: Scope> {
@@ -68,6 +71,12 @@ impl<S: Scope> S3Mount<S> {
     /// Where the directories made in this mount start.
     fn directory_prefix(&self) -> String {
         format!("{}/{}", S::NAME, self.prefix)
+    }
+
+    /// The object key of the directory made at `rel`.
+    fn directory_key(&self, rel: &str) -> Result<ObjectKey, FsError> {
+        ObjectKey::parse(format!("{}{rel}", self.directory_prefix()))
+            .map_err(|_| FsError::InvalidPath("too long"))
     }
 
     /// `object` as a file of this mount.
@@ -109,14 +118,19 @@ impl<S: Scope> Mount for S3Mount<S> {
         })
     }
 
-    fn list<'a>(&'a self, prefix: &'a str, limit: u32) -> FsFuture<'a, Vec<FileMeta>> {
+    fn list<'a>(
+        &'a self,
+        prefix: &'a str,
+        after: Option<&'a str>,
+        limit: u32,
+    ) -> FsFuture<'a, Vec<FileMeta>> {
         Box::pin(async move {
             let objects = self
                 .storage
                 .process(ListObjects {
                     member: self.member,
                     prefix: format!("{}{prefix}", self.prefix),
-                    after: None,
+                    after: after.map(|rel| self.key(rel)).transpose()?,
                     limit,
                 })
                 .await
@@ -180,8 +194,7 @@ impl<S: Scope> Mount for S3Mount<S> {
 
     fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()> {
         Box::pin(async move {
-            let key = ObjectKey::parse(format!("{}{rel}", self.directory_prefix()))
-                .map_err(|_| FsError::InvalidPath("too long"))?;
+            let key = self.directory_key(rel)?;
             self.directories
                 .process(PutObject {
                     member: self.member,
@@ -194,7 +207,12 @@ impl<S: Scope> Mount for S3Mount<S> {
         })
     }
 
-    fn dirs<'a>(&'a self, prefix: &'a str, limit: u32) -> FsFuture<'a, Vec<String>> {
+    fn dirs<'a>(
+        &'a self,
+        prefix: &'a str,
+        after: Option<&'a str>,
+        limit: u32,
+    ) -> FsFuture<'a, Vec<String>> {
         Box::pin(async move {
             let base = self.directory_prefix();
             let objects = self
@@ -202,7 +220,7 @@ impl<S: Scope> Mount for S3Mount<S> {
                 .process(ListObjects {
                     member: self.member,
                     prefix: format!("{base}{prefix}"),
-                    after: None,
+                    after: after.map(|rel| self.directory_key(rel)).transpose()?,
                     limit,
                 })
                 .await
@@ -245,8 +263,13 @@ impl Mount for SkillsMount {
         self.inner.stat(rel)
     }
 
-    fn list<'a>(&'a self, prefix: &'a str, limit: u32) -> FsFuture<'a, Vec<FileMeta>> {
-        self.inner.list(prefix, limit)
+    fn list<'a>(
+        &'a self,
+        prefix: &'a str,
+        after: Option<&'a str>,
+        limit: u32,
+    ) -> FsFuture<'a, Vec<FileMeta>> {
+        self.inner.list(prefix, after, limit)
     }
 
     fn read<'a>(&'a self, rel: &'a str) -> FsFuture<'a, Option<Bytes>> {
@@ -273,7 +296,12 @@ impl Mount for SkillsMount {
         self.inner.make_dir(rel)
     }
 
-    fn dirs<'a>(&'a self, prefix: &'a str, limit: u32) -> FsFuture<'a, Vec<String>> {
-        self.inner.dirs(prefix, limit)
+    fn dirs<'a>(
+        &'a self,
+        prefix: &'a str,
+        after: Option<&'a str>,
+        limit: u32,
+    ) -> FsFuture<'a, Vec<String>> {
+        self.inner.dirs(prefix, after, limit)
     }
 }
