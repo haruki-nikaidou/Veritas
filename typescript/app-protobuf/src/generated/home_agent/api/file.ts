@@ -25,8 +25,10 @@ export interface ListFilesRequest {
 }
 
 export interface ListFilesResponse {
-  /** by path */
+  /** directly under the path, by path */
   files: FileEntry[];
+  /** directly under the path, by path */
+  directories: string[];
 }
 
 export interface WriteFileRequest {
@@ -221,13 +223,16 @@ export const ListFilesRequest: MessageFns<ListFilesRequest> = {
 };
 
 function createBaseListFilesResponse(): ListFilesResponse {
-  return { files: [] };
+  return { files: [], directories: [] };
 }
 
 export const ListFilesResponse: MessageFns<ListFilesResponse> = {
   encode(message: ListFilesResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     for (const v of message.files) {
       FileEntry.encode(v!, writer.uint32(10).fork()).join();
+    }
+    for (const v of message.directories) {
+      writer.uint32(18).string(v!);
     }
     return writer;
   },
@@ -247,6 +252,14 @@ export const ListFilesResponse: MessageFns<ListFilesResponse> = {
           message.files.push(FileEntry.decode(reader, reader.uint32()));
           continue;
         }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.directories.push(reader.string());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -259,6 +272,9 @@ export const ListFilesResponse: MessageFns<ListFilesResponse> = {
   fromJSON(object: any): ListFilesResponse {
     return {
       files: globalThis.Array.isArray(object?.files) ? object.files.map((e: any) => FileEntry.fromJSON(e)) : [],
+      directories: globalThis.Array.isArray(object?.directories)
+        ? object.directories.map((e: any) => globalThis.String(e))
+        : [],
     };
   },
 
@@ -266,6 +282,9 @@ export const ListFilesResponse: MessageFns<ListFilesResponse> = {
     const obj: any = {};
     if (message.files?.length) {
       obj.files = message.files.map((e) => FileEntry.toJSON(e));
+    }
+    if (message.directories?.length) {
+      obj.directories = message.directories;
     }
     return obj;
   },
@@ -276,6 +295,7 @@ export const ListFilesResponse: MessageFns<ListFilesResponse> = {
   fromPartial(object: DeepPartial<ListFilesResponse>): ListFilesResponse {
     const message = createBaseListFilesResponse();
     message.files = object.files?.map((e) => FileEntry.fromPartial(e)) || [];
+    message.directories = object.directories?.map((e) => e) || [];
     return message;
   },
 };
@@ -700,7 +720,10 @@ export const FileServiceDefinition = {
   name: "FileService",
   fullName: "app.home_agent.api.FileService",
   methods: {
-    /** The files under a mount or a directory, at most 1000. */
+    /**
+     * What a mount or a directory holds directly: its directories and its
+     * files, not what is under those directories.
+     */
     listFiles: {
       name: "ListFiles",
       requestType: ListFilesRequest as typeof ListFilesRequest,
@@ -751,7 +774,10 @@ export const FileServiceDefinition = {
 } as const;
 
 export interface FileServiceImplementation<CallContextExt = {}> {
-  /** The files under a mount or a directory, at most 1000. */
+  /**
+   * What a mount or a directory holds directly: its directories and its
+   * files, not what is under those directories.
+   */
   listFiles(request: ListFilesRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ListFilesResponse>>;
   /**
    * The file's bytes in order, whatever its size. Only a stream that ends
@@ -769,7 +795,10 @@ export interface FileServiceImplementation<CallContextExt = {}> {
 }
 
 export interface FileServiceClient<CallOptionsExt = {}> {
-  /** The files under a mount or a directory, at most 1000. */
+  /**
+   * What a mount or a directory holds directly: its directories and its
+   * files, not what is under those directories.
+   */
   listFiles(request: DeepPartial<ListFilesRequest>, options?: CallOptions & CallOptionsExt): Promise<ListFilesResponse>;
   /**
    * The file's bytes in order, whatever its size. Only a stream that ends

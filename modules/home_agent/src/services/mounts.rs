@@ -8,7 +8,7 @@
 //! own, [`Directories`], so nothing reading a mount's files sees it.
 
 use crate::entities::redis::skill_index::SKILL_INDEX;
-use agent_fs::{FileMeta, FsError, FsFuture, Mount};
+use agent_fs::{ChildMeta, FileMeta, FsError, FsFuture, Mount};
 use base::entities::redis::RedisDb;
 use bytes::Bytes;
 use kanau::processor::Processor;
@@ -16,9 +16,10 @@ use membership::entities::db::member::MemberId;
 use service_storage::error::Error as StorageError;
 use service_storage::scope::Scope;
 use service_storage::services::storage::{
-    DeleteObject, GetObject, ListObjects, ObjectView, PutObject, StatObject, Storage,
+    DeleteObject, GetObject, ListChildren, ListObjects, ObjectView, PutObject, StatObject, Storage,
 };
 use service_storage::utils::key::ObjectKey;
+use std::collections::BTreeMap;
 use wakuwaku::entity::ReadWrite;
 
 /// The member's skills: `<name>/SKILL.md` and its supporting files.
@@ -142,6 +143,56 @@ impl<S: Scope> Mount for S3Mount<S> {
         })
     }
 
+    fn children<'a>(
+        &'a self,
+        prefix: &'a str,
+        after: Option<&'a str>,
+        limit: u32,
+    ) -> FsFuture<'a, Vec<ChildMeta>> {
+        Box::pin(async move {
+            let files = self
+                .storage
+                .process(ListChildren {
+                    member: self.member,
+                    prefix: format!("{}{prefix}", self.prefix),
+                    after: after.map(str::to_owned),
+                    limit,
+                })
+                .await
+                .map_err(fs_error)?;
+            let made = self
+                .directories
+                .process(ListChildren {
+                    member: self.member,
+                    prefix: format!("{}{prefix}", self.directory_prefix()),
+                    after: after.map(str::to_owned),
+                    limit,
+                })
+                .await
+                .map_err(fs_error)?;
+            // By name: its file, and whether it is a directory. Each
+            // answer holds its first `limit` names, so the first `limit`
+            // of both together are all there.
+            let mut names: BTreeMap<String, (Option<FileMeta>, bool)> = BTreeMap::new();
+            for child in files {
+                let file = child.object.map(|object| self.meta(object));
+                names.insert(child.name, (file, child.directory));
+            }
+            for child in made {
+                names.entry(child.name).or_default().1 = true;
+            }
+            Ok(names
+                .into_iter()
+                .take(usize::try_from(limit).unwrap_or(usize::MAX))
+                .map(|(name, (file, directory))| ChildMeta {
+                    name,
+                    file,
+                    directory,
+                })
+                .collect())
+        })
+    }
+
     fn read<'a>(&'a self, rel: &'a str) -> FsFuture<'a, Option<Bytes>> {
         Box::pin(async move {
             let key = self.key(rel)?;
@@ -207,28 +258,32 @@ impl<S: Scope> Mount for S3Mount<S> {
         })
     }
 
-    fn dirs<'a>(
-        &'a self,
-        prefix: &'a str,
-        after: Option<&'a str>,
-        limit: u32,
-    ) -> FsFuture<'a, Vec<String>> {
+    fn made<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool> {
         Box::pin(async move {
-            let base = self.directory_prefix();
-            let objects = self
+            let key = self.directory_key(rel)?;
+            let under = format!("{}/", key.as_str());
+            let itself = self
                 .directories
-                .process(ListObjects {
+                .process(StatObject {
                     member: self.member,
-                    prefix: format!("{base}{prefix}"),
-                    after: after.map(|rel| self.directory_key(rel)).transpose()?,
-                    limit,
+                    key,
                 })
                 .await
                 .map_err(fs_error)?;
-            Ok(objects
-                .into_iter()
-                .filter_map(|object| object.key.as_str().strip_prefix(&base).map(str::to_owned))
-                .collect())
+            if itself.is_some() {
+                return Ok(true);
+            }
+            let below = self
+                .directories
+                .process(ListObjects {
+                    member: self.member,
+                    prefix: under,
+                    after: None,
+                    limit: 1,
+                })
+                .await
+                .map_err(fs_error)?;
+            Ok(!below.is_empty())
         })
     }
 }
@@ -272,6 +327,15 @@ impl Mount for SkillsMount {
         self.inner.list(prefix, after, limit)
     }
 
+    fn children<'a>(
+        &'a self,
+        prefix: &'a str,
+        after: Option<&'a str>,
+        limit: u32,
+    ) -> FsFuture<'a, Vec<ChildMeta>> {
+        self.inner.children(prefix, after, limit)
+    }
+
     fn read<'a>(&'a self, rel: &'a str) -> FsFuture<'a, Option<Bytes>> {
         self.inner.read(rel)
     }
@@ -296,12 +360,7 @@ impl Mount for SkillsMount {
         self.inner.make_dir(rel)
     }
 
-    fn dirs<'a>(
-        &'a self,
-        prefix: &'a str,
-        after: Option<&'a str>,
-        limit: u32,
-    ) -> FsFuture<'a, Vec<String>> {
-        self.inner.dirs(prefix, after, limit)
+    fn made<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool> {
+        self.inner.made(rel)
     }
 }

@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- What the stored objects of member $1 in scope $2 hold directly under the\n-- directory $3 (a key prefix: empty, or ending in `/`): one row for each\n-- name that follows $3 in their keys, by name, for the names sorting after\n-- $4; at most $5. A name is a directory when a key goes on below it, and\n-- has the size and time of the object whose key ends at it; it can be both.\n-- `~` sorts after every key character.\nSELECT split_part(\"rest\", '/', 1) AS \"name!\",\n       bool_or(strpos(\"rest\", '/') > 0) AS \"directory!\",\n       max(\"size_bytes\") FILTER (WHERE strpos(\"rest\", '/') = 0) AS \"size_bytes?\",\n       max(\"stored_at\") FILTER (WHERE strpos(\"rest\", '/') = 0) AS \"stored_at?\"\nFROM (\n    SELECT substr(\"key\", char_length($3::text) + 1) AS \"rest\", \"size_bytes\", \"stored_at\"\n    FROM \"service_storage\".\"object\"\n    WHERE \"member_id\" = $1 AND \"scope\" = $2\n      AND \"key\" >= $3 AND \"key\" < $3::text || '~'\n      AND \"stored_at\" IS NOT NULL\n) AS \"under\"\nWHERE $4::text IS NULL OR split_part(\"rest\", '/', 1) > $4\nGROUP BY 1\nORDER BY 1\nLIMIT $5\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "directory!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "size_bytes?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "stored_at?",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2b7a74d3b3a5fb28448199b6f921851c4356c8c9e940a9d1cf4cef43c17ca3ea"
+}

@@ -6,7 +6,7 @@ use crate::entities::db::session::{FindSession, SessionId};
 use crate::error::Error;
 use crate::services::mounts::{Directories, S3Mount, SkillFiles, SkillsMount, fs_error};
 use crate::services::{UseGuard, member_of};
-use agent_fs::{Access, Entry, FsError, MountPoint, Node, Vfs, safe_name};
+use agent_fs::{Access, Child, Entry, FsError, MountPoint, Node, Vfs, safe_name};
 use base::entities::redis::RedisDb;
 use bytes::Bytes;
 use kanau::processor::Processor;
@@ -388,7 +388,8 @@ pub(crate) fn path_of(session: SessionId, file: &AgentFile) -> Option<String> {
     }
 }
 
-/// The files under `path`, a mount or a directory, of the guard's member.
+/// What `path`, a mount or a directory, holds directly, of the guard's
+/// member: its directories and its files.
 pub struct ListFiles {
     pub guard: UseGuard,
     pub session: Option<SessionId>,
@@ -396,13 +397,13 @@ pub struct ListFiles {
 }
 
 impl Processor<ListFiles> for FilesService {
-    type Output = Vec<Entry>;
+    type Output = Vec<Child>;
     type Error = Error;
 
     #[tracing::instrument(name = "Service:ListFiles", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
-    async fn process(&self, input: ListFiles) -> Result<Vec<Entry>, Error> {
+    async fn process(&self, input: ListFiles) -> Result<Vec<Child>, Error> {
         let vfs = self.reach(&input.guard, input.session).await?;
-        Ok(vfs.list(&input.path).await?)
+        Ok(vfs.children(&input.path).await?)
     }
 }
 

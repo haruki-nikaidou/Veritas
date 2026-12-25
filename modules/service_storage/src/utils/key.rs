@@ -29,6 +29,12 @@ pub fn is_key_prefix(prefix: &str) -> bool {
     prefix.len() <= MAX_KEY_BYTES && prefix.bytes().all(|byte| is_key_byte(byte) || byte == b'/')
 }
 
+/// Whether `prefix` names a directory: empty, or an object key followed by
+/// `/`.
+pub fn is_directory_prefix(prefix: &str) -> bool {
+    prefix.is_empty() || prefix.strip_suffix('/').is_some_and(is_object_key)
+}
+
 /// A key [`is_object_key`] accepts.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ObjectKey(String);
@@ -86,5 +92,15 @@ mod tests {
             assert!(is_key_prefix(prefix), "{prefix:?}");
         }
         assert!(!is_key_prefix("a b"));
+    }
+
+    #[test]
+    fn a_directory_prefix_is_empty_or_a_key_and_a_slash() {
+        for prefix in ["", "a/", "a/b/"] {
+            assert!(is_directory_prefix(prefix), "{prefix:?}");
+        }
+        for prefix in ["a", "/", "a//", "../", "a b/"] {
+            assert!(!is_directory_prefix(prefix), "{prefix:?}");
+        }
     }
 }

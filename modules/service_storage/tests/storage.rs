@@ -21,7 +21,9 @@ use service_storage::hooks::stale_uploads::ReleaseStaleUploads;
 use service_storage::scope::Scope;
 use service_storage::services::bucket::Bucket;
 use service_storage::services::quota::Allowance;
-use service_storage::services::storage::{DeleteObject, GetObject, PutObject, StatObject, Storage};
+use service_storage::services::storage::{
+    ChildView, DeleteObject, GetObject, ListChildren, PutObject, StatObject, Storage,
+};
 use service_storage::utils::key::ObjectKey;
 use service_storage::utils::time::utc;
 use sqlx::PgPool;
@@ -229,6 +231,101 @@ async fn a_scope_cannot_read_another(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(body, None);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn children_are_what_a_directory_holds_directly(pool: PgPool) {
+    let bucket = Bucket::fixed(Arc::new(InMemory::new()));
+    let alice = member(&pool, "alice").await;
+    limit(&pool, alice, 1000).await;
+    let notes = storage::<Notes>(&pool, &bucket).await;
+    for name in [
+        "d/B", "d/a", "d/a-x", "d/a/1", "d/a/2/3", "d/a0", "d2/x", "top",
+    ] {
+        notes
+            .process(PutObject {
+                member: alice,
+                key: key(name),
+                body: Bytes::from_static(b"12"),
+            })
+            .await
+            .unwrap();
+    }
+    storage::<Media>(&pool, &bucket)
+        .await
+        .process(PutObject {
+            member: alice,
+            key: key("d/other-scope"),
+            body: Bytes::from_static(b"1"),
+        })
+        .await
+        .unwrap();
+    // An upload in flight is not there yet.
+    let reserved = pg(&pool)
+        .process(ReserveObject {
+            member: alice,
+            scope: Notes::NAME.to_owned(),
+            key: "d/uploading".to_owned(),
+            size_bytes: 1,
+            limit_bytes: 1000,
+            at: utc(SystemTime::now().into()),
+        })
+        .await
+        .unwrap();
+    assert!(reserved);
+
+    let list = |prefix: &str, after: Option<&str>, limit| {
+        notes.process(ListChildren {
+            member: alice,
+            prefix: prefix.to_owned(),
+            after: after.map(str::to_owned),
+            limit,
+        })
+    };
+    // Each as (name, the size of the object there, whether a directory).
+    let seen = |children: Vec<ChildView>| -> Vec<(String, Option<u64>, bool)> {
+        children
+            .into_iter()
+            .map(|child| {
+                let size = child.object.map(|object| object.size_bytes);
+                (child.name, size, child.directory)
+            })
+            .collect()
+    };
+    let child = |name: &str, size, directory| (name.to_owned(), size, directory);
+
+    // By name as bytes, whatever the database sorts text by: `B` before
+    // `a`, though the keys under `a/` sort after `a-x`. `a` is both.
+    assert_eq!(
+        seen(list("d/", None, 10).await.unwrap()),
+        [
+            child("B", Some(2), false),
+            child("a", Some(2), true),
+            child("a-x", Some(2), false),
+            child("a0", Some(2), false),
+        ]
+    );
+    assert_eq!(
+        seen(list("d/", Some("a"), 1).await.unwrap()),
+        [child("a-x", Some(2), false)]
+    );
+    assert_eq!(
+        seen(list("d/a/", None, 10).await.unwrap()),
+        [child("1", Some(2), false), child("2", None, true)]
+    );
+    assert_eq!(
+        seen(list("", None, 10).await.unwrap()),
+        [
+            child("d", None, true),
+            child("d2", None, true),
+            child("top", Some(2), false),
+        ]
+    );
+    assert_eq!(list("none/", None, 10).await.unwrap(), []);
+    assert!(matches!(
+        list("d", None, 10).await,
+        Err(Error::Internal(base::Error::InvalidInput))
+    ));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

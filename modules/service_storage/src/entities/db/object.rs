@@ -209,6 +209,56 @@ impl Execute<PgSource> for ListObjects {
     }
 }
 
+/// What the stored objects under a directory hold directly at one name.
+#[derive(Debug, Clone)]
+pub struct ChildRow {
+    /// What follows the directory in their keys, up to the next `/`.
+    pub name: String,
+    /// Whether a key goes on below the name.
+    pub directory: bool,
+    /// The size of the object whose key ends at the name; `None` without
+    /// one.
+    pub size_bytes: Option<i64>,
+    /// When that object was stored, UTC.
+    pub stored_at: Option<PrimitiveDateTime>,
+}
+
+/// What the stored objects of `member` in `scope` hold directly under the
+/// directory `prefix` (empty, or ending in `/`): a row a name, by name, for
+/// the names sorting after `after`; at most `limit`.
+#[derive(Debug, Clone)]
+pub struct ListChildren {
+    pub member: MemberId,
+    pub scope: String,
+    pub prefix: String,
+    pub after: Option<String>,
+    pub limit: i64,
+}
+
+impl Query for ListChildren {
+    type Effect = Read<ObjectEntity>;
+}
+
+impl Execute<PgSource> for ListChildren {
+    type Output = Vec<ChildRow>;
+    type Error = sqlx::Error;
+
+    #[tracing::instrument(name = "SQL:ListChildren", skip_all, err)]
+    async fn execute(self, conn: &mut PgConnection) -> Result<Self::Output, Self::Error> {
+        sqlx::query_file_as!(
+            ChildRow,
+            "sql/list_children.sql",
+            self.member as MemberId,
+            self.scope,
+            self.prefix,
+            self.after,
+            self.limit,
+        )
+        .fetch_all(conn)
+        .await
+    }
+}
+
 /// The uploads begun before `before` that never finished, oldest first; at
 /// most `limit`.
 #[derive(Debug, Clone, Copy)]

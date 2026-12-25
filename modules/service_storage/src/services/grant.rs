@@ -21,7 +21,7 @@ use crate::error::Error;
 use crate::events::work::WorkEnded;
 use crate::scope::{HomeFiles, Scope, SessionFiles, is_scope_name};
 use crate::services::transfer::Location;
-use crate::utils::key::{ObjectKey, is_object_key};
+use crate::utils::key::{ObjectKey, is_directory_prefix, is_object_key};
 use base::entities::redis::RedisDb;
 use base::events::Publisher;
 use base64::Engine;
@@ -177,12 +177,6 @@ impl<S: Scope> IssueGrant<S> {
             scope: PhantomData,
         }
     }
-}
-
-/// Whether `prefix` names a directory: empty, or an object key followed by
-/// `/`.
-fn is_directory_prefix(prefix: &str) -> bool {
-    prefix.is_empty() || prefix.strip_suffix('/').is_some_and(is_object_key)
 }
 
 /// A fresh grant token: `grt_` and 32 random bytes in unpadded base64url.
@@ -342,16 +336,6 @@ impl Processor<ReportWorkEnded> for GrantService {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_directory_prefix_is_empty_or_a_key_and_a_slash() {
-        for prefix in ["", "a/", "a/b/"] {
-            assert!(is_directory_prefix(prefix), "{prefix:?}");
-        }
-        for prefix in ["a", "/", "a//", "../", "a b/"] {
-            assert!(!is_directory_prefix(prefix), "{prefix:?}");
-        }
-    }
 
     #[test]
     fn tokens_have_their_prefix_and_differ() {

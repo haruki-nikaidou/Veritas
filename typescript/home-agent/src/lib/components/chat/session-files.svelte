@@ -2,18 +2,23 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Folder02Icon } from '@hugeicons/core-free-icons';
 	import { toast } from 'svelte-sonner';
-	import FileTreeNode, { fileTree } from '#lib/components/chat/file-tree-node.svelte';
-	import Deferred from '#lib/components/deferred.svelte';
+	import FileTree from '#lib/components/chat/file-tree.svelte';
 	import * as AlertDialog from 'ui-shadcn/alert-dialog';
 	import { Button } from 'ui-shadcn/button';
 	import * as Sheet from 'ui-shadcn/sheet';
 	import { errorMessage } from '#lib/errors.js';
-	import { deleteFile, sessionFiles } from '#lib/files.remote.js';
+	import { deleteFile, folderContents } from '#lib/files.remote.js';
 	import { fileName } from '#lib/files.js';
 	import { m } from '#lib/paraglide/messages.js';
 
-	/** The files of the session and the member's lasting ones, as trees, in a sheet. */
+	/** The files of the session and the member's lasting ones, as trees that load a folder when it is opened, in a sheet. */
 	let { sessionId }: { sessionId: string } = $props();
+
+	/** The folders the trees start from. */
+	const mounts = [
+		{ root: '/session', label: m.files_session },
+		{ root: '/home', label: m.files_home }
+	];
 
 	let open = $state(false);
 	/** The file whose deletion is being asked about. */
@@ -36,7 +41,7 @@
 		(next) => {
 			open = next;
 			// What the agent wrote since the sheet was last open.
-			if (next) void sessionFiles(sessionId).refresh();
+			if (next) for (const mount of mounts) void folderContents({ sessionId, path: mount.root }).refresh();
 		}
 	}
 >
@@ -54,21 +59,13 @@
 		</Sheet.Header>
 		{#if open}
 			<div class="flex flex-col gap-6 px-4 pb-4">
-				<Deferred value={sessionFiles(sessionId)} rows={4}>
-					{#snippet children(files)}
-						{#each [{ root: '/session', label: m.files_session(), listed: files.session }, { root: '/home', label: m.files_home(), listed: files.home }] as mount (mount.root)}
-							<section class="flex flex-col gap-1">
-								<h3 class="font-mono text-sm font-medium">{mount.root}</h3>
-								<p class="text-xs text-muted">{mount.label}</p>
-								{#each fileTree(mount.root, mount.listed) as node (node.path)}
-									<FileTreeNode {node} {sessionId} ondelete={(path) => (deleting = path)} />
-								{:else}
-									<p class="text-sm text-muted">{m.files_none()}</p>
-								{/each}
-							</section>
-						{/each}
-					{/snippet}
-				</Deferred>
+				{#each mounts as mount (mount.root)}
+					<section class="flex flex-col gap-1">
+						<h3 class="font-mono text-sm font-medium">{mount.root}</h3>
+						<p class="text-xs text-muted">{mount.label()}</p>
+						<FileTree {sessionId} path={mount.root} ondelete={(path) => (deleting = path)} />
+					</section>
+				{/each}
 			</div>
 		{/if}
 	</Sheet.Content>

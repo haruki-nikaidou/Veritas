@@ -4,9 +4,10 @@
 
 mod common;
 
-use agent_fs::FsError;
+use agent_fs::{Child, FsError};
 use bytes::Bytes;
-use common::env::{answer, env, results, script};
+use common::env::{Env, answer, env, results, script};
+use home_agent::entities::db::session::SessionId;
 use home_agent::error::Error;
 use home_agent::services::files::{DownloadFile, ListFiles, UploadFile};
 use home_agent::services::session::DeleteSession;
@@ -470,58 +471,87 @@ async fn a_tool_is_handed_a_vfd_as_a_grant_of_its_call(pool: PgPool) {
     ));
 }
 
+/// What `path` of `session` holds directly, as the web app lists it.
+async fn listed(env: &Env, session: SessionId, path: &str) -> Vec<Child> {
+    let guard = env.guard(env.root).await;
+    env.files
+        .process(ListFiles {
+            guard,
+            session: Some(session),
+            path: path.into(),
+        })
+        .await
+        .unwrap()
+}
+
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_session_lists_more_files_than_the_storage_answers_at_once(pool: PgPool) {
+async fn a_directory_lists_what_it_holds_directly(pool: PgPool) {
     let env = env(pool, vec![]).await;
     let session = env.session(env.root).await;
-    // A disc of a thousand small files and as many empty directories sort
-    // before what was made of the disc.
-    for n in 0..1000 {
+    // More files in one directory, and more empty directories beside it,
+    // than the storage answers at once.
+    for n in 0..1001 {
+        let key = format!("{}/disc/BDMV/{n:04}.clpi", session.id.0);
         env.session_files
             .process(PutObject {
                 member: env.root,
-                key: ObjectKey::parse(format!("{}/disc/{n:04}.clpi", session.id.0)).unwrap(),
+                key: ObjectKey::parse(key).unwrap(),
                 body: Bytes::from_static(b"1"),
             })
             .await
             .unwrap();
+    }
+    for n in 0..1000 {
+        let key = format!("home_agent_session/{}/empty-{n:04}", session.id.0);
         env.directories
             .process(PutObject {
                 member: env.root,
-                key: ObjectKey::parse(format!("home_agent_session/{}/empty-{n:04}", session.id.0))
-                    .unwrap(),
+                key: ObjectKey::parse(key).unwrap(),
                 body: Bytes::new(),
             })
             .await
             .unwrap();
     }
     let vfs = env.files.vfs(env.root, Some(session.id));
-    vfs.write("/session/encode-01/film.mkv", Bytes::from_static(b"film"))
-        .await
-        .unwrap();
+    for (path, body) in [
+        ("/session/encode-01/film.mkv", "film"),
+        ("/session/notes.txt", "note"),
+    ] {
+        vfs.write(path, Bytes::from(body)).await.unwrap();
+    }
     vfs.make_dir("/session/out").await.unwrap();
+    vfs.make_dir("/session/encode-01/logs").await.unwrap();
+    let directory = |path: &str| Child::Directory(path.to_owned());
 
-    let guard = env.guard(env.root).await;
-    let listed = env
-        .files
-        .process(ListFiles {
-            guard,
-            session: Some(session.id),
-            path: "/session".into(),
-        })
-        .await
-        .unwrap();
-    assert_eq!(listed.len(), 1001);
-    assert_eq!(listed[1000].path, "/session/encode-01/film.mkv");
+    // The session itself: nothing of what its directories hold.
+    let top = listed(&env, session.id, "/session").await;
+    assert_eq!(top.len(), 1004);
+    assert_eq!(top[0], directory("/session/disc"));
+    assert_eq!(top[1], directory("/session/empty-0000"));
+    assert_eq!(top[1001], directory("/session/encode-01"));
+    assert!(matches!(
+        &top[1002],
+        Child::File(file) if file.path == "/session/notes.txt" && file.size_bytes == 4
+    ));
+    assert_eq!(top[1003], directory("/session/out"));
 
-    let children: Vec<String> = vfs
-        .children("/session")
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|child| child.path)
-        .collect();
-    assert_eq!(children.len(), 1003);
-    assert_eq!(children[0], "/session/disc");
-    assert_eq!(children[1001..], ["/session/encode-01", "/session/out"]);
+    assert_eq!(
+        listed(&env, session.id, "/session/disc").await,
+        [directory("/session/disc/BDMV")]
+    );
+    let clips = listed(&env, session.id, "/session/disc/BDMV").await;
+    assert_eq!(clips.len(), 1001);
+    assert!(matches!(
+        &clips[1000],
+        Child::File(file) if file.path == "/session/disc/BDMV/1000.clpi"
+    ));
+
+    // A directory made beside a file, and one with nothing in it.
+    let encode = listed(&env, session.id, "/session/encode-01").await;
+    assert!(matches!(
+        &encode[..],
+        [Child::File(file), Child::Directory(made)]
+            if file.path == "/session/encode-01/film.mkv" && made == "/session/encode-01/logs"
+    ));
+    assert_eq!(listed(&env, session.id, "/session/out").await, []);
 }

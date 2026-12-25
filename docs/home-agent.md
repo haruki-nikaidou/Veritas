@@ -85,8 +85,9 @@ model call on the member's budget. The header also holds:
   another enabled model), its thinking level, the toolsets its scripts may
   use, and **Internet**. Every toolset the member may use is on, except
   `applications`; internet is off. Changes apply from the next message.
-- **Files**: the conversation's files and the member's lasting ones, each a
-  download, whatever its size, with delete.
+- **Files**: the conversation's files and the member's lasting ones, in
+  their folders. A folder shows what it holds when it is opened; each file
+  is a download, whatever its size, with delete.
 - The tokens all the conversation's model calls read and wrote so far,
   summaries and titles included. Each call reads the conversation again, so
   the total grows faster than the conversation. For a conversation from

@@ -86,11 +86,25 @@ pub enum Node {
     Directory,
 }
 
+/// What a directory holds directly at one name, as its mount knows it: a
+/// file, a directory, or both.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChildMeta {
+    /// What follows the directory in the paths under it, up to the next
+    /// `/`.
+    pub name: String,
+    /// The file of that name.
+    pub file: Option<FileMeta>,
+    /// Whether a file is under it, or it was made.
+    pub directory: bool,
+}
+
 /// What a directory holds directly.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Child {
-    pub path: String,
-    pub directory: bool,
+pub enum Child {
+    File(Entry),
+    /// By its path.
+    Directory(String),
 }
 
 /// The future a mount's operation returns.
@@ -109,6 +123,16 @@ pub trait Mount: Send + Sync + 'static {
         after: Option<&'a str>,
         limit: u32,
     ) -> FsFuture<'a, Vec<FileMeta>>;
+    /// What the directory `prefix` (empty for the mount, else ending in
+    /// `/`) holds directly: a [`ChildMeta`] a name, by name, for the names
+    /// sorting after `after`; at most `limit`, and fewer only when there
+    /// are no more.
+    fn children<'a>(
+        &'a self,
+        prefix: &'a str,
+        after: Option<&'a str>,
+        limit: u32,
+    ) -> FsFuture<'a, Vec<ChildMeta>>;
     /// File `rel`'s content, if it exists.
     fn read<'a>(&'a self, rel: &'a str) -> FsFuture<'a, Option<Bytes>>;
     /// Store `body` as `rel`, replacing a file already there.
@@ -118,14 +142,8 @@ pub trait Mount: Send + Sync + 'static {
     /// Keep directory `rel` existing, with or without files under it. Out
     /// of sight of [`list`](Self::list) and of anything reading the files.
     fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()>;
-    /// The directories made whose `rel` starts with `prefix` and sorts
-    /// after `after`, by `rel`, at most `limit`.
-    fn dirs<'a>(
-        &'a self,
-        prefix: &'a str,
-        after: Option<&'a str>,
-        limit: u32,
-    ) -> FsFuture<'a, Vec<String>>;
+    /// Whether directory `rel` was made, or one under it.
+    fn made<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool>;
 }
 
 /// A mount under its name.
@@ -222,15 +240,8 @@ impl Vfs {
         if let Some(meta) = point.mount.stat(rel).await? {
             return Ok(Some(Node::File(entry(point.name, meta))));
         }
-        let prefix = prefix_of(rel);
-        // Of the made directories that start with `rel`, `rel` itself
-        // sorts first; one under it may sort after others (`a-b`, `a/b`).
-        let made = match point.mount.dirs(rel, None, 1).await?.first() {
-            None => false,
-            Some(dir) if dir == rel || dir.starts_with(&prefix) => true,
-            Some(_) => !point.mount.dirs(&prefix, None, 1).await?.is_empty(),
-        };
-        let directory = made || !point.mount.list(&prefix, None, 1).await?.is_empty();
+        let directory = !point.mount.list(&prefix_of(rel), None, 1).await?.is_empty()
+            || point.mount.made(rel).await?;
         Ok(directory.then_some(Node::Directory))
     }
 
@@ -247,39 +258,35 @@ impl Vfs {
         point.mount.make_dir(rel).await
     }
 
-    /// What directory `path` holds directly, by path.
+    /// What directory `path` holds directly, by name: of a name that is
+    /// both, the directory, then the file.
     pub async fn children(&self, path: &str) -> Result<Vec<Child>, FsError> {
         let (point, rel) = self.resolve(path)?;
         let prefix = prefix_of(rel);
-        // By name: every child's path starts the same.
-        let mut children = std::collections::BTreeMap::new();
-        let mut add = |child: &str, directory: bool| {
-            let Some(rest) = child.strip_prefix(&prefix) else {
-                return;
-            };
-            let (name, directory) = match rest.split_once('/') {
-                Some((name, _)) => (name, true),
-                None => (rest, directory),
-            };
-            if name.is_empty() {
-                return;
+        let mut children = Vec::new();
+        let mut after: Option<String> = None;
+        loop {
+            let page = point
+                .mount
+                .children(&prefix, after.as_deref(), MAX_LIST)
+                .await?;
+            let more = page.len() >= MAX_LIST as usize;
+            if more {
+                after = page.last().map(|child| child.name.clone());
             }
-            match children.get_mut(name) {
-                Some(known) => *known = directory,
-                None => {
-                    children.insert(name.to_owned(), directory);
+            for child in page {
+                if child.directory {
+                    let path = format!("/{}/{prefix}{}", point.name, child.name);
+                    children.push(Child::Directory(path));
+                }
+                if let Some(meta) = child.file {
+                    children.push(Child::File(entry(point.name, meta)));
                 }
             }
-        };
-        each_file(point.mount.as_ref(), &prefix, |meta| add(&meta.rel, false)).await?;
-        each_dir(point.mount.as_ref(), &prefix, |dir| add(&dir, true)).await?;
-        Ok(children
-            .into_iter()
-            .map(|(name, directory)| Child {
-                path: format!("/{}/{prefix}{name}", point.name),
-                directory,
-            })
-            .collect())
+            if !more {
+                return Ok(children);
+            }
+        }
     }
 
     /// Store `body` as `path`, replacing a file already there.
@@ -367,26 +374,6 @@ async fn each_file(
         let more = page.len() >= MAX_LIST as usize;
         if more {
             after = page.last().map(|meta| meta.rel.clone());
-        }
-        page.into_iter().for_each(&mut see);
-        if !more {
-            return Ok(());
-        }
-    }
-}
-
-/// [`each_file`] for the directories made in `mount`.
-async fn each_dir(
-    mount: &dyn Mount,
-    prefix: &str,
-    mut see: impl FnMut(String),
-) -> Result<(), FsError> {
-    let mut after: Option<String> = None;
-    loop {
-        let page = mount.dirs(prefix, after.as_deref(), MAX_LIST).await?;
-        let more = page.len() >= MAX_LIST as usize;
-        if more {
-            after = page.last().cloned();
         }
         page.into_iter().for_each(&mut see);
         if !more {
@@ -506,6 +493,46 @@ mod tests {
             })
         }
 
+        fn children<'a>(
+            &'a self,
+            prefix: &'a str,
+            after: Option<&'a str>,
+            limit: u32,
+        ) -> FsFuture<'a, Vec<ChildMeta>> {
+            Box::pin(async move {
+                // By name: its file, and whether it is a directory.
+                let mut found: BTreeMap<String, (Option<FileMeta>, bool)> = BTreeMap::new();
+                for (rel, body) in self.files().iter() {
+                    let Some(rest) = rel.strip_prefix(prefix) else {
+                        continue;
+                    };
+                    match rest.split_once('/') {
+                        Some((name, _)) => found.entry(name.to_owned()).or_default().1 = true,
+                        None => {
+                            found.entry(rest.to_owned()).or_default().0 =
+                                Some(Self::meta(rel, body));
+                        }
+                    }
+                }
+                for dir in self.dirs.lock().unwrap().iter() {
+                    if let Some(rest) = dir.strip_prefix(prefix) {
+                        let name = rest.split('/').next().unwrap_or(rest);
+                        found.entry(name.to_owned()).or_default().1 = true;
+                    }
+                }
+                Ok(found
+                    .into_iter()
+                    .filter(|(name, _)| after.is_none_or(|after| name.as_str() > after))
+                    .take(limit as usize)
+                    .map(|(name, (file, directory))| ChildMeta {
+                        name,
+                        file,
+                        directory,
+                    })
+                    .collect())
+            })
+        }
+
         fn read<'a>(&'a self, rel: &'a str) -> FsFuture<'a, Option<Bytes>> {
             Box::pin(async move { Ok(self.files().get(rel).cloned()) })
         }
@@ -530,23 +557,15 @@ mod tests {
             })
         }
 
-        fn dirs<'a>(
-            &'a self,
-            prefix: &'a str,
-            after: Option<&'a str>,
-            limit: u32,
-        ) -> FsFuture<'a, Vec<String>> {
+        fn made<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool> {
             Box::pin(async move {
+                let under = format!("{rel}/");
                 Ok(self
                     .dirs
                     .lock()
                     .unwrap()
                     .iter()
-                    .filter(|rel| rel.starts_with(prefix))
-                    .filter(|rel| after.is_none_or(|after| rel.as_str() > after))
-                    .take(limit as usize)
-                    .cloned()
-                    .collect())
+                    .any(|dir| dir == rel || dir.starts_with(&under)))
             })
         }
     }
@@ -680,6 +699,15 @@ mod tests {
             Box::pin(async move { Ok(Vec::new()) })
         }
 
+        fn children<'a>(
+            &'a self,
+            _: &'a str,
+            _: Option<&'a str>,
+            _: u32,
+        ) -> FsFuture<'a, Vec<ChildMeta>> {
+            Box::pin(async move { Ok(Vec::new()) })
+        }
+
         fn read<'a>(&'a self, _: &'a str) -> FsFuture<'a, Option<Bytes>> {
             unreachable!("a large file is never read")
         }
@@ -696,8 +724,8 @@ mod tests {
             unreachable!("nothing is made")
         }
 
-        fn dirs<'a>(&'a self, _: &'a str, _: Option<&'a str>, _: u32) -> FsFuture<'a, Vec<String>> {
-            Box::pin(async move { Ok(Vec::new()) })
+        fn made<'a>(&'a self, _: &'a str) -> FsFuture<'a, bool> {
+            Box::pin(async move { Ok(false) })
         }
     }
 
@@ -755,7 +783,10 @@ mod tests {
             .await
             .unwrap()
             .into_iter()
-            .map(|child| (child.path, child.directory))
+            .map(|child| match child {
+                Child::File(file) => (file.path, false),
+                Child::Directory(path) => (path, true),
+            })
             .collect();
         assert_eq!(
             children,
@@ -785,24 +816,28 @@ mod tests {
         mount
             .files()
             .insert("encode/film.mkv".to_owned(), Bytes::new());
+        mount
+            .files()
+            .insert("out.log".to_owned(), Bytes::from_static(b"12"));
         mount.dirs.lock().unwrap().insert("made/empty".to_owned());
         mount.dirs.lock().unwrap().insert("out".to_owned());
         let vfs = Vfs::new(vec![point("a", Access::ReadWrite, mount)]);
 
         let listed = vfs.list("/a").await.unwrap();
-        assert_eq!(listed.len(), MAX_LIST as usize + 1);
-        assert_eq!(listed.last().unwrap().path, "/a/encode/film.mkv");
+        assert_eq!(listed.len(), MAX_LIST as usize + 2);
+        assert_eq!(listed.last().unwrap().path, "/a/out.log");
 
         let children = vfs.children("/a").await.unwrap();
-        // `disc`, `encode`, `made`, `out`, and every `made-…`.
-        assert_eq!(children.len(), MAX_LIST as usize + 4);
+        // `disc`, `encode`, `made`, every `made-…`, `out` and `out.log`.
+        assert_eq!(children.len(), MAX_LIST as usize + 5);
         for name in ["disc", "encode", "made", "out"] {
-            let child = Child {
-                path: format!("/a/{name}"),
-                directory: true,
-            };
+            let child = Child::Directory(format!("/a/{name}"));
             assert!(children.contains(&child), "{name}");
         }
+        assert!(matches!(
+            children.last(),
+            Some(Child::File(Entry { path, size_bytes: 2, .. })) if path == "/a/out.log"
+        ));
         // Made only as the parent of `made/empty`, which sorts after
         // every `made-…`.
         assert_eq!(vfs.node("/a/made").await.unwrap(), Some(Node::Directory));

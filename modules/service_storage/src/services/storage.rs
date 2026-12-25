@@ -11,15 +11,15 @@
 //! releases it.
 
 use crate::entities::db::object::{
-    ConfirmObject, FindObject, ListObjects as ListObjectRows, ObjectEntity, ReleaseObject,
-    ReserveObject,
+    ConfirmObject, FindObject, ListChildren as ListChildRows, ListObjects as ListObjectRows,
+    ObjectEntity, ReleaseObject, ReserveObject,
 };
 use crate::error::{self, Error};
 use crate::scope::{Scope, is_scope_name};
 use crate::services::bucket::{Bucket, object_path};
 use crate::services::now_utc;
 use crate::services::quota::QuotaService;
-use crate::utils::key::{ObjectKey, is_key_prefix};
+use crate::utils::key::{ObjectKey, is_directory_prefix, is_key_prefix};
 use bytes::Bytes;
 use kanau::processor::Processor;
 use membership::entities::db::member::MemberId;
@@ -30,7 +30,8 @@ use tracing::Instrument;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
 
-/// The most objects [`ListObjects`] returns at once.
+/// The most objects [`ListObjects`], or names [`ListChildren`], returns at
+/// once.
 pub const MAX_LIST: u32 = 1000;
 
 /// The objects of scope `S` in every member's storage.
@@ -298,6 +299,63 @@ impl<S: Scope> Processor<ListObjects> for Storage<S> {
             })
             .await?;
         Ok(rows.into_iter().filter_map(ObjectView::stored).collect())
+    }
+}
+
+/// What a member's stored objects hold directly under a directory at one
+/// name: an object, a directory, or both.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChildView {
+    /// What follows the directory in their keys, up to the next `/`.
+    pub name: String,
+    /// The object whose key ends at the name.
+    pub object: Option<ObjectView>,
+    /// Whether a key goes on below the name.
+    pub directory: bool,
+}
+
+/// What `member`'s stored objects hold directly under the directory
+/// `prefix` (empty, or a key followed by `/`): a [`ChildView`] a name, by
+/// name as bytes, for the names sorting after `after`; 1 to 1000 of them.
+/// `InvalidInput` for a prefix that names no directory.
+pub struct ListChildren {
+    pub member: MemberId,
+    pub prefix: String,
+    pub after: Option<String>,
+    pub limit: u32,
+}
+
+impl<S: Scope> Processor<ListChildren> for Storage<S> {
+    type Output = Vec<ChildView>;
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:ListChildren", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
+    async fn process(&self, input: ListChildren) -> Result<Vec<ChildView>, Error> {
+        if !is_directory_prefix(&input.prefix) {
+            return Err(base::Error::InvalidInput.into());
+        }
+        let rows = self
+            .db
+            .process(ListChildRows {
+                member: input.member,
+                scope: Self::scope(),
+                prefix: input.prefix.clone(),
+                after: input.after,
+                limit: i64::from(input.limit.clamp(1, MAX_LIST)),
+            })
+            .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| ChildView {
+                object: row.stored_at.map(|stored_at| ObjectView {
+                    key: ObjectKey::trusted(format!("{}{}", input.prefix, row.name)),
+                    size_bytes: u64::try_from(row.size_bytes.unwrap_or(0)).unwrap_or(0),
+                    stored_at,
+                }),
+                name: row.name,
+                directory: row.directory,
+            })
+            .collect())
     }
 }
 

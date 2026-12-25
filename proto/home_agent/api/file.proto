@@ -11,7 +11,8 @@ import "google/protobuf/timestamp.proto";
 // session of the caller. `FAILED_PRECONDITION` "no storage is configured",
 // `RESOURCE_EXHAUSTED` "storage limit reached".
 service FileService {
-  // The files under a mount or a directory, at most 1000.
+  // What a mount or a directory holds directly: its directories and its
+  // files, not what is under those directories.
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
   // The file's bytes in order, whatever its size. Only a stream that ends
   // `OK` held the whole file.
@@ -34,7 +35,8 @@ message ListFilesRequest {
 }
 
 message ListFilesResponse {
-  repeated FileEntry files = 1; // by path
+  repeated FileEntry files = 1; // directly under the path, by path
+  repeated string directories = 2; // directly under the path, by path
 }
 
 message WriteFileRequest {

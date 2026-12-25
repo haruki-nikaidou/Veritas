@@ -69,9 +69,15 @@ impl FileSystem for AgentFiles {
                 .await
                 .map_err(thrown)?
                 .into_iter()
-                .map(|child| Child {
-                    path: child.path,
-                    directory: child.directory,
+                .map(|child| match child {
+                    agent_fs::Child::File(file) => Child {
+                        path: file.path,
+                        directory: false,
+                    },
+                    agent_fs::Child::Directory(path) => Child {
+                        path,
+                        directory: true,
+                    },
                 })
                 .collect())
         })

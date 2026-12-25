@@ -5,7 +5,7 @@ use crate::entities::db::session::SessionId;
 use crate::services::files::{
     DeleteFile, DownloadFile, FilesService, ListFiles, UploadFile, WriteFile,
 };
-use agent_fs::Entry;
+use agent_fs::{Child, Entry};
 use app_protobuf::home_agent::api as pb;
 use app_protobuf::home_agent::api::file_service_server::FileService as FileApi;
 use base::rpc::convert::timestamp;
@@ -121,7 +121,7 @@ impl FileApi for FileRpc {
     ) -> Result<Response<pb::ListFilesResponse>, Status> {
         let guard = use_guard(&self.resolver, &request).await?;
         let body = request.into_inner();
-        let files = self
+        let children = self
             .files
             .process(ListFiles {
                 guard,
@@ -129,9 +129,14 @@ impl FileApi for FileRpc {
                 path: body.path,
             })
             .await?;
-        Ok(Response::new(pb::ListFilesResponse {
-            files: files.into_iter().map(entry).collect(),
-        }))
+        let mut listed = pb::ListFilesResponse::default();
+        for child in children {
+            match child {
+                Child::File(file) => listed.files.push(entry(file)),
+                Child::Directory(path) => listed.directories.push(path),
+            }
+        }
+        Ok(Response::new(listed))
     }
 
     #[tracing::instrument(name = "grpc:FileService.DownloadFile", skip_all, err, fields(identity = tracing::field::Empty))]

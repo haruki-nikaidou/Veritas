@@ -13,3 +13,8 @@ export function downloadHref(path: string, sessionId: string): string {
 export function fileName(path: string): string {
 	return path.slice(path.lastIndexOf('/') + 1);
 }
+
+/** The folder a path is in; empty for /session or /home, which are in none. */
+export function parentPath(path: string): string {
+	return path.slice(0, path.lastIndexOf('/'));
+}
