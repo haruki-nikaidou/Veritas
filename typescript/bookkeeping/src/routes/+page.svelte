@@ -114,6 +114,7 @@
 					categories={data.categories}
 					currencies={data.currencies}
 					memberId={data.memberId}
+					hideInvestment
 				/>
 			</div>
 		</div>

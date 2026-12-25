@@ -186,6 +186,12 @@ Notice deposits are always recorded by hand.
 An account of kind *Investment* without terms stays what it was: an account
 kept by hand.
 
+The Home page's *Add transaction* leaves investment accounts out of an
+expense's accounts, and the form of a bill or a subscription leaves them out
+of the accounts to pay from. To book an expense on one, such as a fee, add it
+from the account's own page or the Transactions page. An income or a transfer
+offers every account, wherever it is added.
+
 ## Categories
 
 Categories are shared by the family, in two trees, one for expenses and one

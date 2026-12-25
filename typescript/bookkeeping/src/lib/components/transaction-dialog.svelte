@@ -13,6 +13,7 @@
 		currencies,
 		transaction = null,
 		memberId,
+		hideInvestment = false,
 		label,
 		open = $bindable(false)
 	}: {
@@ -23,6 +24,8 @@
 		transaction?: TransactionView | null;
 		/** The signed-in member. */
 		memberId: string;
+		/** Leave the investment accounts out of an expense's accounts. */
+		hideInvestment?: boolean;
 		label?: string | undefined;
 		open?: boolean;
 	} = $props();
@@ -42,5 +45,5 @@
 	bind:open
 >
 	<!-- The dialog's content is made anew each time it opens, from `transaction` (or a blank one). -->
-	<TransactionFields {fields} {accounts} {categories} {currencies} {transaction} {memberId} />
+	<TransactionFields {fields} {accounts} {categories} {currencies} {transaction} {memberId} {hideInvestment} />
 </FormDialog>

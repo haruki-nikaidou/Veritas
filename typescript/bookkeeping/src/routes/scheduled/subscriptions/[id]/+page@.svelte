@@ -8,5 +8,5 @@
 
 <!-- Its own page, without the Scheduled tabs; made anew for another payment. -->
 {#key page.params.id}
-	<RecurringForm kind="subscription" {data} id={page.params.id} />
+	<RecurringForm kind="subscription" {data} id={page.params.id} hideInvestment />
 {/key}

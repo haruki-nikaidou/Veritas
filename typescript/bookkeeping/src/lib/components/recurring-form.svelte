@@ -34,11 +34,14 @@
 	let {
 		kind,
 		data,
-		id
+		id,
+		hideInvestment = false
 	}: {
 		kind: RecurringKind;
 		data: { all: boolean; platforms: Platform[] };
 		id?: string | undefined;
+		/** Leave the investment accounts out of the accounts to pay from, but the payment's own. */
+		hideInvestment?: boolean;
 	} = $props();
 
 	const editor = $derived(await paymentEditor({ all: data.all, kind, id }));
@@ -50,6 +53,9 @@
 	// The form starts from the payment, and is the member's from then on.
 	const payment = untrack(() => editor.payment);
 	const usable = $derived(editor.accounts.filter((a) => !a.archived || a.id === payment?.accountId));
+	const payable = $derived(
+		hideInvestment ? usable.filter((a) => a.kind !== 'investment' || a.id === payment?.accountId) : usable
+	);
 
 	let platform = $state(payment?.platform ?? '');
 	let name = $state(payment?.name ?? '');
@@ -128,7 +134,7 @@
 			id="rp-account"
 			name={fields.account.as('text').name}
 			label={m.recurring_account()}
-			items={usable.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))}
+			items={payable.map((a) => ({ value: a.id, label: `${accountLabel(a)} (${a.currency})` }))}
 			bind:value={accountId}
 			required
 		/>

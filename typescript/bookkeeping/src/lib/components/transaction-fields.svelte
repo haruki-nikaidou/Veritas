@@ -34,7 +34,8 @@
 		categories,
 		currencies,
 		transaction,
-		memberId
+		memberId,
+		hideInvestment
 	}: {
 		fields: Record<
 			| 'kind'
@@ -55,6 +56,8 @@
 		transaction: TransactionView | null;
 		/** The signed-in member, whose own accounts are listed without an owner's name. */
 		memberId: string;
+		/** Leave the investment accounts out of an expense's accounts, but the transaction's own. */
+		hideInvestment: boolean;
 	} = $props();
 
 	const KINDS: TransactionKind[] = ['expense', 'income', 'transfer'];
@@ -75,13 +78,19 @@
 	const account = $derived(usable.find((a) => a.id === accountId));
 	const targets = $derived(usable.filter((a) => a.ownerId === account?.ownerId && a.id !== accountId));
 	const target = $derived(targets.find((a) => a.id === targetId));
+	/** What the Account field offers: an expense goes without the investment accounts where they are hidden. */
+	const offered = $derived(
+		hideInvestment && kind === 'expense'
+			? usable.filter((a) => a.kind !== 'investment' || a.id === transaction?.accountId)
+			: usable
+	);
 	/**
 	 * An account is listed under its owner's name unless it is the member's
 	 * own. The label must not follow the chosen account: the field holds the
 	 * label it was chosen by.
 	 */
 	const accountItems = $derived(
-		usable.map((a) => ({
+		offered.map((a) => ({
 			value: a.id,
 			label:
 				a.ownerId === memberId || !a.ownerName
@@ -111,6 +120,8 @@
 			if (KINDS[index] === kind) return;
 			kind = KINDS[index] ?? 'expense';
 			categoryId = '';
+			// An account the new kind doesn't offer is no longer chosen.
+			if (!offered.some((a) => a.id === accountId)) accountId = '';
 		}
 	}
 >

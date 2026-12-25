@@ -6,4 +6,4 @@
 </script>
 
 <!-- Its own page, without the Scheduled tabs. -->
-<RecurringForm kind="bill" {data} />
+<RecurringForm kind="bill" {data} hideInvestment />
