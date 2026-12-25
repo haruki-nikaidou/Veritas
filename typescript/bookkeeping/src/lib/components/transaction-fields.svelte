@@ -75,13 +75,16 @@
 	const account = $derived(usable.find((a) => a.id === accountId));
 	const targets = $derived(usable.filter((a) => a.ownerId === account?.ownerId && a.id !== accountId));
 	const target = $derived(targets.find((a) => a.id === targetId));
-	/** Whose accounts are listed without an owner's name: the chosen account's owner, the member until one is chosen. */
-	const ownerId = $derived(account?.ownerId ?? memberId);
+	/**
+	 * An account is listed under its owner's name unless it is the member's
+	 * own. The label must not follow the chosen account: the field holds the
+	 * label it was chosen by.
+	 */
 	const accountItems = $derived(
 		usable.map((a) => ({
 			value: a.id,
 			label:
-				a.ownerId === ownerId || !a.ownerName
+				a.ownerId === memberId || !a.ownerName
 					? `${accountLabel(a)} (${a.currency})`
 					: `${a.ownerName} · ${accountLabel(a)} (${a.currency})`
 		}))

@@ -29,11 +29,39 @@
 		required?: boolean;
 	} = $props();
 
-	const placeholder = $derived(items.find((item) => item.value === '')?.label ?? m.combobox_placeholder());
-	const choices = $derived(items.filter((item) => item.value !== '').map((item) => ({ id: item.value, text: item.label })));
+	type Choice = { id: T; text: string };
 
-	/** Search the labels only: values are IDs and codes, which the member doesn't see. */
-	const filter = (item: { text: string }, typed: string) => item.text.toLowerCase().includes(typed.trim().toLowerCase());
+	const placeholder = $derived(items.find((item) => item.value === '')?.label ?? m.combobox_placeholder());
+
+	/**
+	 * The items Carbon lists, in the same array for as long as they are the
+	 * same. Carbon's `ComboBox` updates its own state whenever it is handed
+	 * another array, and while two batches of updates overlap (a saved form
+	 * reloads the page's data and refreshes its queries apart) Svelte
+	 * computes a `$derived` again for each of them: an array made anew each
+	 * time never settled, and the page failed with
+	 * `effect_update_depth_exceeded`.
+	 */
+	let listed: Choice[] = [];
+	const choices = $derived.by(() => {
+		const next = items.filter((item) => item.value !== '').map((item) => ({ id: item.value, text: item.label }));
+		const same =
+			next.length === listed.length &&
+			next.every((choice, i) => choice.id === listed[i]?.id && choice.text === listed[i]?.text);
+		if (!same) listed = next;
+		return listed;
+	});
+	/** The chosen item's label: what the field holds while its list is closed. */
+	const chosen = $derived(choices.find((choice) => choice.id === value)?.text);
+
+	/**
+	 * Search the labels only: values are IDs and codes, which the member
+	 * doesn't see. The chosen item's own label is no search: the list opens
+	 * while the field still holds it, and stays as drawn when the field is
+	 * then cleared for typing.
+	 */
+	const filter = (item: { text: string }, typed: string) =>
+		typed === chosen || item.text.toLowerCase().includes(typed.trim().toLowerCase());
 </script>
 
 <ComboBox
