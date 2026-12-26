@@ -213,7 +213,7 @@ methods actually used.
 |---|---|---|
 | `loop_iterations` | 1 000 000 | `ScriptError::Limit("loop iterations")`, uncatchable |
 | `recursion` | 128 | `Limit("recursion")`, uncatchable |
-| `host_calls_per_eval` | 64 | a catchable `Error("too many host calls")`; VFD methods count |
+| `host_calls_per_eval` | 65 536 | a catchable `Error("too many host calls")`; VFD methods count |
 | `host_call_timeout` | 15 s | a catchable `Error("the call timed out")` |
 | `eval_timeout` | 60 s | `SessionError::Timeout`; drop the session |
 | `max_code_bytes` | 32 KiB | `Limit("code size")` |

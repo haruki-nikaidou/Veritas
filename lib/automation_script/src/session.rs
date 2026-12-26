@@ -73,7 +73,7 @@ impl Default for Limits {
         Self {
             loop_iterations: 1_000_000,
             recursion: 128,
-            host_calls_per_eval: 64,
+            host_calls_per_eval: 65_536,
             host_call_timeout: Duration::from_secs(15),
             eval_timeout: Duration::from_secs(60),
             max_code_bytes: 32 * 1024,
