@@ -15,16 +15,13 @@ use service_storage::scope::{HomeFiles, Scope, SessionFiles};
 use service_storage::services::grant::{
     AgentFile, AgentStore, GrantAccess, GrantService, IssueGrant,
 };
-use service_storage::services::storage::{DeleteObject, ListObjects, Storage};
+use service_storage::services::storage::{DeleteObjects, Storage};
 use service_storage::services::transfer::{CopyObject, ObjectReader, OpenObject, TransferService};
 use service_storage::utils::key::ObjectKey;
 use std::sync::Arc;
 use uuid::Uuid;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadOnly, ReadWrite};
-
-/// How many objects one round of [`FilesService::purge_session`] deletes.
-const PURGE_BATCH: u32 = 1000;
 
 /// Builds the agent's file system.
 #[derive(Clone)]
@@ -190,13 +187,19 @@ impl FilesService {
         fields(identity = %rebac::Subject::Member(member.0), session = %session.0)
     )]
     pub async fn purge_session(&self, member: MemberId, session: SessionId) -> Result<(), Error> {
-        purge(&self.session, member, format!("{}/", session.0)).await?;
-        purge(
-            &self.directories,
-            member,
-            format!("{}/{}/", SessionFiles::NAME, session.0),
-        )
-        .await
+        self.session
+            .process(DeleteObjects {
+                member,
+                prefix: format!("{}/", session.0),
+            })
+            .await?;
+        self.directories
+            .process(DeleteObjects {
+                member,
+                prefix: format!("{}/{}/", SessionFiles::NAME, session.0),
+            })
+            .await?;
+        Ok(())
     }
 
     /// What an operation is handed for the file or directory `path` of the
@@ -343,35 +346,6 @@ impl FilesService {
     }
 }
 
-/// Delete every object of `member` under `prefix` in `storage`.
-async fn purge<S: Scope>(
-    storage: &Storage<S>,
-    member: MemberId,
-    prefix: String,
-) -> Result<(), Error> {
-    loop {
-        let objects = storage
-            .process(ListObjects {
-                member,
-                prefix: prefix.clone(),
-                after: None,
-                limit: PURGE_BATCH,
-            })
-            .await?;
-        if objects.is_empty() {
-            return Ok(());
-        }
-        for object in objects {
-            storage
-                .process(DeleteObject {
-                    member,
-                    key: object.key,
-                })
-                .await?;
-        }
-    }
-}
-
 /// The path of the file `file` of conversation `session` handed back to
 /// the agent's own objects; `None` for one of another conversation or a
 /// directory.
@@ -469,6 +443,25 @@ impl Processor<DeleteFile> for FilesService {
     async fn process(&self, input: DeleteFile) -> Result<bool, Error> {
         let vfs = self.reach(&input.guard, input.session).await?;
         Ok(vfs.remove(&input.path).await?)
+    }
+}
+
+/// Delete the guard's member's directory `path` with everything under it;
+/// whether it existed.
+pub struct DeleteDirectory {
+    pub guard: UseGuard,
+    pub session: Option<SessionId>,
+    pub path: String,
+}
+
+impl Processor<DeleteDirectory> for FilesService {
+    type Output = bool;
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:DeleteDirectory", skip_all, err, fields(identity = %input.guard.subject().caller.subject()))]
+    async fn process(&self, input: DeleteDirectory) -> Result<bool, Error> {
+        let vfs = self.reach(&input.guard, input.session).await?;
+        Ok(vfs.remove_dir(&input.path).await?)
     }
 }
 

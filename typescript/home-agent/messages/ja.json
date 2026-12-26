@@ -124,6 +124,7 @@
 	"files_delete": "{name} を削除",
 	"files_delete_title": "{name} を削除しますか？",
 	"files_delete_description": "ファイルは完全に削除されます。",
+	"files_delete_folder_description": "フォルダとその中身がすべて完全に削除されます。",
 	"files_deleted": "{name} を削除しました。",
 	"ai_skill_page_description": "タスクに応じてエージェントが読み込む指示です。エージェント自身も書き込めます。",
 	"ai_skill_new": "新しいスキル",

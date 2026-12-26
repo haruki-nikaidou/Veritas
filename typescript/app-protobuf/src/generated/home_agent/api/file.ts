@@ -62,6 +62,11 @@ export interface DeleteFileResponse {
   deleted: boolean;
 }
 
+export interface DeleteDirectoryResponse {
+  /** false: there was no such directory */
+  deleted: boolean;
+}
+
 function createBaseFileRequest(): FileRequest {
   return { sessionId: undefined, path: "" };
 }
@@ -707,6 +712,64 @@ export const DeleteFileResponse: MessageFns<DeleteFileResponse> = {
   },
 };
 
+function createBaseDeleteDirectoryResponse(): DeleteDirectoryResponse {
+  return { deleted: false };
+}
+
+export const DeleteDirectoryResponse: MessageFns<DeleteDirectoryResponse> = {
+  encode(message: DeleteDirectoryResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.deleted !== false) {
+      writer.uint32(8).bool(message.deleted);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): DeleteDirectoryResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseDeleteDirectoryResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.deleted = reader.bool();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): DeleteDirectoryResponse {
+    return { deleted: isSet(object.deleted) ? globalThis.Boolean(object.deleted) : false };
+  },
+
+  toJSON(message: DeleteDirectoryResponse): unknown {
+    const obj: any = {};
+    if (message.deleted !== false) {
+      obj.deleted = message.deleted;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<DeleteDirectoryResponse>): DeleteDirectoryResponse {
+    return DeleteDirectoryResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<DeleteDirectoryResponse>): DeleteDirectoryResponse {
+    const message = createBaseDeleteDirectoryResponse();
+    message.deleted = object.deleted ?? false;
+    return message;
+  },
+};
+
 /**
  * The files the member's agent may reach, by absolute path: /session (the
  * session's own; needs `session_id`), /home and /skills. Every call needs
@@ -770,6 +833,18 @@ export const FileServiceDefinition = {
       responseStream: false,
       options: {},
     },
+    /**
+     * Deletes the directory with every file and directory under it. /session,
+     * /home and /skills themselves cannot be deleted (`INVALID_ARGUMENT`).
+     */
+    deleteDirectory: {
+      name: "DeleteDirectory",
+      requestType: FileRequest as typeof FileRequest,
+      requestStream: false,
+      responseType: DeleteDirectoryResponse as typeof DeleteDirectoryResponse,
+      responseStream: false,
+      options: {},
+    },
   },
 } as const;
 
@@ -792,6 +867,14 @@ export interface FileServiceImplementation<CallContextExt = {}> {
   /** Stores the file as /session/uploads/<safe name>, replacing one of that name. */
   uploadFile(request: UploadFileRequest, context: CallContext & CallContextExt): Promise<DeepPartial<FileEntry>>;
   deleteFile(request: FileRequest, context: CallContext & CallContextExt): Promise<DeepPartial<DeleteFileResponse>>;
+  /**
+   * Deletes the directory with every file and directory under it. /session,
+   * /home and /skills themselves cannot be deleted (`INVALID_ARGUMENT`).
+   */
+  deleteDirectory(
+    request: FileRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<DeleteDirectoryResponse>>;
 }
 
 export interface FileServiceClient<CallOptionsExt = {}> {
@@ -813,6 +896,14 @@ export interface FileServiceClient<CallOptionsExt = {}> {
   /** Stores the file as /session/uploads/<safe name>, replacing one of that name. */
   uploadFile(request: DeepPartial<UploadFileRequest>, options?: CallOptions & CallOptionsExt): Promise<FileEntry>;
   deleteFile(request: DeepPartial<FileRequest>, options?: CallOptions & CallOptionsExt): Promise<DeleteFileResponse>;
+  /**
+   * Deletes the directory with every file and directory under it. /session,
+   * /home and /skills themselves cannot be deleted (`INVALID_ARGUMENT`).
+   */
+  deleteDirectory(
+    request: DeepPartial<FileRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<DeleteDirectoryResponse>;
 }
 
 function bytesFromBase64(b64: string): Uint8Array {

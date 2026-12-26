@@ -16,7 +16,8 @@ use membership::entities::db::member::MemberId;
 use service_storage::error::Error as StorageError;
 use service_storage::scope::Scope;
 use service_storage::services::storage::{
-    DeleteObject, GetObject, ListChildren, ListObjects, ObjectView, PutObject, StatObject, Storage,
+    DeleteObject, DeleteObjects, GetObject, ListChildren, ListObjects, ObjectView, PutObject,
+    StatObject, Storage,
 };
 use service_storage::utils::key::ObjectKey;
 use std::collections::BTreeMap;
@@ -243,6 +244,40 @@ impl<S: Scope> Mount for S3Mount<S> {
         })
     }
 
+    fn remove_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool> {
+        Box::pin(async move {
+            let made = self.directory_key(rel)?;
+            let made_under = format!("{}/", made.as_str());
+            // The files first: a failure leaves the directory there, to be
+            // removed again.
+            let files = self
+                .storage
+                .process(DeleteObjects {
+                    member: self.member,
+                    prefix: format!("{}{rel}/", self.prefix),
+                })
+                .await
+                .map_err(fs_error)?;
+            let itself = self
+                .directories
+                .process(DeleteObject {
+                    member: self.member,
+                    key: made,
+                })
+                .await
+                .map_err(fs_error)?;
+            let under = self
+                .directories
+                .process(DeleteObjects {
+                    member: self.member,
+                    prefix: made_under,
+                })
+                .await
+                .map_err(fs_error)?;
+            Ok(files || itself || under)
+        })
+    }
+
     fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()> {
         Box::pin(async move {
             let key = self.directory_key(rel)?;
@@ -351,6 +386,14 @@ impl Mount for SkillsMount {
     fn remove<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool> {
         Box::pin(async move {
             let removed = self.inner.remove(rel).await;
+            self.forget_index().await;
+            removed
+        })
+    }
+
+    fn remove_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool> {
+        Box::pin(async move {
+            let removed = self.inner.remove_dir(rel).await;
             self.forget_index().await;
             removed
         })

@@ -143,19 +143,15 @@ impl SkillService {
         Ok(skill)
     }
 
-    /// Delete `member`'s skill `name` with every file in its directory;
-    /// whether it had any.
+    /// Delete `member`'s skill `name` with everything in its directory;
+    /// whether there was anything.
     #[tracing::instrument(name = "Service:SkillService.remove", skip_all, err, fields(identity = %rebac::Subject::Member(member.0)))]
     pub async fn remove(&self, member: MemberId, name: &str) -> Result<bool, Error> {
         if !is_skill_name(name) {
             return Ok(false);
         }
         let vfs = self.files.vfs(member, None);
-        let mut removed = false;
-        for entry in vfs.list(&format!("/skills/{name}")).await? {
-            removed |= vfs.remove(&entry.path).await?;
-        }
-        Ok(removed)
+        Ok(vfs.remove_dir(&format!("/skills/{name}")).await?)
     }
 }
 

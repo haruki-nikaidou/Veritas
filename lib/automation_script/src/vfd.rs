@@ -447,11 +447,12 @@ impl Class for DirectoryVfd {
     const LENGTH: usize = 1;
 
     fn init(class: &mut ClassBuilder<'_>) -> JsResult<()> {
-        let methods: [(&str, usize, Native); 6] = [
+        let methods: [(&str, usize, Native); 7] = [
             ("list", 0, directory_list),
             ("file", 1, directory_file),
             ("dir", 1, directory_dir),
             ("write", 2, directory_write),
+            ("remove", 0, directory_remove),
             ("grantRead", 0, directory_grant_read),
             ("grantWrite", 0, directory_grant_write),
         ];
@@ -567,6 +568,21 @@ fn directory_write(this: &JsValue, args: &[JsValue], context: &mut Context) -> J
         // Made without counting.
         release(body);
         written
+    })
+}
+
+fn directory_remove(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = directory_path(this)?;
+        start(
+            context,
+            || {
+                let path = path.clone();
+                async move { fs.remove_dir(&path).await }
+            },
+            |existed: &bool, _| Ok((*existed).into()),
+        )
     })
 }
 

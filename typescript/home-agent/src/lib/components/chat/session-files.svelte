@@ -7,7 +7,7 @@
 	import { Button } from 'ui-shadcn/button';
 	import * as Sheet from 'ui-shadcn/sheet';
 	import { errorMessage } from '#lib/errors.js';
-	import { deleteFile, folderContents } from '#lib/files.remote.js';
+	import { deleteFile, deleteFolder, folderContents } from '#lib/files.remote.js';
 	import { fileName } from '#lib/files.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -21,13 +21,13 @@
 	];
 
 	let open = $state(false);
-	/** The file whose deletion is being asked about. */
-	let deleting = $state<string | null>(null);
+	/** The file or folder whose deletion is being asked about. */
+	let deleting = $state<{ path: string; folder: boolean } | null>(null);
 
-	async function remove(path: string) {
+	async function remove({ path, folder }: { path: string; folder: boolean }) {
 		deleting = null;
 		try {
-			await deleteFile({ sessionId, path });
+			await (folder ? deleteFolder : deleteFile)({ sessionId, path });
 			toast.success(m.files_deleted({ name: fileName(path) }));
 		} catch (e) {
 			toast.error(errorMessage(e));
@@ -63,7 +63,7 @@
 					<section class="flex flex-col gap-1">
 						<h3 class="font-mono text-sm font-medium">{mount.root}</h3>
 						<p class="text-xs text-muted">{mount.label()}</p>
-						<FileTree {sessionId} path={mount.root} ondelete={(path) => (deleting = path)} />
+						<FileTree {sessionId} path={mount.root} ondelete={(path, folder) => (deleting = { path, folder })} />
 					</section>
 				{/each}
 			</div>
@@ -81,8 +81,10 @@
 >
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>{m.files_delete_title({ name: fileName(deleting ?? '') })}</AlertDialog.Title>
-			<AlertDialog.Description>{m.files_delete_description()}</AlertDialog.Description>
+			<AlertDialog.Title>{m.files_delete_title({ name: fileName(deleting?.path ?? '') })}</AlertDialog.Title>
+			<AlertDialog.Description>
+				{deleting?.folder ? m.files_delete_folder_description() : m.files_delete_description()}
+			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel>{m.dialog_cancel()}</AlertDialog.Cancel>

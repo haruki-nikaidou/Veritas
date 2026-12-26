@@ -182,6 +182,18 @@ impl FileSystem for Disk {
         Box::pin(async move { Ok(self.files().remove(path).is_some()) })
     }
 
+    fn remove_dir<'a>(&'a self, path: &'a str) -> FileFuture<'a, bool> {
+        Box::pin(async move {
+            let under = format!("{path}/");
+            let mut files = self.files();
+            let mut dirs = self.dirs.lock().unwrap();
+            let had = (files.len(), dirs.len());
+            files.retain(|file, _| !file.starts_with(&under));
+            dirs.retain(|dir| dir != path && !dir.starts_with(&under));
+            Ok((files.len(), dirs.len()) != had)
+        })
+    }
+
     fn grant<'a>(&'a self, _: &'a str, _: bool, write: bool) -> FileFuture<'a, String> {
         Box::pin(async move { Ok(if write { "grt_w" } else { "grt_r" }.to_owned()) })
     }
@@ -504,6 +516,26 @@ async fn vfds_reach_the_file_system() {
             [["/m/out/a.txt", false], ["/m/out/sub", true]],
             "/m/kept/a.txt", 2, true, false, "grt_w",
         ])
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_directory_vfd_is_removed_with_what_is_under_it() {
+    let session = session();
+    assert_eq!(
+        value(
+            &session,
+            "const out = new DirectoryVFD('/m/out'); \
+             await out.write('a.txt', 'hi'); \
+             await (await out.dir('sub')).write('b.txt', 'hi'); \
+             const kept = await new DirectoryVFD('/m/outer').write('c.txt', 'hi'); \
+             let file; \
+             try { await DirectoryVFD.prototype.remove.call(kept) } catch (e) { file = e.message } \
+             [await out.remove(), await out.remove(), file, \
+              (await new DirectoryVFD('/m').list()).map(v => v.path)]"
+        )
+        .await,
+        json!([true, false, "not a DirectoryVFD", ["/m/outer"]])
     );
 }
 

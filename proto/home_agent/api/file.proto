@@ -22,6 +22,9 @@ service FileService {
   // Stores the file as /session/uploads/<safe name>, replacing one of that name.
   rpc UploadFile(UploadFileRequest) returns (FileEntry);
   rpc DeleteFile(FileRequest) returns (DeleteFileResponse);
+  // Deletes the directory with every file and directory under it. /session,
+  // /home and /skills themselves cannot be deleted (`INVALID_ARGUMENT`).
+  rpc DeleteDirectory(FileRequest) returns (DeleteDirectoryResponse);
 }
 
 message FileRequest {
@@ -63,4 +66,8 @@ message DownloadFileResponse {
 
 message DeleteFileResponse {
   bool deleted = 1; // false: there was no such file
+}
+
+message DeleteDirectoryResponse {
+  bool deleted = 1; // false: there was no such directory
 }

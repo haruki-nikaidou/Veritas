@@ -87,7 +87,8 @@ model call on the member's budget. The header also holds:
   `applications`; internet is off. Changes apply from the next message.
 - **Files**: the conversation's files and the member's lasting ones, in
   their folders. A folder shows what it holds when it is opened; each file
-  is a download, whatever its size, with delete.
+  is a download, whatever its size. A file or a folder can be deleted, a
+  folder with everything in it.
 - The tokens all the conversation's model calls read and wrote so far,
   summaries and titles included. Each call reads the conversation again, so
   the total grows faster than the conversation. For a conversation from
@@ -125,7 +126,7 @@ classes:
 | Object | What |
 |---|---|
 | The toolsets | `directory`, `permissions`, `applications`, `torrents`, `bookkeeping` and every other module's, as the conversation settings choose, each with only the operations the member may use. The same operations as the [MCP server's tools](mcp.md#tools), and those that take a file. |
-| `FileVFD`, `DirectoryVFD` | Files and directories by absolute path, under three directories, and nothing else: `/session` (this conversation's files; uploads land in `/session/uploads`), `/home` (the member's lasting files) and `/skills`. A script reads and writes files of at most 8 MiB; larger ones, such as an encoded video, it lists, copies, removes and hands to operations. |
+| `FileVFD`, `DirectoryVFD` | Files and directories by absolute path, under three directories, and nothing else: `/session` (this conversation's files; uploads land in `/session/uploads`), `/home` (the member's lasting files) and `/skills`. A script reads and writes files of at most 8 MiB; larger ones, such as an encoded video, it lists, copies, removes and hands to operations. Removing a directory removes everything under it. |
 | `skills` | The member's skills: list, load, save, remove. |
 | `memory` | The member's records: save, get, search, list, remove, and `recall` from Hindsight when it is set up. |
 | `web` | `search` when a search backend is set, `fetch` when the conversation has internet. Without either, there is no `web`. |

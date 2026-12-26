@@ -22,7 +22,8 @@ use service_storage::scope::Scope;
 use service_storage::services::bucket::Bucket;
 use service_storage::services::quota::Allowance;
 use service_storage::services::storage::{
-    ChildView, DeleteObject, GetObject, ListChildren, PutObject, StatObject, Storage,
+    ChildView, DeleteObject, DeleteObjects, GetObject, ListChildren, MAX_LIST, PutObject,
+    StatObject, Storage,
 };
 use service_storage::utils::key::ObjectKey;
 use service_storage::utils::time::utc;
@@ -360,6 +361,54 @@ async fn a_delete_frees_the_bytes(pool: PgPool) {
     assert_eq!(used(&pool, alice).await, 0);
     assert!(paths(store.as_ref()).await.is_empty());
     assert!(!notes.process(delete()).await.unwrap());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_prefix_is_deleted_with_its_bytes_given_back(pool: PgPool) {
+    let store = Arc::new(InMemory::new());
+    let bucket = Bucket::fixed(store.clone());
+    let alice = member(&pool, "alice").await;
+    limit(&pool, alice, 10_000).await;
+    let notes = storage::<Notes>(&pool, &bucket).await;
+    let put = |key: String| PutObject {
+        member: alice,
+        key: ObjectKey::parse(key).unwrap(),
+        body: Bytes::from_static(b"12"),
+    };
+    // More under the prefix than one round lists.
+    for n in 0..=MAX_LIST {
+        notes.process(put(format!("d/{n:04}"))).await.unwrap();
+    }
+    for kept in ["d2/a", "top"] {
+        notes.process(put(kept.to_owned())).await.unwrap();
+    }
+    storage::<Media>(&pool, &bucket)
+        .await
+        .process(put("d/a".to_owned()))
+        .await
+        .unwrap();
+    let delete = |prefix: &str| DeleteObjects {
+        member: alice,
+        prefix: prefix.to_owned(),
+    };
+
+    assert!(notes.process(delete("d/")).await.unwrap());
+    // Keys that only start alike, and another scope's, stay.
+    assert_eq!(
+        paths(store.as_ref()).await,
+        [
+            format!("{}/test_media/d/a", alice.0),
+            format!("{}/test_notes/d2/a", alice.0),
+            format!("{}/test_notes/top", alice.0),
+        ]
+    );
+    assert_eq!(object_rows(&pool).await, 3);
+    assert_eq!(used(&pool, alice).await, 6);
+    assert!(!notes.process(delete("d/")).await.unwrap());
+    assert!(matches!(
+        notes.process(delete("a b")).await,
+        Err(Error::Internal(base::Error::InvalidInput))
+    ));
 }
 
 /// An in-memory bucket that refuses every upload.

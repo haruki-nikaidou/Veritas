@@ -9,7 +9,7 @@ use bytes::Bytes;
 use common::env::{Env, answer, env, results, script};
 use home_agent::entities::db::session::SessionId;
 use home_agent::error::Error;
-use home_agent::services::files::{DownloadFile, ListFiles, UploadFile};
+use home_agent::services::files::{DeleteDirectory, DownloadFile, ListFiles, UploadFile};
 use home_agent::services::session::DeleteSession;
 use home_agent::utils::skill_file::SkillFile;
 use kanau::processor::Processor;
@@ -558,4 +558,73 @@ async fn a_directory_lists_what_it_holds_directly(pool: PgPool) {
             if file.path == "/session/encode-01/film.mkv" && made == "/session/encode-01/logs"
     ));
     assert_eq!(listed(&env, session.id, "/session/out").await, []);
+}
+
+/// Delete directory `path` of `session`, as the web app does.
+async fn delete_directory(env: &Env, session: SessionId, path: &str) -> Result<bool, Error> {
+    let guard = env.guard(env.root).await;
+    env.files
+        .process(DeleteDirectory {
+            guard,
+            session: Some(session),
+            path: path.into(),
+        })
+        .await
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_directory_is_deleted_with_everything_under_it(pool: PgPool) {
+    let env = env(pool, vec![]).await;
+    let session = env.session(env.root).await;
+    let vfs = env.files.vfs(env.root, Some(session.id));
+    for path in [
+        "/session/disc/BDMV/index.bdmv",
+        "/session/disc/BDMV/STREAM/00001.m2ts",
+        "/session/disc.txt",
+        "/session/disc2/kept.txt",
+    ] {
+        vfs.write(path, Bytes::from_static(b"1")).await.unwrap();
+    }
+    for path in [
+        "/session/disc/empty/deeper",
+        "/session/disc2/empty",
+        "/session/out",
+    ] {
+        vfs.make_dir(path).await.unwrap();
+    }
+
+    assert!(
+        delete_directory(&env, session.id, "/session/disc")
+            .await
+            .unwrap()
+    );
+    // One made with nothing in it.
+    assert!(
+        delete_directory(&env, session.id, "/session/out/")
+            .await
+            .unwrap()
+    );
+    assert!(
+        !delete_directory(&env, session.id, "/session/disc")
+            .await
+            .unwrap()
+    );
+    assert!(matches!(
+        delete_directory(&env, session.id, "/session").await,
+        Err(Error::Fs(FsError::InvalidPath(_)))
+    ));
+
+    // What only starts with its name stays: files, and directories made.
+    let top = listed(&env, session.id, "/session").await;
+    assert!(matches!(
+        &top[..],
+        [Child::File(file), Child::Directory(kept)]
+            if file.path == "/session/disc.txt" && kept == "/session/disc2"
+    ));
+    let kept = listed(&env, session.id, "/session/disc2").await;
+    assert!(matches!(
+        &kept[..],
+        [Child::Directory(made), Child::File(file)]
+            if made == "/session/disc2/empty" && file.path == "/session/disc2/kept.txt"
+    ));
 }

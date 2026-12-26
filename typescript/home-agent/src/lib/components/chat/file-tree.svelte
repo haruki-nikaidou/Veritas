@@ -14,13 +14,14 @@
 	/**
 	 * What folder `path` holds directly: its folders, then its files, each by
 	 * name. A folder is closed until it is opened, and only then is what it
-	 * holds loaded. A file downloads, and has a delete action.
+	 * holds loaded. A file downloads. A file or a folder has a delete action:
+	 * `ondelete` is told its path, and whether it is a folder.
 	 */
 	let {
 		sessionId,
 		path,
 		ondelete
-	}: { sessionId: string; path: string; ondelete: (path: string) => void } = $props();
+	}: { sessionId: string; path: string; ondelete: (path: string, folder: boolean) => void } = $props();
 
 	/** The folders here that are open. */
 	const opened = new SvelteSet<string>();
@@ -41,16 +42,28 @@
 		{@const folders = [...contents.folders].sort((a, b) => fileName(a).localeCompare(fileName(b)))}
 		{@const files = [...contents.files].sort((a, b) => fileName(a.path).localeCompare(fileName(b.path)))}
 		{#each folders as folder (folder)}
+			{@const name = fileName(folder)}
 			<Collapsible.Root bind:open={() => opened.has(folder), (open) => toggle(folder, open)}>
-				<Collapsible.Trigger>
-					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="sm" class="group/folder w-full justify-start">
-							<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} class="transition-transform group-aria-expanded/folder:rotate-90" />
-							<HugeiconsIcon icon={Folder01Icon} strokeWidth={2} />
-							<span class="truncate">{fileName(folder)}</span>
-						</Button>
-					{/snippet}
-				</Collapsible.Trigger>
+				<div class="flex items-center gap-1">
+					<Collapsible.Trigger>
+						{#snippet child({ props })}
+							<Button {...props} variant="ghost" size="sm" class="group/folder min-w-0 flex-1 justify-start">
+								<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} class="transition-transform group-aria-expanded/folder:rotate-90" />
+								<HugeiconsIcon icon={Folder01Icon} strokeWidth={2} />
+								<span class="truncate">{name}</span>
+							</Button>
+						{/snippet}
+					</Collapsible.Trigger>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						aria-label={m.files_delete({ name })}
+						title={m.files_delete({ name })}
+						onclick={() => ondelete(folder, true)}
+					>
+						<HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
+					</Button>
+				</div>
 				<Collapsible.Content>
 					{#if opened.has(folder)}
 						<div class="ms-4 flex flex-col">
@@ -80,7 +93,7 @@
 					size="icon-sm"
 					aria-label={m.files_delete({ name })}
 					title={m.files_delete({ name })}
-					onclick={() => ondelete(file.path)}
+					onclick={() => ondelete(file.path, false)}
 				>
 					<HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
 				</Button>

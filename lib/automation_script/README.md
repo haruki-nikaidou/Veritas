@@ -121,10 +121,11 @@ and the file system's answers (`list`, `write`, `copyTo`, `file`, `dir`)
 set, so an object given the prototype by hand is refused. Bytes cross as
 `Uint8Array`; `readText()` decodes UTF-8 on the host. A method that reaches
 the file system is a host call and answers a Promise: `read`, `readText`,
-`write`, `stat`, `copyTo`, `remove`, `list`, `dir` and the grants. `path`,
-`canSend` and `file(name)` look nothing up and answer at once. A
-constructor cannot answer a Promise, so its check (`create`) is a host call
-made while the script waits.
+`write`, `stat`, `copyTo`, `remove`, `list`, `dir` and the grants. A
+directory's `remove` deletes everything under it. `path`, `canSend` and
+`file(name)` look nothing up and answer at once. A constructor cannot
+answer a Promise, so its check (`create`) is a host call made while the
+script waits.
 
 ## Namespaces
 

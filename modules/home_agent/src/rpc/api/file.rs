@@ -3,7 +3,7 @@
 use super::{session_id, use_guard};
 use crate::entities::db::session::SessionId;
 use crate::services::files::{
-    DeleteFile, DownloadFile, FilesService, ListFiles, UploadFile, WriteFile,
+    DeleteDirectory, DeleteFile, DownloadFile, FilesService, ListFiles, UploadFile, WriteFile,
 };
 use agent_fs::{Child, Entry};
 use app_protobuf::home_agent::api as pb;
@@ -220,5 +220,23 @@ impl FileApi for FileRpc {
             })
             .await?;
         Ok(Response::new(pb::DeleteFileResponse { deleted }))
+    }
+
+    #[tracing::instrument(name = "grpc:FileService.DeleteDirectory", skip_all, err, fields(identity = tracing::field::Empty))]
+    async fn delete_directory(
+        &self,
+        request: Request<pb::FileRequest>,
+    ) -> Result<Response<pb::DeleteDirectoryResponse>, Status> {
+        let guard = use_guard(&self.resolver, &request).await?;
+        let body = request.into_inner();
+        let deleted = self
+            .files
+            .process(DeleteDirectory {
+                guard,
+                session: session(body.session_id.as_deref())?,
+                path: body.path,
+            })
+            .await?;
+        Ok(Response::new(pb::DeleteDirectoryResponse { deleted }))
     }
 }

@@ -115,6 +115,10 @@ impl FileSystem for AgentFiles {
         Box::pin(async move { self.vfs.remove(path).await.map_err(thrown) })
     }
 
+    fn remove_dir<'a>(&'a self, path: &'a str) -> FileFuture<'a, bool> {
+        Box::pin(async move { self.vfs.remove_dir(path).await.map_err(thrown) })
+    }
+
     fn grant<'a>(&'a self, path: &'a str, directory: bool, write: bool) -> FileFuture<'a, String> {
         Box::pin(async move {
             let access = if write {

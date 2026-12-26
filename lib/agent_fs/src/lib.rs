@@ -7,7 +7,8 @@
 //! are never `.` or `..`, so every path also maps to an object key.
 //!
 //! A directory is a path some file is under, or one made with
-//! [`Vfs::make_dir`], which exists with nothing in it.
+//! [`Vfs::make_dir`], which exists with nothing in it. [`Vfs::remove_dir`]
+//! deletes one with everything under it.
 //!
 //! This crate is the contract only, as `ai_toolset` is for operations: a
 //! module offers a mount without depending on the agent that uses it.
@@ -144,6 +145,10 @@ pub trait Mount: Send + Sync + 'static {
     fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()>;
     /// Whether directory `rel` was made, or one under it.
     fn made<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool>;
+    /// Delete every file under directory `rel` (never empty), and what
+    /// [`make_dir`](Self::make_dir) keeps existing at or under it; whether
+    /// there was any. A file `rel` itself stays.
+    fn remove_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool>;
 }
 
 /// A mount under its name.
@@ -303,6 +308,20 @@ impl Vfs {
     pub async fn remove(&self, path: &str) -> Result<bool, FsError> {
         let (point, rel) = self.writable(path)?;
         point.mount.remove(rel).await
+    }
+
+    /// Delete directory `path` with every file and directory under it;
+    /// whether it existed. A file of the same name stays.
+    /// [`FsError::InvalidPath`] for a mount itself.
+    pub async fn remove_dir(&self, path: &str) -> Result<bool, FsError> {
+        let (point, rel) = self.resolve(path)?;
+        if rel.is_empty() {
+            return Err(FsError::InvalidPath("a top directory cannot be removed"));
+        }
+        if point.access == Access::ReadOnly {
+            return Err(FsError::ReadOnly(point.name));
+        }
+        point.mount.remove_dir(rel).await
     }
 
     /// Copy file `from` to `to`, replacing a file already there.
@@ -550,6 +569,18 @@ mod tests {
             Box::pin(async move { Ok(self.files().remove(rel).is_some()) })
         }
 
+        fn remove_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, bool> {
+            Box::pin(async move {
+                let under = format!("{rel}/");
+                let mut files = self.files();
+                let mut dirs = self.dirs.lock().unwrap();
+                let had = (files.len(), dirs.len());
+                files.retain(|file, _| !file.starts_with(&under));
+                dirs.retain(|dir| dir != rel && !dir.starts_with(&under));
+                Ok((files.len(), dirs.len()) != had)
+            })
+        }
+
         fn make_dir<'a>(&'a self, rel: &'a str) -> FsFuture<'a, ()> {
             Box::pin(async move {
                 self.dirs.lock().unwrap().insert(rel.to_owned());
@@ -625,7 +656,28 @@ mod tests {
             vfs.remove("/ro/x").await,
             Err(FsError::ReadOnly(_))
         ));
+        assert!(matches!(
+            vfs.remove_dir("/ro/x").await,
+            Err(FsError::ReadOnly(_))
+        ));
         assert_eq!(mount.writes.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn a_directory_is_removed_only_below_its_mount() {
+        let vfs = Vfs::new(vec![point("a", Access::ReadWrite, Arc::default())]);
+        vfs.write("/a/dir/x", Bytes::from_static(b"1"))
+            .await
+            .unwrap();
+        for mount in ["/a", "/a/"] {
+            assert!(matches!(
+                vfs.remove_dir(mount).await,
+                Err(FsError::InvalidPath(_))
+            ));
+        }
+        assert!(vfs.remove_dir("/a/dir/").await.unwrap());
+        assert_eq!(vfs.node("/a/dir").await.unwrap(), None);
+        assert!(!vfs.remove_dir("/a/dir").await.unwrap());
     }
 
     #[tokio::test]
@@ -717,6 +769,10 @@ mod tests {
         }
 
         fn remove<'a>(&'a self, _: &'a str) -> FsFuture<'a, bool> {
+            Box::pin(async move { Ok(false) })
+        }
+
+        fn remove_dir<'a>(&'a self, _: &'a str) -> FsFuture<'a, bool> {
             Box::pin(async move { Ok(false) })
         }
 

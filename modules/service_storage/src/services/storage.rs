@@ -26,6 +26,7 @@ use membership::entities::db::member::MemberId;
 use object_store::ObjectStoreExt;
 use std::marker::PhantomData;
 use time::PrimitiveDateTime;
+use tokio_stream::StreamExt;
 use tracing::Instrument;
 use wakuwaku::entity::sqlx::backend::PgSource;
 use wakuwaku::entity::{Db, ReadWrite};
@@ -384,5 +385,70 @@ impl<S: Scope> Processor<DeleteObject> for Storage<S> {
             Err(other) => return Err(error::backend(other)),
         }
         self.release(input.member, &input.key).await
+    }
+}
+
+/// Delete `member`'s stored objects whose key starts with `prefix` (a plain
+/// string prefix), giving their bytes back; whether there was any. An
+/// upload in flight stays. `InvalidInput` for a prefix no key can start
+/// with.
+pub struct DeleteObjects {
+    pub member: MemberId,
+    pub prefix: String,
+}
+
+impl<S: Scope> Processor<DeleteObjects> for Storage<S> {
+    type Output = bool;
+    type Error = Error;
+
+    #[tracing::instrument(name = "Service:DeleteObjects", skip_all, err, fields(identity = %rebac::Subject::Member(input.member.0)))]
+    async fn process(&self, input: DeleteObjects) -> Result<bool, Error> {
+        if !is_key_prefix(&input.prefix) {
+            return Err(base::Error::InvalidInput.into());
+        }
+        let mut any = false;
+        loop {
+            let rows = self
+                .db
+                .process(ListObjectRows {
+                    member: input.member,
+                    scope: Self::scope(),
+                    prefix: input.prefix.clone(),
+                    after: None,
+                    limit: i64::from(MAX_LIST),
+                })
+                .await?;
+            if rows.is_empty() {
+                return Ok(any);
+            }
+            any = true;
+            let keys: Vec<ObjectKey> = rows
+                .into_iter()
+                .map(|row| ObjectKey::trusted(row.key))
+                .collect();
+            // The bucket first, as for one object, and in one request where
+            // the bucket takes many keys. It is asked for only now: without
+            // one nothing is stored, and there is nothing to refuse.
+            let store = self.bucket.store().await?;
+            let locations: Vec<object_store::Result<object_store::path::Path>> = keys
+                .iter()
+                .map(|key| Ok(object_path(input.member, S::NAME, key)))
+                .collect();
+            let mut deleted = store.delete_stream(Box::pin(tokio_stream::iter(locations)));
+            async {
+                while let Some(done) = deleted.next().await {
+                    match done {
+                        Ok(_) | Err(object_store::Error::NotFound { .. }) => {}
+                        Err(other) => return Err(error::backend(other)),
+                    }
+                }
+                Ok::<(), Error>(())
+            }
+            .instrument(tracing::info_span!("Bucket:delete"))
+            .await?;
+            for key in &keys {
+                self.release(input.member, key).await?;
+            }
+        }
     }
 }

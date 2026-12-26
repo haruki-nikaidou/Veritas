@@ -68,6 +68,10 @@ pub trait FileSystem: Send + Sync + 'static {
     /// Delete file `path`; whether it existed.
     fn remove<'a>(&'a self, path: &'a str) -> FileFuture<'a, bool>;
 
+    /// Delete directory `path` with everything under it; whether it
+    /// existed.
+    fn remove_dir<'a>(&'a self, path: &'a str) -> FileFuture<'a, bool>;
+
     /// A grant token on `path` for work one call does not cover: reading it,
     /// or (`write`) creating files under the directory.
     fn grant<'a>(&'a self, path: &'a str, directory: bool, write: bool) -> FileFuture<'a, String>;
@@ -213,6 +217,12 @@ pub(crate) const CLASSES: [ClassSpec; 3] = [
                 name: "write",
                 signature: "write(name: string, data: Uint8Array | string): Promise<FileVFD>",
                 description: "Store `data`, a string as UTF-8, as the file `name` in it.",
+            },
+            ClassMember {
+                name: "remove",
+                signature: "remove(): Promise<boolean>",
+                description: "Delete it with every file and directory under it, which cannot be \
+                              undone; whether it existed.",
             },
             ClassMember {
                 name: "grantRead",
