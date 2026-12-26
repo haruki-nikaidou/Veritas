@@ -152,11 +152,11 @@ async fn unattended(env: &Env, session: SessionId, first: TurnId) -> (TurnId, Ve
 async fn the_member_is_notified_only_when_the_agent_asks(pool: PgPool) {
     let mut turns = first_exchange();
     turns.push(answer("Next step started."));
-    turns.push(script("c1", "turn.set({notifyUser: true})"));
+    turns.push(script("c1", "await turn.set({notifyUser: true})"));
     turns.push(answer("All done."));
     turns.push(script(
         "c2",
-        "turn.set({notifyUser: true}); turn.set({notifyUser: false})",
+        "await turn.set({notifyUser: true}); await turn.set({notifyUser: false})",
     ));
     turns.push(answer("Not worth a notice."));
     let env = env(pool, turns).await;
@@ -179,7 +179,7 @@ async fn the_member_is_notified_only_when_the_agent_asks(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_turn_that_fails_after_asking_still_notifies(pool: PgPool) {
     let mut turns = first_exchange();
-    turns.push(script("c1", "turn.set({notifyUser: true})"));
+    turns.push(script("c1", "await turn.set({notifyUser: true})"));
     // The script of model turns ends here: the next call fails.
     let env = env(pool, turns).await;
     let session = env.session(env.root).await;
@@ -194,7 +194,7 @@ async fn a_turn_that_fails_after_asking_still_notifies(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_turn_the_member_started_cannot_notify(pool: PgPool) {
     let turns = vec![
-        script("c1", "turn.set({notifyUser: true})"),
+        script("c1", "await turn.set({notifyUser: true})"),
         answer("You are here."),
         answer("A title"),
     ];
@@ -273,7 +273,7 @@ async fn the_same_end_told_twice_starts_one_turn(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_notice_waits_while_a_turn_runs_and_follows_it(pool: PgPool) {
     let mut turns = first_exchange();
-    turns.push(script("c1", "fake.wait()"));
+    turns.push(script("c1", "await fake.wait()"));
     turns.push(answer("Waited."));
     turns.push(answer("Continued."));
     let env = env(pool, turns).await;

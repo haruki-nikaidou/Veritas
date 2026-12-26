@@ -38,8 +38,8 @@ async fn a_session_reaches_its_own_files_only(pool: PgPool) {
         vec![
             script(
                 "c1",
-                "new DirectoryVFD('/session/notes').write('a.txt', 'kept'); \
-                 const read = new FileVFD('/session/notes/a.txt', { create: false }).readText(); \
+                "await new DirectoryVFD('/session/notes').write('a.txt', 'kept'); \
+                 const read = await new FileVFD('/session/notes/a.txt', { create: false }).readText(); \
                  let outside; \
                  try { new FileVFD('/etc/passwd') } catch (e) { outside = e.message } \
                  ({ read, outside })",
@@ -152,7 +152,7 @@ async fn the_skill_index_follows_writes(pool: PgPool) {
         vec![
             script(
                 "c1",
-                "new FileVFD('/skills/weekly-report/SKILL.md').write( \
+                "await new FileVFD('/skills/weekly-report/SKILL.md').write( \
                  '---\\nname: weekly-report\\ndescription: Rewritten by a script.\\n---\\nBody')",
             ),
             answer("Done."),
@@ -191,10 +191,11 @@ async fn a_large_file_is_copied_granted_and_downloaded_but_not_read(pool: PgPool
                 "c1",
                 "const film = new FileVFD('/session/big/film.m2ts', { create: false }); \
                  let read; \
-                 try { film.read() } catch (e) { read = e.message } \
-                 const copied = film.copyTo(new DirectoryVFD('/home')); \
-                 ({ read, copied: copied.stat().size_bytes, path: copied.path, \
-                    file: film.grantRead(), dir: new DirectoryVFD('/session/big').grantRead() })",
+                 try { await film.read() } catch (e) { read = e.message } \
+                 const copied = await film.copyTo(new DirectoryVFD('/home')); \
+                 ({ read, copied: (await copied.stat()).size_bytes, path: copied.path, \
+                    file: await film.grantRead(), \
+                    dir: await new DirectoryVFD('/session/big').grantRead() })",
             ),
             answer("Done."),
         ],
@@ -288,10 +289,10 @@ async fn an_ass_file_becomes_webvtt_in_a_script(pool: PgPool) {
                         : t.kind === "break" ? "\n" : "")
                       .join(""),
                   }));
-                new FileVFD("/session/ep01.vtt").write(vtt.toString());
+                await new FileVFD("/session/ep01.vtt").write(vtt.toString());
                 let refused;
                 try { ass.events[2].name = "a,b"; ass.toString() } catch (e) { refused = e.message }
-                ({ written: new FileVFD("/session/ep01.vtt").readText(), refused,
+                ({ written: await new FileVFD("/session/ep01.vtt").readText(), refused,
                    warnings: ass.warnings, declared: describe("utils.AssSubtitle.events") })"#,
             ),
             answer("Done."),
@@ -343,11 +344,13 @@ async fn an_uploaded_7z_is_unpacked_and_saved_in_a_script(pool: PgPool) {
             script(
                 "c1",
                 r#"
-                const files = utils.unpack(new FileVFD("/session/uploads/subs.7z").read());
-                for (const f of files) new FileVFD("/session/subs/" + f.save_as).write(f.data);
+                const files = utils.unpack(await new FileVFD("/session/uploads/subs.7z").read());
+                for (const f of files) await new FileVFD("/session/subs/" + f.save_as).write(f.data);
+                const saved = await Promise.all(
+                  files.map(f => new FileVFD("/session/subs/" + f.save_as).readText()));
                 ({ paths: files.map(f => f.path).sort(),
-                   saved: files.map(f => new FileVFD("/session/subs/" + f.save_as).readText()).sort(),
-                   listed: new DirectoryVFD("/session/subs/S_1").list().length })"#,
+                   saved: saved.sort(),
+                   listed: (await new DirectoryVFD("/session/subs/S_1").list()).length })"#,
             ),
             answer("Done."),
         ],
@@ -391,16 +394,17 @@ async fn a_tool_is_handed_a_vfd_as_a_grant_of_its_call(pool: PgPool) {
             script(
                 "c1",
                 "const out = new DirectoryVFD('/session/out'); \
-                 const note = new DirectoryVFD('/home').write('note.txt', 'x'); \
+                 const note = await new DirectoryVFD('/home').write('note.txt', 'x'); \
                  const refused = []; \
                  for (const f of [() => fake.echo({ into: new DirectoryVFD('/skills/x') }), \
                                   () => fake.echo({ into: { '$vfd': {} } }), \
                                   () => new DirectoryVFD('/session').grantWrite(), \
                                   () => new FileVFD('/skills/x/SKILL.md').grantRead()]) { \
-                   try { f() } catch (e) { refused.push(e.message) } \
+                   try { await f() } catch (e) { refused.push(e.message) } \
                  } \
                  ({ refused, canSend: [out.canSend, new DirectoryVFD('/skills').canSend], \
-                    handed: fake.echo({ into: out, file: note }), grant: out.grantWrite() })",
+                    handed: await fake.echo({ into: out, file: note }), \
+                    grant: await out.grantWrite() })",
             ),
             answer("Done."),
         ],

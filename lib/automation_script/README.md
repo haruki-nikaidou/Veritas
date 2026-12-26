@@ -13,7 +13,7 @@ static ALLOCATOR: automation_script::Allocator = automation_script::Allocator;
 
 let globals = Globals { hosts, files: Some(file_system), namespaces, pictures: true };
 let session = ScriptSession::spawn(globals, Limits::default(), tokio::runtime::Handle::current())?;
-let out = session.eval("print('count', torrents.list().torrents.length)".into()).await?;
+let out = session.eval("print('count', (await torrents.list()).torrents.length)".into()).await?;
 // out.result, out.outputs, out.pictures, out.logs
 ```
 
@@ -27,8 +27,8 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
   the session's thread (below).
 - `api_index(&globals)` declares each object, class and namespace in
   TypeScript for a system prompt: its description and its calls,
-  `add(input: AddArgs): Added`, without what a method does or what the types
-  are.
+  `add(input: AddArgs): Promise<Added>`, without what a method does or what
+  the types are.
 - A script reads those when it needs them: `describe(name, depth = 1)`
   answers TypeScript declarations as text (below), for an object
   (`"torrents"`), a class (`"FileVFD"`), one method of either
@@ -37,16 +37,21 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
   `"utils.AssSubtitle.events"`). A name nothing has is a catchable JS
   `Error`. It is no host call, so it does not count against
   `host_calls_per_eval`.
-- A script calls methods synchronously; a `HostError` or a host-call timeout
-  is a catchable JS `Error` with its message.
+- A method of a host object answers a Promise, and an input is the body of
+  an async function: `await torrents.list()` for one call after the other,
+  `await Promise.all([...])` for several at once (below). A `HostError` or
+  a host-call timeout rejects the Promise with a JS `Error` of its message,
+  which says where the call was made.
 - `print(name, value)` keeps `value` as an output and returns `undefined`,
   so an input that ends with a `print` does not echo the value again.
   Outputs are an ordered list: a loop or a repeated name keeps every value.
 - `console.log`/`info`/`warn`/`error` lines are returned in `logs`.
-- `show(name, file)` keeps a picture (below).
+- `await show(name, file)` keeps a picture (below).
 - The value of the last expression is echoed as `result`, as JSON
-  (`undefined` is `null`). When an input throws or hits a limit, `result` is
-  the error, and the outputs and console lines from before it are kept.
+  (`undefined` is `null`), awaited when it is a Promise; `return value`
+  ends the input with that value. When an input throws or hits a limit,
+  `result` is the error, and the outputs and console lines from before it
+  are kept.
 
 ## Declarations
 
@@ -56,7 +61,7 @@ let out = session.eval("print('count', torrents.list().torrents.length)".into())
 ```ts
 declare const tasks: {
   /** Cancel task `id`: a queued one at once, a running one within seconds. */
-  cancel(input: IdArgs): Cancelled;
+  cancel(input: IdArgs): Promise<Cancelled>;
 };
 
 interface IdArgs {
@@ -97,6 +102,7 @@ the first two. The runtime's own objects differ:
 | A VFD | `{"$vfd": …}`, what `FileSystem::send` makes of it; refused unless `canSend` | `{path, kind, canSend}` |
 | `Uint8Array` | its bytes, as numbers | `"<N bytes>"` |
 | A function | refused | left out |
+| A Promise | refused: "await it first" | refused: "await it first" |
 | An object of the script's own with the key `$vfd` | refused | as any object |
 
 So `{"$vfd": …}` reaches a host only from a real VFD, which is what lets
@@ -113,8 +119,12 @@ when it is missing. With `create: false` both throw unless the path exists
 as that kind. The path is kept in native data that only the constructors
 and the file system's answers (`list`, `write`, `copyTo`, `file`, `dir`)
 set, so an object given the prototype by hand is refused. Bytes cross as
-`Uint8Array`; `readText()` decodes UTF-8 on the host. Every method is a host
-call.
+`Uint8Array`; `readText()` decodes UTF-8 on the host. A method that reaches
+the file system is a host call and answers a Promise: `read`, `readText`,
+`write`, `stat`, `copyTo`, `remove`, `list`, `dir` and the grants. `path`,
+`canSend` and `file(name)` look nothing up and answer at once. A
+constructor cannot answer a Promise, so its check (`create`) is a host call
+made while the script waits.
 
 ## Namespaces
 
@@ -151,10 +161,11 @@ takes long is a task.
 
 ## Pictures
 
-`show(name, file, { title_card })` keeps the picture in a `FileVFD` for who
-reads the result, in `out.pictures`. It exists when `Globals.pictures` says
-the reader sees pictures and there is a `FileSystem`. `src/picture.rs`
-decodes every file (JPEG, PNG, GIF, WebP, by content), so a broken one is a
+`await show(name, file, { title_card })` keeps the picture in a `FileVFD`
+for who reads the result, in `out.pictures`, in the order the pictures were
+read. It exists when `Globals.pictures` says the reader sees pictures and
+there is a `FileSystem`. `src/picture.rs` decodes every file (JPEG, PNG,
+GIF, WebP, by content), so a broken one is a
 catchable `Error` here and not a refusal by the model's provider. One of at
 most 1568 pixels a side and 512 KiB is passed on as it is; any other is
 scaled down, turned as its EXIF says and written as a JPEG. Over 50
@@ -174,16 +185,48 @@ the earlier binding. Earlier closures keep the binding they captured; an
 assignment without a declaration (`n = 10`) updates the binding they share.
 
 boa has no REPL mode, and the global lexical bindings of a script cannot be
-removed, so an input is not run as a script. It runs as a direct `eval`
-called from the scope of the previous input, which gives it a lexical scope
-of its own nested in the earlier ones. A function declaration appended to
-the input after a line break is hoisted before the input runs, closes over
-the input's scope, and is handed back, even when the input throws, as the
-scope of the next input. A declaration leaves the completion value alone,
-and the line break keeps positions in errors those of the input; the
-error's frame and position in that function are cut from the message. An
-input that fails to parse declares nothing and leaves the scope as it was;
-one that starts with `"use strict"` keeps its declarations to itself.
+removed, so an input is not run as a script. It is the body of an async
+function (`src/input.rs`), called by a direct `eval` in the scope of the
+previous input, which gives it a scope of its own nested in the earlier
+ones. A function declaration put after the input, after a line break, is
+hoisted before the input runs and closes over the input's scope; the body's
+first statement hands it over as the scope of the next input, so it is
+handed over even when the input throws. An input that fails to parse
+declares nothing and leaves the scope as it was.
+
+A function body has no value, where `eval` has that of its last statement.
+So the input is parsed first, and `return` is put before its last
+expression, also where that ends a last `try`, `if` or block. Syntax errors
+come from that parse, with the input's positions. The two things put into
+an input move what follows them on their line; the positions in a thrown
+error are moved back, and the frames that run an input are cut from it.
+
+## Calls and the event loop
+
+The session's thread is the script's event loop (`src/calls.rs`,
+`src/jobs.rs`). A call that answers a Promise starts on the Tokio runtime
+at once and the script goes on. Where the script has nothing left to run,
+the thread waits for a call to end, settles its Promise, runs what waited
+for it, and so on. An input has ended when its body has settled and none of
+its calls is in flight: a call the script did not await still ends before
+the next input runs.
+
+- At most `parallel_host_calls` are in flight. One more waits in the call
+  itself, settling the others as they end, until one has.
+- A failure rejects the call's Promise. A rejected Promise that nothing
+  handles when the input ends fails the input, so a call that was not
+  awaited cannot fail unseen.
+- A Promise where a value is needed (printed, in the result, in a host
+  call's argument) is refused with "await it first".
+- An input whose body never settles, with no call in flight, is
+  `ScriptError::Stalled`. boa drops an error a script cannot catch when it
+  is raised after an `await`, so the loop and recursion limits end the same
+  way there; the memory and time limits are told apart by what stopped the
+  input.
+- Past `eval_timeout` the session stops the input itself: no call is
+  started, none is waited for, those in flight are aborted, and queued
+  Promise reactions are dropped. It answers `Limit("time")` and keeps what
+  earlier inputs declared.
 
 ## Design
 
@@ -192,8 +235,9 @@ boa's `Context` is `!Send`, so each session owns one OS thread
 it. Globals therefore persist between evaluations, and dropping the session
 ends the thread. Native functions capture only indices and read the
 session's state from a thread-local: no traced captures. The only `unsafe`
-is `Allocator`, which passes every call on to the system allocator. Host
-calls block that thread on the given Tokio runtime.
+is `Allocator`, which passes every call on to the system allocator. A
+constructor's host call blocks that thread on the given Tokio runtime; every
+other one runs there as a task.
 
 Nothing but the host objects, the VFD classes, the namespaces, `console`,
 `describe`, `print` and `show` is registered: no `boa_runtime` (so no
@@ -214,8 +258,9 @@ methods actually used.
 | `loop_iterations` | 1 000 000 | `ScriptError::Limit("loop iterations")`, uncatchable |
 | `recursion` | 128 | `Limit("recursion")`, uncatchable |
 | `host_calls_per_eval` | 65 536 | a catchable `Error("too many host calls")`; VFD methods count |
+| `parallel_host_calls` | 16 | one more call waits until one in flight has ended |
 | `host_call_timeout` | 15 s | a catchable `Error("the call timed out")` |
-| `eval_timeout` | 60 s | `SessionError::Timeout`; drop the session |
+| `eval_timeout` | 60 s | `Limit("time")` where the input calls the host or waits; else `SessionError::Timeout` 5 s later: drop the session |
 | `max_code_bytes` | 32 KiB | `Limit("code size")` |
 | `max_result_bytes` | 64 KiB | outputs and result together; a `print` past it is a catchable `Error`, a result past it `Limit("result size")` |
 | `max_log_bytes` | 16 KiB | further lines dropped |
@@ -223,8 +268,9 @@ methods actually used.
 | `max_pictures` | 32 | a catchable `Error`; counted over the session, as a reader is sent every picture again with each later answer |
 
 boa has no time budget, so a script stuck in a host-free loop is stopped by
-the iteration limit, not the timeout; after `Timeout` the thread may still
-be busy, which is why the caller discards the session.
+the iteration limit, not by its time; one that computes past its time
+without calling the host is answered `Timeout`, and its thread may still be
+busy, which is why the caller discards the session.
 
 ### Memory
 
@@ -248,22 +294,29 @@ collection:
 
 What crosses to another thread (a job's code, a host call's arguments and
 answer, the output) is moved uncounted, so the count is what the session
-thread itself holds. A single allocation between two checks (a huge
-`'x'.repeat(n)`) is not stopped before it happens.
+thread itself holds: a call is given copies made without counting, and its
+answer is freed without counting once the script's value is made of it. A
+single allocation between two checks (a huge `'x'.repeat(n)`) is not
+stopped before it happens, and reads made together are each allowed what
+is left when they start: what does not fit when they end is refused then.
 
 ## Tests
 
-Unit tests in `src/session.rs`, `src/memory.rs`, `src/namespace.rs`
-(building, editing and writing an instance, bytes in and files out, what is
-refused, `describe` at
-each level) and `src/picture.rs` (what is refused, scaling, the title card)
-(`cargo test -p automation_script`): globals persisting, declaring a name again in a later
-input, a failed input keeping the session's declarations, prints kept in
-order through a throw, the output limit, pictures shown, refused and
-limited, JSON round trips, catchable host errors, an endless loop hitting
-the limit with the session still usable, no ambient capabilities, captured
-console lines, `describe` for an object, a class, a method, `show` and an
-unknown name, the index, the VFD classes over an
-in-memory file system, VFDs that cannot be forged, VFD arguments and the
-`$vfd` refusal, how VFDs and bytes are shown, the memory limit (a buffer, a
-read, a stopped input, a reset session), and the thread count.
+Unit tests in `src/session/tests.rs`, `src/input.rs` (where `return` is put
+for each kind of expression, positions), `src/memory.rs`,
+`src/namespace.rs` (building, editing and writing an instance, bytes in and
+files out, what is refused, `describe` at each level) and `src/picture.rs`
+(what is refused, scaling, the title card)
+(`cargo test -p automation_script`): globals persisting, declaring a name
+again in a later input, a failed input keeping the session's declarations,
+an input's value, prints kept in order through a throw, the output limit,
+pictures shown, refused and limited, JSON round trips, catchable host
+errors, calls in flight together and no more than the limit, a call that
+was not awaited, a Promise where a value is needed, where an error says it
+is, an input that never ends, one stopped for its time, an endless loop
+hitting the limit with the session still usable, no ambient capabilities,
+captured console lines, `describe` for an object, a class, a method, `show`
+and an unknown name, the index, the VFD classes over an in-memory file
+system, VFDs that cannot be forged, VFD arguments and the `$vfd` refusal,
+how VFDs and bytes are shown, the memory limit (a buffer, a read, a stopped
+input, a reset session, what calls carry), and the thread count.

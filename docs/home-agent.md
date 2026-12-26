@@ -132,6 +132,10 @@ classes:
 | `turn` | `set({notifyUser: true})`, which has the member notified when a reply they did not start ends ([Long work](#long-work)). |
 | `utils` | `AssSubtitle` and `WebVttSubtitle`, which parse a subtitle file for the script to edit or convert, and write it ([Subtitles](#subtitles)), and `unpack`, which opens a ZIP or 7z archive ([Archives](#archives)). |
 
+A call to an object, or to a file or directory, returns a Promise, which the
+agent awaits: `await skills.list()`. It runs several at once with
+`await Promise.all([...])`, at most 16 at a time.
+
 Variables last until the reply ends, within 512 MiB: a reply whose
 variables hold more starts its scripts over. The agent keeps what it needs
 later in a file or in memory.

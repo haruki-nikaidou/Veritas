@@ -141,12 +141,15 @@ impl Tool for RunScript {
     fn description(&self) -> String {
         "Run JavaScript against the objects and classes the system prompt lists, as the next \
          input of a REPL: what earlier calls in this run declared stays reachable, and \
-         declaring a name again replaces it. `print(name, value)` adds a value to the result \
-         and returns nothing; only the value of the last expression is echoed, so print every \
-         other value you need to read. The answer is cut past 32 000 characters, so print only the \
-         parts of a large value you need. `describe(name, depth = 1)` returns the TypeScript \
-         declarations of an object or class, or of one of its methods, with `depth` levels of \
-         the types they name."
+         declaring a name again replaces it. The input is the body of an async function. Every \
+         call that reaches the system returns a Promise: a method of an object, a method of a \
+         FileVFD or DirectoryVFD, and `show`. `await` each one, or `await Promise.all([...])` to \
+         run several at once. `print(name, value)` adds a value to the result and returns \
+         nothing; only the value of the last expression is echoed, so print every other value \
+         you need to read. The answer is cut past 32 000 characters, so print only the parts of \
+         a large value you need. `describe(name, depth = 1)` returns the TypeScript declarations \
+         of an object or class, or of one of its methods, with `depth` levels of the types they \
+         name."
             .to_owned()
     }
 

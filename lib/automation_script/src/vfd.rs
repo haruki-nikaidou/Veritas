@@ -5,13 +5,15 @@
 //! constructors and the file system's answers set: a script cannot make
 //! one that skipped the constructor's check by giving an object the
 //! prototype, and an object without the data is refused as a receiver or
-//! an argument. Each method is a host call on the file system, with the
-//! receiver's path.
+//! an argument. A method that reaches the file system is a host call with
+//! the receiver's path and answers a Promise; a constructor's check is one
+//! too, made while the script waits.
 
+use crate::calls::{block_on, promised, start};
 use crate::convert;
-use crate::files::{FileSystem, Node};
+use crate::files::{Child, FileSystem, Node};
 use crate::memory::{paused, release};
-use crate::session::{block_on, check_memory, files, free_memory, js_error};
+use crate::session::{check_memory, files, free_memory, js_error};
 use boa_engine::class::{Class, ClassBuilder};
 use boa_engine::object::FunctionObjectBuilder;
 use boa_engine::object::builtins::{JsArray, JsArrayBuffer, JsUint8Array};
@@ -283,82 +285,161 @@ impl Class for FileVfd {
 }
 
 fn file_read(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = file_path(this)?;
-    let max = u64::try_from(free_memory()).unwrap_or(u64::MAX);
-    let bytes = block_on(|| fs.read(&path, max))?;
-    let array = uint8_array(&bytes, context);
-    release(bytes);
-    array
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = file_path(this)?;
+        let max = u64::try_from(free_memory()).unwrap_or(u64::MAX);
+        start(
+            context,
+            || {
+                let path = path.clone();
+                async move { fs.read(&path, max).await }
+            },
+            |bytes: &Bytes, context| uint8_array(bytes, context),
+        )
+    })
 }
 
-fn file_read_text(this: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = file_path(this)?;
-    // A string may take two bytes a character.
-    let max = u64::try_from(free_memory() / 2).unwrap_or(u64::MAX);
-    let bytes = block_on(|| fs.read(&path, max))?;
-    let text = std::str::from_utf8(&bytes)
-        .map(JsString::from)
-        .map_err(|_| js_error("the file is not UTF-8 text: read() its bytes"));
-    release(bytes);
-    text.map(JsValue::from)
+fn file_read_text(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = file_path(this)?;
+        // A string may take two bytes a character.
+        let max = u64::try_from(free_memory() / 2).unwrap_or(u64::MAX);
+        start(
+            context,
+            || {
+                let path = path.clone();
+                async move { fs.read(&path, max).await }
+            },
+            |bytes: &Bytes, _| {
+                // Other reads may have taken the memory since this one
+                // was allowed.
+                if bytes.len() > free_memory() / 2 {
+                    return Err(js_error(
+                        "the file is larger than what the script's memory has left",
+                    ));
+                }
+                std::str::from_utf8(bytes)
+                    .map(|text| JsString::from(text).into())
+                    .map_err(|_| js_error("the file is not UTF-8 text: read() its bytes"))
+            },
+        )
+    })
 }
 
 fn file_write(this: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = file_path(this)?;
-    let body = body(&args.first().cloned().unwrap_or_default(), context)?;
-    block_on(|| fs.write(&path, body))?;
-    Ok(JsValue::undefined())
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = file_path(this)?;
+        let body = body(&args.first().cloned().unwrap_or_default(), context)?;
+        let written = start(
+            context,
+            || {
+                let (path, body) = (path.clone(), body.clone());
+                async move { fs.write(&path, body).await }
+            },
+            |_, _| Ok(JsValue::undefined()),
+        );
+        // Made without counting.
+        release(body);
+        written
+    })
 }
 
 fn file_stat(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = file_path(this)?;
-    match block_on(|| fs.stat(&path))? {
-        Some(Node::File {
-            size_bytes,
-            modified,
-        }) => JsValue::from_json(
-            &json!({ "size_bytes": size_bytes, "modified": modified }),
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = file_path(this)?;
+        start(
             context,
-        ),
-        Some(Node::Directory) => Err(js_error("that path is a directory")),
-        None => Err(js_error("no such file")),
-    }
+            || {
+                let path = path.clone();
+                async move { fs.stat(&path).await }
+            },
+            |node: &Option<Node>, context| match node {
+                Some(Node::File {
+                    size_bytes,
+                    modified,
+                }) => JsValue::from_json(
+                    &json!({ "size_bytes": size_bytes, "modified": modified }),
+                    context,
+                ),
+                Some(Node::Directory) => Err(js_error("that path is a directory")),
+                None => Err(js_error("no such file")),
+            },
+        )
+    })
 }
 
 fn file_copy_to(this: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let from = file_path(this)?;
-    let (target, directory) = args
-        .first()
-        .and_then(JsValue::as_object)
-        .and_then(|target| of(&target))
-        .ok_or_else(|| type_error("copyTo takes a DirectoryVFD or a FileVFD"))?;
-    let to = if directory {
-        let name = from.rsplit('/').next().unwrap_or_default();
-        fs.canonical(&format!("{target}/{name}"), false)
-            .map_err(|error| js_error(error.message))?
-    } else {
-        target
-    };
-    block_on(|| fs.copy(&from, &to))?;
-    file(to, context)
+    promised(context, |context| {
+        let fs = begin()?;
+        let from = file_path(this)?;
+        let (target, directory) = args
+            .first()
+            .and_then(JsValue::as_object)
+            .and_then(|target| of(&target))
+            .ok_or_else(|| type_error("copyTo takes a DirectoryVFD or a FileVFD"))?;
+        let to = if directory {
+            let name = from.rsplit('/').next().unwrap_or_default();
+            fs.canonical(&format!("{target}/{name}"), false)
+                .map_err(|error| js_error(error.message))?
+        } else {
+            target
+        };
+        let copy = to.clone();
+        start(
+            context,
+            || {
+                let (from, to) = (from.clone(), to.clone());
+                async move { fs.copy(&from, &to).await }
+            },
+            move |_, context| file(copy, context),
+        )
+    })
 }
 
-fn file_remove(this: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = file_path(this)?;
-    Ok(block_on(|| fs.remove(&path))?.into())
+fn file_remove(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = file_path(this)?;
+        start(
+            context,
+            || {
+                let path = path.clone();
+                async move { fs.remove(&path).await }
+            },
+            |existed: &bool, _| Ok((*existed).into()),
+        )
+    })
 }
 
-fn file_grant_read(this: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = file_path(this)?;
-    let token = block_on(|| fs.grant(&path, false, false))?;
-    Ok(JsString::from(token.as_str()).into())
+/// The Promise of a grant token on `path`, which `receiver` reads from the
+/// VFD the method is called on.
+fn grant(
+    this: &JsValue,
+    receiver: fn(&JsValue) -> JsResult<String>,
+    directory: bool,
+    write: bool,
+    context: &mut Context,
+) -> JsResult<JsValue> {
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = receiver(this)?;
+        start(
+            context,
+            || {
+                let path = path.clone();
+                async move { fs.grant(&path, directory, write).await }
+            },
+            |token: &String, _| Ok(JsString::from(token.as_str()).into()),
+        )
+    })
+}
+
+fn file_grant_read(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    grant(this, file_path, false, false, context)
 }
 
 impl Class for DirectoryVfd {
@@ -404,20 +485,29 @@ impl Class for DirectoryVfd {
 }
 
 fn directory_list(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = directory_path(this)?;
-    let children = block_on(|| fs.list(&path))?;
-    let mut entries = Vec::with_capacity(children.len());
-    for child in &children {
-        let path = child.path.clone();
-        entries.push(if child.directory {
-            directory(path, context)?
-        } else {
-            file(path, context)?
-        });
-    }
-    release(children);
-    Ok(JsArray::from_iter(entries, context).into())
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = directory_path(this)?;
+        start(
+            context,
+            || {
+                let path = path.clone();
+                async move { fs.list(&path).await }
+            },
+            |children: &Vec<Child>, context| {
+                let mut entries = Vec::with_capacity(children.len());
+                for child in children {
+                    let path = child.path.clone();
+                    entries.push(if child.directory {
+                        directory(path, context)?
+                    } else {
+                        file(path, context)?
+                    });
+                }
+                Ok(JsArray::from_iter(entries, context).into())
+            },
+        )
+    })
 }
 
 fn directory_file(this: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
@@ -433,44 +523,63 @@ fn directory_file(this: &JsValue, args: &[JsValue], context: &mut Context) -> Js
 }
 
 fn directory_dir(this: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = directory_path(this)?;
-    let path = child(
-        fs.as_ref(),
-        &path,
-        &args.first().cloned().unwrap_or_default(),
-        true,
-    )?;
-    block_on(|| fs.make_dir(&path))?;
-    directory(path, context)
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = directory_path(this)?;
+        let path = child(
+            fs.as_ref(),
+            &path,
+            &args.first().cloned().unwrap_or_default(),
+            true,
+        )?;
+        let made = path.clone();
+        start(
+            context,
+            || {
+                let path = path.clone();
+                async move { fs.make_dir(&path).await }
+            },
+            move |_, context| directory(made, context),
+        )
+    })
 }
 
 fn directory_write(this: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = directory_path(this)?;
-    let path = child(
-        fs.as_ref(),
-        &path,
-        &args.first().cloned().unwrap_or_default(),
-        false,
-    )?;
-    let body = body(&args.get(1).cloned().unwrap_or_default(), context)?;
-    block_on(|| fs.write(&path, body))?;
-    file(path, context)
+    promised(context, |context| {
+        let fs = begin()?;
+        let path = directory_path(this)?;
+        let path = child(
+            fs.as_ref(),
+            &path,
+            &args.first().cloned().unwrap_or_default(),
+            false,
+        )?;
+        let body = body(&args.get(1).cloned().unwrap_or_default(), context)?;
+        let stored = path.clone();
+        let written = start(
+            context,
+            || {
+                let (path, body) = (path.clone(), body.clone());
+                async move { fs.write(&path, body).await }
+            },
+            move |_, context| file(stored, context),
+        );
+        // Made without counting.
+        release(body);
+        written
+    })
 }
 
-fn directory_grant_read(this: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = directory_path(this)?;
-    let token = block_on(|| fs.grant(&path, true, false))?;
-    Ok(JsString::from(token.as_str()).into())
+fn directory_grant_read(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    grant(this, directory_path, true, false, context)
 }
 
-fn directory_grant_write(this: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
-    let fs = begin()?;
-    let path = directory_path(this)?;
-    let token = block_on(|| fs.grant(&path, true, true))?;
-    Ok(JsString::from(token.as_str()).into())
+fn directory_grant_write(
+    this: &JsValue,
+    _: &[JsValue],
+    context: &mut Context,
+) -> JsResult<JsValue> {
+    grant(this, directory_path, true, true, context)
 }
 
 /// How `console` shows `object`, when it is a VFD or a `Uint8Array`.

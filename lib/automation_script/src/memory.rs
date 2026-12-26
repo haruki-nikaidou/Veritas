@@ -128,6 +128,14 @@ pub(crate) fn release<T>(value: T) {
     paused(|| drop(value));
 }
 
+/// `value` of another thread, which was allocated without counting: a copy
+/// this thread counts, while `value` itself is freed without counting.
+pub(crate) fn adopt<T: Clone>(value: T) -> T {
+    let copy = value.clone();
+    release(value);
+    copy
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

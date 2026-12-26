@@ -165,11 +165,15 @@ carries on every model call stays short however much Veritas offers. A
 lookup is a script of its own and counts as one of the run's turns: raise
 *Max turns* if runs that touch several areas end before they finish.
 
+Each call returns a Promise, which the script awaits:
+`await torrents.list()`. `await Promise.all([...])` runs several at once, at
+most 16 at a time.
+
 Scripts reach nothing but the objects they are given: no file, network or
 process access of their own. An application may give them more objects of
 its own (the home agent adds files, skills, memory and the web). Each
-script is bounded in loop iterations, recursion depth, calls (64, each up to
-15 s), running time (60 s) and the size of its code and result; variables a
+script is bounded in loop iterations, recursion depth, calls (65 536, each up
+to 15 s), running time (60 s) and the size of its code and result; variables a
 script sets stay for the rest of the run.
 
 ## Bug reports

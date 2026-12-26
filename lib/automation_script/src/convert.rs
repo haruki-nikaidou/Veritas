@@ -5,11 +5,13 @@
 //! `toJSON`, so a VFD would arrive as `{}`. This walker follows
 //! `JSON.stringify` (`toJSON`, enumerable own string keys, `undefined`
 //! left out of objects and `null` in arrays) and knows the runtime's own
-//! objects.
+//! objects. A Promise is no value in either direction: it is refused, so
+//! a call that was not awaited is told apart from its answer.
 
 use crate::session::{can_send, send};
 use crate::vfd;
 use ai_toolset::VFD_KEY;
+use boa_engine::builtins::promise::Promise;
 use boa_engine::object::builtins::{JsArray, JsUint8Array};
 use boa_engine::{Context, JsNativeError, JsObject, JsResult, JsValue, JsVariant, js_string};
 use serde_json::{Map, Value, json};
@@ -132,6 +134,13 @@ impl Walk {
                     Value::Array(array.iter(context).map(Value::from).collect())
                 }
                 Mode::Output => Value::String(format!("<{length} bytes>")),
+            }));
+        }
+        // A call that was not awaited: its answer is not there yet.
+        if object.is::<Promise>() {
+            return Err(type_error(match self.mode {
+                Mode::Argument => "a Promise cannot be passed to a host call: await it first",
+                Mode::Output => "a Promise is not a value: await it first",
             }));
         }
         if object.is_callable() {

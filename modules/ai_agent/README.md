@@ -132,17 +132,22 @@ tools, for work such as summaries; `Embed` embeds up to 16 texts with the
 configured model on the member's budget, or answers `None` without one.
 
 Tools: `run_script` only (one `ScriptSession` per run, started on first
-use, so each call is the next input of one REPL; a timeout drops it, so the
-next call starts clean). It answers `{ result, outputs, logs }`: the last
-expression's value, what the script passed to `print(name, value)`, and its
-console lines. A script that throws answers an error result
-`{ error, outputs, logs }`, so what it printed before the throw is kept.
+use, so each call is the next input of one REPL; a script past its 60 s is
+stopped and the session kept, and one that goes on computing regardless
+drops it, so the next call starts clean). An input is the body of an async
+function, so `await` works at its top. Every call that reaches the system
+returns a Promise: `await torrents.list()`, or `await Promise.all([...])` for several
+at once, at most 16 in flight. The tool answers `{ result, outputs, logs }`:
+the last expression's value, what the script passed to `print(name, value)`,
+and its console lines. A script that throws, or leaves a rejected Promise
+unhandled, answers an error result `{ error, outputs, logs }`, so what it
+printed before the failure is kept.
 An answer past 32 000 characters is cut to its first ones with a note
 saying so: the answer stays in the application's history, and one larger
 than the model's context would fail every later call of the conversation.
 
-`show(name, file)` in a script puts a picture beside the answer, which lists
-each under `pictures`; an error answer carries none. It exists unless rig's
+`await show(name, file)` in a script puts a picture beside the answer, which
+lists each under `pictures`; an error answer carries none. It exists unless rig's
 catalog says the run's model reads no images
 (`ResolvedModel::reads_pictures`). `Committed` and `Finished` hand the
 pictures out as base64 in the tool result: an application that keeps its
@@ -160,15 +165,15 @@ the caller would be refused. A method takes the script's first argument and
 runs the operation as the run's caller: the toolset proves the operation's
 rule, the same as the matching MCP tool or gRPC handler, then asks the
 run's `Approver` (`StartRun.approver`, which every application must give;
-the home agent's asks the member before a `Destroy`). A refusal is thrown
-with its message in the script. The permission gate is asked once per run:
+the home agent's asks the member before a `Destroy`). A refusal rejects the
+call's Promise with its message. The permission gate is asked once per run:
 a permission granted meanwhile shows in the next run, and one revoked
 meanwhile is refused by the operation.
 
 The `Scripting` slot is an index in TypeScript: each global with its
 description and the signatures of its methods
-(`add(input: AddArgs): Added`). What an operation does and what its types
-are is not in the prompt; the agent evaluates `describe("torrents")` or
+(`add(input: AddArgs): Promise<Added>`). What an operation does and what its
+types are is not in the prompt; the agent evaluates `describe("torrents")` or
 `describe("torrents.add")` in a script when it needs them, which declares one
 level of types, or `describe("torrents.add", 2)` for one more. The prompt
 therefore grows by a line per operation, and a type costs tokens only in the

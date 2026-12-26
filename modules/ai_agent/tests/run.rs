@@ -354,7 +354,11 @@ async fn a_script_call_reaches_the_host_object(pool: PgPool) {
         pool,
         vec![
             vec![
-                MockStreamEvent::tool_call("t1", "run_script", json!({ "code": "fake.ping()" })),
+                MockStreamEvent::tool_call(
+                    "t1",
+                    "run_script",
+                    json!({ "code": "await fake.ping()" }),
+                ),
                 MockStreamEvent::final_response(usage(10, 10)),
             ],
             vec![
@@ -416,7 +420,7 @@ async fn a_toolset_left_out_is_not_reached(pool: PgPool) {
                 MockStreamEvent::tool_call(
                     "t1",
                     "run_script",
-                    json!({ "code": "echo.say(1); fake.ping()" }),
+                    json!({ "code": "await echo.say(1); await fake.ping()" }),
                 ),
                 MockStreamEvent::final_response(usage(10, 10)),
             ],

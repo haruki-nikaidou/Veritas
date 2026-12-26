@@ -284,7 +284,8 @@ impl<'a> Types<'a> {
             .collect()
     }
 
-    /// The call of `method`, `add(input: AddArgs): Added`.
+    /// The call of `method`, `add(input: AddArgs): Promise<Added>`: a host
+    /// call answers a Promise.
     fn signature(&mut self, method: &'a MethodSpec) -> String {
         let input = method.input.as_ref().map_or_else(String::new, |input| {
             let optional = if required(&input.schema).is_empty() {
@@ -298,7 +299,7 @@ impl<'a> Types<'a> {
             Some(output) => self.spec(output),
             None => "unknown".to_owned(),
         };
-        format!("{}({input}): {output}", method.name)
+        format!("{}({input}): Promise<{output}>", method.name)
     }
 
     /// The call of `function`, `parseText(text: string): Token[]`.
@@ -734,7 +735,7 @@ mod tests {
         let methods = methods();
         let add = methods.get(..1).unwrap();
         let signature = "declare const t: {\n  /** Add *\\/ tracks. */\n  \
-                         add(input: AddArgs): Track;\n};\n";
+                         add(input: AddArgs): Promise<Track>;\n};\n";
         assert_eq!(
             object("t", None, add, "t.add", 0),
             format!(
@@ -772,8 +773,8 @@ mod tests {
     fn the_index_has_signatures_alone() {
         assert_eq!(
             object_line("t", "Tracks.", &methods()),
-            "/** Tracks. */\ndeclare const t: {\n  add(input: AddArgs): Track;\n  \
-             list(input?: ListArgs): Track[];\n  any(): unknown;\n};\n"
+            "/** Tracks. */\ndeclare const t: {\n  add(input: AddArgs): Promise<Track>;\n  \
+             list(input?: ListArgs): Promise<Track[]>;\n  any(): Promise<unknown>;\n};\n"
         );
     }
 
@@ -791,7 +792,7 @@ mod tests {
         }];
         assert_eq!(
             object("t", None, &methods, "t", 9),
-            "declare const t: {\n  /** The tree. */\n  tree(): Tree;\n};\n\
+            "declare const t: {\n  /** The tree. */\n  tree(): Promise<Tree>;\n};\n\
              \ninterface Tree {\n  children: Tree[];\n}\n"
         );
     }

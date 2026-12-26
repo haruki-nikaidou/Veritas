@@ -591,8 +591,9 @@ impl Processor<StartRun> for AgentService {
                 Slot::Scripting,
                 format!(
                     "Use the `run_script` tool to call these objects and classes, declared in \
-                     TypeScript. A method is synchronous and throws on failure; where it takes a \
-                     FileVFD or a DirectoryVFD, give it the VFD itself. `integer` is a number \
+                     TypeScript. Methods that return a Promise must be awaited, and a failure \
+                     rejects it; where a method takes a FileVFD or a DirectoryVFD, give it the \
+                     VFD itself. `integer` is a number \
                      without a fraction. Pass each value you need to read to \
                      `print(name, value)`. What a method does and the types it names are not \
                      shown here: evaluate `describe(\"<name>\")` or \

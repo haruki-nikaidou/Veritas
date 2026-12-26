@@ -5,17 +5,21 @@
 //! to [`ScriptSession::spawn`], with a [`FileSystem`] the VFD classes over
 //! it and `show`, which puts a picture in the result, `describe`, which
 //! documents them, and `print`, which puts a value in the result: no other
-//! file, network, process or module access.
+//! file, network, process or module access. A call that reaches the host
+//! answers a Promise, and an input may `await` at its top.
 
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
 #![deny(clippy::panic)]
 #![warn(clippy::arithmetic_side_effects)]
 
+mod calls;
 mod convert;
 mod declare;
 mod files;
 mod host;
+mod input;
+mod jobs;
 mod memory;
 mod namespace;
 mod picture;

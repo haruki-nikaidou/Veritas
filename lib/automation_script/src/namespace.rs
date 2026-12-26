@@ -10,10 +10,11 @@
 //! Values cross as JSON, except in a [`Function::unpack`], which reads the
 //! bytes of a `Uint8Array` where they are and answers files as new ones.
 
+use crate::calls::block_on;
 use crate::convert::{self, Mode};
 use crate::host::HostError;
 use crate::memory::release;
-use crate::session::{block_on, check_memory, files, free_memory, js_error, namespace};
+use crate::session::{check_memory, files, free_memory, js_error, namespace};
 use crate::vfd;
 use ai_toolset::{TypeSpec, VFD_KEYWORD};
 use boa_engine::object::builtins::JsArray;
@@ -740,12 +741,12 @@ mod tests {
         assert_eq!(
             value(
                 &session,
-                "const bytes = new FileVFD('/m/a.txt').read(); \
+                "const bytes = await new FileVFD('/m/a.txt').read(); \
                  const files = tools.split(bytes.subarray(2)); \
                  [files.map(f => [f.path, f.save_as, Array.from(f.data)]), \
                   files.every(f => f.data instanceof Uint8Array), files[0], \
-                  new FileVFD('/m/' + files[1].save_as).write(files[1].data) === undefined, \
-                  new FileVFD('/m/line_2').readText()]"
+                  await new FileVFD('/m/' + files[1].save_as).write(files[1].data) === undefined, \
+                  await new FileVFD('/m/line_2').readText()]"
             )
             .await,
             json!([

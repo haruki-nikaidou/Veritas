@@ -89,15 +89,16 @@ async fn a_destructive_call_waits_for_the_members_approval(pool: PgPool) {
         vec![
             script(
                 "c1",
-                "try { fake.remove({ id: 1 }) } catch (e) { 'refused: ' + e.message }",
+                "try { await fake.remove({ id: 1 }) } catch (e) { 'refused: ' + e.message }",
             ),
             answer("I asked you to approve the removal."),
             // The session's title.
             answer("Removing torrent 1"),
             script(
                 "c2",
-                "fake.remove({ id: 1 }); \
-                 try { fake.remove({ id: 1 }); 'ran twice' } catch (e) { 'asked again: ' + e.message }",
+                "await fake.remove({ id: 1 }); \
+                 try { await fake.remove({ id: 1 }); 'ran twice' } \
+                 catch (e) { 'asked again: ' + e.message }",
             ),
             answer("Removed."),
         ],
@@ -210,7 +211,7 @@ async fn a_turn_stopped_while_a_script_runs_keeps_its_text(pool: PgPool) {
     let env = env(
         pool,
         vec![
-            say_then_script("Waiting.", "c1", "fake.wait()"),
+            say_then_script("Waiting.", "c1", "await fake.wait()"),
             answer("unused"),
         ],
     )
@@ -245,8 +246,8 @@ async fn a_stopped_turn_keeps_what_it_did_for_the_next_one(pool: PgPool) {
     let env = env(
         pool,
         vec![
-            say_then_script("Checking.", "c1", "fake.ping()"),
-            say_then_script("Now waiting.", "c2", "fake.wait() // slow"),
+            say_then_script("Checking.", "c1", "await fake.ping()"),
+            say_then_script("Now waiting.", "c2", "await fake.wait() // slow"),
             answer("I pinged, then waited."),
         ],
     )
@@ -622,9 +623,9 @@ async fn a_title_is_written_again_from_the_whole_conversation(pool: PgPool) {
 async fn a_shown_picture_is_seen_in_its_reply_and_not_kept(pool: PgPool) {
     // A GIF of one white pixel.
     let show = "const gif = new FileVFD('/session/dot.gif'); \
-                gif.write(new Uint8Array([71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 128, 0, 0, 255, \
+                await gif.write(new Uint8Array([71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 128, 0, 0, 255, \
                 255, 255, 0, 0, 0, 44, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 68, 1, 0, 59])); \
-                show('dot', gif)";
+                await show('dot', gif)";
     let env = env(
         pool,
         vec![
@@ -661,7 +662,8 @@ async fn a_shown_picture_is_seen_in_its_reply_and_not_kept(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn tasks_exist_only_while_a_runner_is_connected(pool: PgPool) {
     use ai_background_task::entities::redis::runner::{RUNNER_KEY, RUNNER_SEEN, RunnerSeen};
-    let probe = "({ tasks: typeof tasks, skills: skills.list().map((skill) => skill.name) })";
+    let probe =
+        "({ tasks: typeof tasks, skills: (await skills.list()).map((skill) => skill.name) })";
     let env = env(
         pool,
         vec![
